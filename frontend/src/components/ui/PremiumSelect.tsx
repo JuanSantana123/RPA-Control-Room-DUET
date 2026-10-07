@@ -169,18 +169,35 @@ export default function PremiumSelect({
         setOpen(true);
         setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
       } else moveActive(event.key === "ArrowDown" ? 1 : -1);
-    } else if ((event.key === "Enter" || event.key === " ") && open) {
+    } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      const activeOption = options[activeIndex];
-      if (activeIndex >= 0 && activeOption && !activeOption.disabled) choose(activeOption.value);
+      if (!open) {
+        setOpen(true);
+        setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
+      } else {
+        const activeOption = options[activeIndex];
+        if (activeIndex >= 0 && activeOption && !activeOption.disabled) choose(activeOption.value);
+      }
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
+      setOpen(false);
+    } else if (event.key === "Tab" && open) {
       setOpen(false);
     } else if (event.key === "Home" || event.key === "End") {
       if (!open) return;
       event.preventDefault();
       const candidates = options.map((option, index) => ({ option, index })).filter(({ option }) => !option.disabled);
       setActiveIndex(event.key === "Home" ? candidates[0]?.index ?? 0 : candidates.at(-1)?.index ?? 0);
+    } else if (event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const query = event.key.toLocaleLowerCase("pt-BR");
+      const start = activeIndex >= 0 ? activeIndex + 1 : 0;
+      const ordered = [...options.slice(start), ...options.slice(0, start)];
+      const match = ordered.find((option) => !option.disabled && option.label.toLocaleLowerCase("pt-BR").startsWith(query));
+      if (match) {
+        event.preventDefault();
+        setOpen(true);
+        setActiveIndex(options.indexOf(match));
+      }
     }
   };
 
@@ -210,6 +227,7 @@ export default function PremiumSelect({
         aria-expanded={open}
         aria-controls={menuId}
         aria-haspopup="listbox"
+        aria-activedescendant={open && activeIndex >= 0 ? `${menuId}-option-${activeIndex}` : undefined}
         aria-label={nativeProps["aria-label"] ?? "Selecionar opção"}
         onClick={() => {
           setOpen((current) => !current);
@@ -241,6 +259,7 @@ export default function PremiumSelect({
           {options.map((option, index) => (
             <button
               key={`${option.value}-${index}`}
+              id={`${menuId}-option-${index}`}
               type="button"
               role="option"
               aria-selected={option.value === selectedValue}

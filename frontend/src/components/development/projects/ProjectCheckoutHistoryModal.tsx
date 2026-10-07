@@ -3,6 +3,7 @@ import { History, LockKeyhole, ShieldAlert, LockKeyholeOpen, X } from "lucide-re
 
 import type { DevelopmentProject } from "../../../types/development";
 import type { ProjectCheckoutHistoryEvent } from "../../../hooks/development/useProjectCheckoutHistory";
+import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 
 interface ProjectCheckoutHistoryModalProps {
     project: DevelopmentProject | null;
@@ -62,6 +63,11 @@ function ProjectCheckoutHistoryModal({
     error,
     onClose,
 }: ProjectCheckoutHistoryModalProps) {
+    const dialogRef = useDialogFocus<HTMLDivElement>({
+        open: Boolean(project),
+        onClose,
+    });
+
     if (!project) {
         return null;
     }
@@ -77,10 +83,12 @@ function ProjectCheckoutHistoryModal({
             }}
         >
             <div
+                ref={dialogRef}
                 className="execution-modal ui-modal-surface"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="checkout-history-title"
+                tabIndex={-1}
                 style={{
                     width: "min(720px, calc(100vw - 32px))",
                     maxHeight: "min(760px, calc(100vh - 48px))",

@@ -57,10 +57,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type ?? "button"}
       className={buttonClassName({ variant, size, fullWidth, className })}
       aria-busy={busy || undefined}
+      aria-label={busy ? loadingLabel : props["aria-label"]}
       disabled={disabled || busy}
       data-loading={busy || undefined}
     >
-      <span className="ui-button__content">{children}</span>
+      <span className="ui-button__content" aria-hidden={busy || undefined}>{children}</span>
       {busy && (
         <>
           <span className="ui-button__spinner" aria-hidden="true" />
@@ -79,6 +80,7 @@ interface IconButtonProps
   size?: Exclude<ButtonSize, "lg">;
   busy?: boolean;
   tooltip?: string;
+  loadingLabel?: string;
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
@@ -89,6 +91,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     size = "md",
     busy = false,
     tooltip,
+    loadingLabel = "Processando",
     className,
     disabled,
     type,
@@ -108,7 +111,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         `ui-button--${size}`,
         className,
       )}
-      aria-label={label}
+      aria-label={busy ? loadingLabel : label}
       aria-busy={busy || undefined}
       title={tooltip}
       disabled={disabled || busy}

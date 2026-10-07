@@ -26,6 +26,7 @@ import {
 import type {
     DevelopmentProjectImportAnalysis,
 } from "../../../services/developmentProjectImportApi";
+import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 
 
 interface ProjectImportDialogProps {
@@ -79,16 +80,19 @@ function ProjectImportDialog({
     onClose,
 }: ProjectImportDialogProps) {
 
+    const busy = analyzing || confirming;
+    const dialogRef = useDialogFocus<HTMLDivElement>({
+        open: open && canCreate,
+        onClose,
+        closeOnEscape: !busy,
+    });
+
     if (
         !open ||
         !canCreate
     ) {
         return null;
     }
-
-    const busy =
-        analyzing ||
-        confirming;
 
     const canConfirm =
         Boolean(
@@ -101,6 +105,7 @@ function ProjectImportDialog({
 
     return createPortal(
         <div
+            className="development-import-backdrop ui-modal-backdrop"
             role="presentation"
             onMouseDown={() => {
                 if (!busy) {
@@ -115,14 +120,18 @@ function ProjectImportDialog({
                 alignItems: "center",
                 justifyContent: "center",
                 padding: 20,
-                background: "var(--overlay-backdrop, rgba(15, 23, 42, 0.48))",
+                background: "var(--modal-backdrop-color)",
+                backdropFilter: "var(--modal-backdrop-filter)",
                 boxSizing: "border-box",
             }}
         >
             <div
+                ref={dialogRef}
+                className="development-import-dialog ui-modal-surface"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="development-project-import-title"
+                tabIndex={-1}
                 onMouseDown={(event) => {
                     event.stopPropagation();
                 }}
@@ -134,8 +143,8 @@ function ProjectImportDialog({
                     padding: 22,
                     border: "1px solid var(--border-color, #dfe3ea)",
                     borderRadius: 12,
-                    background: "var(--surface-color, #ffffff)",
-                    boxShadow: "var(--shadow-xl, 0 24px 70px rgba(15, 23, 42, 0.28))",
+                    background: "var(--modal-surface)",
+                    boxShadow: "var(--modal-shadow)",
                     boxSizing: "border-box",
                 }}
             >

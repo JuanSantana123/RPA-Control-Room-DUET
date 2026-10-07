@@ -46,7 +46,7 @@ export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>
         </label>
         {counter && <span className="ui-textarea-field__counter">{counter}</span>}
       </div>
-      {description && !labelHidden && (
+      {description && (
         <span className="ui-field__description" id={descriptionId}>{description}</span>
       )}
       <textarea
@@ -56,9 +56,10 @@ export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>
         required={required}
         className={["ui-textarea", className].filter(Boolean).join(" ")}
         aria-invalid={Boolean(error) || undefined}
+        aria-errormessage={errorId}
         aria-describedby={describedBy}
       />
-      {error && <span className="ui-field__error" id={errorId}>{error}</span>}
+      {error && <span className="ui-field__error" id={errorId} role="alert">{error}</span>}
     </div>
   );
 });

@@ -1,5 +1,5 @@
-import { Search, X } from "lucide-react";
-import type { InputHTMLAttributes } from "react";
+import { LoaderCircle, Search, X } from "lucide-react";
+import type { InputHTMLAttributes, KeyboardEvent } from "react";
 import { IconButton } from "./Button";
 import { TextField } from "./TextField";
 
@@ -9,6 +9,7 @@ interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "
   onValueChange: (value: string) => void;
   containerClassName?: string;
   clearLabel?: string;
+  loading?: boolean;
 }
 
 export default function SearchField({
@@ -17,8 +18,18 @@ export default function SearchField({
   onValueChange,
   containerClassName,
   clearLabel = "Limpar pesquisa",
+  loading = false,
+  onKeyDown,
   ...props
 }: SearchFieldProps) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(event);
+    if (!event.defaultPrevented && event.key === "Escape" && value) {
+      event.preventDefault();
+      onValueChange("");
+    }
+  };
+
   return (
     <TextField
       {...props}
@@ -26,9 +37,12 @@ export default function SearchField({
       labelHidden
       type="search"
       value={value}
+      aria-busy={loading || undefined}
       containerClassName={["ui-search-field", containerClassName].filter(Boolean).join(" ")}
       leadingIcon={<Search size={16} strokeWidth={1.8} />}
-      trailingAction={value ? (
+      trailingAction={loading ? (
+        <LoaderCircle className="ui-search-field__spinner" size={16} aria-hidden="true" />
+      ) : value ? (
         <IconButton
           size="sm"
           label={clearLabel}
@@ -36,6 +50,7 @@ export default function SearchField({
           onClick={() => onValueChange("")}
         />
       ) : undefined}
+      onKeyDown={handleKeyDown}
       onChange={(event) => onValueChange(event.target.value)}
     />
   );

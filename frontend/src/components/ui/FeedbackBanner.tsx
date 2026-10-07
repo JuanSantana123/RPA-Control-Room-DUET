@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleAlert, Info, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
 import { Button, IconButton } from "./Button";
 
 interface FeedbackAction {
@@ -8,7 +8,7 @@ interface FeedbackAction {
 }
 
 interface FeedbackBannerProps {
-  tone?: "error" | "success" | "info";
+  tone?: "error" | "success" | "warning" | "info";
   title: string;
   message: string;
   hint?: string;
@@ -19,6 +19,7 @@ interface FeedbackBannerProps {
 const icons = {
   error: CircleAlert,
   success: CheckCircle2,
+  warning: TriangleAlert,
   info: Info,
 };
 

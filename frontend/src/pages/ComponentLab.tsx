@@ -38,6 +38,7 @@ export default function ComponentLab() {
           <Button size="sm">Compacto</Button>
           <Button size="lg" variant="primary">Ação destacada</Button>
           <Button variant="primary" busy loadingLabel="Publicando pacote">Publicar pacote</Button>
+          <Button variant="primary">Publicar pacote</Button>
           <Button disabled>Indisponível</Button>
           <IconButton label="Atualizar dados" tooltip="Atualizar dados" icon={<RefreshCw aria-hidden="true" />} />
           <AccessModeBadge />
@@ -56,6 +57,14 @@ export default function ComponentLab() {
             value={query}
             placeholder="Pesquisar componentes..."
             onValueChange={setQuery}
+          />
+          <SearchField
+            label="Pesquisar dados remotos"
+            value=""
+            placeholder="Atualizando catálogo..."
+            loading
+            readOnly
+            onValueChange={() => undefined}
           />
           <TextField label="Porta de comunicação" value="70000" error="Informe uma porta entre 1 e 65535." readOnly />
           <TextField label="Identificador gerenciado" value="AGENT-8F13AB2C" disabled readOnly />
@@ -82,7 +91,7 @@ export default function ComponentLab() {
               id: 1,
               project_id: 10,
               user_id: 1,
-              user_name: "Equipe DUET",
+              user_name: "Equipe SAVANNAZ",
               content: "A validação funcional foi concluída. Falta confirmar o arquivo de entrada com a área solicitante.",
               created_at: "2026-09-26T14:30:00Z",
               updated_at: null,
@@ -114,6 +123,7 @@ export default function ComponentLab() {
           </div>
           <FeedbackBanner tone="info" title="Atualização disponível" message="Há dados mais recentes no servidor." hint="Atualize quando concluir a edição atual." />
           <FeedbackBanner tone="success" title="Configuração salva" message="As alterações já estão disponíveis para a equipe." />
+          <FeedbackBanner tone="warning" title="Atenção necessária" message="Uma configuração precisa ser revisada antes da próxima publicação." />
           <FeedbackBanner tone="error" title="Não foi possível publicar" message="O pacote não possui um arquivo de entrada válido." hint="Defina o arquivo principal e tente novamente." action={{ label: "Tentar novamente", onClick: () => undefined }} />
           <EmptyState icon={<Inbox />} title="Nenhum item disponível" description="Novos itens aparecerão nesta área quando forem cadastrados." />
           <div className="component-lab__panel-preview component-lab__panel-preview--selection">

@@ -122,6 +122,7 @@
   transform: scale(.96);
 }
 .ui-input-shell--search .ui-input::-webkit-search-cancel-button { display: none; }
+.ui-search-field__spinner { animation: ui-button-spin .68s linear infinite; }
 
 .ui-empty-state {
   display: flex;
@@ -227,7 +228,7 @@
 }
 
 .premium-select__trigger {
-  min-height: 42px;
+  min-height: var(--control-height-md);
   width: 100%;
   display: flex;
   align-items: center;

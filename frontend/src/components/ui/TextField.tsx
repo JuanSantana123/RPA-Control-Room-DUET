@@ -46,7 +46,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         {label}
         {required && <span className="ui-field__required">obrigatório</span>}
       </label>
-      {description && !labelHidden && (
+      {description && (
         <span className="ui-field__description" id={descriptionId}>{description}</span>
       )}
       <div
@@ -67,11 +67,12 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           required={required}
           className={["ui-input", className].filter(Boolean).join(" ")}
           aria-invalid={Boolean(error) || undefined}
+          aria-errormessage={errorId}
           aria-describedby={describedBy}
         />
         {trailingAction && <span className="ui-input-shell__trailing">{trailingAction}</span>}
       </div>
-      {error && <span className="ui-field__error" id={errorId}>{error}</span>}
+      {error && <span className="ui-field__error" id={errorId} role="alert">{error}</span>}
     </div>
   );
 });

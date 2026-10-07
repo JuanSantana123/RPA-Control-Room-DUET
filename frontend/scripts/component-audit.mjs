@@ -90,6 +90,10 @@ try {
     await confirmationTrigger.click();
     const confirmationDialog = page.getByRole("alertdialog", { name: "Publicar automação?" });
     await confirmationDialog.waitFor();
+    await page.waitForFunction(() => {
+      const dialog = document.querySelector('[role="alertdialog"]');
+      return Boolean(dialog?.contains(document.activeElement));
+    });
     const dialogFocused = await confirmationDialog.evaluate((dialog) => dialog.contains(document.activeElement));
     const modalContractWorks = await confirmationDialog.evaluate((dialog) => {
       const backdrop = dialog.closest(".ui-modal-backdrop");
@@ -153,6 +157,30 @@ try {
           const surface = rootStyle.getPropertyValue("--modal-surface").trim();
           return backdrop.startsWith("rgba(") && surface.length > 0;
         })(),
+        buttonVariantsComplete: ["primary", "secondary", "ghost", "danger"]
+          .every((variant) => document.querySelector(`.ui-button--${variant}`)),
+        controlHeightsAligned: (() => {
+          const controls = [...document.querySelectorAll(".premium-select__trigger, .ui-button--md:not(.ui-button--icon), .ui-input-shell:not(.ui-input-shell--search) .ui-input")]
+            .filter(visible)
+            .map((element) => Math.round(element.getBoundingClientRect().height));
+          return controls.length > 0 && Math.max(...controls) - Math.min(...controls) <= 1;
+        })(),
+        validationAssociationWorks: [...document.querySelectorAll('[aria-invalid="true"]')]
+          .every((field) => {
+            const messageId = field.getAttribute("aria-errormessage");
+            return Boolean(messageId && document.getElementById(messageId));
+          }),
+        warningFeedbackAvailable: Boolean(document.querySelector(".feedback-banner--warning")),
+        loadingButtonWidthStable: (() => {
+          const busy = [...document.querySelectorAll(".ui-button[data-loading]")]
+            .find((button) => button.querySelector(".ui-button__content")?.textContent?.trim() === "Publicar pacote");
+          const idle = [...document.querySelectorAll(".ui-button:not([data-loading])")]
+            .find((button) => button.querySelector(".ui-button__content")?.textContent?.trim() === "Publicar pacote");
+          return Boolean(busy && idle && Math.abs(busy.getBoundingClientRect().width - idle.getBoundingClientRect().width) <= 1);
+        })(),
+        searchHeightsStable: new Set([...document.querySelectorAll(".ui-search-field .ui-input")]
+          .filter(visible)
+          .map((element) => Math.round(element.getBoundingClientRect().height))).size === 1,
       };
     });
 
@@ -164,6 +192,6 @@ try {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.horizontalOverflow || result.unnamedButtons || result.unlabelledFields || result.undersizedButtons.length || !result.focusVisible || !result.dialogFocused || !result.focusReturned || !result.modalContractWorks || !result.reducedMotionSafe || !result.semanticThemeComplete || !result.stateColorsDistinct || !result.modalThemeResolved || result.legacyThemeMigrated === false || result.systemThemeResponds === false || result.consoleErrors.length);
+const failures = results.filter((result) => result.horizontalOverflow || result.unnamedButtons || result.unlabelledFields || result.undersizedButtons.length || !result.focusVisible || !result.dialogFocused || !result.focusReturned || !result.modalContractWorks || !result.reducedMotionSafe || !result.semanticThemeComplete || !result.stateColorsDistinct || !result.modalThemeResolved || !result.buttonVariantsComplete || !result.controlHeightsAligned || !result.validationAssociationWorks || !result.warningFeedbackAvailable || !result.loadingButtonWidthStable || !result.searchHeightsStable || result.legacyThemeMigrated === false || result.systemThemeResponds === false || result.consoleErrors.length);
 console.log(JSON.stringify({ results, failures: failures.length }, null, 2));
 if (failures.length) process.exitCode = 1;
