@@ -40,6 +40,8 @@ const allCases = [
   { name: "development-kanban-1440-light", route: "/automations/build", width: 1440, height: 900, colorScheme: "light", authenticated: true, kanbanData: true, interaction: "development-kanban" },
   { name: "development-activity-390-dark", route: "/automations/build", width: 390, height: 844, colorScheme: "dark", authenticated: true, kanbanData: true, interaction: "development-activity" },
   { name: "development-activity-1440-light", route: "/automations/build", width: 1440, height: 1000, colorScheme: "light", authenticated: true, kanbanData: true, interaction: "development-activity" },
+  { name: "templates-390-dark", route: "/templates", width: 390, height: 844, colorScheme: "dark", authenticated: true },
+  { name: "templates-1440-light", route: "/templates", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
   { name: "executions-1440-light", route: "/executions", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
   { name: "executions-filter-navigation-768-dark", route: "/executions", width: 768, height: 900, colorScheme: "dark", authenticated: true, interaction: "execution-filters" },
   { name: "executions-details-390-dark", route: "/executions", width: 390, height: 844, colorScheme: "dark", authenticated: true, interaction: "execution-details" },
@@ -657,7 +659,7 @@ try {
       }
       await page.waitForTimeout(180);
     }
-    const metrics = await page.evaluate(() => {
+    const metrics = await page.evaluate((activeRoute) => {
       const visible = (element) => {
         const style = getComputedStyle(element);
         const rect = element.getBoundingClientRect();
@@ -775,6 +777,9 @@ try {
             return rect.width < 24 || rect.height < 24;
           }).map((element) => element.getAttribute("aria-label") || element.textContent?.trim()),
         decorativeHeaderIcons: [...document.querySelectorAll(".page-heading-icon")].filter(visible).length,
+        sharedPageHeader: activeRoute === "/templates"
+          ? document.querySelectorAll(".ui-page-header").length === 1
+          : null,
         inconsistentPanelHeaders: panelHeaders.filter((header) => {
           const heading = header.querySelector("h2, h3");
           return heading && Math.abs(Number.parseFloat(getComputedStyle(heading).fontSize) - 16) > 0.1;
@@ -822,10 +827,10 @@ try {
             rect: Math.round(element.getBoundingClientRect().width),
           })) : [],
       };
-    });
+    }, testCase.route);
 
     const rootUploadAvailable = testCase.route === "/automations/catalog/robots" && testCase.readOnlyDomain !== "Robots"
-      ? await page.locator("button").filter({ hasText: "Enviar pacote" }).first().isEnabled()
+      ? await page.getByRole("button", { name: "Importar pacote" }).isEnabled()
       : null;
     const schedulePolicyWorks = testCase.scheduleData
       ? await page.getByText("Ignora atraso > 10 min").isVisible()
@@ -849,7 +854,7 @@ try {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.historyFilterWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.historyFilterWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

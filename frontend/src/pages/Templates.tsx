@@ -34,6 +34,7 @@ import {
 import {
     Button,
 } from "../components/ui/Button";
+import PageHeader from "../components/ui/PageHeader";
 
 import {
     TemplateLibrariesSelector,
@@ -420,20 +421,12 @@ function Templates() {
 
     return (
         <div className="templates-page">
-            <header className="templates-header">
-                <div>
-                    <span className="templates-header__eyebrow">
-                        Administração
-                    </span>
-
-                    <h1>Templates</h1>
-
-                    <p>
-                        Gerencie projetos-base versionados para iniciar novas automações com uma estrutura pronta.
-                    </p>
-                </div>
-
-                {canCreate && (
+            <PageHeader
+                className="templates-header"
+                eyebrow="Administração"
+                title="Templates"
+                description="Gerencie projetos-base versionados para iniciar novas automações com uma estrutura pronta."
+                actions={canCreate ? (
                     <Button
                         variant="primary"
                         type="button"
@@ -446,8 +439,8 @@ function Templates() {
                         <Plus size={16} aria-hidden="true" />
                         Novo Template
                     </Button>
-                )}
-            </header>
+                ) : undefined}
+            />
 
 
             {/* ==================================================
