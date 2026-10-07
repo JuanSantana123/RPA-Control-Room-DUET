@@ -91,3 +91,6 @@ repository/
 
 # Artefatos locais do visual companion (brainstorming)
 .superpowers/
+
+# Worktrees locais de implementação
+.worktrees/
