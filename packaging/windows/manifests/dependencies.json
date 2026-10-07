@@ -1,0 +1,54 @@
+{
+  "product": "SAVANNAZ Windows Runtime",
+  "version": "1.0.0",
+  "artifacts": [
+    {
+      "name": "python-embedded-x64",
+      "version": "3.12.3",
+      "source": "https://www.python.org/ftp/python/3.12.3/python-3.12.3-embeddable-amd64.zip",
+      "license": "PSF-2.0",
+      "sha256": "15b41a488c356c0e331facdea6c836a6cec021f12d5fde9844e7ca4a1aa0361a",
+      "path": "agent/runtime/python/python.exe"
+    },
+    {
+      "name": "uv-x64",
+      "version": "0.8.22",
+      "source": "https://github.com/astral-sh/uv/releases/download/0.8.22/uv-x86_64-pc-windows-msvc.zip",
+      "license": "Apache-2.0 OR MIT",
+      "sha256": "f94eddb81f3addca6ef8f2361a70c3edde31adcbd1000a55fc6674306ae0b1e7",
+      "path": "agent/tools/uv.exe"
+    },
+    {
+      "name": "savannaz-cheetah-runner",
+      "version": "1.0.0",
+      "source": "repository://agent/RPA-Agent.exe",
+      "license": "Proprietary",
+      "sha256": "9cb891c1a87f1a3d7b60bd912e7166aa4f0853aef37db6e51213aec3889ddf02",
+      "path": "agent/RPA-Agent.exe"
+    },
+    {
+      "name": "savannaz-cheetah-service",
+      "version": "1.0.0",
+      "source": "repository://agent/RPA-Agent-Service.exe",
+      "license": "Proprietary",
+      "sha256": "c5dd9989c6239b9db6dcc1d8cb5ca3e688e6b1c7cf077fe3ffcce3145b6e86a7",
+      "path": "agent/RPA-Agent-Service.exe"
+    },
+    {
+      "name": "savannaz-cheetah-session-broker",
+      "version": "1.0.0",
+      "source": "repository://agent/RPA-Agent-Session-Broker.exe",
+      "license": "Proprietary",
+      "sha256": "1f6127b7ae13e741c5c68253cd957abee68e11c537fb8bab09a94f45f8044973",
+      "path": "agent/RPA-Agent-Session-Broker.exe"
+    },
+    {
+      "name": "savannaz-credential-provider",
+      "version": "1.0.0",
+      "source": "repository://agent/native/credential_provider/DuetCredentialProvider.dll",
+      "license": "Proprietary",
+      "sha256": "d1fced292cd2ab59f760f869bc35b039c2660e0946e7dc35c0ef7b834f11d0b5",
+      "path": "agent/native/credential_provider/DuetCredentialProvider.dll"
+    }
+  ]
+}
