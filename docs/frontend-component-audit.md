@@ -57,6 +57,8 @@ Atualizado em 27/09/2026. Os estados abaixo são independentes: **auditado** ide
 - Capturas revisadas incluem o catálogo e comentários, Robots, Development com criação aberta, modal de Schedules, Vault, Roles, Users, Logs e Studio em contextos representativos de desktop e mobile.
 - `npm run test:workflow-ui`: não reexecutado nesta rodada porque `DUET_TEST_ADMIN_PASSWORD` não está disponível no processo atual. Evidência anterior permanece registrada em `frontend-reconstruction.md`, mas não foi tratada como validação nova.
 
+O inventário público da marca, dos cinco produtos e dos instaladores nativos está em `docs/SAVANNAZ_REBRAND_AUDIT.md`; identificadores DUET remanescentes foram classificados como compatibilidade técnica.
+
 ## Gates externos rastreados
 
 1. Workflows autenticados contra o backend real exigem `DUET_TEST_ADMIN_PASSWORD`, indisponível no processo desta sessão; a ausência não foi contornada com credencial embutida.

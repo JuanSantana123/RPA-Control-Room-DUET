@@ -88,6 +88,8 @@ Capturas e relatórios locais ficam em `.e2e/frontend-rebuild`, `.e2e/frontend-l
 
 ## Execução local
 
+O rebranding público e os critérios dos instaladores nativos são rastreados em `docs/SAVANNAZ_REBRAND_AUDIT.md` e `docs/installers/SAVANNAZ_WINDOWS_TEST_MATRIX.md`. Compilação de template não é tratada como instalação validada em VM.
+
 Frontend: `npm run dev -- --host 0.0.0.0`, dentro de `frontend`. Backend: `.venv\\Scripts\\python.exe main.py`, com `DATABASE_URL` apontando para PostgreSQL dedicado. Neste ambiente, a interface está em `http://localhost:5173/login` e a documentação da API em `http://localhost:9000/docs`.
 
 ## Limites de conclusão
