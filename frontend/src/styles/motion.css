@@ -11,13 +11,11 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(circle at 78% 12%, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 32%),
-    linear-gradient(color-mix(in srgb, var(--color-primary) 3.5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 3.5%, transparent) 1px, transparent 1px);
-  background-size: auto, 34px 34px, 34px 34px;
+    radial-gradient(ellipse at 78% 8%, color-mix(in srgb, var(--brand-olive) 10%, transparent), transparent 38%),
+    repeating-radial-gradient(ellipse at 76% -10%, transparent 0 31px, color-mix(in srgb, var(--brand-olive) 4.5%, transparent) 32px 33px);
+  background-size: auto;
   content: "";
   mask-image: linear-gradient(to bottom, black, transparent 88%);
-  animation: ambient-grid 24s linear infinite;
 }
 
 .content { position: relative; }
@@ -71,7 +69,7 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
 .nav-item .nav-icon { transition: color var(--transition-fast), transform var(--transition-normal); }
 .nav-item:hover .nav-icon { transform: translateX(2px) scale(1.04); }
 .nav-item.active .nav-icon { animation: nav-icon-in 420ms var(--ease-spring); }
-.status-dot, .execution-live-indicator > span { animation: status-pulse 2.2s ease-in-out infinite; }
+.status-dot, .execution-live-indicator > span { box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 14%, transparent); }
 .section-icon, .card-icon { animation: icon-arrive 520ms var(--ease-spring) both; }
 
 .execution-modal, .schedule-modal, .library-modal, .library-picker-modal, [role="dialog"] { animation: modal-enter 260ms var(--ease-spring) both; }
@@ -96,8 +94,6 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
 @keyframes surface-enter { from { opacity: 0; transform: translateY(9px) scale(.992); } to { opacity: 1; transform: none; } }
 @keyframes nav-icon-in { from { transform: scale(.74) rotate(-8deg); } to { transform: none; } }
 @keyframes icon-arrive { from { opacity: 0; transform: scale(.82) rotate(-5deg); } to { opacity: 1; transform: none; } }
-@keyframes status-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-success) 0%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-success) 14%, transparent); } }
-@keyframes ambient-grid { to { background-position: 0 0, 34px 34px, 34px 34px; } }
 @keyframes button-busy { to { background-position: -220% 0; } }
 
 @media (max-width: 1024px) { .app-main::before { left: 0; } }
@@ -109,7 +105,7 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
-  .app-main::before, .route-transition, .status-dot, .execution-live-indicator > span, .section-icon, .card-icon, .robot-card-context-menu, .robot-folder-context-menu, .libraries-module .library-catalog-context-menu, [role="menu"] { animation: none !important; }
+  .app-main::before, .route-transition, .section-icon, .card-icon, .robot-card-context-menu, .robot-folder-context-menu, .libraries-module .library-catalog-context-menu, [role="menu"] { animation: none !important; }
   button:not(:disabled):hover, button:not(:disabled):active, .card:hover, .agent-card:hover, .robot-card:hover, .role-card:hover, .vault-credential-card:hover, .device-credential-card:hover, .folder-card:hover, .library-card:hover { transform: none; }
   .ui-button--primary::after { display: none; }
 }
