@@ -170,7 +170,8 @@ from api.health import router as health_router
 # ============================================================
 
 app = FastAPI(
-    title="RPA Control Room",
+    title="SAVANNAZ Lion API",
+    description="API do centro de governo e orquestração de automações SAVANNAZ.",
     version="1.0.0"
 )
 

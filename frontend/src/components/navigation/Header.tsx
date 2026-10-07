@@ -2,10 +2,13 @@ import { Menu } from "lucide-react";
 import { useAuth } from "../../context/useAuth";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import { IconButton } from "../ui/Button";
+import { ProductMark } from "../brand/ProductMark";
+import { useProductContext } from "./useProductContext";
 
 function Header({ onMenuOpen }: { onMenuOpen: () => void }) {
   const { user } = useAuth();
   const displayName = user?.name || user?.username || "Usuário";
+  const { productId, product } = useProductContext();
 
   return (
     <header className="app-header">
@@ -16,7 +19,13 @@ function Header({ onMenuOpen }: { onMenuOpen: () => void }) {
         aria-controls="primary-navigation"
         onClick={onMenuOpen}
       />
-      <div className="header-spacer" aria-hidden="true" />
+      <div className="header-product-context" data-product-context data-product-id={productId}>
+        <ProductMark product={productId} size={30} />
+        <div className="header-product-copy">
+          <span className="header-product-name">{product.name}</span>
+          <span className="header-product-subtitle">{product.role}</span>
+        </div>
+      </div>
       <div className="header-actions">
         <ThemeSwitcher />
         <div className="header-divider" aria-hidden="true" />

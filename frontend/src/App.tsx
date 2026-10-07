@@ -30,7 +30,7 @@ function NotFound() {
     <section className="not-found">
       <span className="not-found-code">404</span>
       <h2>Página não encontrada</h2>
-      <p>O endereço informado não corresponde a uma área disponível do Control Room.</p>
+      <p>O endereço informado não corresponde a uma área disponível do SAVANNAZ Lion.</p>
       <Link className="ui-button ui-button--primary ui-button--md" to="/">
         <span className="ui-button__content">Voltar à visão geral</span>
       </Link>

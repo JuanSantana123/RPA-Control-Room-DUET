@@ -13,6 +13,8 @@ const allCases = [
   { name: "dashboard-390-light", route: "/", width: 390, height: 844, colorScheme: "light", authenticated: true },
   { name: "dashboard-1440-dark", route: "/", width: 1440, height: 1000, colorScheme: "dark", authenticated: true },
   { name: "dashboard-390-reduced-motion", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, reducedMotion: "reduce" },
+  { name: "shell-rbac-390-dark", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, limitedPermissions: ["Dashboard:view", "Vault:view"] },
+  { name: "shell-long-labels-320-light", route: "/", width: 320, height: 720, colorScheme: "light", authenticated: true, longLabels: true },
   { name: "agents-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true },
   { name: "agents-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
   { name: "agents-maintenance-390-light", route: "/agents", width: 390, height: 844, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-maintenance" },
@@ -80,6 +82,15 @@ const cases = requestedCase
   ? allCases.filter((testCase) => testCase.name === requestedCase)
   : allCases;
 
+function expectedProductForRoute(route) {
+  if (route.startsWith("/agents")) return "cheetah";
+  if (route.startsWith("/executions") || route.startsWith("/history") || route.startsWith("/logs")) return "meerkat";
+  if (route.startsWith("/vault")) return "rhino";
+  if (route.startsWith("/automations/build") || route.startsWith("/automations/catalog/libraries") || route.startsWith("/templates") || route.startsWith("/development")) return "weaver";
+  if (route === "/login" || /\/development\/\d+\/studio/.test(route)) return null;
+  return "lion";
+}
+
 await mkdir(outputDir, { recursive: true });
 const browser = await chromium.launch({ executablePath, headless: true });
 const results = [];
@@ -122,6 +133,7 @@ try {
           "Users:view", "Users:create", "Users:edit", "Users:delete", "Logs:view", "Libraries:view",
           "Libraries:create", "Libraries:edit", "Libraries:delete", "Libraries:publish", "Libraries:use",
         ].filter((permission) => {
+          if (testCase.limitedPermissions && !testCase.limitedPermissions.includes(permission)) return false;
           if (testCase.readOnly && /^(?:Vault|DeviceCredentials):(?:create|edit|delete)$/.test(permission)) return false;
           if (testCase.readOnlyDomain === "Agents" && /^Agents:(?:create|edit|delete|bootstrap)$/.test(permission)) return false;
           if (testCase.readOnlyDomain === "Robots" && /^(?:Robots:(?:create|delete)|Executions:execute|Development:create|Libraries:)/.test(permission)) return false;
@@ -141,7 +153,7 @@ try {
           ? { status: "success", message: "Device colocado em manutenção.", agent: { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\DUET\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização preventiva do runtime", availability_updated_at: "2026-09-26T15:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "duet.rpa", execution_username: "duet.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] } }
           : pathname === "/auth/me"
           ? testCase.authenticated
-            ? { status: "success", user: { id: 1, username: "operador", name: "Operador DUET", is_active: 1, permissions } }
+            ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions } }
             : { status: "unauthenticated" }
           : pathname === "/dashboard/stats"
             ? { total_agents: 12, agents_online: 9, total_robots: 48 }
@@ -846,15 +858,27 @@ try {
       await page.waitForTimeout(260);
     }
 
+    const expectedProduct = expectedProductForRoute(testCase.route);
+    const activeProduct = expectedProduct
+      ? await page.evaluate(() => document.querySelector("[data-product-context]")?.getAttribute("data-product-id") ?? null)
+      : null;
+    const productContextMatches = expectedProduct ? activeProduct === expectedProduct : null;
+    const navigationPermissionWorks = testCase.limitedPermissions
+      ? await page.locator("#primary-navigation .nav-item").evaluateAll((items) => items.length === 2)
+      : null;
+    const longShellLabelsFit = testCase.longLabels
+      ? await page.locator(".app-header").evaluate((header) => header.scrollWidth <= header.clientWidth)
+      : null;
+
     await page.screenshot({ path: path.join(outputDir, `${testCase.name}.png`), fullPage: true });
-    results.push({ ...testCase, ...metrics, rendered: true, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, historyFilterWorks, consoleErrors, pageErrors, unavailableApiRequests });
+    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, historyFilterWorks, consoleErrors, pageErrors, unavailableApiRequests });
     await context.close();
   }
 } finally {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.historyFilterWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.historyFilterWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

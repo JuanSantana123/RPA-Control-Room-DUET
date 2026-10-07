@@ -14,17 +14,17 @@ export default function Login() {
       <section className="login-intro" aria-labelledby="login-product-title">
         <BrandMark />
         <div className="login-intro-copy">
-          <span className="login-kicker">Orquestração de automações</span>
-          <h1 id="login-product-title">Operação precisa.<br />Controle permanente.</h1>
-          <p>Um ponto seguro para desenvolver, publicar e acompanhar seus robôs em toda a operação.</p>
+          <span className="login-kicker">One ecosystem. Infinite possibilities.</span>
+          <h1 id="login-product-title">Automação sob controle.<br />Operação em movimento.</h1>
+          <p>Governe, construa, execute e observe suas automações em um ecossistema privado e coeso.</p>
         </div>
-        <div className="login-trust"><ShieldCheck size={18} /><span>Ambiente privado do Control Room</span></div>
+        <div className="login-trust"><ShieldCheck size={18} /><span>Ambiente privado SAVANNAZ Lion</span></div>
       </section>
       <section className="login-panel" aria-labelledby="login-title">
         <div className="login-card">
           <div className="login-card-heading">
             <span className="login-eyebrow">Acesso seguro</span>
-            <h2 className="login-title" id="login-title">Entre no DUET CORE</h2>
+            <h2 className="login-title" id="login-title">Entre no SAVANNAZ Lion</h2>
             <p className="login-description">Use as credenciais fornecidas pelo administrador.</p>
           </div>
           <form onSubmit={handleLogin} noValidate>
@@ -64,7 +64,7 @@ export default function Login() {
               loadingLabel="Autenticando"
               disabled={!username || !password}
             >
-              Entrar no Control Room
+              Entrar no SAVANNAZ
             </Button>
           </form>
           <p className="login-help">Problemas de acesso? Procure o administrador da sua instalação.</p>

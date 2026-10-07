@@ -13,20 +13,22 @@ interface NavigationItem {
 }
 
 const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
-  { label: "Operação", items: [
+  { label: "Automação", items: [
     { to: "/", label: "Visão geral", permissions: ["Dashboard:view"], icon: LayoutDashboard, end: true },
-    { to: "/agents", label: "Dispositivos", permissions: ["Agents:view"], icon: Monitor },
     { to: "/automations", label: "Automações", permissions: ["Development:view", "Robots:view", "Libraries:view"], icon: Workflow },
-    { to: "/executions", label: "Execuções", permissions: ["Executions:view"], icon: PlayCircle },
-    { to: "/history", label: "Histórico", permissions: ["History:view"], icon: History },
+    { to: "/templates", label: "Templates", permissions: ["Templates:view"], icon: LayoutTemplate },
     { to: "/schedules", label: "Agendamentos", permissions: ["Schedules:view"], icon: CalendarClock },
   ]},
+  { label: "Operações", items: [
+    { to: "/agents", label: "Dispositivos", permissions: ["Agents:view"], icon: Monitor },
+    { to: "/executions", label: "Execuções", permissions: ["Executions:view"], icon: PlayCircle },
+    { to: "/history", label: "Histórico", permissions: ["History:view"], icon: History },
+    { to: "/logs", label: "Logs do sistema", permissions: ["Logs:view"], icon: FileText },
+  ]},
   { label: "Administração", items: [
-    { to: "/templates", label: "Templates", permissions: ["Templates:view"], icon: LayoutTemplate },
     { to: "/vault", label: "Credenciais", permissions: ["Vault:view"], icon: KeyRound },
     { to: "/roles", label: "Perfis de acesso", permissions: ["Roles:view"], icon: ShieldCheck },
     { to: "/users", label: "Usuários", permissions: ["Users:view"], icon: Users },
-    { to: "/logs", label: "Logs do sistema", permissions: ["Logs:view"], icon: FileText },
   ]},
 ];
 
@@ -58,7 +60,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="sidebar-footer">
         <div className="system-indicator">
           <span className="status-dot" aria-hidden="true" />
-          <div><strong>Control Room</strong><small>Sessão conectada</small></div>
+          <div><strong>SAVANNAZ Lion</strong><small>Sessão conectada</small></div>
         </div>
         <Button variant="ghost" onClick={() => void logout()} className="sidebar-logout"><LogOut size={17} aria-hidden="true" /><span>Sair</span></Button>
       </div>
