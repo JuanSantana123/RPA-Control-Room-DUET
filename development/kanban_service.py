@@ -47,6 +47,7 @@ from models import (
 
 from development.serializers import (
     serializar_comentario,
+    serializar_movimentacao_estagio,
     serializar_projeto,
 )
 
@@ -615,24 +616,15 @@ def listar_comentarios_projeto_service(
     )
 
     eventos_movimentacao = [
-        {
-            "id": historico.id,
-            "event_key": f"stage-movement-{historico.id}",
-            "kind": "stage_movement",
-            "project_id": historico.project_id,
-            "user_id": historico.changed_by,
-            "user_name": user_name,
-            "content": None,
-            "attachments": [],
-            "from_stage": (
-                {"id": from_id, "code": from_code, "name": from_name}
-                if from_id is not None
-                else None
+        serializar_movimentacao_estagio(
+            historico,
+            user_name,
+            (
+                DevelopmentStage(id=from_id, code=from_code, name=from_name)
+                if from_id is not None else None
             ),
-            "to_stage": {"id": to_id, "code": to_code, "name": to_name},
-            "created_at": historico.changed_at.isoformat() if historico.changed_at else None,
-            "updated_at": historico.changed_at.isoformat() if historico.changed_at else None,
-        }
+            DevelopmentStage(id=to_id, code=to_code, name=to_name),
+        )
         for (
             historico,
             user_name,

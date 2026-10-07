@@ -94,6 +94,7 @@ function Agents() {
         setNewAgent,
 
         creatingAgent,
+        createState,
         updatingAvailability,
         refreshing,
         lastUpdated,
@@ -161,7 +162,7 @@ function Agents() {
                         : agents.length > 0
                             ? "O último estado válido permanece visível enquanto você tenta novamente."
                             : "Verifique a conexão com o Control Room e tente novamente."}
-                    action={errorKind === "create" ? {
+                    action={errorKind === "create" && createState.status === "failed" && createState.failure.retryable ? {
                         label: "Repetir cadastro",
                         onClick: cadastrarAgent,
                         busy: creatingAgent,
@@ -189,6 +190,7 @@ function Agents() {
                 creatingAgent={
                     creatingAgent
                 }
+                createState={createState}
                 onCreate={
                     cadastrarAgent
                 }

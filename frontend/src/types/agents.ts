@@ -130,3 +130,18 @@ export interface NewAgentForm {
     // Ambiente inicial da nova máquina.
     environment: AgentEnvironment;
 }
+
+export interface AgentMutationFailure {
+    code: string;
+    message: string;
+    requestId?: string;
+    retryable: boolean;
+}
+
+export type AgentCreateState =
+    | { status: "idle" }
+    | { status: "validating" }
+    | { status: "submitting" }
+    | { status: "accepted"; agentId: string }
+    | { status: "provisioned"; agentId: string }
+    | { status: "failed"; failure: AgentMutationFailure };

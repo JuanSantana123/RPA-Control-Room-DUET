@@ -38,6 +38,8 @@ import api from "../../services/api";
 
 import type {
     Agent,
+    AgentCreateState,
+    AgentMutationFailure,
     NewAgentForm,
 } from "../../types/agents";
 import { getApiErrorDetails, getApiErrorMessage } from "../../utils/apiErrors";
@@ -83,6 +85,9 @@ export function useAgentsData() {
         setOperationError,
     ] = useState("");
 
+    const [createState, setCreateState] = useState<AgentCreateState>({ status: "idle" });
+    const createRequestInFlight = useRef(false);
+
     const [
         operationErrorKind,
         setOperationErrorKind,
@@ -96,12 +101,16 @@ export function useAgentsData() {
         setOperationErrorKind(kind);
     };
 
-    const clearOperationError = () => setOperationError("");
+    const clearOperationError = () => {
+        setOperationError("");
+        setCreateState((current) => current.status === "failed" ? { status: "idle" } : current);
+    };
     const error = operationError || catalogError;
     const errorKind = operationError ? operationErrorKind : "catalog";
     const clearError = () => {
         setOperationError("");
         setCatalogError("");
+        setCreateState((current) => current.status === "failed" ? { status: "idle" } : current);
     };
     const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
@@ -159,6 +168,7 @@ export function useAgentsData() {
             setAgents(response.data.agents ?? []);
             setLastUpdated(new Date());
             setCatalogError("");
+            return (response.data.agents ?? []) as Agent[];
         } catch (err) {
             if (signal?.aborted || requestId !== requestSequence.current) return;
             setCatalogError(getApiErrorMessage(
@@ -167,6 +177,7 @@ export function useAgentsData() {
                     ? "Não foi possível atualizar a saúde dos Devices. Os últimos dados válidos foram preservados."
                     : "Não foi possível carregar os Devices.",
             ));
+            return null;
         } finally {
             if (!signal?.aborted && requestId === requestSequence.current) {
                 setLoading(false);
@@ -176,11 +187,11 @@ export function useAgentsData() {
     };
 
     usePollingTask(
-        (signal) => carregarAgentsComSinal(agents.length > 0, signal),
+        async (signal) => { await carregarAgentsComSinal(agents.length > 0, signal); },
         { intervalMs: 10_000 },
     );
 
-    const carregarAgents = () => carregarAgentsComSinal(true);
+    const carregarAgents = async () => { await carregarAgentsComSinal(true); };
 
 
     // ========================================================
@@ -189,6 +200,9 @@ export function useAgentsData() {
 
     const cadastrarAgent =
         async () => {
+
+            if (createRequestInFlight.current) return;
+            setCreateState({ status: "validating" });
 
             // ====================================================
             // VALIDAÇÃO
@@ -206,6 +220,10 @@ export function useAgentsData() {
                     "Preencha a porta de comunicação.",
                     "create",
                 );
+                setCreateState({
+                    status: "failed",
+                    failure: { code: "invalid_port", message: "Preencha a porta de comunicação.", retryable: false },
+                });
 
 
                 return;
@@ -216,12 +234,19 @@ export function useAgentsData() {
                     "Informe uma porta inteira entre 1 e 65535. Exemplo: 8000.",
                     "create",
                 );
+                setCreateState({
+                    status: "failed",
+                    failure: { code: "invalid_port", message: "Informe uma porta inteira entre 1 e 65535. Exemplo: 8000.", retryable: false },
+                });
 
                 return;
             }
 
 
             try {
+
+                createRequestInFlight.current = true;
+                setCreateState({ status: "submitting" });
 
                 setCreatingAgent(
                     true
@@ -281,16 +306,34 @@ export function useAgentsData() {
                         "create",
                     );
 
+                    const failure: AgentMutationFailure = {
+                        code: response.data.error_code || "agent_creation_rejected",
+                        message,
+                        requestId: response.data.request_id,
+                        // A configuração pode ser corrigida por um administrador sem
+                        // perder o formulário; o retry continua explícito e nunca automático.
+                        retryable: true,
+                    };
+                    setCreateState({ status: "failed", failure });
+
 
                     return;
                 }
+
+                const createdAgentId = String(response.data.agent?.agent_id || "");
+                setCreateState({ status: "accepted", agentId: createdAgentId });
 
 
                 // =================================================
                 // ATUALIZAR LISTA LOCAL
                 // =================================================
 
-                await carregarAgentsComSinal(true);
+                const refreshedAgents = await carregarAgentsComSinal(true);
+                setCreateState(
+                    refreshedAgents?.some((agent) => agent.agent_id === createdAgentId)
+                        ? { status: "provisioned", agentId: createdAgentId }
+                        : { status: "accepted", agentId: createdAgentId },
+                );
 
 
                 // =================================================
@@ -310,15 +353,24 @@ export function useAgentsData() {
                 );
 
 
-                reportOperationError(
-                    getApiErrorDetails(
+                const details = getApiErrorDetails(
                         err,
                         "O dispositivo não pôde ser cadastrado. Verifique a configuração do Control Room e tente novamente.",
-                    ).message,
-                    "create",
-                );
+                    );
+                reportOperationError(details.message, "create");
+                setCreateState({
+                    status: "failed",
+                    failure: {
+                        code: details.status ? `http_${details.status}` : "control_room_unreachable",
+                        message: details.message,
+                        requestId: details.requestId,
+                        retryable: details.retryable,
+                    },
+                });
 
             } finally {
+
+                createRequestInFlight.current = false;
 
                 setCreatingAgent(
                     false
@@ -726,6 +778,7 @@ export function useAgentsData() {
         setNewAgent,
 
         creatingAgent,
+        createState,
         updatingAvailability,
         refreshing,
         lastUpdated,

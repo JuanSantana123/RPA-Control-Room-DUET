@@ -739,6 +739,7 @@ import useDevelopmentExecution
             setDragOverStageId,
 
             loadKanban,
+            moveProjectToStage,
 
             handleKanbanDragStart,
             handleKanbanDragEnd,
@@ -1977,6 +1978,8 @@ canOpenExternalIde={
                             onDrop={
                                 handleKanbanDrop
                             }
+
+                            onMoveProject={moveProjectToStage}
 
 
                             // ====================================================

@@ -35,6 +35,7 @@ import type {
     LibraryFolderTreeNode,
     LibraryTreeNode,
 } from "../types/libraries";
+import { moveTreeFocus } from "../../ui/tree/buildTreeView";
 
 
 interface LibraryCatalogTreeProps {
@@ -159,6 +160,9 @@ function LibraryCatalogTree({
                 <div
                     key={`library-${node.id}`}
                     className="library-catalog-node"
+                    role="treeitem"
+                    aria-level={level + 1}
+                    aria-selected={selected}
                 >
                     <div
                         className={`library-catalog-row library-catalog-library-row ${
@@ -173,11 +177,18 @@ function LibraryCatalogTree({
                         <button
                             type="button"
                             className="library-catalog-main-button"
+                            data-tree-select="true"
                             aria-label={`${node.name}, biblioteca`}
                             aria-pressed={selected}
                             onClick={(event) => {
                                 event.stopPropagation();
                                 void onSelectLibrary(node);
+                            }}
+                            onKeyDown={(event) => {
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                    event.preventDefault();
+                                    moveTreeFocus(event.currentTarget, event.key === "ArrowDown" ? "next" : "previous");
+                                }
                             }}
                         >
                             <span className="library-catalog-spacer" aria-hidden="true" />
@@ -355,6 +366,10 @@ function LibraryCatalogTree({
             <div
                 key={`folder-${node.id}`}
                 className="library-catalog-node"
+                role="treeitem"
+                aria-level={level + 1}
+                aria-selected={selected}
+                aria-expanded={hasChildren ? expanded : undefined}
             >
                 <div
                     className={`library-catalog-row ${
@@ -391,11 +406,24 @@ function LibraryCatalogTree({
                     <button
                         type="button"
                         className="library-catalog-main-button"
+                        data-tree-select="true"
                         aria-label={`${node.name}, pasta`}
                         aria-pressed={selected}
                         onClick={(event) => {
                             event.stopPropagation();
                             onSelectFolder(node);
+                        }}
+                        onKeyDown={(event) => {
+                            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                event.preventDefault();
+                                moveTreeFocus(event.currentTarget, event.key === "ArrowDown" ? "next" : "previous");
+                            } else if (event.key === "ArrowRight" && hasChildren && !expanded) {
+                                event.preventDefault();
+                                onToggleFolder(node.id);
+                            } else if (event.key === "ArrowLeft" && hasChildren && expanded) {
+                                event.preventDefault();
+                                onToggleFolder(node.id);
+                            }
                         }}
                     >
                         {!hasChildren && (
@@ -509,7 +537,7 @@ function LibraryCatalogTree({
                 </div>
 
                 {expanded && hasChildren && (
-                    <div className="library-catalog-children">
+                    <div className="library-catalog-children" role="group">
                         {node.children.map((child) =>
                             renderNode(
                                 child,

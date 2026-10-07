@@ -64,6 +64,11 @@ import type {
     CardUser,
     DevelopmentProject,
 } from "../../types/development";
+import {
+    MAX_COMMENT_ATTACHMENTS,
+    MAX_COMMENT_ATTACHMENT_BYTES,
+    SAFE_IMAGE_MEDIA_TYPES,
+} from "../../components/ui/richTextSafety";
 
 
 // ============================================================
@@ -804,11 +809,15 @@ function useDevelopmentCardDetails({
 
     const uploadCommentAttachment = async (file: File) => {
         if (!selectedCardProject || !canEditDevelopment || uploadingCommentAttachment) return;
-        if (!file.type.startsWith("image/")) {
+        if (pendingCommentAttachments.length >= MAX_COMMENT_ATTACHMENTS) {
+            setCardDetailsError("O limite é de 5 imagens por comentário. Remova uma imagem para continuar.");
+            return;
+        }
+        if (!SAFE_IMAGE_MEDIA_TYPES.has(file.type)) {
             setCardDetailsError("Selecione uma imagem PNG, JPEG, GIF ou WebP.");
             return;
         }
-        if (file.size > 5 * 1024 * 1024) {
+        if (file.size > MAX_COMMENT_ATTACHMENT_BYTES) {
             setCardDetailsError("A imagem excede o limite de 5 MB.");
             return;
         }

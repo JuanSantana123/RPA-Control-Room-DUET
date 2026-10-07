@@ -77,6 +77,8 @@ export function useSchedulesData() {
     ] = useState("");
 
     const requestSequence = useRef(0);
+    const [refreshing, setRefreshing] = useState(false);
+    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
 
     // ========================================================
@@ -95,6 +97,7 @@ export function useSchedulesData() {
         async (signal?: AbortSignal) => {
 
             const requestId = ++requestSequence.current;
+            if (schedules.length > 0) setRefreshing(true);
 
             try {
 
@@ -124,6 +127,7 @@ export function useSchedulesData() {
                     );
 
 
+                    setError(data.message || "O Control Room recusou a atualização dos agendamentos.");
                     return;
                 }
 
@@ -131,6 +135,8 @@ export function useSchedulesData() {
                 setSchedules(
                     data.schedules || []
                 );
+
+                setLastUpdated(new Date());
 
 
                 setError("");
@@ -156,6 +162,7 @@ export function useSchedulesData() {
 
                 if (!signal?.aborted && requestId === requestSequence.current) {
                     setLoading(false);
+                    setRefreshing(false);
                 }
             }
         };
@@ -311,6 +318,8 @@ export function useSchedulesData() {
     return {
         schedules,
         loading,
+        refreshing,
+        lastUpdated,
         error,
 
         carregarAgendamentos,

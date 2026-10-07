@@ -6,14 +6,12 @@ import {
 import { useEffect, useMemo, useState } from "react";
 
 import type { RobotFolder } from "../../types/robots";
-import {
-    buildRobotFolderChildrenMap,
-    getVisibleRobotFolderIds,
-} from "../../utils/robotFolders";
+import { buildRobotFolderChildrenMap } from "../../utils/robotFolders";
 import { Button } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import { FolderTreeToolbar } from "../ui/FolderTreeToolbar";
 import { PanelSkeleton } from "../ui/Skeletons";
+import { buildTreeView } from "../ui/tree/buildTreeView";
 import RobotFolderNode from "./RobotFolderNode";
 
 interface RobotFolderTreeProps {
@@ -58,10 +56,13 @@ function RobotFolderTree({
     onDeleteFolder,
 }: RobotFolderTreeProps) {
     const [query, setQuery] = useState("");
-    const visibleFolderIds = useMemo(
-        () => getVisibleRobotFolderIds(folders, query),
-        [folders, query],
-    );
+    const folderView = useMemo(() => buildTreeView(
+        folders.map((folder) => ({ ...folder, parentId: folder.parent_id })),
+        query,
+        expandedFolders,
+        selectedFolder?.id ?? null,
+    ), [expandedFolders, folders, query, selectedFolder?.id]);
+    const visibleFolderIds = query.trim() ? folderView.visibleIds : null;
     const childrenByParent = useMemo(
         () => buildRobotFolderChildrenMap(folders),
         [folders],
@@ -153,6 +154,7 @@ function RobotFolderTree({
                                     <button
                                         type="button"
                                         className="robot-folder-select"
+                                        data-tree-select="true"
                                         aria-pressed={rootSelected}
                                         onClick={onSelectRoot}
                                     >

@@ -1,15 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { CardCommentAttachment } from "../../types/development";
 import api from "../../services/api";
-
-function safeWebUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
+import { safeWebUrl } from "./richTextSafety";
 
 function renderInline(value: string): ReactNode[] {
   const pattern = /(!?\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;

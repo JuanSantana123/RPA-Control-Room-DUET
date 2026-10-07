@@ -218,6 +218,39 @@
 
 .agent-create-panel__assurance svg { color: var(--color-success); }
 
+.agent-create-panel__progress {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.agent-create-panel__progress span {
+  position: relative;
+  min-width: 0;
+  padding-top: 8px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+
+.agent-create-panel__progress span::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-border);
+  content: "";
+}
+
+.agent-create-panel__progress span.is-complete { color: var(--color-primary); }
+.agent-create-panel__progress span.is-complete::before { background: var(--color-primary); }
+
 .form-field {
   min-width: 0;
 

@@ -36,6 +36,21 @@ IMAGE_SIGNATURES = {
 }
 
 
+def _caminho_anexo_seguro(storage_key: str) -> Path:
+    root = ATTACHMENT_REPOSITORY.resolve()
+    path = (root / storage_key).resolve()
+    if root not in path.parents:
+        raise ValueError("Chave de armazenamento de anexo inválida.")
+    return path
+
+
+def _nome_original_seguro(filename: str | None, extension: str) -> str:
+    normalized = (filename or f"imagem.{extension}").replace("\\", "/")
+    name = normalized.rsplit("/", 1)[-1]
+    name = "".join(character for character in name if character >= " " and character != "\x7f").strip()
+    return (name or f"imagem.{extension}")[:255]
+
+
 def serializar_anexo(anexo: ProjectCommentAttachment) -> dict:
     return {
         "id": anexo.id,
@@ -67,7 +82,7 @@ def _limpar_pendentes_expirados(project_id: int, user_id: int, db: Session) -> N
         (
             attachment.id,
             attachment.storage_key,
-            ATTACHMENT_REPOSITORY / attachment.storage_key,
+            _caminho_anexo_seguro(attachment.storage_key),
         )
         for attachment in stale
     ]
@@ -190,7 +205,7 @@ async def criar_anexo_comentario_service(
                 detail="A imagem está corrompida, incompleta ou utiliza uma estrutura não reconhecida.",
             )
 
-        original_name = Path(file.filename or f"imagem.{extension}").name[:255]
+        original_name = _nome_original_seguro(file.filename, extension)
         anexo = ProjectCommentAttachment(
             project_id=project_id,
             uploaded_by=usuario.id,
@@ -252,10 +267,10 @@ def excluir_anexo_pendente_service(
 
     storage_key = anexo.storage_key
 
-    path = (
-        ATTACHMENT_REPOSITORY /
-        storage_key
-    )
+    try:
+        path = _caminho_anexo_seguro(storage_key)
+    except ValueError:
+        path = ATTACHMENT_REPOSITORY / "invalid-storage-key"
 
     db.delete(
         anexo
@@ -294,9 +309,11 @@ def obter_anexo_comentario_service(
     if not anexo:
         raise HTTPException(status_code=404, detail="Imagem não encontrada.")
 
-    path = (ATTACHMENT_REPOSITORY / anexo.storage_key).resolve()
-    root = ATTACHMENT_REPOSITORY.resolve()
-    if root not in path.parents or not path.is_file():
+    try:
+        path = _caminho_anexo_seguro(anexo.storage_key)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Imagem não encontrada.")
+    if not path.is_file():
         raise HTTPException(status_code=404, detail="Imagem não encontrada.")
     return path, anexo.media_type, anexo.original_name
 

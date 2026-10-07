@@ -38,6 +38,7 @@ from models import (
     ProjectCheckout,
     ProjectComment,
     ProjectCommentAttachment,
+    ProjectStageHistory,
 )
 
 
@@ -326,4 +327,32 @@ def serializar_comentario(
             if comentario.updated_at
             else None
         ),
+    }
+
+
+def serializar_movimentacao_estagio(
+    historico: ProjectStageHistory,
+    user_name: str | None,
+    from_stage: DevelopmentStage | None,
+    to_stage: DevelopmentStage,
+) -> dict:
+    """Normaliza uma movimentação para o mesmo feed imutável dos comentários."""
+
+    occurred_at = historico.changed_at.isoformat() if historico.changed_at else None
+    return {
+        "id": historico.id,
+        "event_key": f"stage-movement-{historico.id}",
+        "kind": "stage_movement",
+        "project_id": historico.project_id,
+        "user_id": historico.changed_by,
+        "user_name": user_name,
+        "content": None,
+        "attachments": [],
+        "from_stage": (
+            {"id": from_stage.id, "code": from_stage.code, "name": from_stage.name}
+            if from_stage is not None else None
+        ),
+        "to_stage": {"id": to_stage.id, "code": to_stage.code, "name": to_stage.name},
+        "created_at": occurred_at,
+        "updated_at": occurred_at,
     }

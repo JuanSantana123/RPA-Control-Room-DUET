@@ -88,6 +88,8 @@ function Schedules() {
     const {
         schedules,
         loading,
+        refreshing,
+        lastUpdated,
         error,
 
         carregarAgendamentos,
@@ -200,9 +202,18 @@ function Schedules() {
                     action={{
                         label: "Atualizar agora",
                         onClick: carregarAgendamentos,
+                        busy: refreshing,
                     }}
                 />
             )}
+
+            <div className="schedules-sync-status" role="status" aria-live="polite">
+                {refreshing
+                    ? "Atualizando agendamentos…"
+                    : lastUpdated
+                        ? `Sincronizado às ${lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                        : "Aguardando a primeira sincronização"}
+            </div>
 
             {successMessage && (
                 <FeedbackBanner

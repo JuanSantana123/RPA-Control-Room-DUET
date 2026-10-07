@@ -50,6 +50,7 @@ from development.serializers import (
     serializar_checkout,
     serializar_estagio,
     serializar_projeto,
+    serializar_movimentacao_estagio,
 )
 
 from schemas.development import (
@@ -745,6 +746,13 @@ def movimentar_projeto_workflow_service(
                 serializar_estagio(
                     estagio_destino
                 ),
+
+            "activity": serializar_movimentacao_estagio(
+                historico,
+                getattr(usuario, "name", None),
+                estagio_atual,
+                estagio_destino,
+            ),
         }
 
     except Exception as error:

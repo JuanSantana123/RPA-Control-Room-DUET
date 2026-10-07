@@ -11,6 +11,7 @@ import {
 import { useEffect, useRef } from "react";
 
 import type { RobotFolder } from "../../types/robots";
+import { moveTreeFocus } from "../ui/tree/buildTreeView";
 
 interface RobotFolderNodeProps {
     folder: RobotFolder;
@@ -111,12 +112,25 @@ function RobotFolderNode({
                     <button
                         type="button"
                         className="robot-folder-select"
+                        data-tree-select="true"
                         aria-pressed={selected}
                         aria-label={folder.name}
                         title={folder.name}
                         onClick={(event) => {
                             event.stopPropagation();
                             onSelectFolder(folder);
+                        }}
+                        onKeyDown={(event) => {
+                            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                                event.preventDefault();
+                                moveTreeFocus(event.currentTarget, event.key === "ArrowDown" ? "next" : "previous");
+                            } else if (event.key === "ArrowRight" && hasChildren && !expanded) {
+                                event.preventDefault();
+                                onToggleFolder(folder.id);
+                            } else if (event.key === "ArrowLeft" && hasChildren && expanded) {
+                                event.preventDefault();
+                                onToggleFolder(folder.id);
+                            }
                         }}
                     >
                         {!hasChildren && (

@@ -14,6 +14,7 @@ import type {
     LibraryFolderTreeNode,
     LibraryTreeNode,
 } from "../types/libraries";
+import { buildTreeView } from "../../ui/tree/buildTreeView";
 
 
 /**
@@ -240,59 +241,34 @@ export function filtrarArvore(
     nodes: LibraryTreeNode[],
     searchValue: string
 ): LibraryTreeNode[] {
-    const termo = searchValue
-        .trim()
-        .toLocaleLowerCase("pt-BR");
+    if (!searchValue.trim()) return nodes;
 
-    if (!termo) {
-        return nodes;
-    }
-
-    const resultado: LibraryTreeNode[] = [];
-
-    for (const node of nodes) {
-        if (node.type === "library") {
-            const combina =
-                node.name
-                    .toLocaleLowerCase(
-                        "pt-BR"
-                    )
-                    .includes(termo) ||
-                node.import_name
-                    .toLocaleLowerCase(
-                        "pt-BR"
-                    )
-                    .includes(termo);
-
-            if (combina) {
-                resultado.push(node);
-            }
-
-            continue;
-        }
-
-        const filhosFiltrados =
-            filtrarArvore(
-                node.children,
-                searchValue
-            );
-
-        const pastaCombina = node.name
-            .toLocaleLowerCase("pt-BR")
-            .includes(termo);
-
-        if (
-            pastaCombina ||
-            filhosFiltrados.length > 0
-        ) {
-            resultado.push({
-                ...node,
-                children: pastaCombina
-                    ? node.children
-                    : filhosFiltrados,
+    type CatalogTreeItem = {
+        id: string;
+        parentId: string | null;
+        name: string;
+        source: LibraryTreeNode;
+    };
+    const items: CatalogTreeItem[] = [];
+    const flatten = (current: LibraryTreeNode[], parentId: string | null) => {
+        for (const node of current) {
+            const id = `${node.type}:${node.id}`;
+            items.push({
+                id,
+                parentId,
+                name: node.type === "library" ? `${node.name} ${node.import_name}` : node.name,
+                source: node,
             });
+            if (node.type === "folder") flatten(node.children, id);
         }
-    }
-
-    return resultado;
+    };
+    flatten(nodes, null);
+    const view = buildTreeView(items, searchValue, new Set(items.map((item) => item.id)), null);
+    const rebuild = (viewNodes: typeof view.roots): LibraryTreeNode[] => viewNodes.map((viewNode) => {
+        const source = viewNode.item.source;
+        return source.type === "folder"
+            ? { ...source, children: rebuild(viewNode.children) }
+            : source;
+    });
+    return rebuild(view.roots);
 }

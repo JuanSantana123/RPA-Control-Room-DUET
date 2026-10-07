@@ -12,6 +12,7 @@ import type { CardCommentAttachment } from "../../types/development";
 import { Button, IconButton } from "./Button";
 import { TextAreaField } from "./TextAreaField";
 import { TextField } from "./TextField";
+import { MAX_COMMENT_ATTACHMENTS, safeWebUrl } from "./richTextSafety";
 
 type InsertMode = "link" | "image" | null;
 
@@ -25,15 +26,6 @@ interface RichTextEditorProps {
   onUploadImage: (file: File) => void | Promise<void>;
   onRemoveAttachment: (attachmentId: number) => void | Promise<void>;
   onSubmit: () => void | Promise<void>;
-}
-
-function isSafeWebUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:";
-  } catch {
-    return false;
-  }
 }
 
 export function RichTextEditor({
@@ -79,7 +71,7 @@ export function RichTextEditor({
 
   const insertLink = () => {
     const url = linkUrl.trim();
-    if (!isSafeWebUrl(url)) {
+    if (!safeWebUrl(url)) {
       setInsertError("Informe uma URL completa iniciada por http:// ou https://.");
       return;
     }
@@ -110,7 +102,7 @@ export function RichTextEditor({
         <span className="rich-text-editor__divider" aria-hidden="true" />
         <IconButton label="Inserir link" tooltip="Inserir link" size="sm" icon={<Link2 />} disabled={disabled} aria-pressed={insertMode === "link"} onClick={() => openInsert("link")} />
         <IconButton label="Inserir imagem por URL" tooltip="Imagem por URL" size="sm" icon={<ImageIcon />} disabled={disabled} aria-pressed={insertMode === "image"} onClick={() => openInsert("image")} />
-        <IconButton label="Anexar imagem" tooltip="Anexar imagem (máx. 5 MB)" size="sm" busy={uploading} icon={<Paperclip />} disabled={disabled || attachments.length >= 5} onClick={() => fileRef.current?.click()} />
+        <IconButton label="Anexar imagem" tooltip="Anexar imagem (máx. 5 MB)" size="sm" busy={uploading} icon={<Paperclip />} disabled={disabled || attachments.length >= MAX_COMMENT_ATTACHMENTS} onClick={() => fileRef.current?.click()} />
         <input
           ref={fileRef}
           className="sr-only"

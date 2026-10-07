@@ -255,6 +255,7 @@ def criar_agent_service(
         # expor informações internas do Control Room.
         return {
             "status": "error",
+            "error_code": "agent_creation_failed",
             "message": "Não foi possível criar o Agent.",
         }
 

@@ -71,6 +71,8 @@ interface KanbanColumnProps {
     // Etapa representada por esta coluna.
     stage: DevelopmentStage;
 
+    stages: DevelopmentStage[];
+
 
     // Texto atualmente utilizado no filtro do Kanban.
     //
@@ -145,6 +147,11 @@ interface KanbanColumnProps {
         stage: DevelopmentStage
     ) => void;
 
+    onMoveProject: (
+        project: DevelopmentProject,
+        targetStage: DevelopmentStage
+    ) => void | Promise<void>;
+
 
     // ========================================================
     // EVENTOS DOS CARDS
@@ -184,6 +191,7 @@ interface KanbanColumnProps {
 
 function KanbanColumn({
     stage,
+    stages,
 
     search,
 
@@ -200,6 +208,7 @@ function KanbanColumn({
 
     onDragOverStage,
     onDrop,
+    onMoveProject,
 
     onCardDragStart,
     onCardDragEnd,
@@ -538,6 +547,8 @@ function KanbanColumn({
                                     stage
                                 }
 
+                                stages={stages}
+
 
                                 // Estado de movimentação.
                                 movingProjectId={
@@ -573,6 +584,8 @@ function KanbanColumn({
                                 onDragEnd={
                                     onCardDragEnd
                                 }
+
+                                onMove={onMoveProject}
 
 
                                 // Ações do card.

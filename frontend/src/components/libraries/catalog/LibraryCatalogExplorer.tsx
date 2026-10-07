@@ -172,7 +172,7 @@ function LibraryCatalogExplorer({
                     <span>Bibliotecas</span>
                 </div>
 
-                <div className="libraries-tree-content">
+                <div className="libraries-tree-content" role="tree" aria-label="Pastas e bibliotecas">
                     {loading ? (
                         <div className="libraries-tree-state">
                             Carregando catálogo...

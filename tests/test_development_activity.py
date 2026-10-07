@@ -10,8 +10,13 @@ os.environ.setdefault(
     "postgresql://duet_test:duet_test@127.0.0.1:1/duet_test",
 )
 
-from development.comment_attachments_service import _detectar_imagem, _estrutura_imagem_valida
-from development.serializers import serializar_comentario
+from development.comment_attachments_service import (
+    _caminho_anexo_seguro,
+    _detectar_imagem,
+    _estrutura_imagem_valida,
+    _nome_original_seguro,
+)
+from development.serializers import serializar_comentario, serializar_movimentacao_estagio
 from schemas.development import ProjectActivityListResponse, ProjectCommentCreate
 
 
@@ -88,6 +93,26 @@ class DevelopmentActivityContractTests(unittest.TestCase):
         self.assertEqual(_detectar_imagem(b"\x89PNG\r\n\x1a\nresto"), ("image/png", "png"))
         self.assertIsNone(_detectar_imagem(b"arquivo-nao-imagem"))
         self.assertFalse(_estrutura_imagem_valida("image/png", b"\x89PNG\r\n\x1a\nDUET", b"DUET", 12))
+
+    def test_stage_movement_serializer_contains_immutable_audit_context(self):
+        timestamp = datetime(2026, 9, 27, 10, 2)
+        history = SimpleNamespace(id=9, project_id=7, changed_by=4, changed_at=timestamp)
+        origin = SimpleNamespace(id=1, code="BACKLOG", name="Backlog")
+        destination = SimpleNamespace(id=2, code="IN_PROGRESS", name="Em desenvolvimento")
+
+        serialized = serializar_movimentacao_estagio(history, "Operador", origin, destination)
+
+        self.assertEqual(serialized["event_key"], "stage-movement-9")
+        self.assertEqual(serialized["user_name"], "Operador")
+        self.assertEqual(serialized["from_stage"], {"id": 1, "code": "BACKLOG", "name": "Backlog"})
+        self.assertEqual(serialized["to_stage"], {"id": 2, "code": "IN_PROGRESS", "name": "Em desenvolvimento"})
+        self.assertEqual(serialized["created_at"], "2026-09-27T10:02:00")
+
+    def test_attachment_names_and_storage_paths_reject_traversal(self):
+        self.assertEqual(_nome_original_seguro("..\\..\\evidencia.png", "png"), "evidencia.png")
+        self.assertEqual(_nome_original_seguro("../../evidencia.png", "png"), "evidencia.png")
+        with self.assertRaises(ValueError):
+            _caminho_anexo_seguro("../../fora.png")
 
 
 if __name__ == "__main__":

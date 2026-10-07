@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 
 import type {
+    AgentCreateState,
     NewAgentForm,
 } from "../../types/agents";
 import PremiumSelect from "../ui/PremiumSelect";
@@ -57,6 +58,8 @@ interface AgentCreatePanelProps {
 
     creatingAgent: boolean;
 
+    createState: AgentCreateState;
+
     onCreate:
         () => void | Promise<void>;
 }
@@ -70,6 +73,7 @@ function AgentCreatePanel({
     newAgent,
     setNewAgent,
     creatingAgent,
+    createState,
     onCreate,
 }: AgentCreatePanelProps) {
     const numericPort = Number(newAgent.port);
@@ -202,6 +206,12 @@ function AgentCreatePanel({
                 <div className="agent-create-panel__assurance">
                     <CircleCheck size={15} aria-hidden="true" />
                     <span>Você poderá baixar o instalador e o token após o cadastro.</span>
+                </div>
+
+                <div className="agent-create-panel__progress" role="status" aria-live="polite">
+                    <span className={createState.status !== "idle" ? "is-complete" : ""}>Validar</span>
+                    <span className={["submitting", "accepted", "provisioned"].includes(createState.status) ? "is-complete" : ""}>Registrar</span>
+                    <span className={createState.status === "provisioned" ? "is-complete" : ""}>Disponibilizar</span>
                 </div>
 
             </form>

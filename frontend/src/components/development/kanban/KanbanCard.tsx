@@ -52,7 +52,7 @@ import {
     formatCardDate,
     parseApiDateTime,
 } from "../../../utils/dateTime";
-import { ArrowRight, Clock3, Code2, LockKeyhole, MessageSquare, PanelRightOpen, PackageCheck } from "lucide-react";
+import { ArrowRight, Clock3, Code2, LockKeyhole, MessageSquare, MoveRight, PanelRightOpen, PackageCheck } from "lucide-react";
 import { Button } from "../../ui/Button";
 
 
@@ -67,6 +67,8 @@ interface KanbanCardProps {
 
     // Estágio em que o projeto se encontra.
     stage: DevelopmentStage;
+
+    stages: DevelopmentStage[];
 
 
     // ========================================================
@@ -106,6 +108,11 @@ interface KanbanCardProps {
     onDragEnd:
         () => void;
 
+    onMove: (
+        project: DevelopmentProject,
+        targetStage: DevelopmentStage
+    ) => void | Promise<void>;
+
 
     // ========================================================
     // AÇÕES
@@ -129,6 +136,7 @@ interface KanbanCardProps {
 function KanbanCard({
     project,
     stage,
+    stages,
 
     movingProjectId,
     draggedProjectId,
@@ -140,6 +148,7 @@ function KanbanCard({
 
     onDragStart,
     onDragEnd,
+    onMove,
 
     onOpenDetails,
     onOpenStudio,
@@ -768,6 +777,32 @@ function KanbanCard({
                         <PackageCheck size={14} strokeWidth={1.9} aria-hidden="true" />
                         Publicar
                     </Button>
+                )}
+
+                {draggable && (
+                    <details className="kanban-card-move">
+                        <summary aria-label={`Mover ${project.name} para outra etapa`}>
+                            <MoveRight size={14} strokeWidth={1.9} aria-hidden="true" />
+                            Mover
+                        </summary>
+                        <div className="kanban-card-move__menu" role="menu" aria-label="Etapas disponíveis">
+                            {stages
+                                .filter((target) => target.id !== stage.id && target.code !== "PUBLISHED")
+                                .map((target) => (
+                                    <button
+                                        key={target.id}
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={(event) => {
+                                            event.currentTarget.closest("details")?.removeAttribute("open");
+                                            void onMove(project, target);
+                                        }}
+                                    >
+                                        {target.name}
+                                    </button>
+                                ))}
+                        </div>
+                    </details>
                 )}
 
             </div>

@@ -169,6 +169,11 @@ interface KanbanBoardProps {
             targetStage: DevelopmentStage
         ) => void | Promise<void>;
 
+    onMoveProject: (
+        project: DevelopmentProject,
+        targetStage: DevelopmentStage
+    ) => void | Promise<void>;
+
 
     // ========================================================
     // EVENTOS DOS CARDS
@@ -232,6 +237,7 @@ function KanbanBoard({
 
     onDragOverStage,
     onDrop,
+    onMoveProject,
 
     onCardDragStart,
     onCardDragEnd,
@@ -305,6 +311,8 @@ function KanbanBoard({
                                 stage
                             }
 
+                            stages={stages}
+
 
                             // Permite que a coluna diferencie:
                             //
@@ -369,6 +377,8 @@ function KanbanBoard({
                             onDrop={
                                 onDrop
                             }
+
+                            onMoveProject={onMoveProject}
 
 
                             // =========================================
