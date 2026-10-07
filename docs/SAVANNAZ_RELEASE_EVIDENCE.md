@@ -12,7 +12,7 @@ Data: 07/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado
 | TypeScript/build | Aprovada | 2.195 módulos; chunks de Studio/Automations separados; maior chunk gzip observado: RobotStudio 107,27 kB |
 | marca | Aprovada | cinco produtos, marca-mãe, símbolos únicos e ausência de emoji genérico |
 | catálogo | Aprovada | 10 cenários em 320/390/768/1440, claro/escuro, sistema e movimento reduzido; 0 falhas |
-| matriz visual | Aprovada | 66 cenários, 0 falhas, antes do refinamento de lint; três cenários afetados foram reexecutados depois e passaram |
+| matriz visual | Aprovada | 71 cenários, 0 falhas, reexecutados integralmente após o refinamento de lint |
 | inspeção visual manual | Aprovada na amostra | Dashboard 1440 escuro, Kanban 390 escuro/1440 claro, Bibliotecas 390 escuro e modal de agenda 768 claro revisados |
 | workflow/performance autenticados | Bloqueada | `DUET_TEST_ADMIN_PASSWORD` ausente; nenhuma credencial foi inferida |
 
