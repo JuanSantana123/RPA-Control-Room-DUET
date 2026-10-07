@@ -1,0 +1,24 @@
+# Guia do operador — SAVANNAZ Cheetah
+
+## Pré-requisitos
+
+Windows x64, privilégio administrativo e acesso ao endpoint do Lion. Fora de loopback/rede privada, o Control Room deve usar HTTPS. Uma liberação oficial exige hash publicado e assinatura Authenticode confiável.
+
+O Cheetah leva Python 3.12.3 embutido; não instale Python global nem altere PATH. O bootstrap confirma versão, AMD64 e SHA-256 antes de registrar o serviço.
+
+## Instalação e inscrição
+
+O instalador é individual por Runner. O token é descriptografado somente durante o build, gravado em arquivo temporário com ACL restrita e incorporado ao `config.json`; não aparece no `.iss`, nos argumentos ou no nome do arquivo. Transfira o instalador por canal autorizado e não o arquive em área pública.
+
+O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `DUETAgentService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
+
+## Operação
+
+- “Reparar Cheetah” repõe binários sem trocar identidade.
+- “Reinscrever Runner” só deve ser usado após rotação/revogação controlada do token.
+- Diagnósticos não devem conter token, credencial Windows, segredo do Vault ou caminho interno sensível.
+- Manutenção impede novas reservas, mas não deve ser usada para encerrar trabalho já em execução.
+
+## Upgrade e remoção
+
+Pare/atualize/inicie o serviço de forma atômica e preserve `robots`, logs e diagnóstico. A desinstalação remove serviço e provider, mas dados operacionais permanecem por padrão. Revogue o Runner no Lion se a máquina sair de operação.
