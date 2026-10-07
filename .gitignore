@@ -88,3 +88,6 @@ storage/
 # Pacotes e versões de robôs são dados administrados pelo DUET,
 # e não código-fonte do Control Room.
 repository/
+
+# Artefatos locais do visual companion (brainstorming)
+.superpowers/
