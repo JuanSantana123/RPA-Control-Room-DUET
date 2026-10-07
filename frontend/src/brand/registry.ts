@@ -22,7 +22,7 @@ export const PRODUCTS: Record<ProductId, ProductDefinition> = {
     name: "SAVANNAZ Weaver",
     role: "Construir e evoluir",
     description: "Transforma demandas em automações por meio de projetos, código e componentes reutilizáveis.",
-    accent: "violet",
+    accent: "horizon-teal",
     routes: ["/automations/build", "/automations/catalog/libraries", "/templates", "/development"],
   },
   rhino: {

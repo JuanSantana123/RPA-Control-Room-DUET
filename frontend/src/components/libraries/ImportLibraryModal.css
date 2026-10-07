@@ -58,11 +58,11 @@
 
     padding: 15px 16px;
 
-    border: 1px dashed #cbd5e1;
+    border: 1px dashed var(--color-border-strong);
     border-radius: 10px;
 
-    background: #fbfcfe;
-    color: #475569;
+    background: var(--color-surface-muted);
+    color: var(--color-text-secondary);
 
     font: inherit;
     text-align: left;
@@ -77,10 +77,9 @@
 
 .libraries-module .library-import-dropzone:hover:not(:disabled),
 .libraries-module .library-import-dropzone-active {
-    border-color: #93c5fd;
-    background: #f8fbff;
-    box-shadow:
-        0 0 0 3px rgba(59, 130, 246, 0.06);
+    border-color: var(--color-border-focus);
+    background: var(--color-primary-soft);
+    box-shadow: var(--shadow-focus);
 }
 
 .libraries-module .library-import-dropzone:disabled {
@@ -98,11 +97,11 @@
 
     flex-shrink: 0;
 
-    border: 1px solid #dbeafe;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border));
     border-radius: 9px;
 
-    background: #eff6ff;
-    color: #2563eb;
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
 }
 
 .libraries-module .library-import-dropzone-copy {
@@ -114,13 +113,13 @@
 }
 
 .libraries-module .library-import-dropzone-copy strong {
-    color: #334155;
+    color: var(--color-text-primary);
     font-size: 12px;
     font-weight: 650;
 }
 
 .libraries-module .library-import-dropzone-copy small {
-    color: #94a3b8;
+    color: var(--color-text-muted);
     font-size: 10px;
     line-height: 1.45;
 }
@@ -134,11 +133,11 @@
 
     padding: 0 10px;
 
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--color-border);
     border-radius: 8px;
 
-    background: #ffffff;
-    color: #475569;
+    background: var(--color-surface-raised);
+    color: var(--color-text-secondary);
 
     font-size: 10px;
     font-weight: 650;
@@ -160,10 +159,10 @@
 
     padding: 11px 12px;
 
-    border: 1px solid #dbeafe;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border));
     border-radius: 10px;
 
-    background: #f8fbff;
+    background: color-mix(in srgb, var(--color-primary-soft) 62%, var(--color-surface-raised));
 }
 
 .libraries-module .library-import-file-icon {
@@ -174,11 +173,11 @@
     align-items: center;
     justify-content: center;
 
-    border: 1px solid #dbeafe;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 22%, var(--color-border));
     border-radius: 9px;
 
-    background: #ffffff;
-    color: #2563eb;
+    background: var(--color-surface-raised);
+    color: var(--color-primary);
 }
 
 .libraries-module .library-import-file-info {
@@ -192,7 +191,7 @@
 .libraries-module .library-import-file-info strong {
     overflow: hidden;
 
-    color: #334155;
+    color: var(--color-text-primary);
     font-size: 11px;
     font-weight: 650;
 
@@ -201,7 +200,7 @@
 }
 
 .libraries-module .library-import-file-info small {
-    color: #64748b;
+    color: var(--color-text-secondary);
     font-size: 9px;
 }
 
@@ -217,7 +216,7 @@
     border-radius: 8px;
 
     background: transparent;
-    color: #94a3b8;
+    color: var(--color-text-muted);
 
     cursor: pointer;
 
@@ -228,9 +227,9 @@
 }
 
 .libraries-module .library-import-file-remove:hover:not(:disabled) {
-    border-color: #fecaca;
-    background: #fff7f7;
-    color: #dc2626;
+    border-color: var(--border-destructive);
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
 }
 
 .libraries-module .library-import-file-remove:disabled {
@@ -258,11 +257,11 @@
 
     padding-bottom: 7px;
 
-    border-bottom: 1px solid #edf1f5;
+    border-bottom: 1px solid var(--color-border-light);
 }
 
 .libraries-module .library-import-section-heading > span {
-    color: #475569;
+    color: var(--color-text-secondary);
     font-size: 10px;
     font-weight: 750;
     letter-spacing: 0.05em;
@@ -270,7 +269,7 @@
 }
 
 .libraries-module .library-import-section-heading > small {
-    color: #94a3b8;
+    color: var(--color-text-muted);
     font-size: 9px;
     text-align: right;
 }
@@ -290,10 +289,10 @@
 
     padding: 5px 5px 5px 11px;
 
-    border: 1px solid #dbe2ea;
+    border: 1px solid var(--color-border);
     border-radius: 9px;
 
-    background: #ffffff;
+    background: var(--color-surface-raised);
 }
 
 .libraries-module .library-import-location-copy {
@@ -305,7 +304,7 @@
 }
 
 .libraries-module .library-import-location-copy span {
-    color: #94a3b8;
+    color: var(--color-text-muted);
     font-size: 8px;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -315,7 +314,7 @@
 .libraries-module .library-import-location-copy strong {
     overflow: hidden;
 
-    color: #475569;
+    color: var(--color-text-secondary);
     font-size: 10px;
     font-weight: 600;
 
@@ -335,11 +334,11 @@
 
     padding: 0 9px;
 
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--color-border);
     border-radius: 7px;
 
-    background: #f8fafc;
-    color: #475569;
+    background: var(--color-surface-muted);
+    color: var(--color-text-secondary);
 
     font: inherit;
     font-size: 9px;
@@ -354,9 +353,9 @@
 }
 
 .libraries-module .library-import-location-button:hover:not(:disabled) {
-    border-color: #bfdbfe;
-    background: #eff6ff;
-    color: #2563eb;
+    border-color: var(--color-border-focus);
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
 }
 
 .libraries-module .library-import-location-button:disabled {

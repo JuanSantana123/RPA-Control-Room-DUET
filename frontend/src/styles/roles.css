@@ -168,7 +168,7 @@
 .roles-page .roles-field-group input:focus {
     border-color: var(--color-border-focus);
     background: var(--color-surface);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.10);
+    box-shadow: var(--shadow-focus);
 }
 
 .roles-page .roles-create-actions {
@@ -281,7 +281,7 @@
 .roles-page .role-card.role-card-selected {
     border-color: color-mix(in srgb, var(--color-primary) 28%, var(--color-border));
     background: linear-gradient(90deg, var(--color-primary-soft) 0%, var(--color-surface) 100%);
-    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.07);
+    box-shadow: var(--shadow-xs);
 }
 
 .roles-page .role-card.role-card-selected::before {

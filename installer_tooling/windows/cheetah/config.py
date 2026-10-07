@@ -36,6 +36,10 @@ class CheetahInstallerConfig:
         name = self.runner_name.strip()
         if not name or len(name) > 96 or re.search(r"[\x00-\x1f]", name):
             raise ValueError("Nome do Runner inválido.")
+        if not 1024 <= self.port <= 65535:
+            raise ValueError("Porta do Runner deve estar entre 1024 e 65535.")
+        if self.agent_id and (len(self.agent_id) > 128 or re.search(r"[\x00-\x1f]", self.agent_id)):
+            raise ValueError("O identificador do Runner é inválido.")
         if self.runtime_version != _RUNTIME:
             raise ValueError(f"Runtime não suportado; utilize Python {_RUNTIME}.")
 
@@ -64,6 +68,12 @@ class CheetahInstallerConfig:
             "python_mode": "embedded",
             "python_executable": r"C:\Program Files\Savannaz\Cheetah\runtime\python\python.exe",
         }
+
+    def to_installer_defaults(self) -> dict[str, object]:
+        """Return only non-secret values that may enter the compiler workspace."""
+        defaults = self.to_payload()
+        defaults.pop("agent_token")
+        return defaults
 
 
 def _is_trusted_private_endpoint(hostname: str) -> bool:

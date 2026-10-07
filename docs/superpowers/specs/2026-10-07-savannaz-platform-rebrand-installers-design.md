@@ -34,7 +34,7 @@ The approved visual direction is **Horizon Weave V2**:
 - mineral daylight surfaces in light mode;
 - deep vegetal graphite surfaces in dark mode, without absolute black;
 - olive and amber as brand signatures;
-- restrained violet for interaction, focus, and selected state;
+- restrained Horizon Teal for interaction, focus, and selected state;
 - topographic flow lines used only where they encode journeys, queues, or
   operational movement;
 - geometric interface typography with compact, readable operational density.
@@ -109,7 +109,7 @@ than hard-coded theme colors. Required roles include:
 - canvas, raised, inset, interactive, overlay, and scrim surfaces;
 - primary, secondary, muted, inverse, link, and disabled text;
 - subtle, standard, strong, focus, and destructive borders;
-- brand olive, amber, and interaction violet;
+- brand olive, amber, and interaction Horizon Teal;
 - info, success, warning, danger, and neutral operational states;
 - compact, standard, and comfortable control density;
 - reduced-motion alternatives.

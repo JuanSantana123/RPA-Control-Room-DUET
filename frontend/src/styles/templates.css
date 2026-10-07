@@ -704,7 +704,7 @@
 
 .template-libraries-search:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 10%, transparent);
+  box-shadow: var(--shadow-focus);
 }
 
 .template-libraries-search input {

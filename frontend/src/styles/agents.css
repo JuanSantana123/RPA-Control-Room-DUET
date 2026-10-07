@@ -308,9 +308,7 @@
 
 .input-with-icon input:focus {
   border-color: var(--color-border-focus);
-
-  box-shadow:
-    0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: var(--shadow-focus);
 }
 
 .input-with-icon input:disabled {
@@ -351,9 +349,7 @@
 
 .input-with-icon select:focus {
   border-color: var(--color-border-focus);
-
-  box-shadow:
-    0 0 0 3px rgba(59, 130, 246, 0.1);
+  box-shadow: var(--shadow-focus);
 }
 
 .input-with-icon select:disabled {
@@ -393,8 +389,7 @@
   background: var(--color-primary-hover);
   border-color: var(--color-primary-hover);
 
-  box-shadow:
-    0 4px 10px rgba(37, 99, 235, 0.18);
+  box-shadow: var(--shadow-sm);
 }
 
 .agent-create-submit:disabled {

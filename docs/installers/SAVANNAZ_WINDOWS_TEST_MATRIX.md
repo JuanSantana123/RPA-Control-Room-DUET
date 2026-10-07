@@ -17,7 +17,7 @@ Esta matriz separa contrato de fonte, compilação, execução local e ciclo de 
 | Instalação interativa limpa | Expresso e personalizado | Inscrição | serviços prontos, UI/Runner saudável | Bloqueado: sem VM limpa |
 | Instalação silenciosa suportada | parâmetros documentados | configuração protegida | sem prompt e sem segredo em processo/log | Bloqueado: sem VM limpa |
 | Porta ocupada | HTTP e PostgreSQL | porta do Runner | falha antes de mutação e alternativa segura | Bloqueado: sem VM limpa |
-| Sem internet | banco local | runtime embutido | instalação completa usando apenas bundle | Bloqueado: payload Lion offline ausente |
+| Sem internet | banco local | runtime embutido | instalação completa usando apenas bundle | Payloads locais completos; ciclo instalado bloqueado sem VM limpa |
 | Caminho não ASCII | app/dados | app/robôs | instalação, restart e atualização funcionam | Bloqueado: sem VM limpa |
 | Usuário padrão | recusa orientada | recusa orientada | elevação explícita, sem instalação parcial | Bloqueado: sem VM limpa |
 | Banco externo | TLS, auth e schema | n/a | falha antecipada ou migração concluída | Bloqueado: sem PostgreSQL de teste |
@@ -45,7 +45,9 @@ O modo `-Execute` deve ser chamado exclusivamente pelo orquestrador da VM com um
 
 - Testes unitários dos manifestos, hashes, redação, bundle, configuração e envelopes de API.
 - Parser do Windows PowerShell 5.1 para scripts de ciclo de vida.
-- Compilação sintática dos dois templates com Inno Setup 6.7.1 instalado localmente.
+- Compilação real de candidatos `unsigned-dev` dos dois templates com Inno Setup 6.7.1 instalado localmente.
+- Bundle Lion offline completo com Python 3.12.3, dependências da API, PostgreSQL 17 e WinSW 2.12.0; manifesto e hashes conferidos localmente.
 - Execução isolada do bootstrap Cheetah confirmando Python 3.12.3, AMD64 e SHA-256 esperado.
+- Candidato Cheetah solicita o token no destino, em campo mascarado; a busca binária confirmou ausência do valor sintético usado pelo builder.
 
-Essas evidências não substituem a matriz em VM e não autorizam distribuição de produção sem Inno Setup 7, payloads offline aceitos e assinatura.
+Essas evidências não substituem a matriz em VM e não autorizam distribuição de produção sem Inno Setup 7, aceite formal dos payloads/licenças e assinatura.

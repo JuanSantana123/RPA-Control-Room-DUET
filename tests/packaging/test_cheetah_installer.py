@@ -33,11 +33,20 @@ def test_config_requires_tls_outside_loopback_and_pinned_runtime():
         valid_config(runtime_version="3.14")
 
 
+def test_config_rejects_unsafe_port_and_agent_identifier():
+    with pytest.raises(ValueError, match="Porta"):
+        valid_config(port=80)
+    with pytest.raises(ValueError, match="identificador"):
+        valid_config(agent_id="runner\nforged")
+
+
 def test_token_is_redacted_and_json_escapes_runner_name():
     config = valid_config()
     assert config.enrollment_token not in repr(config)
     encoded = json.dumps(config.to_payload(), ensure_ascii=False)
     assert json.loads(encoded)["runner_name"] == config.runner_name.strip()
+    assert hasattr(config, "to_installer_defaults")
+    assert "agent_token" not in config.to_installer_defaults()
     assert "\\" not in _safe_filename(config.runner_name)
     assert '"' not in _safe_filename(config.runner_name)
 
@@ -50,7 +59,11 @@ def test_static_template_never_embeds_token(tmp_path: Path):
         source_root=root, config_file=secret, output_dir=tmp_path / "path with spaces", output_base="runner"
     )
     assert "token-with-enough-entropy" not in script
-    assert str(secret.resolve()).replace("/", "\\") in script
+    assert str(secret.resolve()).replace("/", "\\") not in script
+    assert "SecretConfig" not in script
+    assert "EnrollmentPage.Add('Token de inscrição:', True)" in script
+    assert "ConnectionPage.Add('URL do Control Room:', False)" in script
+    assert "SaveStringToFile(ConfigPath" in script
     assert "SAVANNAZ Cheetah" in script
 
 

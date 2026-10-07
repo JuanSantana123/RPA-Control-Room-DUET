@@ -22,6 +22,6 @@
 
 ## Limites conhecidos
 
-- Inno Setup 7, payloads offline de Lion, WinSW/PostgreSQL aceitos, certificado Authenticode e VMs limpas não estão provisionados nesta estação.
+- O payload offline Lion foi montado localmente com Python 3.12.3, PostgreSQL 17 e WinSW 2.12.0 verificado. Permanecem externos: aceite formal das licenças/payloads, Inno Setup 7, certificado Authenticode e VMs limpas.
 - Workflows/performance autenticados desta passagem não rodaram sem `DUET_TEST_ADMIN_PASSWORD`.
 - Leitor de tela, SmartScreen, Web Vitals de campo e dispositivos reais exigem ambiente externo.

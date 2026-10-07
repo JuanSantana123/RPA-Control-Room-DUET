@@ -10,6 +10,8 @@ try {
     } else {
         $wrapper = Join-Path $input.installPath 'services\SavannazLion.exe'
         if (Test-Path -LiteralPath $wrapper) { & $wrapper uninstall | Out-Null }
+        $pgCtl = Join-Path $input.installPath 'postgres\bin\pg_ctl.exe'
+        if (Test-Path -LiteralPath $pgCtl) { & $pgCtl unregister -N SavannazPostgreSQL | Out-Null }
         Write-SavannazResult $true 'rollback_cleanup_complete' 'Instalação incompleta removida; dados preservados.'
     }
 } catch { Write-SavannazResult $false 'rollback_failed' $_.Exception.Message; exit 70 }

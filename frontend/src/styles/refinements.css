@@ -577,7 +577,7 @@
 .kanban-column.is-drop-target {
   border-color: var(--color-primary) !important;
   background: var(--color-primary-soft) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 24%, transparent), var(--shadow-sm);
+  box-shadow: var(--shadow-sm);
 }
 
 .kanban-card {

@@ -41,7 +41,13 @@ def locate_inno_compiler() -> Path:
     return compiler
 
 
-def render_lion_script(bundle: Path, output_dir: Path, *, version: str) -> str:
+def render_lion_script(
+    bundle: Path,
+    output_dir: Path,
+    *,
+    version: str,
+    signing: bool = False,
+) -> str:
     template = Path(__file__).resolve().parents[3] / "packaging" / "windows" / "lion" / "SavannazLion.iss"
     if not template.is_file():
         # source checkout: installer_tooling/windows/lion -> repository root
@@ -51,6 +57,11 @@ def render_lion_script(bundle: Path, output_dir: Path, *, version: str) -> str:
         "{{OUTPUT_DIR}}": str(output_dir.resolve()).replace("/", "\\"),
         "{{ASSET_DIR}}": str((template.parent / "assets").resolve()).replace("/", "\\"),
         "{{VERSION}}": version,
+        "{{OUTPUT_BASE}}": (
+            f"SAVANNAZ-Lion-{version}-x64"
+            if signing
+            else f"SAVANNAZ-Lion-{version}-x64-unsigned-dev"
+        ),
     }
     rendered = template.read_text(encoding="utf-8")
     for marker, value in values.items():
@@ -64,8 +75,9 @@ def build_lion_installer(
     *,
     version: str,
     signing: bool = False,
+    compiler: Path | None = None,
 ) -> InstallerArtifact:
-    compiler = locate_inno_compiler()
+    iscc = compiler or locate_inno_compiler()
     if not (bundle / "bundle-manifest.json").is_file():
         raise InstallerBuildError("Bundle Lion sem manifesto de integridade.")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -74,11 +86,19 @@ def build_lion_installer(
         shutil.rmtree(workspace)
     workspace.mkdir()
     script_path = workspace / "SavannazLion.generated.iss"
-    script_path.write_text(render_lion_script(bundle, output_dir, version=version), encoding="utf-8")
-    result = subprocess.run([str(compiler), str(script_path)], capture_output=True, text=True, check=False)
+    output_base = (
+        f"SAVANNAZ-Lion-{version}-x64"
+        if signing
+        else f"SAVANNAZ-Lion-{version}-x64-unsigned-dev"
+    )
+    script_path.write_text(
+        render_lion_script(bundle, output_dir, version=version, signing=signing),
+        encoding="utf-8",
+    )
+    result = subprocess.run([str(iscc), str(script_path)], capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise InstallerBuildError(f"Falha ao compilar Lion (código {result.returncode}).")
-    artifact = output_dir / f"SAVANNAZ-Lion-{version}-x64.exe"
+    artifact = output_dir / f"{output_base}.exe"
     if not artifact.is_file():
         raise InstallerBuildError("O compilador não produziu o executável esperado.")
     status = "signature-requested-unverified" if signing else "development-unsigned"

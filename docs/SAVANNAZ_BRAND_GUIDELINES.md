@@ -8,10 +8,10 @@ Horizon Weave representa fluxos distintos que se encontram, atravessam a operaç
 
 | Marca | Papel no produto | Acento implementado |
 |---|---|---|
-| SAVANNAZ | ecossistema e marca-mãe | Horizon Weave, superfícies minerais e violeta de interação |
+| SAVANNAZ | ecossistema e marca-mãe | Horizon Weave, superfícies minerais e Horizon Teal de interação |
 | SAVANNAZ Lion | governo e orquestração | olive |
 | SAVANNAZ Cheetah | runners e execução | amber |
-| SAVANNAZ Weaver | construção e componentes | violet |
+| SAVANNAZ Weaver | construção e componentes | horizon teal |
 | SAVANNAZ Rhino | credenciais e limites de acesso | mineral |
 | SAVANNAZ Meerkat | observabilidade e resposta operacional | teal |
 
@@ -28,7 +28,7 @@ Os nomes completos aparecem em instaladores, onboarding, contexto de produto e d
 
 ## Cor e contraste
 
-As cores canônicas vivem em `frontend/src/styles/tokens.css`. Oliva e âmbar identificam marca/produto; violeta indica interação. Sucesso, aviso, perigo e informação são semânticos e nunca devem ser usados apenas para “decorar” uma família de produto. Texto ou iconografia acompanha qualquer estado que dependa de cor.
+As cores canônicas vivem em `frontend/src/styles/tokens.css`. Oliva e âmbar identificam marca/produto; Horizon Teal indica interação. Elevação é sempre neutra e seleção de texto usa os tokens semânticos `--selection-*`, sem brilho ou sombra colorida. Sucesso, aviso, perigo e informação são semânticos e nunca devem ser usados apenas para “decorar” uma família de produto. Texto ou iconografia acompanha qualquer estado que dependa de cor.
 
 ## Linguagem
 

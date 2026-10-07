@@ -39,6 +39,9 @@ jobs:
       - name: Verificar lint
         run: npm run lint
 
+      - name: Verificar contrato visual SAVANNAZ
+        run: npm run test:brand
+
       - name: Verificar tipos e build
         run: npm run build
 

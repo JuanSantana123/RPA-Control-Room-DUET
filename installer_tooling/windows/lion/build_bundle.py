@@ -15,6 +15,21 @@ APP_DIRECTORIES = (
     "security", "services", "vault",
 )
 APP_FILES = ("main.py", "database.py", "models.py", "alembic.ini", "requirements.txt")
+REQUIRED_PAYLOAD_FILES = (
+    "runtime/python/python.exe",
+    "runtime/python/python312.dll",
+    "runtime/python/Lib/site-packages/fastapi/__init__.py",
+    "runtime/python/Lib/site-packages/uvicorn/__init__.py",
+    "services/SavannazLion.exe",
+    "services/WinSW-LICENSE.txt",
+    "postgres/bin/postgres.exe",
+    "postgres/bin/initdb.exe",
+    "postgres/bin/pg_ctl.exe",
+    "postgres/bin/createdb.exe",
+    "postgres/bin/psql.exe",
+    "postgres/server_license.txt",
+    "payload-manifest.json",
+)
 
 
 def _copy_python_tree(source: Path, target: Path) -> None:
@@ -28,12 +43,21 @@ def _copy_python_tree(source: Path, target: Path) -> None:
             shutil.copy2(file, destination)
 
 
+def _validate_payloads(payloads: Path) -> None:
+    missing = [relative for relative in REQUIRED_PAYLOAD_FILES if not (payloads / relative).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            "Payloads offline incompletos: " + ", ".join(missing)
+        )
+
+
 def build_lion_bundle(
     version: str,
     output_dir: Path,
     *,
     source_root: Path | None = None,
     require_offline_payloads: bool = False,
+    payload_dir: Path | None = None,
 ) -> Path:
     root = (source_root or Path(__file__).resolve().parents[3]).resolve()
     bundle = output_dir.resolve() / f"savannaz-lion-{version}"
@@ -56,11 +80,18 @@ def build_lion_bundle(
     package_root = root / "packaging" / "windows" / "lion"
     shutil.copytree(package_root / "scripts", bundle / "scripts")
     shutil.copytree(package_root / "services", bundle / "services")
+    shutil.copy2(bundle / "services" / "lion-api.xml", bundle / "services" / "SavannazLion.xml")
     shutil.copy2(package_root / "runtime_requirements.lock", bundle / "runtime_requirements.lock")
 
-    offline = root / "packaging" / "windows" / "payloads"
+    offline = (payload_dir or root / "packaging" / "windows" / "payloads").resolve()
+    offline_ready = False
     if offline.is_dir():
-        shutil.copytree(offline, bundle / "payloads")
+        _validate_payloads(offline)
+        shutil.copytree(offline / "runtime", bundle / "runtime")
+        shutil.copytree(offline / "postgres", bundle / "postgres")
+        shutil.copy2(offline / "services" / "SavannazLion.exe", bundle / "services" / "SavannazLion.exe")
+        shutil.copy2(offline / "payload-manifest.json", bundle / "payload-manifest.json")
+        offline_ready = True
     elif require_offline_payloads:
         raise FileNotFoundError("Payloads offline de WinSW/PostgreSQL/Python não foram provisionados.")
 
@@ -71,7 +102,7 @@ def build_lion_bundle(
         "schemaVersion": 1,
         "product": "SAVANNAZ Lion",
         "version": version,
-        "offlineReady": (bundle / "payloads").is_dir(),
+        "offlineReady": offline_ready,
         "files": files,
     }
     (bundle / "bundle-manifest.json").write_text(

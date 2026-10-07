@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -36,34 +35,41 @@ def _safe_filename(value: str) -> str:
     return normalized[:80] or "runner"
 
 
+def _pascal_string(value: object) -> str:
+    text = "" if value is None else str(value)
+    if any(ord(character) < 32 for character in text):
+        raise InstallerBuildError("Valor de configuração contém caracteres de controle.")
+    return text.replace("'", "''")
+
+
+def _json_pascal_string(value: object) -> str:
+    encoded = json.dumps("" if value is None else str(value), ensure_ascii=False)[1:-1]
+    return _pascal_string(encoded)
+
+
 def render_cheetah_script(
     *, source_root: Path, config_file: Path, output_dir: Path, output_base: str
 ) -> str:
     template = source_root / "packaging/windows/cheetah/SavannazCheetah.iss"
     assets = template.parent / "assets"
+    defaults = json.loads(config_file.read_text(encoding="utf-8"))
     replacements = {
         "{{SOURCE_ROOT}}": str(source_root.resolve()).replace("/", "\\"),
-        "{{CONFIG_FILE}}": str(config_file.resolve()).replace("/", "\\"),
         "{{OUTPUT_DIR}}": str(output_dir.resolve()).replace("/", "\\"),
         "{{OUTPUT_BASE}}": output_base,
         "{{ASSET_DIR}}": str(assets.resolve()).replace("/", "\\"),
+        "{{DEFAULT_CONTROL_ROOM_URL}}": _pascal_string(defaults.get("control_room_url", "")),
+        "{{DEFAULT_RUNNER_NAME}}": _pascal_string(defaults.get("runner_name", "")),
+        "{{DEFAULT_PORT}}": str(int(defaults.get("port", 8000))),
+        "{{DEFAULT_AGENT_ID}}": _json_pascal_string(defaults.get("agent_id", "")),
+        "{{DEFAULT_RPA_DIRECTORY}}": _json_pascal_string(defaults.get("rpa_directory", "")),
+        "{{DEFAULT_EXECUTION_USERNAME}}": _json_pascal_string(defaults.get("execution_username")),
+        "{{DEFAULT_EXECUTION_DOMAIN}}": _json_pascal_string(defaults.get("execution_domain")),
     }
     script = template.read_text(encoding="utf-8")
     for marker, value in replacements.items():
         script = script.replace(marker, value)
     return script
-
-
-def _protect_secret_file(path: Path) -> None:
-    if os.name != "nt":
-        os.chmod(path, 0o600)
-        return
-    result = subprocess.run(
-        ["icacls.exe", str(path), "/inheritance:r", "/grant:r", "*S-1-5-18:F", "*S-1-5-32-544:F"],
-        capture_output=True, text=True, check=False,
-    )
-    if result.returncode != 0:
-        raise InstallerBuildError("Não foi possível proteger o token temporário do Runner.")
 
 
 def build_cheetah_installer(
@@ -78,14 +84,17 @@ def build_cheetah_installer(
     iscc = compiler or locate_inno_compiler()
     output_dir.mkdir(parents=True, exist_ok=True)
     build_id = uuid.uuid4().hex
-    output_base = f"SAVANNAZ-Cheetah-{build_id}"
-    friendly_name = f"SAVANNAZ-Cheetah-{_safe_filename(config.runner_name)}.exe"
+    safe_name = _safe_filename(config.runner_name)
+    output_base = f"SAVANNAZ-Cheetah-{safe_name}-unsigned-dev-{build_id[:8]}"
+    friendly_name = f"SAVANNAZ-Cheetah-{safe_name}-unsigned-dev.exe"
 
     with tempfile.TemporaryDirectory(prefix="savannaz-cheetah-") as temporary:
         workspace = Path(temporary)
-        config_file = workspace / "enrollment.json"
-        config_file.write_text(json.dumps(config.to_payload(), ensure_ascii=False, indent=2), encoding="utf-8")
-        _protect_secret_file(config_file)
+        config_file = workspace / "installer-defaults.json"
+        config_file.write_text(
+            json.dumps(config.to_installer_defaults(), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
         script = render_cheetah_script(
             source_root=root, config_file=config_file, output_dir=output_dir, output_base=output_base
         )

@@ -194,7 +194,7 @@
 .robot-form select:focus,
 .execution-agent-section select:focus {
     border-color: var(--color-border-focus);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
+    box-shadow: var(--shadow-focus);
 }
 
 /* Área de upload */
@@ -364,7 +364,7 @@
 .robot-folder-row-selected {
     background: var(--color-primary-soft);
     border-color: color-mix(in srgb, var(--color-primary) 42%, var(--color-border));
-    box-shadow: inset 3px 0 0 var(--color-primary);
+    border-inline-start: 3px solid var(--color-primary);
 }
 
 .robot-folder-main {
@@ -1617,8 +1617,7 @@
 
     border-color: var(--color-border-focus);
 
-    box-shadow:
-        0 0 0 3px rgba(59, 130, 246, 0.08);
+    box-shadow: var(--shadow-focus);
 }
 
 

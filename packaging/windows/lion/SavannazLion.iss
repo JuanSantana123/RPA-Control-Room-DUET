@@ -15,7 +15,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir={#OutputDirectory}
-OutputBaseFilename=SAVANNAZ-Lion-{#ProductVersion}-x64
+OutputBaseFilename={{OUTPUT_BASE}}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -39,7 +39,10 @@ Source: "{#BundleDir}\scripts\preflight.ps1"; Flags: dontcopy
 
 [Icons]
 Name: "{group}\Abrir SAVANNAZ Lion"; Filename: "http://localhost:{code:GetHttpPort}"
-Name: "{group}\Diagnóstico"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\health.ps1"" -InputFile ""{commonappdata}\Savannaz\Lion\config\installer-input.json"""
+Name: "{group}\Diagnóstico"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\health.ps1"" -InputFile ""{commonappdata}\Savannaz\Lion\config\health-input.json"""
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\scripts\uninstall.ps1"" -InputFile ""{commonappdata}\Savannaz\Lion\config\uninstall-input.json"""; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "UninstallSavannazLionServices"
 
 [Code]
 var
@@ -70,6 +73,16 @@ end;
 function GetDatabaseModeLabel: String;
 begin
   if DatabaseModePage.SelectedValueIndex = 0 then Result := 'Banco local gerenciado' else Result := 'PostgreSQL externo';
+end;
+
+procedure UpdateReview;
+begin
+  ReviewPage.RichEditViewer.Text :=
+    'Modo: ' + IntToStr(ModePage.SelectedValueIndex) + #13#10 +
+    'Porta: ' + NetworkPage.Values[0] + #13#10 +
+    'Banco: ' + GetDatabaseModeLabel + #13#10 +
+    'Conta: ' + ServicePage.Values[0] + #13#10 +
+    'Senha: ••••••••';
 end;
 
 procedure InitializeWizard;
@@ -116,6 +129,11 @@ begin
       (PageID = DatabasePage.ID) or (PageID = ServicePage.ID)) then Result := True;
 end;
 
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if CurPageID = ReviewPage.ID then UpdateReview;
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 var PortValue: Integer;
 begin
@@ -127,12 +145,7 @@ begin
     end;
   end;
   if CurPageID = ServicePage.ID then begin
-    ReviewPage.RichEditViewer.Text :=
-      'Modo: ' + IntToStr(ModePage.SelectedValueIndex) + #13#10 +
-      'Porta: ' + NetworkPage.Values[0] + #13#10 +
-      'Banco: ' + GetDatabaseModeLabel + #13#10 +
-      'Conta: ' + ServicePage.Values[0] + #13#10 +
-      'Senha: ••••••••';
+    UpdateReview;
   end;
 end;
 
@@ -156,7 +169,7 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
-var InputPath, Payload: String; ResultCode: Integer;
+var InputPath, HealthInputPath, UninstallInputPath, Payload: String; ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then begin
     InputPath := ExpandConstant('{tmp}\lion-input.json');
@@ -196,6 +209,11 @@ begin
         '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
       DeleteFile(InputPath); RaiseException('A saúde falhou; a recuperação foi acionada.');
     end;
+    UninstallInputPath := ExpandConstant('{commonappdata}\Savannaz\Lion\config\uninstall-input.json');
+    SaveStringToFile(UninstallInputPath,
+      '{"installPath":"' + JsonEscape(ExpandConstant('{app}')) + '","removeData":false}', False);
+    HealthInputPath := ExpandConstant('{commonappdata}\Savannaz\Lion\config\health-input.json');
+    SaveStringToFile(HealthInputPath, '{"httpPort":' + NetworkPage.Values[0] + '}', False);
     DeleteFile(InputPath);
   end;
 end;

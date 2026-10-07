@@ -100,3 +100,4 @@ repository/
 # Evidencias brutas e backups locais nao pertencem ao codigo-fonte
 backups/*.dump
 security/reports/
+.artifacts/

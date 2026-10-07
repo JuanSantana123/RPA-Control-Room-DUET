@@ -4,7 +4,7 @@ Atualizado em 26/09/2026. Este registro separa implementação, integração rea
 
 ## Arquitetura e direção
 
-O frontend continua em React, TypeScript e Vite, preservando rotas, hooks de domínio, contratos HTTP, sessão por cookie HttpOnly e RBAC recebido do backend. A reconstrução adotou base grafite/neutra, violeta como ação e verde apenas para saúde/sucesso. Marca e favicon DUET são vetoriais e locais; não há CDN, analytics ou serviço visual externo.
+O frontend continua em React, TypeScript e Vite, preservando rotas, hooks de domínio, contratos HTTP, sessão por cookie HttpOnly e RBAC recebido do backend. A reconstrução adota base mineral/grafite, Horizon Teal como interação e verde apenas para saúde/sucesso; elevação permanece neutra e seleção de texto é semântica nos dois temas. Marca e favicon SAVANNAZ são vetoriais e locais; não há CDN, analytics ou serviço visual externo.
 
 O design system está em `frontend/src/styles/tokens.css`, com cores semânticas, superfícies, texto, bordas, tipografia, espaçamento, raios, elevação, movimento, camadas, shell e breakpoints. `theme-overrides.css` fecha a cobertura dos módulos legados. A escolha claro/escuro/sistema é persistida e resolvida antes do React para evitar flash.
 

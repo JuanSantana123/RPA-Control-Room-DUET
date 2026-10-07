@@ -2,11 +2,9 @@
   <id>SavannazLion</id>
   <name>SAVANNAZ Lion</name>
   <description>Control Room on-premises SAVANNAZ.</description>
-  <executable>%BASE%\runtime\python\python.exe</executable>
-  <arguments>-m uvicorn main:app --host 0.0.0.0 --port %SAVANNAZ_PORT%</arguments>
-  <workingdirectory>%BASE%\app</workingdirectory>
-  <env name="SAVANNAZ_FRONTEND_DIST" value="%BASE%\web" />
-  <env name="SAVANNAZ_CONFIG_FILE" value="%ProgramData%\Savannaz\Lion\config\settings.json" />
+  <executable>%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe</executable>
+  <arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;%BASE%\..\scripts\run-lion.ps1&quot;</arguments>
+  <workingdirectory>%BASE%\..\app</workingdirectory>
   <startmode>Automatic</startmode>
   <onfailure action="restart" delay="10 sec" />
   <resetfailure>1 hour</resetfailure>

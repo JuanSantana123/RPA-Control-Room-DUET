@@ -739,7 +739,7 @@
 .vault-create-folder-panel .form-input:focus {
     border-color: var(--color-border-focus);
     background: var(--color-surface);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.10);
+    box-shadow: var(--shadow-focus);
     outline: none;
 }
 
@@ -1058,8 +1058,7 @@
 
     border-color: var(--color-info);
 
-    box-shadow:
-        0 0 0 3px rgba(59, 130, 246, 0.12);
+    box-shadow: var(--shadow-focus);
 }
 
 

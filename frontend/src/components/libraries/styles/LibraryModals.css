@@ -349,7 +349,7 @@
 .libraries-module .library-modal-field input:focus,
 .libraries-module .library-modal-field textarea:focus {
     border-color: var(--color-border-focus);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.08);
+    box-shadow: var(--shadow-focus);
 }
 
 .libraries-module .library-modal-location-card {

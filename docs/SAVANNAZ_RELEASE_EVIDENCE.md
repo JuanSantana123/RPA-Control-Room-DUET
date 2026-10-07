@@ -10,7 +10,7 @@ Data: 07/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado
 | dependências de produção | Aprovada | `npm audit --omit=dev`: 0 vulnerabilidades conhecidas |
 | lint | Aprovada | `npm run lint`: 0 erros e 0 avisos após corrigir efeitos síncronos e ownership da ref do Studio |
 | TypeScript/build | Aprovada | 2.195 módulos; chunks de Studio/Automations separados; maior chunk gzip observado: RobotStudio 107,27 kB |
-| marca | Aprovada | cinco produtos, marca-mãe, símbolos únicos e ausência de emoji genérico |
+| marca | Aprovada | cinco produtos, marca-mãe, símbolos únicos, Horizon Teal sem resíduos roxos, elevação neutra e seleção semântica |
 | catálogo | Aprovada | 10 cenários em 320/390/768/1440, claro/escuro, sistema e movimento reduzido; 0 falhas |
 | matriz visual | Aprovada | 71 cenários, 0 falhas, reexecutados integralmente após o refinamento de lint |
 | inspeção visual manual | Aprovada na amostra | Dashboard 1440 escuro, Kanban 390 escuro/1440 claro, Bibliotecas 390 escuro e modal de agenda 768 claro revisados |
@@ -29,15 +29,15 @@ A inspeção confirmou hierarquia consistente, quatro métricas sem lacuna, resp
 
 | Evidência | Lion | Cheetah |
 |---|---|---|
-| template estático | Aprovado | Aprovado |
-| compilação sintática local | Inno Setup 6.7.1, aprovada | Inno Setup 6.7.1, aprovada |
-| build de release | Bloqueado: exige Inno Setup 7 e payloads offline | Bloqueado: exige Inno Setup 7 |
-| runtime no destino | bundle preparado; payload ausente | Python 3.12.3 AMD64 executado e SHA-256 validado |
-| segredo fora de `.iss`/CLI | contrato aprovado | contrato aprovado; token só existe no JSON temporário protegido |
+| template e arte nativa | Aprovados | Aprovados |
+| candidato local | `SAVANNAZ-Lion-1.0.0-x64-unsigned-dev.exe`, compilado | `SAVANNAZ-Cheetah-QA-Local-unsigned-dev-9ba7742a.exe`, compilado |
+| build de release | Bloqueado: exige Inno Setup 7, aceite formal e assinatura | Bloqueado: exige Inno Setup 7 e assinatura |
+| runtime no destino | bundle offline completo; imports críticos executados | Python 3.12.3 AMD64 executado e SHA-256 validado |
+| segredo fora de `.iss`/CLI | senha solicitada no destino e persistida com ACL | token solicitado no destino; não entra no workspace de build nem no binário |
 | assinatura | Bloqueada | Bloqueada |
 | VM limpa/ciclo de vida | Bloqueada | Bloqueada |
 
-Os executáveis compilados com Inno 6 foram apenas artefatos sintáticos temporários, `NotSigned`, e não são release. A matriz dry-run registrou hashes e `not-run`; nenhuma instalação foi disparada nesta estação.
+Os executáveis compilados com Inno 6 são candidatos funcionais de desenvolvimento, `NotSigned`, e não são release. Lion: 54.055.953 bytes, SHA-256 `b03c8ea5cdac78046f4341e03f83b1e643e214d07273f55dfb2bdbb92705c3ad`. Cheetah: 25.668.042 bytes, SHA-256 `2576bb092fa6162a1e8fcd0f99ee7382d790d2492cc62a08cc7c18c4472e4f18`. Nenhuma instalação ou mutação de serviços foi disparada nesta estação.
 
 ## Limites manuais não executados
 

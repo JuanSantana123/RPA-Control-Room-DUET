@@ -509,7 +509,7 @@
 }
 
 .libraries-module .libraries-details-empty-icon {
-    border-color: rgba(139, 92, 246, 0.24);
-    background: rgba(139, 92, 246, 0.10);
-    color: #8b5cf6;
+    border-color: color-mix(in srgb, var(--color-primary) 24%, var(--color-border));
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
 }

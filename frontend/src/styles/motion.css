@@ -39,7 +39,7 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
 .ui-button--primary {
   position: relative;
   overflow: hidden;
-  box-shadow: 0 8px 20px color-mix(in srgb, var(--color-primary) 18%, transparent) !important;
+  box-shadow: var(--shadow-sm) !important;
 }
 
 .ui-button--primary::after {
@@ -62,7 +62,7 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
 
 .card:hover, .agent-card:hover, .robot-card:hover, .role-card:hover, .vault-credential-card:hover, .device-credential-card:hover, .folder-card:hover, .library-card:hover {
   border-color: color-mix(in srgb, var(--color-primary) 26%, var(--color-border)) !important;
-  box-shadow: 0 14px 34px color-mix(in srgb, var(--color-primary) 9%, transparent) !important;
+  box-shadow: var(--shadow-md) !important;
   transform: translateY(-3px);
 }
 

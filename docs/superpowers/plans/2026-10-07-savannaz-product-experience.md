@@ -64,7 +64,7 @@
 - Produces: `savannaz-theme` preference with fallback migration from `duet-theme`; semantic surface/text/border/action/state tokens.
 
 - [ ] **Step 1:** Add component-audit cases for legacy theme migration, system changes, reduced motion, focus visibility, and modal/state colors; run and verify new assertions fail.
-- [ ] **Step 2:** Define the light mineral and dark vegetal token sets, including interaction violet, olive, amber, semantic states, overlay, focus, and density roles.
+- [x] **Step 2:** Define the light mineral and dark vegetal token sets, including Horizon Teal interaction, olive, amber, semantic states, neutral elevation, overlay, focus, selection, and density roles.
 - [ ] **Step 3:** Update the inline boot script in `index.html` and `ThemeProvider` to read `savannaz-theme`, fall back once to `duet-theme`, persist the validated value, and avoid first-paint mismatch.
 - [ ] **Step 4:** Replace public title, description, favicon, and theme metadata with SAVANNAZ Lion wording.
 - [ ] **Step 5:** Run component audit and focused light/dark screenshots at 320, 390, 768, and 1440; inspect focus and contrast before committing.

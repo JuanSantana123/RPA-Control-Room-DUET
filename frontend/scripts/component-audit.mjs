@@ -142,7 +142,7 @@ try {
           "--border-destructive",
           "--brand-olive",
           "--brand-amber",
-          "--interaction-violet",
+          "--interaction-teal",
           "--density-compact",
         ].every((token) => getComputedStyle(document.documentElement).getPropertyValue(token).trim()),
         stateColorsDistinct: new Set([

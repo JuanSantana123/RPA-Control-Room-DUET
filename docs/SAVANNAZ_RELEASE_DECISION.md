@@ -6,7 +6,7 @@ Qualificação interna: **candidato de fonte aprovado com limitações externas 
 
 ## Fundamento
 
-A aplicação, o design system e os pipelines de empacotamento passaram nas verificações locais executáveis. Os instaladores, porém, não podem receber um aceite irrestrito: não há payload offline aceito para Lion, Inno Setup 7 licenciado/provisionado, certificado Authenticode nem evidência de ciclo de vida em VMs limpas. Pacote não assinado não é release de produção.
+A aplicação, o design system e os pipelines de empacotamento passaram nas verificações locais executáveis. O payload offline do Lion foi montado e verificado, e candidatos locais dos dois instaladores foram compilados. Ainda não podem receber aceite irrestrito: faltam aceite formal de licenças/payloads, Inno Setup 7 provisionado, certificado Authenticode e evidência de ciclo de vida em VMs limpas. Pacote não assinado não é release de produção.
 
 ## Critérios e evidências
 
@@ -18,7 +18,7 @@ A aplicação, o design system e os pipelines de empacotamento passaram nas veri
 | contratos backend | Aprovado | 63 testes, 3 skips protegidos, 8 subtestes |
 | workflow/performance autenticados | Bloqueado | fornecer conta sintética via `DUET_TEST_ADMIN_PASSWORD` |
 | migração PostgreSQL descartável atual | Bloqueado nesta passagem | provisionar banco dedicado e executar upgrade/downgrade/check |
-| Lion offline | Bloqueado | aceitar/provisionar Python+wheels, WinSW e PostgreSQL com versão/licença/hash |
+| Lion offline | Aprovado localmente | Python 3.12.3, dependências, PostgreSQL 17 e WinSW 2.12.0 presentes com manifesto/hash; aceite formal permanece externo |
 | compilador de release | Bloqueado | Inno Setup 7.1.0 está disponível oficialmente, mas instalação/licença não foi assumida |
 | assinatura/SmartScreen | Bloqueado | provisionar certificado autorizado e pipeline de assinatura |
 | ciclo de vida Windows | Bloqueado | executar `Invoke-SavannazInstallerMatrix.ps1` em snapshots limpos |
@@ -38,8 +38,10 @@ Não ficou regressão nova conhecida nas verificações executadas. Durante a qu
 
 ## Identificação do candidato
 
-- Base imediatamente anterior à decisão: `e3f88f8`.
+- Fonte do candidato: branch `codex/savannaz-implementation`; o commit publicado deve ser o mesmo usado para repetir os hashes e a matriz em VM.
 - Runtime Cheetah `python.exe`: `15b41a488c356c0e331facdea6c836a6cec021f12d5fde9844e7ca4a1aa0361a`.
-- Não existe hash de instalador de release: os executáveis locais foram compilações sintáticas temporárias, não assinadas, e não são publicáveis.
+- Candidato Lion `unsigned-dev`: `b03c8ea5cdac78046f4341e03f83b1e643e214d07273f55dfb2bdbb92705c3ad`.
+- Candidato Cheetah `unsigned-dev`: `2576bb092fa6162a1e8fcd0f99ee7382d790d2492cc62a08cc7c18c4472e4f18`.
+- Não existe hash de instalador de release: os executáveis locais são deliberadamente não assinados e não são publicáveis como produção.
 
 A decisão muda para `ready-with-documented-limitations` somente depois que todos os gates de instalador e VM forem executados; assinatura ausente sempre mantém o estado `not-ready` para produção.

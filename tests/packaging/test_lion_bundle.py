@@ -1,5 +1,9 @@
 import json
+import shutil
+from inspect import signature
 from pathlib import Path
+
+import pytest
 
 from installer_tooling.windows.lion.build_bundle import build_lion_bundle
 
@@ -18,3 +22,33 @@ def test_lion_bundle_is_deterministic_and_excludes_development_files(tmp_path: P
     paths = {item["path"] for item in one["files"]}
     assert not any(".git" in path or "node_modules" in path or "tests/" in path for path in paths)
     assert all(len(item["sha256"]) == 64 for item in one["files"])
+
+
+def _minimal_source(tmp_path: Path) -> Path:
+    repository = Path(__file__).resolve().parents[2]
+    source = tmp_path / "source"
+    (source / "frontend/dist").mkdir(parents=True)
+    (source / "frontend/dist/index.html").write_text("<html></html>", encoding="utf-8")
+    target = source / "packaging/windows/lion"
+    target.mkdir(parents=True)
+    shutil.copytree(repository / "packaging/windows/lion/scripts", target / "scripts")
+    shutil.copytree(repository / "packaging/windows/lion/services", target / "services")
+    shutil.copy2(repository / "packaging/windows/lion/runtime_requirements.lock", target)
+    return source
+
+
+def test_release_bundle_rejects_incomplete_offline_payloads(tmp_path: Path):
+    source = _minimal_source(tmp_path)
+    (source / "packaging/windows/payloads").mkdir(parents=True)
+
+    with pytest.raises(FileNotFoundError, match="incompletos"):
+        build_lion_bundle(
+            "1.0.0",
+            tmp_path / "output",
+            source_root=source,
+            require_offline_payloads=True,
+        )
+
+
+def test_bundle_accepts_an_explicit_verified_payload_directory():
+    assert "payload_dir" in signature(build_lion_bundle).parameters
