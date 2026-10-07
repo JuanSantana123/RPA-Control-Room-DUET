@@ -94,3 +94,9 @@ repository/
 
 # Worktrees locais de implementação
 .worktrees/
+# Ambiente isolado para auditorias de seguranca
+.venv-security/
+
+# Evidencias brutas e backups locais nao pertencem ao codigo-fonte
+backups/*.dump
+security/reports/

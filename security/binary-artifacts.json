@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "source_commit": "f52814da3614ff8ffeaffd48b8cf0e899bfd958c",
+  "artifacts": [
+    {
+      "path": "agent/RPA-Agent.exe",
+      "sha256": "9cb891c1a87f1a3d7b60bd912e7166aa4f0853aef37db6e51213aec3889ddf02",
+      "source": "internal upstream build",
+      "version": "unversioned-f52814d",
+      "license": "repository proprietary",
+      "release_status": "blocked-pending-reproducible-build-provenance"
+    },
+    {
+      "path": "agent/RPA-Agent-Service.exe",
+      "sha256": "c5dd9989c6239b9db6dcc1d8cb5ca3e688e6b1c7cf077fe3ffcce3145b6e86a7",
+      "source": "internal upstream build",
+      "version": "unversioned-f52814d",
+      "license": "repository proprietary",
+      "release_status": "blocked-pending-reproducible-build-provenance"
+    },
+    {
+      "path": "agent/tools/uv.exe",
+      "sha256": "f94eddb81f3addca6ef8f2361a70c3edde31adcbd1000a55fc6674306ae0b1e7",
+      "source": "Astral uv binary supplied by upstream",
+      "version": "unverified-f52814d",
+      "license": "Apache-2.0 OR MIT; distribution notice pending",
+      "release_status": "blocked-pending-version-and-license-bundle"
+    }
+  ]
+}
