@@ -65,18 +65,24 @@ function useDevelopmentCheckoutOverview({
     }, [enabled]);
 
     useEffect(() => {
-        if (!enabled) {
-            setCheckoutStates({});
-            return;
-        }
+        const refreshTimer = window.setTimeout(() => {
+            if (!enabled) {
+                setCheckoutStates({});
+                return;
+            }
+            void refreshCheckoutStates();
+        }, 0);
 
-        void refreshCheckoutStates();
+        if (!enabled) {
+            return () => window.clearTimeout(refreshTimer);
+        }
 
         const intervalId = window.setInterval(() => {
             void refreshCheckoutStates();
         }, 5000);
 
         return () => {
+            window.clearTimeout(refreshTimer);
             window.clearInterval(intervalId);
         };
     }, [enabled, refreshCheckoutStates]);

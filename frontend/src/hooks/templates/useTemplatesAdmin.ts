@@ -187,7 +187,10 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
 
 
     useEffect(() => {
-        void reloadTemplates();
+        const loadTimer = window.setTimeout(() => {
+            void reloadTemplates();
+        }, 0);
+        return () => window.clearTimeout(loadTimer);
     }, [reloadTemplates]);
 
 

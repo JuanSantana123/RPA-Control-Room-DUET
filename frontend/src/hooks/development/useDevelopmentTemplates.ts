@@ -161,35 +161,20 @@ function useDevelopmentTemplates(
 
     useEffect(
         () => {
-
-            if (!enabled) {
-
-                setSelectedTemplateId(
-                    ""
-                );
-
-                setSelectedTemplateVersionId(
-                    ""
-                );
-
-                return;
-            }
-
-
             let active =
                 true;
 
+            const startTimer = window.setTimeout(() => {
+                if (!enabled) {
+                    setSelectedTemplateId("");
+                    setSelectedTemplateVersionId("");
+                    return;
+                }
 
-            setLoadingTemplates(
-                true
-            );
+                setLoadingTemplates(true);
+                setTemplatesError("");
 
-            setTemplatesError(
-                ""
-            );
-
-
-            getAvailableAutomationTemplates()
+                getAvailableAutomationTemplates()
                 .then(
                     (
                         result
@@ -240,12 +225,14 @@ function useDevelopmentTemplates(
                         );
                     }
                 );
+            }, 0);
 
 
             return () => {
 
                 active =
                     false;
+                window.clearTimeout(startTimer);
             };
         },
         [

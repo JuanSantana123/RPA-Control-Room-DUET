@@ -122,7 +122,10 @@ export function useRobotStudioLibraryCheckout({
 
 
     useEffect(() => {
-        void refresh(false);
+        const refreshTimer = window.setTimeout(() => {
+            void refresh(false);
+        }, 0);
+        return () => window.clearTimeout(refreshTimer);
     }, [refresh]);
 
 

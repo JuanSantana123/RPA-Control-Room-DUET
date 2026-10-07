@@ -17,6 +17,7 @@ import {
     useState,
     type ChangeEvent,
     type Dispatch,
+    type RefObject,
     type SetStateAction,
 } from "react";
 
@@ -41,6 +42,7 @@ import {
 
 interface UseRobotStudioWorkspaceAssetsParams {
     projectId?: string;
+    fileInputRef: RefObject<HTMLInputElement | null>;
 
     canWritePath: (
         path: string
@@ -66,15 +68,13 @@ interface UseRobotStudioWorkspaceAssetsParams {
 
 export function useRobotStudioWorkspaceAssets({
     projectId,
+    fileInputRef,
     canWritePath,
     setWorkspace,
     setExpandedFolders,
     setOutputLines,
     carregarCheckout,
 }: UseRobotStudioWorkspaceAssetsParams) {
-    const fileInputRef =
-        useRef<HTMLInputElement>(null);
-
     const uploadTargetRef =
         useRef<string | null>(null);
 
@@ -333,7 +333,6 @@ export function useRobotStudioWorkspaceAssets({
 
 
     return {
-        fileInputRef,
         uploadingFolderPath,
         downloadingPath,
         requestUpload,

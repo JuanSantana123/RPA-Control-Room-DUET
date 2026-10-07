@@ -246,22 +246,23 @@ function ImportLibraryModal({
             return;
         }
 
-        setName("");
-        setImportName("");
-        setDescription("");
-        setVersion("1.0.0");
-        setFolderId(
-            initialFolderId ?? null
-        );
-        setFile(null);
-        setLocalError("");
-        setFolderPickerOpen(false);
-        setDragActive(false);
+        const resetTimer = window.setTimeout(() => {
+            setName("");
+            setImportName("");
+            setDescription("");
+            setVersion("1.0.0");
+            setFolderId(initialFolderId ?? null);
+            setFile(null);
+            setLocalError("");
+            setFolderPickerOpen(false);
+            setDragActive(false);
 
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
+            if (fileInputRef.current) {
+                fileInputRef.current.value = "";
+            }
+        }, 0);
 
+        return () => window.clearTimeout(resetTimer);
     }, [
         open,
         initialFolderId,

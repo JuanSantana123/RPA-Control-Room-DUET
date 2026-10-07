@@ -10,7 +10,7 @@ import {
     findNodeById,
 } from "../utils/robotStudioTree";
 
-import { type CSSProperties, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Editor from "@monaco-editor/react";
@@ -258,9 +258,11 @@ function RobotStudio() {
     // do Monaco e do fluxo de salvar arquivo UTF-8.
     // ========================================================
 
+    const workspaceAssetInputRef = useRef<HTMLInputElement>(null);
     const workspaceAssets =
         useRobotStudioWorkspaceAssets({
             projectId,
+            fileInputRef: workspaceAssetInputRef,
             canWritePath:
                 libraryCheckout.canWritePath,
             setWorkspace,
@@ -1156,7 +1158,7 @@ function RobotStudio() {
     return (
         <div className="robot-studio route-transition" style={styles.page}>
             <input
-                ref={workspaceAssets.fileInputRef}
+                ref={workspaceAssetInputRef}
                 type="file"
                 hidden
                 onChange={workspaceAssets.handleUploadSelected}

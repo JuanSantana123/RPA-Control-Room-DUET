@@ -204,41 +204,21 @@ function DevelopmentLibraryImportModal({
                 return;
             }
 
-            setFile(
-                null
-            );
+            const resetTimer = window.setTimeout(() => {
+                setFile(null);
+                setName("");
+                setImportName("");
+                setDescription("");
+                setImportNameTouched(false);
+                setLocalError("");
+                setDragActive(false);
 
-            setName(
-                ""
-            );
+                if (fileInputRef.current) {
+                    fileInputRef.current.value = "";
+                }
+            }, 0);
 
-            setImportName(
-                ""
-            );
-
-            setDescription(
-                ""
-            );
-
-            setImportNameTouched(
-                false
-            );
-
-            setLocalError(
-                ""
-            );
-
-            setDragActive(
-                false
-            );
-
-            if (
-                fileInputRef.current
-            ) {
-
-                fileInputRef.current.value =
-                    "";
-            }
+            return () => window.clearTimeout(resetTimer);
         },
         [
             open,

@@ -140,9 +140,12 @@ export function useRobotStudioEntrypoint({
     }, [projectId, setOutputLines]);
 
     useEffect(() => {
-        openedKeyRef.current = "";
-        setState(null);
-        void load();
+        const loadTimer = window.setTimeout(() => {
+            openedKeyRef.current = "";
+            setState(null);
+            void load();
+        }, 0);
+        return () => window.clearTimeout(loadTimer);
     }, [load]);
 
     // Após o Workspace carregar, seleciona o entrypoint configurado.
