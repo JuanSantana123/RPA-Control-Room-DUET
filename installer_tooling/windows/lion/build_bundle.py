@@ -1,0 +1,80 @@
+"""Monta um bundle Lion verificável sem depender do Python da máquina de destino."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+from installer_tooling.windows.common.hashes import sha256_file
+
+
+APP_DIRECTORIES = (
+    "agents", "api", "auth", "core", "development", "execution_queue", "health",
+    "logs", "migrations", "observability", "permissions", "robots", "schedules",
+    "security", "services", "vault",
+)
+APP_FILES = ("main.py", "database.py", "models.py", "alembic.ini", "requirements.txt")
+
+
+def _copy_python_tree(source: Path, target: Path) -> None:
+    if not source.exists():
+        return
+    for file in sorted(source.rglob("*")):
+        if file.is_file() and file.suffix in {".py", ".mako"}:
+            relative = file.relative_to(source)
+            destination = target / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, destination)
+
+
+def build_lion_bundle(
+    version: str,
+    output_dir: Path,
+    *,
+    source_root: Path | None = None,
+    require_offline_payloads: bool = False,
+) -> Path:
+    root = (source_root or Path(__file__).resolve().parents[3]).resolve()
+    bundle = output_dir.resolve() / f"savannaz-lion-{version}"
+    if bundle.exists():
+        shutil.rmtree(bundle)
+    (bundle / "app").mkdir(parents=True)
+
+    for name in APP_FILES:
+        source = root / name
+        if source.is_file():
+            shutil.copy2(source, bundle / "app" / name)
+    for name in APP_DIRECTORIES:
+        _copy_python_tree(root / name, bundle / "app" / name)
+
+    frontend = root / "frontend" / "dist"
+    if not (frontend / "index.html").is_file():
+        raise FileNotFoundError("Frontend de produção ausente; execute npm run build antes do bundle.")
+    shutil.copytree(frontend, bundle / "web")
+
+    package_root = root / "packaging" / "windows" / "lion"
+    shutil.copytree(package_root / "scripts", bundle / "scripts")
+    shutil.copytree(package_root / "services", bundle / "services")
+    shutil.copy2(package_root / "runtime_requirements.lock", bundle / "runtime_requirements.lock")
+
+    offline = root / "packaging" / "windows" / "payloads"
+    if offline.is_dir():
+        shutil.copytree(offline, bundle / "payloads")
+    elif require_offline_payloads:
+        raise FileNotFoundError("Payloads offline de WinSW/PostgreSQL/Python não foram provisionados.")
+
+    files = []
+    for file in sorted(path for path in bundle.rglob("*") if path.is_file()):
+        files.append({"path": file.relative_to(bundle).as_posix(), "sha256": sha256_file(file)})
+    manifest = {
+        "schemaVersion": 1,
+        "product": "SAVANNAZ Lion",
+        "version": version,
+        "offlineReady": (bundle / "payloads").is_dir(),
+        "files": files,
+    }
+    (bundle / "bundle-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    return bundle

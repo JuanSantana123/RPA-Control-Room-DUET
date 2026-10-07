@@ -1,0 +1,14 @@
+<service>
+  <id>SavannazLion</id>
+  <name>SAVANNAZ Lion</name>
+  <description>Control Room on-premises SAVANNAZ.</description>
+  <executable>%BASE%\runtime\python\python.exe</executable>
+  <arguments>-m uvicorn main:app --host 0.0.0.0 --port %SAVANNAZ_PORT%</arguments>
+  <workingdirectory>%BASE%\app</workingdirectory>
+  <env name="SAVANNAZ_FRONTEND_DIST" value="%BASE%\web" />
+  <env name="SAVANNAZ_CONFIG_FILE" value="%ProgramData%\Savannaz\Lion\config\settings.json" />
+  <startmode>Automatic</startmode>
+  <onfailure action="restart" delay="10 sec" />
+  <resetfailure>1 hour</resetfailure>
+  <log mode="roll-by-size-time"><sizeThreshold>10240</sizeThreshold><keepFiles>8</keepFiles></log>
+</service>

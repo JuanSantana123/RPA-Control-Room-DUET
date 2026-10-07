@@ -35,6 +35,7 @@ from core.database_observability import (
 )
 from core.http_middleware import RequestContextMiddleware
 from core.runtime_config import background_workers_habilitados
+from core.frontend_assets import mount_packaged_frontend
 # Importa os modelos SQLAlchemy antes da criação das tabelas.
 #
 # Isso garante que todas as classes declaradas em models.py,
@@ -326,6 +327,10 @@ app.add_middleware(
     expose_headers=["X-Request-ID"],
 )
 app.add_middleware(RequestContextMiddleware)
+
+# O frontend de produção é registrado somente depois de todas as rotas de API.
+# Assim, o fallback de history routing nunca mascara um endpoint operacional.
+mount_packaged_frontend(app)
 # ============================================================
 # INÍCIO DA APLICAÇÃO
 # ============================================================

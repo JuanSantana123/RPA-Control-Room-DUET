@@ -1,0 +1,11 @@
+<service>
+  <id>SavannazPostgreSQL</id>
+  <name>SAVANNAZ PostgreSQL</name>
+  <description>Banco de dados local do SAVANNAZ Lion.</description>
+  <executable>%BASE%\postgres\bin\postgres.exe</executable>
+  <arguments>-D &quot;%ProgramData%\Savannaz\Lion\data\postgres&quot; -p %SAVANNAZ_DB_PORT%</arguments>
+  <startmode>Automatic</startmode>
+  <depend>tcpip</depend>
+  <onfailure action="restart" delay="15 sec" />
+  <log mode="roll-by-size-time"><sizeThreshold>10240</sizeThreshold><keepFiles>8</keepFiles></log>
+</service>
