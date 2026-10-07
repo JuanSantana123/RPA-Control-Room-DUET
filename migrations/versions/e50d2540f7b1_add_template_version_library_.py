@@ -42,9 +42,9 @@ revision: str = "e50d2540f7b1"
 
 # Migration anterior:
 #
-# Developer IDE Session / External IDE
+# Automation Templates and project provenance
 down_revision: Union[str, Sequence[str], None] = (
-    "3f7938c26387"
+    "d1a4c9f27b60"
 )
 
 branch_labels: Union[str, Sequence[str], None] = None

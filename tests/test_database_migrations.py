@@ -36,6 +36,10 @@ class DatabaseMigrationTests(unittest.TestCase):
             inspector = inspect(connection)
             tables = set(inspector.get_table_names())
             agent_columns = {column["name"] for column in inspector.get_columns("agents")}
+            project_columns = {
+                column["name"]
+                for column in inspector.get_columns("automation_projects")
+            }
             agent_constraints = {
                 constraint["name"]
                 for constraint in inspector.get_check_constraints("agents")
@@ -46,13 +50,21 @@ class DatabaseMigrationTests(unittest.TestCase):
 
         self.assertIn("executions", tables)
         self.assertIn("automation_projects", tables)
+        self.assertIn("automation_templates", tables)
+        self.assertIn("automation_template_versions", tables)
         self.assertTrue({
             "accepting_work",
             "maintenance_reason",
             "availability_updated_at",
         }.issubset(agent_columns))
         self.assertIn("ck_agents_operational_availability", agent_constraints)
-        self.assertEqual(revision, "f7a1d4b3c902")
+        self.assertTrue({
+            "base_template_id",
+            "base_template_name",
+            "base_template_version_id",
+            "base_template_version",
+        }.issubset(project_columns))
+        self.assertEqual(revision, "e2f6a1c8d4b3")
 
     def test_equivalent_legacy_schema_is_stamped(self):
         Base.metadata.create_all(bind=engine)
@@ -64,7 +76,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-        self.assertEqual(revision, "f7a1d4b3c902")
+        self.assertEqual(revision, "e2f6a1c8d4b3")
 
     def test_drifted_legacy_schema_is_rejected_without_stamp(self):
         Base.metadata.create_all(bind=engine)
