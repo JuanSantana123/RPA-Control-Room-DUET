@@ -103,7 +103,7 @@ export function useRobotStudioLibraryCheckout({
             if (!silent) {
                 setOutputLines((current) => [
                     ...current,
-                    `[DUET] ${getApiErrorMessage(
+                    `[SAVANNAZ] ${getApiErrorMessage(
                         error,
                         "Não foi possível consultar o Checkout das bibliotecas."
                     )}`,
@@ -272,12 +272,12 @@ export function useRobotStudioLibraryCheckout({
 
             setOutputLines((current) => [
                 ...current,
-                `[DUET] Checkout da biblioteca ${state.library_name} adquirido.`,
+                `[SAVANNAZ] Checkout da biblioteca ${state.library_name} adquirido.`,
             ]);
         } catch (error: unknown) {
             setOutputLines((current) => [
                 ...current,
-                `[DUET] ${getApiErrorMessage(
+                `[SAVANNAZ] ${getApiErrorMessage(
                     error,
                     "Não foi possível fazer Checkout da biblioteca."
                 )}`,
@@ -321,7 +321,7 @@ export function useRobotStudioLibraryCheckout({
         if (hasDirtyFiles) {
             setOutputLines((current) => [
                 ...current,
-                `[DUET] CHECK-IN DA LIBRARY BLOQUEADO: salve as alterações de ${state.library_name} antes de liberar o Checkout.`,
+                `[SAVANNAZ] CHECK-IN DA LIBRARY BLOQUEADO: salve as alterações de ${state.library_name} antes de liberar o Checkout.`,
             ]);
             return;
         }
@@ -344,12 +344,12 @@ export function useRobotStudioLibraryCheckout({
 
             setOutputLines((current) => [
                 ...current,
-                `[DUET] Check-in da biblioteca ${state.library_name} realizado. O draft foi preservado e nenhuma versão foi publicada.`,
+                `[SAVANNAZ] Check-in da biblioteca ${state.library_name} realizado. O draft foi preservado e nenhuma versão foi publicada.`,
             ]);
         } catch (error: unknown) {
             setOutputLines((current) => [
                 ...current,
-                `[DUET] ${getApiErrorMessage(
+                `[SAVANNAZ] ${getApiErrorMessage(
                     error,
                     "Não foi possível fazer Check-in da biblioteca."
                 )}`,

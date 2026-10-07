@@ -9,9 +9,13 @@ import ImportLibraryModal from "./ImportLibraryModal";
 import LibraryCatalogHeader from "./catalog/LibraryCatalogHeader";
 import LibraryCatalogExplorer from "./catalog/LibraryCatalogExplorer";
 import LibraryDetailsPanel from "./details/LibraryDetailsPanel";
-import LibraryFolderEditorModal from "./modals/LibraryFolderEditorModal";
 import LibraryEditorModal from "./modals/LibraryEditorModal";
 import LibraryConfirmationModal from "./modals/LibraryConfirmationModal";
+import { useAuth } from "../../context/useAuth";
+import {
+    FolderEditorDialog,
+    type FolderDestinationOption,
+} from "../ui/FolderEditorDialog";
 
 // Hooks separados por responsabilidade.
 import useLibrariesCatalog from "./hooks/useLibrariesCatalog";
@@ -24,10 +28,57 @@ import useLibraryReactivate from "./hooks/useLibraryReactivate";
 
 import type {
     LibraryCatalogItem,
+    LibraryFolderOption,
     LibraryFolderTreeNode,
+    LibraryTreeNode,
 } from "./types/libraries";
 
 import "./LibrariesPanel.css";
+
+function collectFolderIds(nodes: LibraryTreeNode[]): Set<number> {
+    const ids = new Set<number>();
+    const visit = (items: LibraryTreeNode[]) => items.forEach((item) => {
+        if (item.type !== "folder") return;
+        ids.add(item.id);
+        visit(item.children);
+    });
+    visit(nodes);
+    return ids;
+}
+
+function collectFolderPath(nodes: LibraryTreeNode[], targetId: number | null): Set<number> {
+    if (targetId === null) return new Set<number>();
+    const find = (items: LibraryTreeNode[], path: number[]): number[] | null => {
+        for (const item of items) {
+            if (item.type !== "folder") continue;
+            const nextPath = [...path, item.id];
+            if (item.id === targetId) return nextPath;
+            const nested = find(item.children, nextPath);
+            if (nested) return nested;
+        }
+        return null;
+    };
+    return new Set(find(nodes, []) ?? []);
+}
+
+function flattenFolderOptions(
+    folders: LibraryFolderOption[],
+    depth = 0,
+    path: string[] = [],
+): FolderDestinationOption[] {
+    return folders.flatMap((folder) => {
+        const currentPath = [...path, folder.name];
+        return [
+            {
+                id: folder.id,
+                name: folder.name,
+                depth,
+                path: currentPath,
+            },
+            ...flattenFolderOptions(folder.children, depth + 1, currentPath),
+        ];
+    });
+}
 
 
 // ============================================================
@@ -35,6 +86,11 @@ import "./LibrariesPanel.css";
 // ============================================================
 
 function LibrariesPanel() {
+    const { can } = useAuth();
+    const canCreate = can("Libraries:create");
+    const canEdit = can("Libraries:edit");
+    const canDelete = can("Libraries:delete");
+    const readOnly = !canCreate && !canEdit && !canDelete;
     // ========================================================
     // CATÁLOGO
     // ========================================================
@@ -292,6 +348,7 @@ function LibrariesPanel() {
                     catalogView={
                         catalogView
                     }
+                    readOnly={readOnly}
 
                     onCatalogViewChange={
                         alterarCatalogView
@@ -324,6 +381,9 @@ function LibrariesPanel() {
 
                 <div className="libraries-workspace">
                     <LibraryCatalogExplorer
+                        canCreate={canCreate}
+                        canEdit={canEdit}
+                        canDelete={canDelete}
                         searchValue={
                             librarySearch
                         }
@@ -358,6 +418,19 @@ function LibrariesPanel() {
                         }
                         onSearchChange={
                             setLibrarySearch
+                        }
+                        onExpandAll={() =>
+                            setExpandedFolders(
+                                collectFolderIds(libraryTree)
+                            )
+                        }
+                        onCollapseAll={() =>
+                            setExpandedFolders(
+                                collectFolderPath(
+                                    libraryTree,
+                                    selectedFolder?.id ?? selectedLibrary?.folder_id ?? null,
+                                )
+                            )
                         }
                         onToggleFolder={
                             alternarPasta
@@ -405,6 +478,8 @@ function LibrariesPanel() {
                     />
 
                     <LibraryDetailsPanel
+                        canCreate={canCreate}
+                        canEdit={canEdit}
                         selectedLibrary={
                             selectedLibrary
                         }
@@ -443,32 +518,23 @@ function LibrariesPanel() {
             </section>
 
 
-            <LibraryFolderEditorModal
-                mode={
-                    folderEditor.mode
-                }
-                name={
-                    folderEditor.name
-                }
-                destinationLabel={
-                    folderEditor.destinationLabel
-                }
-                busy={
-                    folderEditor.saving
-                }
-                onNameChange={
-                    folderEditor.setName
-                }
-                onChangeLocation={
-                    folderPicker.openFolderCreateLocation
-                }
-                onCancel={
-                    folderEditor.close
-                }
-                onSave={
-                    folderEditor.save
-                }
-            />
+            {folderEditor.mode && (
+                <FolderEditorDialog
+                    idPrefix="library-folder-editor"
+                    mode={folderEditor.mode}
+                    eyebrow="Organização do catálogo"
+                    rootLabel="Bibliotecas"
+                    name={folderEditor.name}
+                    parentId={folderEditor.destinationId}
+                    options={flattenFolderOptions(folderOptions)}
+                    busy={folderEditor.saving}
+                    placeholder="Ex.: Integrações"
+                    onNameChange={folderEditor.setName}
+                    onParentChange={folderEditor.setDestinationId}
+                    onCancel={folderEditor.close}
+                    onSubmit={() => void folderEditor.save()}
+                />
+            )}
 
 
             <LibraryEditorModal

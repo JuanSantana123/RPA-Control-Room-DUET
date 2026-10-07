@@ -377,7 +377,7 @@ function ExecutionModal({
                                 0.76,
                         }}
                     >
-                        O DUET CORE montará um snapshot do workspace,
+                        O SAVANNAZ Weaver montará um snapshot do workspace,
                         incluirá as versões fixadas das Libraries e
                         enviará o pacote para o Agent selecionado.
                     </p>

@@ -81,7 +81,7 @@ function useExternalIde({
             );
 
             onSuccess(
-                `Abrindo "${project.name}" no DUET Developer Tools...`
+                `Abrindo "${project.name}" no SAVANNAZ Weaver Developer Tools...`
             );
 
         } catch (err) {

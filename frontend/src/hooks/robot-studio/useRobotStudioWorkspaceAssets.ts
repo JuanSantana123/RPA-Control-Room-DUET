@@ -104,7 +104,7 @@ export function useRobotStudioWorkspaceAssets({
             setOutputLines(
                 (current) => [
                     ...current,
-                    "[DUET] Faça Checkout do projeto e da Library para enviar arquivos.",
+                    "[SAVANNAZ] Faça Checkout do projeto e da Library para enviar arquivos.",
                 ]
             );
 
@@ -147,7 +147,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        "[DUET] A Library não está mais disponível para edição por este usuário.",
+                        "[SAVANNAZ] A Library não está mais disponível para edição por este usuário.",
                     ]
                 );
 
@@ -197,7 +197,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] Arquivo enviado para a Library: ${result.path}`,
+                        `[SAVANNAZ] Arquivo enviado para a Library: ${result.path}`,
                     ]
                 );
 
@@ -219,7 +219,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] ERRO NO UPLOAD: ${
+                        `[SAVANNAZ] ERRO NO UPLOAD: ${
                             getApiErrorMessage(
                                 err,
                                 "Não foi possível enviar o arquivo para a Library."
@@ -302,7 +302,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] Download iniciado: ${downloadName}`,
+                        `[SAVANNAZ] Download iniciado: ${downloadName}`,
                     ]
                 );
 
@@ -315,7 +315,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] ERRO NO DOWNLOAD: ${
+                        `[SAVANNAZ] ERRO NO DOWNLOAD: ${
                             getApiErrorMessage(
                                 err,
                                 "Não foi possível baixar o item da Library."

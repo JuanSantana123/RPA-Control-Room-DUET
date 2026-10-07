@@ -24,8 +24,10 @@ import {
 import type {
     LibraryCatalogView,
 } from "../types/libraries";
+import AccessModeBadge from "../../ui/AccessModeBadge";
 
 interface LibraryCatalogHeaderProps {
+    readOnly: boolean;
     loading: boolean;
 
     error: string;
@@ -54,6 +56,7 @@ interface LibraryCatalogHeaderProps {
 }
 
 function LibraryCatalogHeader({
+    readOnly,
     loading,
     error,
     success,
@@ -94,6 +97,7 @@ function LibraryCatalogHeader({
                 </div>
 
                 <div className="libraries-catalog-header-actions">
+                    {readOnly && <AccessModeBadge />}
                     <button
                         type="button"
                         className={`library-button ${
@@ -157,7 +161,7 @@ function LibraryCatalogHeader({
                         />
                     </button>
 
-                    {catalogView === "active" && (
+                    {catalogView === "active" && !readOnly && (
                         <>
                             <button
                                 type="button"

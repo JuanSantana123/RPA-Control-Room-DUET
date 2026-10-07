@@ -132,7 +132,7 @@ export function useRobotStudioEntrypoint({
 
             setOutputLines((current) => [
                 ...current,
-                "[DUET] Não foi possível consultar o arquivo de entrada do projeto.",
+                "[SAVANNAZ] Não foi possível consultar o arquivo de entrada do projeto.",
             ]);
         } finally {
             setLoading(false);
@@ -224,7 +224,7 @@ export function useRobotStudioEntrypoint({
 
                 setOutputLines((current) => [
                     ...current,
-                    `[DUET] Arquivo de entrada alterado para ${updated.entrypoint_path}.`,
+                    `[SAVANNAZ] Arquivo de entrada alterado para ${updated.entrypoint_path}.`,
                 ]);
             } catch (error: any) {
                 console.error(
@@ -239,7 +239,7 @@ export function useRobotStudioEntrypoint({
 
                 setOutputLines((current) => [
                     ...current,
-                    `[DUET] ENTRYPOINT: ${
+                    `[SAVANNAZ] ENTRYPOINT: ${
                         typeof message === "string"
                             ? message
                             : JSON.stringify(message)

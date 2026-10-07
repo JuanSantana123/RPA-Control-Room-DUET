@@ -429,13 +429,28 @@
 @media (max-width: 720px) {
     .libraries-module .libraries-catalog-header-actions {
         display: grid;
-        grid-template-columns: 36px 1fr 1fr;
+        min-width: 0;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 720px) {
-    .libraries-module .libraries-catalog-header-actions .ui-button {
+    .libraries-module .libraries-catalog-header-actions .ui-button,
+    .libraries-module .libraries-catalog-header-actions .library-button,
+    .libraries-module .libraries-catalog-header-actions .library-toolbar-button {
+        width: 100%;
+        min-width: 0;
         justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .libraries-module .libraries-catalog-header-actions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .libraries-module .libraries-catalog-header-actions .library-button {
+        white-space: normal;
     }
 }
 

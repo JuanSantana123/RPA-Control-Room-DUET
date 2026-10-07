@@ -13,9 +13,8 @@
 
 import {
     BookOpen,
-    Search,
-    X,
 } from "lucide-react";
+import { FolderTreeToolbar } from "../../ui/FolderTreeToolbar";
 
 import LibraryCatalogTree from "./LibraryCatalogTree";
 
@@ -27,6 +26,12 @@ import type {
 
 
 interface LibraryCatalogExplorerProps {
+    canCreate: boolean;
+
+    canEdit: boolean;
+
+    canDelete: boolean;
+
     searchValue: string;
 
     folderCount: number;
@@ -50,6 +55,10 @@ interface LibraryCatalogExplorerProps {
     onSearchChange: (
         value: string
     ) => void;
+
+    onExpandAll: () => void;
+
+    onCollapseAll: () => void;
 
     onToggleFolder: (
         folderId: number
@@ -110,6 +119,9 @@ interface LibraryCatalogExplorerProps {
 
 
 function LibraryCatalogExplorer({
+    canCreate,
+    canEdit,
+    canDelete,
     searchValue,
     folderCount,
     libraryCount,
@@ -121,6 +133,8 @@ function LibraryCatalogExplorer({
     openFolderMenu,
     openLibraryMenu,
     onSearchChange,
+    onExpandAll,
+    onCollapseAll,
     onToggleFolder,
     onSelectFolder,
     onSelectLibrary,
@@ -138,50 +152,16 @@ function LibraryCatalogExplorer({
 }: LibraryCatalogExplorerProps) {
     return (
         <aside className="libraries-explorer">
-            <div className="libraries-explorer-toolbar">
-                <div className="libraries-search">
-                    <Search
-                        size={15}
-                        strokeWidth={1.8}
-                    />
-
-                    <input
-                        type="search"
-                        value={searchValue}
-                        placeholder="Buscar biblioteca..."
-                        onChange={(event) =>
-                            onSearchChange(
-                                event.target.value
-                            )
-                        }
-                        aria-label="Buscar no catálogo de Bibliotecas"
-                    />
-
-                    {searchValue && (
-                        <button
-                            type="button"
-                            onClick={() =>
-                                onSearchChange("")
-                            }
-                            aria-label="Limpar busca"
-                        >
-                            <X size={14} />
-                        </button>
-                    )}
-                </div>
-
-                <div className="libraries-explorer-stats">
-                    <span>
-                        {folderCount} pastas
-                    </span>
-
-                    <span className="libraries-explorer-stat-separator" />
-
-                    <span>
-                        {libraryCount} bibliotecas
-                    </span>
-                </div>
-            </div>
+            <FolderTreeToolbar
+                searchLabel="Buscar no catálogo de bibliotecas"
+                searchPlaceholder="Buscar pastas e bibliotecas..."
+                searchValue={searchValue}
+                clearLabel="Limpar busca no catálogo"
+                summary={<span>{folderCount} pastas · {libraryCount} bibliotecas</span>}
+                onSearchChange={onSearchChange}
+                onExpandAll={onExpandAll}
+                onCollapseAll={onCollapseAll}
+            />
 
             <div className="libraries-tree-root">
                 <div className="libraries-tree-root-label">
@@ -220,6 +200,9 @@ function LibraryCatalogExplorer({
                         </div>
                     ) : (
                         <LibraryCatalogTree
+                            canCreate={canCreate}
+                            canEdit={canEdit}
+                            canDelete={canDelete}
                             nodes={nodes}
                             searchValue={searchValue}
                             expandedFolders={expandedFolders}

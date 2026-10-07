@@ -9,6 +9,42 @@
   gap: 22px;
 }
 
+.templates-editor-dialog {
+  display: flex;
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(860px, calc(100vh - 32px));
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.templates-editor-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.templates-editor-dialog__header h2 { margin-top: 4px; font-size: var(--text-lg); }
+.templates-editor-dialog__header p { margin-top: 5px; color: var(--color-text-muted); font-size: var(--text-xs); }
+.templates-editor-dialog__body { display: grid; gap: 18px; padding: 20px 22px; overflow-y: auto; }
+
+.templates-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+@media (max-height: 700px) {
+  .templates-editor-dialog { max-height: calc(100vh - 20px); }
+  .templates-editor-dialog__header { padding-block: 14px; }
+  .templates-editor-dialog__body { padding-block: 14px; }
+}
+
 .templates-header {
   display: flex;
   align-items: flex-start;

@@ -44,6 +44,7 @@ const allCases = [
   { name: "development-activity-1440-light", route: "/automations/build", width: 1440, height: 1000, colorScheme: "light", authenticated: true, kanbanData: true, interaction: "development-activity" },
   { name: "templates-390-dark", route: "/templates", width: 390, height: 844, colorScheme: "dark", authenticated: true },
   { name: "templates-1440-light", route: "/templates", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
+  { name: "templates-create-768-dark", route: "/templates", width: 768, height: 720, colorScheme: "dark", authenticated: true, interaction: "template-create" },
   { name: "executions-1440-light", route: "/executions", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
   { name: "executions-filter-navigation-768-dark", route: "/executions", width: 768, height: 900, colorScheme: "dark", authenticated: true, interaction: "execution-filters" },
   { name: "executions-details-390-dark", route: "/executions", width: 390, height: 844, colorScheme: "dark", authenticated: true, interaction: "execution-details" },
@@ -83,11 +84,11 @@ const cases = requestedCase
   : allCases;
 
 function expectedProductForRoute(route) {
+  if (route === "/login" || /\/development\/\d+\/studio/.test(route)) return null;
   if (route.startsWith("/agents")) return "cheetah";
   if (route.startsWith("/executions") || route.startsWith("/history") || route.startsWith("/logs")) return "meerkat";
   if (route.startsWith("/vault")) return "rhino";
   if (route.startsWith("/automations/build") || route.startsWith("/automations/catalog/libraries") || route.startsWith("/templates") || route.startsWith("/development")) return "weaver";
-  if (route === "/login" || /\/development\/\d+\/studio/.test(route)) return null;
   return "lion";
 }
 
@@ -132,6 +133,7 @@ try {
           "DeviceCredentials:view", "DeviceCredentials:create", "DeviceCredentials:edit", "DeviceCredentials:delete", "Roles:view", "Roles:create", "Roles:edit", "Roles:delete",
           "Users:view", "Users:create", "Users:edit", "Users:delete", "Logs:view", "Libraries:view",
           "Libraries:create", "Libraries:edit", "Libraries:delete", "Libraries:publish", "Libraries:use",
+          "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
         ].filter((permission) => {
           if (testCase.limitedPermissions && !testCase.limitedPermissions.includes(permission)) return false;
           if (testCase.readOnly && /^(?:Vault|DeviceCredentials):(?:create|edit|delete)$/.test(permission)) return false;
@@ -425,7 +427,7 @@ try {
       robotVersionsWorks = await dialog.locator(".robot-version-number").filter({ hasText: "v4" }).isVisible()
         && await dialog.getByText("Vigente", { exact: true }).isVisible()
         && await dialog.getByText("Integração Bancária").isVisible()
-        && await dialog.getByRole("button", { name: "Baixar v3" }).isVisible();
+        && await dialog.getByRole("button", { name: "Exportar v3" }).isVisible();
       await page.waitForTimeout(180);
     }
     let vaultAutomationWorks = null;
@@ -577,7 +579,8 @@ try {
         && await module.getByText("Conciliação bancária", { exact: true }).isVisible();
       await search.fill("");
 
-      await module.getByRole("button", { name: "Criar subpasta em Financeiro" }).click();
+      await module.getByRole("button", { name: "Ações da pasta Financeiro" }).click();
+      await module.getByRole("menuitem", { name: "Criar subpasta", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: "Nova subpasta" });
       await dialog.waitFor();
       const destinationText = (await dialog.locator(".folder-editor-dialog__path").textContent())
@@ -829,7 +832,14 @@ try {
             const rect = element.getBoundingClientRect();
             return rect.right > document.documentElement.clientWidth + 1 || element.scrollWidth > element.clientWidth + 2;
           })
-          .slice(0, 8)
+          .sort((left, right) => {
+            const leftRect = left.getBoundingClientRect();
+            const rightRect = right.getBoundingClientRect();
+            const leftOverflow = Math.max(leftRect.right - document.documentElement.clientWidth, left.scrollWidth - left.clientWidth);
+            const rightOverflow = Math.max(rightRect.right - document.documentElement.clientWidth, right.scrollWidth - right.clientWidth);
+            return rightOverflow - leftOverflow;
+          })
+          .slice(0, 24)
           .map((element) => ({
             tag: element.tagName,
             className: typeof element.className === "string" ? element.className : "",
@@ -856,6 +866,11 @@ try {
       mobileNavigation = await page.locator("#primary-navigation").evaluate((element) => element.classList.contains("sidebar--open") && Math.abs(element.getBoundingClientRect().left) < 1);
       await page.keyboard.press("Escape");
       await page.waitForTimeout(260);
+    }
+    if (testCase.interaction === "template-create") {
+      await page.getByRole("button", { name: "Novo template" }).click();
+      await page.getByRole("dialog", { name: "Novo template" }).waitFor();
+      await page.waitForTimeout(180);
     }
 
     const expectedProduct = expectedProductForRoute(testCase.route);

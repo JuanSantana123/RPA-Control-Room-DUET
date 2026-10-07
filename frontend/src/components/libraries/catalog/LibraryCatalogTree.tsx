@@ -38,6 +38,12 @@ import type {
 
 
 interface LibraryCatalogTreeProps {
+    canCreate: boolean;
+
+    canEdit: boolean;
+
+    canDelete: boolean;
+
     nodes: LibraryTreeNode[];
 
     searchValue: string;
@@ -111,6 +117,9 @@ interface LibraryCatalogTreeProps {
 
 
 function LibraryCatalogTree({
+    canCreate,
+    canEdit,
+    canDelete,
     nodes,
     searchValue,
     expandedFolders,
@@ -161,16 +170,17 @@ function LibraryCatalogTree({
                             paddingLeft: `${12 + level * 22}px`,
                         }}
                     >
-                        <span className="library-catalog-spacer" />
-
                         <button
                             type="button"
                             className="library-catalog-main-button"
+                            aria-label={`${node.name}, biblioteca`}
+                            aria-pressed={selected}
                             onClick={(event) => {
                                 event.stopPropagation();
                                 void onSelectLibrary(node);
                             }}
                         >
+                            <span className="library-catalog-spacer" aria-hidden="true" />
                             <FileCode2
                                 className="library-catalog-library-icon"
                                 size={16}
@@ -213,12 +223,14 @@ function LibraryCatalogTree({
                             {openLibraryMenu === node.id && (
                                 <div
                                     className="library-catalog-context-menu"
+                                    role="menu"
                                     onClick={(event) =>
                                         event.stopPropagation()
                                     }
                                 >
                                     <button
                                         type="button"
+                                        role="menuitem"
                                         onClick={() => {
                                             onOpenLibraryMenu(null);
 
@@ -233,10 +245,11 @@ function LibraryCatalogTree({
                                         </span>
                                     </button>
 
-                                    {node.is_active ? (
+                                    {node.is_active && (canEdit || canDelete) ? (
                                         <>
-                                            <button
+                                            {canEdit && <button
                                                 type="button"
+                                                role="menuitem"
                                                 onClick={() => {
                                                     onOpenLibraryMenu(
                                                         null
@@ -251,10 +264,11 @@ function LibraryCatalogTree({
                                                 <span>
                                                     Editar metadados
                                                 </span>
-                                            </button>
+                                            </button>}
 
-                                            <button
+                                            {canEdit && <button
                                                 type="button"
+                                                role="menuitem"
                                                 onClick={() => {
                                                     onOpenLibraryMenu(
                                                         null
@@ -269,10 +283,11 @@ function LibraryCatalogTree({
                                                 <span>
                                                     Mover para pasta
                                                 </span>
-                                            </button>
+                                            </button>}
 
-                                            <button
+                                            {canDelete && <button
                                                 type="button"
+                                                role="menuitem"
                                                 className="library-context-danger"
                                                 onClick={() => {
                                                     onOpenLibraryMenu(
@@ -288,11 +303,12 @@ function LibraryCatalogTree({
                                                 <span>
                                                     Desativar
                                                 </span>
-                                            </button>
+                                            </button>}
                                         </>
-                                    ) : (
+                                    ) : !node.is_active && canEdit ? (
                                         <button
                                             type="button"
+                                            role="menuitem"
                                             onClick={() => {
                                                 onOpenLibraryMenu(
                                                     null
@@ -308,7 +324,7 @@ function LibraryCatalogTree({
                                                 Reativar
                                             </span>
                                         </button>
-                                    )}
+                                    ) : null}
                                 </div>
                             )}
                         </div>
@@ -370,18 +386,21 @@ function LibraryCatalogTree({
                                 <ChevronRight size={15} />
                             )}
                         </button>
-                    ) : (
-                        <span className="library-catalog-spacer" />
-                    )}
+                    ) : null}
 
                     <button
                         type="button"
                         className="library-catalog-main-button"
+                        aria-label={`${node.name}, pasta`}
+                        aria-pressed={selected}
                         onClick={(event) => {
                             event.stopPropagation();
                             onSelectFolder(node);
                         }}
                     >
+                        {!hasChildren && (
+                            <span className="library-catalog-spacer" aria-hidden="true" />
+                        )}
                         <Folder
                             className="library-catalog-folder-icon"
                             size={16}
@@ -399,7 +418,7 @@ function LibraryCatalogTree({
                         </span>
                     </button>
 
-                    <div className="library-catalog-actions">
+                    {(canCreate || canEdit || canDelete) && <div className="library-catalog-actions">
                         <button
                             type="button"
                             className="library-catalog-menu-button"
@@ -424,52 +443,58 @@ function LibraryCatalogTree({
                         {openFolderMenu === node.id && (
                             <div
                                 className="library-catalog-context-menu"
+                                role="menu"
                                 onClick={(event) =>
                                     event.stopPropagation()
                                 }
                             >
-                                <button
+                                {canCreate && <button
                                     type="button"
+                                    role="menuitem"
                                     onClick={() =>
                                         onCreateFolder(node.id)
                                     }
                                 >
                                     <FolderPlus size={15} />
                                     <span>Criar subpasta</span>
-                                </button>
+                                </button>}
 
-                                <button
+                                {canCreate && <button
                                     type="button"
+                                    role="menuitem"
                                     onClick={() =>
                                         onCreateLibrary(node.id)
                                     }
                                 >
                                     <Plus size={15} />
                                     <span>Nova biblioteca aqui</span>
-                                </button>
+                                </button>}
 
-                                <button
+                                {canEdit && <button
                                     type="button"
+                                    role="menuitem"
                                     onClick={() =>
                                         onRenameFolder(node)
                                     }
                                 >
                                     <Pencil size={15} />
                                     <span>Renomear</span>
-                                </button>
+                                </button>}
 
-                                <button
+                                {canEdit && <button
                                     type="button"
+                                    role="menuitem"
                                     onClick={() =>
                                         onMoveFolder(node)
                                     }
                                 >
                                     <Move size={15} />
                                     <span>Mover pasta</span>
-                                </button>
+                                </button>}
 
-                                <button
+                                {canDelete && <button
                                     type="button"
+                                    role="menuitem"
                                     className="library-context-danger"
                                     onClick={() =>
                                         onDeleteFolder(node)
@@ -477,10 +502,10 @@ function LibraryCatalogTree({
                                 >
                                     <Trash2 size={15} />
                                     <span>Excluir pasta</span>
-                                </button>
+                                </button>}
                             </div>
                         )}
-                    </div>
+                    </div>}
                 </div>
 
                 {expanded && hasChildren && (

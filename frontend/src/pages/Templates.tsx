@@ -24,17 +24,18 @@ import {
     ChevronDown,
     ChevronUp,
     Download,
-    FileArchive,
     Pencil,
-    Plus,
     Upload,
-    X,
 } from "lucide-react";
 
 import {
     Button,
 } from "../components/ui/Button";
-import PageHeader from "../components/ui/PageHeader";
+import TemplateDetails from "../components/templates/TemplateDetails";
+import TemplateEditorDialog from "../components/templates/TemplateEditorDialog";
+import TemplatesGrid from "../components/templates/TemplatesGrid";
+import TemplatesHeader from "../components/templates/TemplatesHeader";
+import TemplatesToolbar from "../components/templates/TemplatesToolbar";
 
 import {
     TemplateLibrariesSelector,
@@ -421,221 +422,41 @@ function Templates() {
 
     return (
         <div className="templates-page">
-            <PageHeader
-                className="templates-header"
-                eyebrow="Administração"
-                title="Templates"
-                description="Gerencie projetos-base versionados para iniciar novas automações com uma estrutura pronta."
-                actions={canCreate ? (
-                    <Button
-                        variant="primary"
-                        type="button"
-                        onClick={() => {
-                            clearFeedback();
-                            setVersionPreparationError("");
-                            setShowCreate(true);
-                        }}
-                    >
-                        <Plus size={16} aria-hidden="true" />
-                        Novo Template
-                    </Button>
-                ) : undefined}
+            <TemplatesHeader
+                canCreate={canCreate}
+                onCreate={() => {
+                    clearFeedback();
+                    setVersionPreparationError("");
+                    setShowCreate(true);
+                }}
             />
 
+            <TemplatesToolbar
+                summary={summary}
+                error={error || versionPreparationError || undefined}
+                success={success || undefined}
+            />
 
-            {/* ==================================================
-                FEEDBACK
-                ================================================== */}
+            <TemplateEditorDialog
+                open={showCreate && canCreate}
+                name={createName}
+                description={createDescription}
+                fileKey={createFileKey}
+                file={createFile}
+                libraries={createLibraries}
+                librariesValid={createLibrariesValid}
+                busy={busyAction === "create"}
+                onNameChange={setCreateName}
+                onDescriptionChange={setCreateDescription}
+                onFileChange={setCreateFile}
+                onLibrariesChange={setCreateLibraries}
+                onLibrariesValidationChange={setCreateLibrariesValid}
+                onSubmit={() => void handleCreate()}
+                onClose={closeCreate}
+            />
 
-            {(error || versionPreparationError) && (
-                <div className="templates-feedback templates-feedback--error" role="alert">
-                    <strong>Não foi possível concluir a operação.</strong>
-                    <span>
-                        {error || versionPreparationError}
-                    </span>
-                </div>
-            )}
-
-            {success && (
-                <div className="templates-feedback templates-feedback--success" role="status">
-                    <Check size={17} aria-hidden="true" />
-                    <span>{success}</span>
-                </div>
-            )}
-
-
-            {/* ==================================================
-                CRIAR TEMPLATE
-                ================================================== */}
-
-            {showCreate && canCreate && (
-                <section className="templates-editor-card">
-                    <div className="templates-editor-card__header">
-                        <div>
-                            <span>Novo Template</span>
-                            <strong>Publique a primeira versão</strong>
-                        </div>
-
-                        <button
-                            className="templates-icon-button"
-                            type="button"
-                            aria-label="Fechar criação de Template"
-                            disabled={busyAction === "create"}
-                            onClick={closeCreate}
-                        >
-                            <X size={18} aria-hidden="true" />
-                        </button>
-                    </div>
-
-                    <div className="templates-form-grid">
-                        <label className="templates-field">
-                            <span>Nome</span>
-                            <input
-                                type="text"
-                                value={createName}
-                                disabled={busyAction === "create"}
-                                placeholder="Ex.: Template Padrão DUET"
-                                onChange={(event) =>
-                                    setCreateName(event.target.value)
-                                }
-                            />
-                        </label>
-
-                        <label className="templates-field templates-field--wide">
-                            <span>Descrição</span>
-                            <textarea
-                                value={createDescription}
-                                disabled={busyAction === "create"}
-                                rows={3}
-                                placeholder="Descreva quando este Template deve ser utilizado."
-                                onChange={(event) =>
-                                    setCreateDescription(event.target.value)
-                                }
-                            />
-                        </label>
-
-                        <label className="templates-file-field templates-field--wide">
-                            <span>Projeto-base (.zip)</span>
-
-                            <input
-                                key={createFileKey}
-                                type="file"
-                                accept=".zip,application/zip"
-                                disabled={busyAction === "create"}
-                                onChange={(event) =>
-                                    setCreateFile(
-                                        event.target.files?.[0] || null
-                                    )
-                                }
-                            />
-
-                            <small>
-                                O ZIP precisa representar o projeto completo e conter main.py na raiz lógica.
-                            </small>
-                        </label>
-                    </div>
-
-                    <TemplateLibrariesSelector
-                        value={createLibraries}
-                        onChange={setCreateLibraries}
-                        onValidationChange={setCreateLibrariesValid}
-                        disabled={busyAction === "create"}
-                        title="Libraries da primeira versão"
-                        description="Opcional. Ao selecionar uma Library, a versão vigente em Produção é usada por padrão e fica fixada no snapshot v1."
-                    />
-
-                    <div className="templates-editor-actions">
-                        <Button
-                            variant="secondary"
-                            type="button"
-                            disabled={busyAction === "create"}
-                            onClick={closeCreate}
-                        >
-                            Cancelar
-                        </Button>
-
-                        <Button
-                            variant="primary"
-                            type="button"
-                            busy={busyAction === "create"}
-                            loadingLabel="Criando Template"
-                            disabled={
-                                !createName.trim() ||
-                                !createFile ||
-                                !createLibrariesValid ||
-                                busyAction === "create"
-                            }
-                            onClick={() => void handleCreate()}
-                        >
-                            <Upload size={16} aria-hidden="true" />
-                            Criar Template
-                        </Button>
-                    </div>
-                </section>
-            )}
-
-
-            {/* ==================================================
-                RESUMO
-                ================================================== */}
-
-            <section className="templates-summary" aria-label="Resumo de Templates">
-                <article>
-                    <span>Templates</span>
-                    <strong>{summary.total}</strong>
-                    <small>cadastrados</small>
-                </article>
-
-                <article>
-                    <span>Ativos</span>
-                    <strong>{summary.active}</strong>
-                    <small>disponíveis para novos projetos</small>
-                </article>
-
-                <article>
-                    <span>Inativos</span>
-                    <strong>{summary.inactive}</strong>
-                    <small>preservados no histórico</small>
-                </article>
-
-                <article>
-                    <span>Versões</span>
-                    <strong>{summary.totalVersions}</strong>
-                    <small>snapshots imutáveis</small>
-                </article>
-            </section>
-
-
-            {/* ==================================================
-                CATÁLOGO
-                ================================================== */}
-
-            <section className="templates-catalog">
-                <div className="templates-catalog__heading">
-                    <div>
-                        <h2>Catálogo de Templates</h2>
-                        <p>
-                            A versão marcada como Atual é selecionada automaticamente na criação de uma nova automação.
-                        </p>
-                    </div>
-                </div>
-
-                {loading ? (
-                    <div className="templates-empty-state">
-                        <FileArchive size={28} aria-hidden="true" />
-                        <strong>Carregando Templates...</strong>
-                    </div>
-                ) : templates.length === 0 ? (
-                    <div className="templates-empty-state">
-                        <FileArchive size={30} aria-hidden="true" />
-                        <strong>Nenhum Template cadastrado</strong>
-                        <span>
-                            Publique um ZIP para disponibilizar uma base pronta aos novos projetos.
-                        </span>
-                    </div>
-                ) : (
-                    <div className="templates-list">
-                        {templates.map((template) => {
+            <TemplatesGrid templates={templates} loading={loading}>
+                {(template) => {
                             const expanded =
                                 expandedTemplateId === template.id;
 
@@ -645,64 +466,11 @@ function Templates() {
                             const publishing =
                                 versionTemplateId === template.id;
 
-                            const currentVersion =
-                                template.versions.find(
-                                    (version) => version.is_current
-                                ) || null;
-
                             return (
-                                <article
-                                    className={`template-card${
-                                        template.is_active
-                                            ? ""
-                                            : " template-card--inactive"
-                                    }`}
+                                <TemplateDetails
                                     key={template.id}
-                                >
-                                    <div className="template-card__main">
-                                        <div className="template-card__identity">
-                                            <div className="template-card__icon">
-                                                <FileArchive size={20} aria-hidden="true" />
-                                            </div>
-
-                                            <div>
-                                                <div className="template-card__title-row">
-                                                    <h3>{template.name}</h3>
-
-                                                    <span
-                                                        className={`template-status${
-                                                            template.is_active
-                                                                ? " template-status--active"
-                                                                : " template-status--inactive"
-                                                        }`}
-                                                    >
-                                                        {template.is_active
-                                                            ? "Ativo"
-                                                            : "Inativo"}
-                                                    </span>
-                                                </div>
-
-                                                <p>
-                                                    {template.description ||
-                                                        "Sem descrição cadastrada."}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="template-card__version-summary">
-                                            <span>Versão atual</span>
-                                            <strong>
-                                                {currentVersion
-                                                    ? `v${currentVersion.version}`
-                                                    : "—"}
-                                            </strong>
-                                            <small>
-                                                {template.versions.length} versão(ões)
-                                            </small>
-                                        </div>
-                                    </div>
-
-                                    <div className="template-card__actions">
+                                    template={template}
+                                    actions={<>
                                         <Button
                                             variant="secondary"
                                             type="button"
@@ -786,7 +554,7 @@ function Templates() {
                                                     : "Reativar"}
                                             </Button>
                                         )}
-                                    </div>
+                                    </>}>
 
 
                                     {/* ==========================================
@@ -1076,12 +844,10 @@ function Templates() {
                                             </div>
                                         </div>
                                     )}
-                                </article>
+                                </TemplateDetails>
                             );
-                        })}
-                    </div>
-                )}
-            </section>
+                        }}
+            </TemplatesGrid>
         </div>
     );
 }

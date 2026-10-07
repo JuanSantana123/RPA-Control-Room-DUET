@@ -283,7 +283,7 @@ function RobotStudio() {
         if (dirtyFiles.size > 0) {
             setOutputLines((current) => [
                 ...current,
-                "[DUET] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto.",
+                "[SAVANNAZ] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto.",
             ]);
 
             return;
@@ -292,7 +292,7 @@ function RobotStudio() {
         if (libraryCheckout.hasOwnedCheckouts) {
             setOutputLines((current) => [
                 ...current,
-                "[DUET] CHECKIN BLOQUEADO: faça Check-in das bibliotecas em edição antes de liberar o projeto.",
+                "[SAVANNAZ] CHECKIN BLOQUEADO: faça Check-in das bibliotecas em edição antes de liberar o projeto.",
             ]);
 
             return;
@@ -1178,7 +1178,7 @@ function RobotStudio() {
 
                     <div>
                         <div style={styles.eyebrow}>
-                            DUET STUDIO
+                            SAVANNAZ WEAVER STUDIO
                         </div>
 
                         <div style={styles.robotTitle}>
@@ -1832,7 +1832,7 @@ function RobotStudio() {
                 STATUS BAR
             ================================================= */}
             <footer style={styles.statusBar}>
-                <span>DUET CORE</span>
+                <span>SAVANNAZ WEAVER</span>
                 <span>Project ID: {projectId || "-"}</span>
                 <span>
                     {activeFile && activeFile.type === "file"

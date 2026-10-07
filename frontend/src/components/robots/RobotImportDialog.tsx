@@ -506,7 +506,7 @@ export default function RobotImportDialog({
                             {entrypointLocked ? (
 
                                 <small>
-                                    Este pacote já é um Release DUET.
+                                    Este pacote já é um Release SAVANNAZ compatível.
                                     O EntryPoint faz parte da versão
                                     publicada e será preservado.
                                 </small>

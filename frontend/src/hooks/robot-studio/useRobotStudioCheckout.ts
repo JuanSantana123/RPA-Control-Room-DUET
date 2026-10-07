@@ -88,8 +88,8 @@ export function useRobotStudioCheckout({
         outputLines,
         setOutputLines,
     ] = useState<string[]>([
-        "[DUET] Studio inicializado.",
-        "[DUET] Workspace pronto para desenvolvimento.",
+        "[SAVANNAZ] Studio inicializado.",
+        "[SAVANNAZ] Workspace pronto para desenvolvimento.",
     ]);
 
 
@@ -229,7 +229,7 @@ export function useRobotStudioCheckout({
                         setOutputLines(
                             (current) => [
                                 ...current,
-                                "[DUET] Você possui o Checkout deste projeto.",
+                                "[SAVANNAZ] Você possui o Checkout deste projeto.",
                             ]
                         );
 
@@ -242,7 +242,7 @@ export function useRobotStudioCheckout({
                             (current) => [
                                 ...current,
 
-                                `[DUET] Projeto em Checkout por ${
+                                `[SAVANNAZ] Projeto em Checkout por ${
                                     novoEstado.checkout
                                         ?.user_name ||
                                     "outro usuário"
@@ -256,7 +256,7 @@ export function useRobotStudioCheckout({
                             (current) => [
                                 ...current,
 
-                                "[DUET] Projeto aberto em modo somente leitura.",
+                                "[SAVANNAZ] Projeto aberto em modo somente leitura.",
                             ]
                         );
                     }
@@ -287,7 +287,7 @@ export function useRobotStudioCheckout({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] ERRO: ${mensagem}`,
+                        `[SAVANNAZ] ERRO: ${mensagem}`,
                     ]
                 );
 
@@ -410,7 +410,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        "[DUET] Checkout realizado. Workspace liberado para edição.",
+                        "[SAVANNAZ] Checkout realizado. Workspace liberado para edição.",
                     ]
                 );
 
@@ -439,7 +439,7 @@ export function useRobotStudioCheckout({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] CHECKOUT: ${mensagem}`,
+                        `[SAVANNAZ] CHECKOUT: ${mensagem}`,
                     ]
                 );
 
@@ -479,7 +479,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        "[DUET] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto.",
+                        "[SAVANNAZ] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto.",
                     ]
                 );
 
@@ -508,7 +508,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        "[DUET] Checkin realizado. Projeto voltou para modo somente leitura.",
+                        "[SAVANNAZ] Checkin realizado. Projeto voltou para modo somente leitura.",
                     ]
                 );
 
@@ -535,7 +535,7 @@ export function useRobotStudioCheckout({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] CHECKIN: ${mensagem}`,
+                        `[SAVANNAZ] CHECKIN: ${mensagem}`,
                     ]
                 );
 
@@ -607,7 +607,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        `[DUET] Force Release realizado. Checkout de ${checkoutOwner} liberado.`,
+                        `[SAVANNAZ] Force Release realizado. Checkout de ${checkoutOwner} liberado.`,
                     ]
                 );
 
@@ -635,7 +635,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        `[DUET] FORCE RELEASE: ${mensagem}`,
+                        `[SAVANNAZ] FORCE RELEASE: ${mensagem}`,
                     ]
                 );
 

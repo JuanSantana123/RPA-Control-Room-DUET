@@ -337,7 +337,7 @@ export function useRobotStudioWorkspace({
                         (current) => [
                             ...current,
 
-                            "[DUET] Workspace carregado do Control Room.",
+                            "[SAVANNAZ] Workspace carregado do Control Room.",
                         ]
                     );
 
@@ -359,7 +359,7 @@ export function useRobotStudioWorkspace({
                         (current) => [
                             ...current,
 
-                            `[DUET] ERRO: ${mensagem}`,
+                            `[SAVANNAZ] ERRO: ${mensagem}`,
                         ]
                     );
                 }
@@ -404,7 +404,7 @@ export function useRobotStudioWorkspace({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[DUET] ${node.name} é um arquivo não textual. Use Download ou abra o projeto na IDE externa.`,
+                        `[SAVANNAZ] ${node.name} é um arquivo não textual. Use Download ou abra o projeto na IDE externa.`,
                     ]
                 );
 
@@ -504,7 +504,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO: ${mensagem}`,
+                        `[SAVANNAZ] ERRO: ${mensagem}`,
                     ]
                 );
             }
@@ -672,7 +672,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ${activeFile.name} salvo às ${new Date().toLocaleTimeString()}.`,
+                        `[SAVANNAZ] ${activeFile.name} salvo às ${new Date().toLocaleTimeString()}.`,
                     ]
                 );
 
@@ -706,7 +706,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO AO SALVAR: ${mensagem}`,
+                        `[SAVANNAZ] ERRO AO SALVAR: ${mensagem}`,
                     ]
                 );
             }
@@ -789,7 +789,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[DUET] Selecione uma biblioteca para criar arquivos dentro dela.",
+                        "[SAVANNAZ] Selecione uma biblioteca para criar arquivos dentro dela.",
                     ]
                 );
 
@@ -887,7 +887,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] Arquivo criado: ${path}`,
+                        `[SAVANNAZ] Arquivo criado: ${path}`,
                     ]
                 );
 
@@ -921,7 +921,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO: ${mensagem}`,
+                        `[SAVANNAZ] ERRO: ${mensagem}`,
                     ]
                 );
             }
@@ -947,7 +947,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[DUET] Use o botão 'Lib' para criar ou adicionar uma biblioteca.",
+                        "[SAVANNAZ] Use o botão 'Lib' para criar ou adicionar uma biblioteca.",
                     ]
                 );
 
@@ -1047,7 +1047,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] Pasta criada: ${path}`,
+                        `[SAVANNAZ] Pasta criada: ${path}`,
                     ]
                 );
 
@@ -1081,7 +1081,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO: ${mensagem}`,
+                        `[SAVANNAZ] ERRO: ${mensagem}`,
                     ]
                 );
             }
@@ -1136,7 +1136,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[DUET] main.py não pode ser renomeado.",
+                        "[SAVANNAZ] main.py não pode ser renomeado.",
                     ]
                 );
 
@@ -1163,7 +1163,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[DUET] __init__.py da raiz de uma Biblioteca não pode ser renomeado.",
+                        "[SAVANNAZ] __init__.py da raiz de uma Biblioteca não pode ser renomeado.",
                     ]
                 );
 
@@ -1369,7 +1369,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] Renomeado: ${oldPath} → ${newPath}`,
+                        `[SAVANNAZ] Renomeado: ${oldPath} → ${newPath}`,
                     ]
                 );
 
@@ -1403,7 +1403,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO AO RENOMEAR: ${mensagem}`,
+                        `[SAVANNAZ] ERRO AO RENOMEAR: ${mensagem}`,
                     ]
                 );
             }
@@ -1435,7 +1435,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[DUET] main.py não pode ser excluído.",
+                        "[SAVANNAZ] main.py não pode ser excluído.",
                     ]
                 );
 
@@ -1649,7 +1649,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] Excluído: ${deletedPath}`,
+                        `[SAVANNAZ] Excluído: ${deletedPath}`,
                     ]
                 );
 
@@ -1683,7 +1683,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO AO EXCLUIR: ${mensagem}`,
+                        `[SAVANNAZ] ERRO AO EXCLUIR: ${mensagem}`,
                     ]
                 );
             }

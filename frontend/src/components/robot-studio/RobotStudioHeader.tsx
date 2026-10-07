@@ -120,7 +120,7 @@ function RobotStudioHeader({
 
                 <div>
                     <div style={styles.eyebrow}>
-                        DUET STUDIO
+                        SAVANNAZ WEAVER STUDIO
                     </div>
 
                     <div style={styles.robotTitle}>

@@ -234,7 +234,7 @@ export default function RobotExportDialog({
                 <footer className="robot-export-footer ui-modal-footer">
                     <p>
                         <ShieldCheck size={15} aria-hidden="true" />
-                        O DUET exporta o snapshot publicado, sem reconstruir o pacote.
+                        O SAVANNAZ exporta o snapshot publicado, sem reconstruir o pacote.
                     </p>
 
                     <div className="robot-export-footer__actions">

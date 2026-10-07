@@ -436,7 +436,7 @@ function ImportLibraryModal({
 
                             <p>
                                 Adicione uma biblioteca Python já pronta
-                                ao catálogo do DUET e publique sua primeira
+                                ao catálogo SAVANNAZ e publique sua primeira
                                 versão sem criar uma Automação.
                             </p>
                         </div>

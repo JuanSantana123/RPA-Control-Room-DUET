@@ -385,7 +385,7 @@ function ProjectGrid({
                             <p className="robot-filename">
 
                                 {project.description ||
-                                    "Projeto de automação DUET CORE"}
+                                    "Projeto de automação SAVANNAZ"}
 
                             </p>
 

@@ -450,7 +450,7 @@ function ProjectImportDialog({
                             </select>
 
                             <small>
-                                O DUET não seleciona automaticamente. A importação só é confirmada depois da sua escolha.
+                                A plataforma não seleciona automaticamente. A importação só é confirmada depois da sua escolha.
                             </small>
                         </div>
 

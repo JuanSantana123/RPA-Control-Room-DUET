@@ -329,8 +329,25 @@
 
 @media (max-width: 720px) {
     .libraries-module .libraries-details-actions button {
+        min-width: 0;
         flex: 1;
         justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .libraries-module .libraries-details-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .libraries-module .libraries-details-actions button {
+        width: 100%;
+        white-space: normal;
+    }
+
+    .libraries-module .libraries-details-actions button:last-child {
+        grid-column: 1 / -1;
     }
 }
 

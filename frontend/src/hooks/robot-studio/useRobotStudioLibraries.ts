@@ -327,7 +327,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        "[DUET] Salve as alterações antes de gerenciar bibliotecas.",
+                        "[SAVANNAZ] Salve as alterações antes de gerenciar bibliotecas.",
                     ]
                 );
 
@@ -396,7 +396,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        "[DUET] Salve as alterações antes de importar uma biblioteca.",
+                        "[SAVANNAZ] Salve as alterações antes de importar uma biblioteca.",
                     ]
                 );
 
@@ -548,13 +548,13 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[DUET] Biblioteca criada: ${name} (${
+                        `[SAVANNAZ] Biblioteca criada: ${name} (${
                             createdLibrary
                                 ?.import_name ||
                             importName
                         }).`,
 
-                        "[DUET] Ela será publicada em Produção somente junto ao Release do projeto.",
+                        "[SAVANNAZ] Ela será publicada em Produção somente junto ao Release do projeto.",
                     ]
                 );
 
@@ -740,11 +740,11 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[DUET] Biblioteca importada para o projeto: ${namespace}.`,
+                        `[SAVANNAZ] Biblioteca importada para o projeto: ${namespace}.`,
 
                         importedLibrary?.is_new
-                            ? "[DUET] A biblioteca é nova e será publicada somente junto ao Release."
-                            : `[DUET] Working Copy criada a partir da Library publicada${
+                            ? "[SAVANNAZ] A biblioteca é nova e será publicada somente junto ao Release."
+                            : `[SAVANNAZ] Working Copy criada a partir da Library publicada${
                                 importedLibrary?.version
                                     ? ` (${importedLibrary.version})`
                                     : ""
@@ -1131,7 +1131,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[DUET] ${librariesSelecionadas.length} biblioteca(s) adicionada(s) ao projeto.`,
+                        `[SAVANNAZ] ${librariesSelecionadas.length} biblioteca(s) adicionada(s) ao projeto.`,
                     ]
                 );
 
@@ -1214,7 +1214,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        "[DUET] Salve as alterações antes de remover uma biblioteca.",
+                        "[SAVANNAZ] Salve as alterações antes de remover uma biblioteca.",
                     ]
                 );
 
@@ -1303,7 +1303,7 @@ export function useRobotStudioLibraries({
                         (current) => [
                             ...current,
 
-                            `[DUET] Não foi possível localizar a biblioteca ${importName} no projeto.`,
+                            `[SAVANNAZ] Não foi possível localizar a biblioteca ${importName} no projeto.`,
                         ]
                     );
 
@@ -1521,7 +1521,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[DUET] Biblioteca removida do projeto: ${importName}.`,
+                        `[SAVANNAZ] Biblioteca removida do projeto: ${importName}.`,
                     ]
                 );
 
@@ -1548,7 +1548,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[DUET] ERRO: ${
+                        `[SAVANNAZ] ERRO: ${
                             getApiErrorMessage(
                                 err,
                                 "Não foi possível remover a biblioteca do projeto."

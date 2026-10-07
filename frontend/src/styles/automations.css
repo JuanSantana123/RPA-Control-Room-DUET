@@ -245,6 +245,7 @@
   gap: 12px;
   padding: 2px 2px 10px;
 }
+.automation-section-heading > div { min-width: 0; }
 .automation-section-heading__icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-primary); background: var(--color-primary-soft); }
 .automation-section-heading h2 { margin-top: 3px; color: var(--color-text-primary); font-size: var(--text-xl); }
 .automation-section-heading p { margin-top: 3px; color: var(--color-text-muted); font-size: var(--text-xs); }
@@ -275,13 +276,11 @@
 @media (max-width: 480px) {
   .automation-hub { gap: 13px; }
   .automation-hub__navigation {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .automation-hub__navigation::-webkit-scrollbar { display: none; }
-  .automation-hub__nav-item { min-width: 142px; scroll-snap-align: start; }
+  .automation-hub__nav-item { min-width: 0; padding-inline: 9px; }
   .automation-hub__nav-item small { display: none; }
   .automation-overview__welcome-actions { grid-template-columns: 1fr; }
   .automation-overview__metrics article { padding: 13px; }

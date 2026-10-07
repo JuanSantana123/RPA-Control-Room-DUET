@@ -35,6 +35,10 @@ import type {
 
 
 interface LibraryDetailsPanelProps {
+    canCreate: boolean;
+
+    canEdit: boolean;
+
     selectedLibrary:
         LibraryCatalogItem | null;
 
@@ -76,6 +80,8 @@ interface LibraryDetailsPanelProps {
 
 
 function LibraryDetailsPanel({
+    canCreate,
+    canEdit,
     selectedLibrary,
     selectedFolder,
     selectedLibraryPath,
@@ -130,7 +136,7 @@ function LibraryDetailsPanel({
                             </div>
                         </div>
 
-                        {selectedLibrary.is_active && (
+                        {selectedLibrary.is_active && canEdit && (
                             <div className="libraries-details-actions">
                                 <button
                                     type="button"
@@ -311,7 +317,7 @@ function LibraryDetailsPanel({
                             </div>
                         </div>
 
-                        <div className="libraries-details-actions">
+                        {canCreate && <div className="libraries-details-actions">
                             <button
                                 type="button"
                                 className="library-button library-button-secondary"
@@ -350,7 +356,7 @@ function LibraryDetailsPanel({
                                 <Plus size={15} />
                                 Nova biblioteca
                             </button>
-                        </div>
+                        </div>}
                     </div>
 
                     <div className="library-folder-overview">

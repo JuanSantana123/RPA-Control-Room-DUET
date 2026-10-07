@@ -136,7 +136,7 @@ export function useRobotStudioData({
                 } catch (err) {
 
                     console.error(
-                        "Erro ao carregar permissões do usuário no DUET Studio:",
+                        "Erro ao carregar permissões do usuário no SAVANNAZ Weaver Studio:",
                         err
                     );
 
@@ -214,7 +214,7 @@ export function useRobotStudioData({
                 } catch (err) {
 
                     console.error(
-                        "Erro ao carregar projeto no DUET Studio:",
+                        "Erro ao carregar projeto no SAVANNAZ Weaver Studio:",
                         err
                     );
 
