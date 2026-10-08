@@ -6,9 +6,11 @@ Windows x64, privilégio administrativo e acesso ao endpoint do Lion. Fora de lo
 
 O Cheetah leva Python 3.12.3 embutido; não instale Python global nem altere PATH. O bootstrap confirma versão, AMD64 e SHA-256 antes de registrar o serviço.
 
+O executável é um host .NET 8/WPF self-contained. A janela Horizon Circuit, seus campos, mensagens e diálogos são próprios; UAC é o único prompt nativo esperado. Navegação, foco e ações principais permanecem acessíveis sem depender de mouse.
+
 ## Instalação e inscrição
 
-O instalador é individual por Runner. O token é solicitado em campo mascarado somente durante a instalação e gravado diretamente no `config.json` protegido; não entra no workspace de build, no `.iss`, nos argumentos nem no nome do arquivo. Transfira o instalador por canal autorizado e nunca compartilhe o `config.json` gerado.
+O instalador é individual por Runner. O token é solicitado em campo mascarado somente durante a instalação e gravado diretamente no `config.json` protegido; não entra no workspace de build, nos argumentos, no nome nem no binário do instalador. Transfira o instalador por canal autorizado e nunca compartilhe o `config.json` gerado.
 
 O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `SAVANNAZAgentService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
 

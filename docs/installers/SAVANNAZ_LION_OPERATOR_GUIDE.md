@@ -4,6 +4,8 @@
 
 Use Windows x64 com privilégios administrativos, 2 GB livres além dos dados esperados e portas liberadas. Uma liberação oficial deve possuir assinatura Authenticode válida e hash conferido contra o manifesto. O bundle offline precisa conter Python, wheels, WinSW e PostgreSQL aceitos; o instalador recusa release incompleta.
 
+O executável é um host .NET 8/WPF self-contained com interface Horizon Circuit escura. Campos, progresso, validações e diálogos usam o design system SAVANNAZ; UAC é o único prompt nativo esperado. O rodapé permanece fixo enquanto apenas o conteúdo central rola.
+
 ## Modos
 
 - **Expressa:** porta HTTP 9000, PostgreSQL local gerenciado e diretórios padrão em Program Files/ProgramData.

@@ -4,6 +4,7 @@ import { chromium } from "playwright-core";
 
 const password = process.env.SAVANNAZ_TEST_ADMIN_PASSWORD;
 if (!password) throw new Error("Defina SAVANNAZ_TEST_ADMIN_PASSWORD para a conta sintética local.");
+const username = process.env.SAVANNAZ_TEST_ADMIN_USERNAME ?? "admin";
 
 const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
@@ -80,9 +81,9 @@ async function checkpoint(name) {
 
 try {
   await page.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
-  await page.locator("#username").fill("admin");
+  await page.locator("#username").fill(username);
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "Entrar no Control Room" }).click();
+  await page.getByRole("button", { name: "Entrar no SAVANNAZ" }).click();
   await page.waitForURL(`${baseUrl}/`, { timeout: 15_000 });
   consoleErrors.length = 0;
   requestFailures.length = 0;
@@ -113,7 +114,8 @@ try {
   await page.keyboard.press("Escape");
 
   await page.goto(`${baseUrl}/robots`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /Abrir Raiz de Robôs/i }).click();
+  const openRoot = page.getByRole("button", { name: /Abrir Raiz de Robôs/i });
+  if (await openRoot.count()) await openRoot.click();
   await page.getByRole("searchbox", { name: "Pesquisar robôs nesta localização" }).waitFor();
   await checkpoint("robots-workspace");
 
@@ -123,7 +125,7 @@ try {
 
   await page.goto(`${baseUrl}/schedules`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Novo Agendamento/i }).click();
-  await page.getByText("Novo Agendamento", { exact: true }).last().waitFor();
+  await page.getByRole("dialog", { name: "Novo agendamento" }).waitFor();
   await checkpoint("schedule-modal-open");
   await page.getByRole("button", { name: "Cancelar" }).click();
 
@@ -179,11 +181,12 @@ try {
   await projectCard.getByRole("button", { name: "Abrir no Studio" }).click();
   await page.waitForURL(/\/development\/\d+\/studio/, { timeout: 15_000 });
   await page.waitForLoadState("networkidle");
-  await page.locator(".monaco-editor").waitFor({ timeout: 20_000 });
-  await checkpoint("studio-desktop-dark");
 
-  if (await page.getByRole("button", { name: "Checkout" }).count()) {
-    await page.getByRole("button", { name: "Checkout" }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll("button")]
+    .some((button) => ["Checkout", "Checkin"].includes(button.textContent?.trim() ?? "")));
+  const checkoutButton = page.getByRole("button", { name: "Checkout" });
+  if (await checkoutButton.isVisible()) {
+    await checkoutButton.click();
   }
   await page.getByRole("button", { name: "Checkin" }).waitFor({ timeout: 15_000 });
 
@@ -191,10 +194,14 @@ try {
     page.once("dialog", (dialog) => dialog.accept("validacao-visual.txt"));
     await page.getByRole("button", { name: "Novo arquivo" }).click();
     await page.getByText("validacao-visual.txt", { exact: true }).first().waitFor();
-    await page.locator(".monaco-editor").click();
-    await page.keyboard.type("Validacao sintetica do Studio SAVANNAZ.");
-    await page.getByRole("button", { name: "Salvar" }).click();
   }
+  await page.getByText("validacao-visual.txt", { exact: true }).first().click();
+  await page.locator(".monaco-editor").waitFor({ timeout: 20_000 });
+  await checkpoint("studio-desktop-dark");
+  await page.locator(".monaco-editor").click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("Validacao sintetica do Studio SAVANNAZ.");
+  await page.getByRole("button", { name: "Salvar" }).click();
   await checkpoint("studio-file-saved");
 
   await page.getByRole("button", { name: "Gerenciar bibliotecas" }).click();
@@ -202,8 +209,10 @@ try {
   await checkpoint("studio-library-actions");
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Excluir validacao-visual.txt" }).click();
+  const deleteDialog = page.getByRole("alertdialog", { name: /Excluir o arquivo/ });
+  await deleteDialog.waitFor();
+  await deleteDialog.getByRole("button", { name: "Excluir arquivo" }).click();
   await page.getByText("validacao-visual.txt", { exact: true }).first().waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Checkin" }).click();
   await page.getByRole("button", { name: "Checkout" }).waitFor({ timeout: 15_000 });

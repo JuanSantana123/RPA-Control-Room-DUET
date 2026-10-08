@@ -6,7 +6,7 @@
 
 **Architecture:** A shared .NET 8 core creates validated immutable install plans and redacted progress events; a shared WPF shell renders the SAVANNAZ dark experience; two thin product hosts provide metadata and lifecycle adapters. Existing PowerShell and verified payloads remain behind an elevated worker boundary.
 
-**Tech Stack:** .NET 8, WPF, xUnit, PowerShell, existing Python packaging toolchain, Inno Setup as transitional silent payload engine.
+**Tech Stack:** .NET 8, WPF, xUnit, PowerShell and the existing Python packaging toolchain. Inno templates remain transitional compatibility assets only.
 
 **Spec:** `docs/superpowers/specs/2026-10-07-savannaz-native-experience-design.md`
 
@@ -24,7 +24,7 @@
 - Elevation cancellation returns to review without losing non-secret choices.
 - Worker failure produces rollback and a redacted diagnostic reference.
 - Small displays and 200% scaling keep primary actions reachable.
-- Cheetah enrollment tokens never appear in generated files or process arguments.
+- Cheetah enrollment tokens never appear in build workspaces, generated installer binaries, logs or process arguments. The final runtime configuration may persist the token only with SYSTEM/Administrators ACL because the service needs it to authenticate.
 
 ---
 
@@ -38,11 +38,11 @@
 **Interfaces:**
 - Produces: `InstallPlan`, `InstallerProduct`, `InstallOption<T>`, `ValidationResult`, `IInstallationStep`, `IInstallationRunner`, `Redactor`.
 
-- [ ] Write xUnit tests for plan immutability, port validation, URL validation, redaction, ordered progress, cancellation, and rollback.
-- [ ] Run tests and confirm they fail because the contracts do not exist.
-- [ ] Implement the smallest core contracts and runner that satisfy the tests.
-- [ ] Run the core suite and confirm it passes.
-- [ ] Commit the task.
+- [x] Write xUnit tests for plan immutability, port validation, URL validation, redaction, ordered progress, cancellation, and rollback.
+- [x] Run tests and confirm they fail because the contracts do not exist.
+- [x] Implement the smallest core contracts and runner that satisfy the tests.
+- [x] Run the core suite and confirm it passes.
+- [x] Commit the task.
 
 ### Task 2: Shared WPF Experience
 
@@ -54,11 +54,11 @@
 - Consumes: Task 1 contracts.
 - Produces: `InstallerShell`, `InstallerViewModel`, `InstallerTheme`, `HorizonCircuit`, shared field/dialog/stepper/progress controls.
 
-- [ ] Write tests for navigation, validation blocking, secret clearing, reduced motion, and reachable actions.
-- [ ] Run tests and observe the expected failures.
-- [ ] Implement the custom borderless dark shell and controls.
-- [ ] Run UI and core suites and publish a smoke executable.
-- [ ] Commit the task.
+- [x] Write tests for navigation, validation blocking, secret clearing, reduced motion, and reachable actions.
+- [x] Run tests and observe the expected failures.
+- [x] Implement the custom borderless dark shell, branded dialogs and controls.
+- [x] Run UI and core suites, render the shell and publish a smoke executable.
+- [x] Commit the task.
 
 ### Task 3: Lion Host and Lifecycle Adapter
 
@@ -71,10 +71,10 @@
 - Consumes: Tasks 1-2 and `packaging/windows/lion/scripts/*.ps1`.
 - Produces: a Lion Express/Custom plan and a deterministic self-contained artifact.
 
-- [ ] Write failing tests for Express/Custom defaults, PostgreSQL modes, command redaction, and artifact naming.
-- [ ] Implement the Lion host and lifecycle adapter.
-- [ ] Run tests, publish Release `win-x64`, and scan the artifact inputs for secrets.
-- [ ] Commit the task.
+- [x] Write failing tests for Express/Custom defaults, PostgreSQL modes, command redaction, and artifact naming.
+- [x] Implement the Lion host and lifecycle adapter.
+- [x] Run tests, publish Release `win-x64`, and scan the artifact inputs for secrets.
+- [x] Commit the task.
 
 ### Task 4: Cheetah Host and Lifecycle Adapter
 
@@ -87,10 +87,10 @@
 - Consumes: Tasks 1-2 and the existing Cheetah verified runtime.
 - Produces: a Cheetah enrollment plan and deterministic self-contained artifact.
 
-- [ ] Write failing tests for URL safety, enrollment handling, service plan, and token non-persistence.
-- [ ] Implement the Cheetah host and adapter.
-- [ ] Run tests, publish Release `win-x64`, and scan output for the test token.
-- [ ] Commit the task.
+- [x] Write failing tests for URL safety, enrollment handling, service plan, and token isolation.
+- [x] Implement the Cheetah host and adapter.
+- [x] Run tests, publish Release `win-x64`, and scan output for the test token.
+- [x] Commit the task.
 
 ### Task 5: Packaging and Evidence
 
@@ -103,8 +103,8 @@
 - Consumes: Tasks 3-4 artifacts.
 - Produces: repeatable build commands, hashes, signature status, and explicit external gates.
 
-- [ ] Add failing packaging contract assertions for both native hosts.
-- [ ] Update packaging entry points and test matrix.
-- [ ] Run .NET, Python packaging, PowerShell parser, publish, hash, and signature-status checks.
-- [ ] Record evidence without claiming VM or signing validation that was not run.
-- [ ] Commit the task.
+- [x] Add failing packaging contract assertions for both native hosts.
+- [x] Update packaging entry points and test matrix.
+- [x] Run .NET, Python packaging, PowerShell parser, publish, hash, and signature-status checks.
+- [x] Record evidence without claiming VM or signing validation that was not run.
+- [x] Commit the task.

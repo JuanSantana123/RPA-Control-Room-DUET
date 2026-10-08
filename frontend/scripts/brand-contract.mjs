@@ -86,7 +86,7 @@ for (const relativePath of visualFiles) {
 assert.deepEqual(
   purpleResidues,
   [],
-  `Horizon Weave must not contain purple interaction residues: ${purpleResidues.join(", ")}`,
+  `Horizon Circuit must not contain purple interaction residues: ${purpleResidues.join(", ")}`,
 );
 assert.deepEqual(
   coloredShadowResidues,

@@ -4,6 +4,7 @@ import { chromium } from "playwright-core";
 
 const password = process.env.SAVANNAZ_TEST_ADMIN_PASSWORD;
 if (!password) throw new Error("Defina SAVANNAZ_TEST_ADMIN_PASSWORD para a conta sintética local.");
+const username = process.env.SAVANNAZ_TEST_ADMIN_USERNAME ?? "admin";
 
 const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
@@ -32,9 +33,9 @@ try {
     page.on("requestfailed", (request) => requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
 
     await page.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
-    await page.locator("#username").fill("admin");
+    await page.locator("#username").fill(username);
     await page.locator("#password").fill(password);
-    await page.getByRole("button", { name: "Entrar no Control Room" }).click();
+    await page.getByRole("button", { name: "Entrar no SAVANNAZ" }).click();
     await page.waitForURL(`${baseUrl}/`, { timeout: 15_000 });
 
     for (const routePath of routes) {

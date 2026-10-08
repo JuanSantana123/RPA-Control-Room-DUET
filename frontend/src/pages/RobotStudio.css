@@ -21,6 +21,28 @@
     --studio-shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.48);
 }
 
+.studio-entrypoint-select {
+    width: clamp(150px, 20vw, 300px);
+}
+
+.studio-entrypoint-select .premium-select__trigger {
+    min-height: 30px;
+    height: 30px;
+    padding-inline: 9px;
+    border-color: var(--studio-border);
+    border-radius: 7px;
+    color: var(--studio-text);
+    background: var(--studio-surface-raised);
+    box-shadow: none;
+    font-size: 12px;
+}
+
+.studio-entrypoint-select .premium-select__trigger:focus-visible,
+.studio-entrypoint-select[data-open] .premium-select__trigger {
+    border-color: var(--color-border-focus);
+    box-shadow: var(--shadow-focus);
+}
+
 @media (max-width: 700px) {
     .robot-studio {
         height: 100dvh !important;

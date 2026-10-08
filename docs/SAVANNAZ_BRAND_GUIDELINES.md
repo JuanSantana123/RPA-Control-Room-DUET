@@ -2,13 +2,13 @@
 
 ## Ideia central
 
-Horizon Weave representa fluxos distintos que se encontram, atravessam a operação e voltam a se separar com rastreabilidade. A identidade deve parecer tecnológica, precisa e confiável, sem perder a relação orgânica com uma savana: território amplo, coordenação e adaptação.
+Horizon Circuit representa fluxos distintos que se encontram, atravessam a operação e voltam a se separar com rastreabilidade. A identidade deve parecer tecnológica, precisa e confiável, sem perder a relação orgânica com uma savana: território amplo, coordenação e adaptação.
 
 ## Arquitetura de nomes
 
 | Marca | Papel no produto | Acento implementado |
 |---|---|---|
-| SAVANNAZ | ecossistema e marca-mãe | Horizon Weave, superfícies minerais e Horizon Teal de interação |
+| SAVANNAZ | ecossistema e marca-mãe | Horizon Circuit, superfícies minerais e Horizon Teal de interação |
 | SAVANNAZ Lion | governo e orquestração | olive |
 | SAVANNAZ Cheetah | runners e execução | amber |
 | SAVANNAZ Weaver | construção e componentes | horizon teal |
@@ -17,7 +17,7 @@ Horizon Weave representa fluxos distintos que se encontram, atravessam a operaç
 
 Os nomes completos aparecem em instaladores, onboarding, contexto de produto e documentação. Em navegação já contextualizada, o rótulo funcional pode prevalecer para reduzir ruído.
 
-## Marca Horizon Weave
+## Marca Horizon Circuit
 
 - Fontes oficiais: `frontend/public/brand/savannaz-mark.svg`, versão monocromática e `SavannazMark.tsx`.
 - Use a marca completa quando houver ao menos 132 px de largura; use `compact` em iconografia, sidebar recolhida e favicon.

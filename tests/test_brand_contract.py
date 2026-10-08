@@ -7,7 +7,7 @@ TEXT_SUFFIXES = {
     ".py", ".svg", ".toml", ".ts", ".tsx", ".txt", ".xml", ".yaml", ".yml",
 }
 IGNORED_PARTS = {
-    ".artifacts", ".git", ".venv", "node_modules", "dist", "__pycache__", ".superpowers",
+    ".artifacts", ".git", ".venv", "node_modules", "dist", "bin", "obj", "__pycache__", ".superpowers",
 }
 ALLOWED_COMPATIBILITY_FILES = {
     Path("core/legacy_compat.py"),

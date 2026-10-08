@@ -8,6 +8,7 @@
 import type {
     ProjectEntrypointState,
 } from "../../services/projectEntrypointApi";
+import PremiumSelect from "../ui/PremiumSelect";
 
 interface ProjectEntrypointControlProps {
     state: ProjectEntrypointState | null;
@@ -65,7 +66,8 @@ export default function ProjectEntrypointControl({
                 Entrada
             </span>
 
-            <select
+            <PremiumSelect
+                className="studio-entrypoint-select"
                 value={path}
                 disabled={
                     loading ||
@@ -76,29 +78,6 @@ export default function ProjectEntrypointControl({
                     void onChange(
                         event.target.value
                     );
-                }}
-                style={{
-                    minWidth: 150,
-                    maxWidth: 300,
-                    height: 30,
-                    padding: "0 28px 0 9px",
-                    border: "1px solid var(--studio-border)",
-                    borderRadius: 7,
-                    background: "var(--studio-surface-raised)",
-                    color: "var(--studio-text)",
-                    fontSize: 12,
-                    outline: "none",
-                    cursor:
-                        loading ||
-                        saving ||
-                        !canWrite
-                            ? "not-allowed"
-                            : "pointer",
-                    opacity:
-                        loading || saving
-                            ? 0.65
-                            : 1,
-                    textOverflow: "ellipsis",
                 }}
                 aria-label="Arquivo de entrada do projeto"
             >
@@ -119,7 +98,7 @@ export default function ProjectEntrypointControl({
                         {file}
                     </option>
                 ))}
-            </select>
+            </PremiumSelect>
         </label>
     );
 }

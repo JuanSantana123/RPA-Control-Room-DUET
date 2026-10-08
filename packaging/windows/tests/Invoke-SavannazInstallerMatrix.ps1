@@ -5,8 +5,8 @@ param(
     [Parameter(Mandatory = $true)][string]$OutputDirectory,
     [switch]$Execute,
     [string]$VmSnapshotId = '',
-    [ValidateSet('fresh-express','fresh-custom','occupied-port','offline','non-ascii-path','restart','repair','upgrade','rollback','uninstall-preserve')]
-    [string[]]$Cases = @('fresh-express','fresh-custom','occupied-port','offline','non-ascii-path','restart','repair','upgrade','rollback','uninstall-preserve')
+    [ValidateSet('fresh-express','fresh-custom','dirty-machine','silent','occupied-port','offline','non-ascii-path','standard-user','elevated-user','external-database','restart','repair','upgrade','injected-failure','rollback','uninstall-preserve','signature')]
+    [string[]]$Cases = @('fresh-express','fresh-custom','dirty-machine','silent','occupied-port','offline','non-ascii-path','standard-user','elevated-user','external-database','restart','repair','upgrade','injected-failure','rollback','uninstall-preserve','signature')
 )
 
 Set-StrictMode -Version 2
@@ -16,20 +16,33 @@ function New-Result([string]$Product, [string]$Case, [string]$Status, [string]$M
     [ordered]@{ product = $Product; case = $Case; status = $Status; message = $Message; evidence = $Evidence }
 }
 
-function Get-ArtifactEvidence([string]$Path) {
+function Get-ArtifactEvidence([string]$Path, [string]$ExpectedProduct) {
     $resolved = [IO.Path]::GetFullPath($Path)
     if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) { throw "Artefato ausente: $resolved" }
+    $header = [IO.File]::ReadAllBytes($resolved)[0..1]
+    if ($header[0] -ne 0x4D -or $header[1] -ne 0x5A) { throw "Artefato não é um executável PE válido: $resolved" }
     $signature = Get-AuthenticodeSignature -LiteralPath $resolved
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($resolved)
+    if ($version.ProductName -ne $ExpectedProduct) {
+        throw "Produto inesperado em $resolved. Esperado: $ExpectedProduct; encontrado: $($version.ProductName)."
+    }
     [ordered]@{
         file = [IO.Path]::GetFileName($resolved)
+        bytes = (Get-Item -LiteralPath $resolved).Length
         sha256 = (Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash.ToLowerInvariant()
         signature = $signature.Status.ToString()
+        fileVersion = $version.FileVersion
+        product = $version.ProductName
+        package = 'native-self-contained-win-x64'
     }
 }
 
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$artifacts = [ordered]@{ lion = Get-ArtifactEvidence $LionInstaller; cheetah = Get-ArtifactEvidence $CheetahInstaller }
+$artifacts = [ordered]@{
+    lion = Get-ArtifactEvidence $LionInstaller 'SAVANNAZ-Lion-Setup'
+    cheetah = Get-ArtifactEvidence $CheetahInstaller 'SAVANNAZ-Cheetah-Setup'
+}
 $results = New-Object Collections.Generic.List[object]
 
 if (-not $Execute) {
@@ -62,7 +75,7 @@ if (-not $Execute) {
 }
 
 $report = [ordered]@{
-    schemaVersion = 1
+    schemaVersion = 2
     generatedAtUtc = [DateTime]::UtcNow.ToString('o')
     snapshotId = if ($VmSnapshotId) { $VmSnapshotId } else { $null }
     artifacts = $artifacts
