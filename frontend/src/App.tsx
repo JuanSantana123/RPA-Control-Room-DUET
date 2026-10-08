@@ -5,8 +5,8 @@ import { AuthProvider } from "./context/AuthContext";
 import MainLayout from "./layouts/MainLayout";
 import { PageSkeleton } from "./components/ui/Skeletons";
 import InteractionProvider from "./components/ui/InteractionProvider";
+import Login from "./pages/Login";
 
-const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Agents = lazy(() => import("./pages/Agents"));
 const Automations = lazy(() => import("./pages/Automations"));
@@ -23,6 +23,10 @@ const ComponentLab = import.meta.env.DEV ? lazy(() => import("./pages/ComponentL
 
 function PageLoading() {
   return <PageSkeleton />;
+}
+
+function LazyPage({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>;
 }
 
 function NotFound() {
@@ -43,34 +47,32 @@ function App() {
     <InteractionProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Suspense fallback={<PageLoading />}>
-            <Routes>
+          <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/development/:projectId/studio" element={<ProtectedRoute><RobotStudio /></ProtectedRoute>} />
+            <Route path="/development/:projectId/studio" element={<ProtectedRoute><LazyPage><RobotStudio /></LazyPage></ProtectedRoute>} />
             <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/agents" element={<Agents />} />
+              <Route path="/" element={<LazyPage><Dashboard /></LazyPage>} />
+              <Route path="/agents" element={<LazyPage><Agents /></LazyPage>} />
               <Route path="/automations" element={<Navigate replace to="/automations/overview" />} />
-              <Route path="/automations/overview" element={<Automations />} />
-              <Route path="/automations/build" element={<Automations />} />
+              <Route path="/automations/overview" element={<LazyPage><Automations /></LazyPage>} />
+              <Route path="/automations/build" element={<LazyPage><Automations /></LazyPage>} />
               <Route path="/automations/catalog" element={<Navigate replace to="/automations/catalog/robots" />} />
-              <Route path="/automations/catalog/robots" element={<Automations />} />
-              <Route path="/automations/catalog/libraries" element={<Automations />} />
+              <Route path="/automations/catalog/robots" element={<LazyPage><Automations /></LazyPage>} />
+              <Route path="/automations/catalog/libraries" element={<LazyPage><Automations /></LazyPage>} />
               <Route path="/development" element={<Navigate replace to="/automations/build" />} />
               <Route path="/robots" element={<Navigate replace to="/automations/catalog/robots" />} />
-              <Route path="/executions" element={<Executions />} />
-              <Route path="/history" element={<History />} />
-              <Route path="/schedules" element={<Schedules />} />
-              <Route path="/logs" element={<Logs />} />
-              <Route path="/vault" element={<Vault />} />
-              <Route path="/roles" element={<Roles />} />
-              <Route path="/users" element={<Users />} />
-              <Route path="/templates" element={<Templates />} />
-              {ComponentLab && <Route path="/component-lab" element={<ComponentLab />} />}
+              <Route path="/executions" element={<LazyPage><Executions /></LazyPage>} />
+              <Route path="/history" element={<LazyPage><History /></LazyPage>} />
+              <Route path="/schedules" element={<LazyPage><Schedules /></LazyPage>} />
+              <Route path="/logs" element={<LazyPage><Logs /></LazyPage>} />
+              <Route path="/vault" element={<LazyPage><Vault /></LazyPage>} />
+              <Route path="/roles" element={<LazyPage><Roles /></LazyPage>} />
+              <Route path="/users" element={<LazyPage><Users /></LazyPage>} />
+              <Route path="/templates" element={<LazyPage><Templates /></LazyPage>} />
+              {ComponentLab && <Route path="/component-lab" element={<LazyPage><ComponentLab /></LazyPage>} />}
               <Route path="*" element={<NotFound />} />
             </Route>
-            </Routes>
-          </Suspense>
+          </Routes>
         </BrowserRouter>
       </AuthProvider>
     </InteractionProvider>

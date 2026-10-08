@@ -162,7 +162,7 @@ export function useLogin() {
 
                 setErrorMessage(resultado.failure.message);
 
-            } catch (error) {
+            } catch {
 
                 // =================================================
                 // ERRO INESPERADO
