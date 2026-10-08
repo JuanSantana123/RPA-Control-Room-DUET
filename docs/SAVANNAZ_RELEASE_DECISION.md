@@ -1,7 +1,7 @@
 # Decisão de release SAVANNAZ
 
-Data: 07/10/2026  
-Decisão: **NOT READY para distribuição de produção**  
+Data: 08/10/2026
+Decisão: **NOT READY para distribuição de produção**
 Qualificação interna: **candidato de fonte aprovado com limitações externas documentadas**
 
 ## Fundamento
@@ -41,8 +41,8 @@ Não ficou regressão nova conhecida nas verificações executadas. Durante a qu
 
 - Fonte do candidato: branch `codex/savannaz-implementation`; o commit publicado deve ser o mesmo usado para repetir os hashes e a matriz em VM.
 - Runtime Cheetah `python.exe`: `15b41a488c356c0e331facdea6c836a6cec021f12d5fde9844e7ca4a1aa0361a`.
-- Candidato Lion nativo: `a3c48725b78a46572b8e824dc2eb1ed9a0214f46306bc0d25719b2b2099a3d9c`.
-- Candidato Cheetah nativo: `35265b8426795f4e07def56fbd835007b6aafb822b01910ee2e8971241953663`.
+- Candidato Lion nativo: `964e1cd496fa00915549ace08cd36f3c6985fb1f3781ffc3cff50083f2f4b817`.
+- Candidato Cheetah nativo: `26bcb54cd2c9f07c0b3cb5df693982d443518cd8c432b85e5de3a64a25d2c446`.
 - Não existe hash de instalador de release: os executáveis locais são deliberadamente não assinados e não são publicáveis como produção.
 
 A decisão muda para `ready-with-documented-limitations` somente depois que todos os gates de instalador e VM forem executados; assinatura ausente sempre mantém o estado `not-ready` para produção.

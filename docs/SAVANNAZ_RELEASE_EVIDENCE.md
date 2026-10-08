@@ -1,6 +1,6 @@
 # Evidência de qualificação SAVANNAZ
 
-Data: 07/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado. Evidências transitórias ficam em `.e2e` e não são versionadas por poderem conter dados do ambiente.
+Data: 08/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado. Evidências transitórias ficam em `.e2e` e não são versionadas por poderem conter dados do ambiente.
 
 ## Fonte e frontend
 
@@ -20,6 +20,8 @@ Data: 07/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado
 
 A inspeção confirmou hierarquia consistente, quatro métricas sem lacuna, respiro do Kanban, adaptação mobile, modal com backdrop integral/rodapé alcançável e árvore contextual em tema escuro. Não substitui leitor de tela nem homologação com dados reais.
 
+Na revalidação de 08/10, lint, build, catálogo e matriz visual foram executados novamente. Workflow e performance autenticados permanecem como evidência histórica de 07/10; a nova tentativa foi bloqueada corretamente pela ausência de `SAVANNAZ_TEST_ADMIN_PASSWORD`, sem criação ou exposição de credenciais para contornar o gate.
+
 ## Backend e contratos
 
 - `python -m compileall -q .`: aprovado.
@@ -31,7 +33,8 @@ A inspeção confirmou hierarquia consistente, quatro métricas sem lacuna, resp
 
 | Evidência | Lion | Cheetah |
 |---|---|---|
-| host e arte nativa | WPF Horizon Circuit aprovado | WPF Horizon Circuit aprovado |
+| host e arte nativa | WPF Horizon Circuit com marcas oficiais SAVANNAZ/Lion | WPF Horizon Circuit com marcas oficiais SAVANNAZ/Cheetah |
+| contraste e interação | Rótulos e estados do botão primário AA verificados | Compartilha o mesmo contrato visual e interativo verificado |
 | candidato local | `SAVANNAZ-Lion-Setup-1.0.0-win-x64.exe` | `SAVANNAZ-Cheetah-Setup-1.0.0-win-x64.exe` |
 | publicação nativa | Aprovada: .NET 8, self-contained, single-file | Aprovada: .NET 8, self-contained, single-file |
 | runtime no destino | bundle offline completo; imports críticos executados | Python 3.12.3 AMD64 executado e SHA-256 validado |
@@ -39,7 +42,7 @@ A inspeção confirmou hierarquia consistente, quatro métricas sem lacuna, resp
 | assinatura | Bloqueada | Bloqueada |
 | VM limpa/ciclo de vida | Bloqueada | Bloqueada |
 
-Os executáveis nativos são candidatos funcionais locais, `NotSigned`, e não são release. Lion: 260.340.394 bytes, SHA-256 `a3c48725b78a46572b8e824dc2eb1ed9a0214f46306bc0d25719b2b2099a3d9c`. Cheetah: 202.222.268 bytes, SHA-256 `35265b8426795f4e07def56fbd835007b6aafb822b01910ee2e8971241953663`. A matriz dry-run confirmou PE, produto, versão, hash e estado de assinatura; nenhuma instalação ou mutação de serviços foi disparada nesta estação.
+Os executáveis nativos são candidatos funcionais locais, `NotSigned`, e não são release. Lion: 260.349.610 bytes, SHA-256 `964e1cd496fa00915549ace08cd36f3c6985fb1f3781ffc3cff50083f2f4b817`. Cheetah: 202.231.484 bytes, SHA-256 `26bcb54cd2c9f07c0b3cb5df693982d443518cd8c432b85e5de3a64a25d2c446`. A matriz dry-run confirmou PE, produto, versão, hash e estado de assinatura; nenhuma instalação ou mutação de serviços foi disparada nesta estação.
 
 ## Limites manuais não executados
 

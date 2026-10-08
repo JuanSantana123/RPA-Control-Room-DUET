@@ -1,10 +1,13 @@
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Savannaz.Installer.Core;
 using Savannaz.Installer.UI;
+using ValidationResult = Savannaz.Installer.Core.ValidationResult;
 
 namespace Savannaz.Installer.UI.Tests;
 
@@ -62,8 +65,8 @@ public sealed class InstallerViewModelTests
         Assert.Contains("Grid.Row=\"2\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"{Binding NextLabel}\"", xaml);
         Assert.Contains("InstallerPrimaryButton", xaml);
-        Assert.Contains("MinWidth=\"760\"", xaml);
-        Assert.Contains("MinHeight=\"540\"", xaml);
+        Assert.Contains("MinWidth=\"820\"", xaml);
+        Assert.Contains("MinHeight=\"580\"", xaml);
     }
 
     [Fact]
@@ -75,6 +78,8 @@ public sealed class InstallerViewModelTests
         Assert.Contains("ResizeMode=\"NoResize\"", xaml);
         Assert.Contains("InstallerPrimaryButton", xaml);
         Assert.Contains("HORIZON CIRCUIT", xaml);
+        Assert.Contains("<local:SavannazBrandMark", xaml);
+        Assert.Contains("InstallerChromeButton", xaml);
     }
 
     [Fact]
@@ -90,6 +95,125 @@ public sealed class InstallerViewModelTests
     }
 
     [Fact]
+    public void PrimaryButtonPointerStatesKeepTextReadable()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = Application.Current ?? new Application();
+                var resources = new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "/Savannaz.Installer.UI;component/Themes/InstallerTheme.xaml",
+                        UriKind.Relative),
+                };
+                var style = Assert.IsType<Style>(resources["InstallerPrimaryButton"]);
+                var foreground = Assert.IsType<SolidColorBrush>(FindStyleValue(style, Control.ForegroundProperty));
+                var template = Assert.IsType<ControlTemplate>(FindStyleValue(style, Control.TemplateProperty));
+
+                var hover = FindTemplateBrush(template, UIElement.IsMouseOverProperty);
+                var pressed = FindTemplateBrush(template, Button.IsPressedProperty);
+
+                Assert.True(ContrastRatio(foreground.Color, hover.Color) >= 4.5,
+                    "O texto do botão primário precisa manter contraste AA no hover.");
+                Assert.True(ContrastRatio(foreground.Color, pressed.Color) >= 4.5,
+                    "O texto do botão primário precisa manter contraste AA quando pressionado.");
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "A validação do tema excedeu o tempo limite.");
+        Assert.Null(failure);
+    }
+
+    [Fact]
+    public void InstallerMarksUseTheOfficialSavannazGeometry()
+    {
+        var repository = FindInstallersDirectory().Parent!.FullName;
+        var masterPaths = SvgPaths(Path.Combine(repository, "frontend", "public", "brand", "savannaz-mark.svg"));
+        var lionPaths = SvgPaths(Path.Combine(repository, "frontend", "public", "brand", "lion.svg"));
+        var cheetahPaths = SvgPaths(Path.Combine(repository, "frontend", "public", "brand", "cheetah.svg"));
+
+        Assert.Equal(HorizonBrandGeometry.MasterPrimaryPath, masterPaths[0]);
+        Assert.Equal(HorizonBrandGeometry.MasterSignalPath, masterPaths[1]);
+        Assert.Equal(HorizonBrandGeometry.MasterCorePath, masterPaths[2]);
+        Assert.Equal(HorizonBrandGeometry.LionPrimaryPath, lionPaths[0]);
+        Assert.Equal(HorizonBrandGeometry.LionSignalPath, lionPaths[1]);
+        Assert.Equal(HorizonBrandGeometry.CheetahPrimaryPath, cheetahPaths[0]);
+        Assert.Equal(HorizonBrandGeometry.CheetahSignalPath, cheetahPaths[1]);
+    }
+
+    [Fact]
+    public void LionShellShowsBothOfficialMarksAndReadableFieldContent()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = Application.Current ?? new Application();
+                var step = ValidStep("experience");
+                var mode = new InstallerFieldViewModel
+                {
+                    Key = "mode",
+                    Label = "Modelo de instalação",
+                    Value = "Expressa",
+                    Description = "Escolha rapidez ou controle detalhado.",
+                    IsRequired = true,
+                };
+                mode.Choices.Add("Expressa");
+                mode.Choices.Add("Personalizada");
+                step.Fields.Add(mode);
+                var shell = new InstallerShell(new InstallerViewModel(
+                    new[] { step, ValidStep("review") },
+                    reducedMotion: true,
+                    productName: "SAVANNAZ Lion",
+                    productSubtitle: "Control Room on-premises"))
+                {
+                    Width = 980,
+                    Height = 680,
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -10000,
+                    Top = -10000,
+                    ShowInTaskbar = false,
+                };
+
+                shell.Show();
+                shell.UpdateLayout();
+
+                Assert.Single(VisualChildren<SavannazBrandMark>(shell));
+                var productMark = Assert.Single(VisualChildren<ProductBrandMark>(shell));
+                Assert.Equal("SAVANNAZ Lion", productMark.ProductName);
+
+                var canvas = Assert.IsType<SolidColorBrush>(shell.FindResource("InstallerCanvas"));
+                var label = Assert.Single(VisualChildren<TextBlock>(shell)
+                    .Where(item => item.Text == "Modelo de instalação"));
+                var labelBrush = Assert.IsType<SolidColorBrush>(label.Foreground);
+                Assert.True(ContrastRatio(labelBrush.Color, canvas.Color) >= 4.5,
+                    "Os rótulos do formulário precisam manter contraste AA no tema escuro.");
+
+                var choices = VisualChildren<ListBoxItem>(shell).ToArray();
+                Assert.Equal(2, choices.Length);
+                Assert.All(choices, choice =>
+                {
+                    var foreground = Assert.IsType<SolidColorBrush>(choice.Foreground);
+                    Assert.True(ContrastRatio(foreground.Color, canvas.Color) >= 4.5,
+                        "As opções de instalação precisam permanecer legíveis.");
+                });
+                shell.Close();
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(15)), "A renderização do Lion excedeu o tempo limite.");
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public void Shell_RendersAVisualSmokeEvidence()
     {
         Exception? failure = null;
@@ -98,26 +222,53 @@ public sealed class InstallerViewModelTests
             try
             {
                 _ = Application.Current ?? new Application();
-                var step = ValidStep("connection");
-                step.Fields.Add(new InstallerFieldViewModel
+                var step = new InstallerStepViewModel(
+                    "mode",
+                    "Como deseja instalar?",
+                    "Escolha rapidez ou controle detalhado.",
+                    () => ValidationResult.Success,
+                    "1 · EXPERIÊNCIA");
+                var mode = new InstallerFieldViewModel
                 {
-                    Key = "url", Label = "URL do Control Room", Value = "https://lion.example",
-                    Description = "Conexão protegida e validada.", IsRequired = true,
-                });
+                    Key = "installMode",
+                    Label = "Modo de instalação",
+                    Value = "Expressa",
+                    Description = "A instalação expressa usa padrões seguros. A personalizada libera portas, banco e diretórios.",
+                    IsRequired = true,
+                };
+                mode.Choices.Add("Expressa");
+                mode.Choices.Add("Personalizada");
+                step.Fields.Add(mode);
                 var viewModel = new InstallerViewModel(
-                    new[] { step, ValidStep("runtime"), ValidStep("review") },
+                    new[]
+                    {
+                        step,
+                        new InstallerStepViewModel("network", "Rede e acesso", "Defina as portas locais.", () => ValidationResult.Success),
+                        new InstallerStepViewModel("database", "Dados e credenciais", "Configure o PostgreSQL.", () => ValidationResult.Success),
+                        new InstallerStepViewModel("identity", "Administração inicial", "Crie o primeiro acesso.", () => ValidationResult.Success),
+                        new InstallerStepViewModel("review", "Pronto para implantar", "Revise as escolhas.", () => ValidationResult.Success),
+                    },
                     reducedMotion: true,
                     productName: "SAVANNAZ Lion",
-                    productSubtitle: "Control Room on-premises · seguro e sob seu controle");
+                    productSubtitle: "Control Room on-premises · seguro, observável e sob seu controle");
                 var shell = new InstallerShell(viewModel)
                 {
-                    Width = 980, Height = 680, WindowStartupLocation = WindowStartupLocation.Manual,
+                    Width = 1000, Height = 700, WindowStartupLocation = WindowStartupLocation.Manual,
                     Left = -10000, Top = -10000, ShowInTaskbar = false,
                 };
                 shell.Show();
                 shell.UpdateLayout();
-                var bitmap = new RenderTargetBitmap(980, 680, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(shell);
+                var surface = Assert.IsAssignableFrom<FrameworkElement>(shell.Content);
+                surface.Measure(new Size(shell.Width, shell.Height));
+                surface.Arrange(new Rect(0, 0, shell.Width, shell.Height));
+                surface.UpdateLayout();
+                var bitmap = new RenderTargetBitmap(
+                    Math.Max(1, (int)Math.Ceiling(surface.ActualWidth)),
+                    Math.Max(1, (int)Math.Ceiling(surface.ActualHeight)),
+                    96,
+                    96,
+                    PixelFormats.Pbgra32);
+                bitmap.Render(surface);
                 var encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 var installers = FindInstallersDirectory();
@@ -139,6 +290,64 @@ public sealed class InstallerViewModelTests
 
     private static InstallerStepViewModel ValidStep(string id) =>
         new(id, id, string.Empty, () => ValidationResult.Success);
+
+    private static object? FindStyleValue(Style style, DependencyProperty property)
+    {
+        for (var current = style; current is not null; current = current.BasedOn)
+        {
+            var setter = current.Setters.OfType<Setter>().LastOrDefault(item => item.Property == property);
+            if (setter is not null) return setter.Value;
+        }
+        return null;
+    }
+
+    private static SolidColorBrush FindTemplateBrush(ControlTemplate template, DependencyProperty property)
+    {
+        var trigger = template.Triggers
+            .OfType<Trigger>()
+            .FirstOrDefault(item => item.Property == property && Equals(item.Value, true));
+        Assert.NotNull(trigger);
+        var setter = trigger.Setters
+            .OfType<Setter>()
+            .FirstOrDefault(item => item.Property.Name == nameof(Border.Background));
+        Assert.NotNull(setter);
+        return Assert.IsType<SolidColorBrush>(setter.Value);
+    }
+
+    private static double ContrastRatio(Color first, Color second)
+    {
+        static double Luminance(Color color)
+        {
+            static double Channel(byte value)
+            {
+                var normalized = value / 255d;
+                return normalized <= .04045
+                    ? normalized / 12.92
+                    : Math.Pow((normalized + .055) / 1.055, 2.4);
+            }
+
+            return .2126 * Channel(color.R) + .7152 * Channel(color.G) + .0722 * Channel(color.B);
+        }
+
+        var light = Math.Max(Luminance(first), Luminance(second));
+        var dark = Math.Min(Luminance(first), Luminance(second));
+        return (light + .05) / (dark + .05);
+    }
+
+    private static string[] SvgPaths(string path) => Regex
+        .Matches(File.ReadAllText(path), "<path d=\"([^\"]+)\"")
+        .Select(match => match.Groups[1].Value)
+        .ToArray();
+
+    private static IEnumerable<T> VisualChildren<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match) yield return match;
+            foreach (var descendant in VisualChildren<T>(child)) yield return descendant;
+        }
+    }
 
     private static string SourceFile(string relative)
     {
