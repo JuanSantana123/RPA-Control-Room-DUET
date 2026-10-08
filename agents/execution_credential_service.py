@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - AGENT EXECUTION CREDENTIAL SERVICE
+# SAVANNAZ CORE - AGENT EXECUTION CREDENTIAL SERVICE
 # ============================================================
 #
 # Serviço responsável por associar uma Credencial de

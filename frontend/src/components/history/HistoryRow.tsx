@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY - ROW
+// SAVANNAZ CORE - HISTORY - ROW
 // ============================================================
 //
 // Linha visual de uma execução finalizada.

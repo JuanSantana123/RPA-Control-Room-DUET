@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEMAS - SCHEDULES
+# SAVANNAZ CORE - SCHEMAS - SCHEDULES
 # ============================================================
 #
 # Define os contratos de entrada utilizados pelos endpoints

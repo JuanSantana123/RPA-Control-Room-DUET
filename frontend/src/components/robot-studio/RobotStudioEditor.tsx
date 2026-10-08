@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - EDITOR
+// SAVANNAZ CORE - ROBOT STUDIO - EDITOR
 // ============================================================
 //
 // Responsabilidade:

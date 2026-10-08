@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Camada HTTP responsável EXCLUSIVAMENTE pelas credenciais
-# Windows utilizadas pelos Devices/Agents do DUET.
+# Windows utilizadas pelos Devices/Agents do SAVANNAZ.
 #
 # RESPONSABILIDADES DESTE ARQUIVO:
 #

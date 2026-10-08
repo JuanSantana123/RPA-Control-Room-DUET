@@ -70,7 +70,8 @@ def test_lion_service_bootstrap_uses_protected_runtime_configuration():
     assert launcher.is_file()
     launcher_text = launcher.read_text(encoding="utf-8")
     assert "$env:DATABASE_URL" in launcher_text
-    assert "$env:DUET_AGENT_TOKEN_KEY" in launcher_text
+    assert "$env:SAVANNAZ_AGENT_TOKEN_KEY" in launcher_text
+    assert "$env:CONTROL_ROOM_ENABLE_BACKGROUND_WORKERS" in launcher_text
     assert "run-lion.ps1" in service
     assert "pg_ctl.exe" in rollback
     assert "unregister" in rollback

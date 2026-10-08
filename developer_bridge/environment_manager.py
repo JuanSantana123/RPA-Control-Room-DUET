@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from developer_bridge.config import (
-    DUET_LOCAL_ROOT,
+    SAVANNAZ_LOCAL_ROOT,
 )
 from developer_bridge.python_runtime import (
     PythonRuntime,
@@ -18,7 +18,7 @@ from developer_bridge.python_runtime import (
 
 
 # ============================================================
-# DUET DEVELOPER BRIDGE - ENVIRONMENT MANAGER
+# SAVANNAZ DEVELOPER BRIDGE - ENVIRONMENT MANAGER
 # ============================================================
 #
 # Responsabilidade:
@@ -32,7 +32,7 @@ from developer_bridge.python_runtime import (
 #
 # Estrutura:
 #
-# %LOCALAPPDATA%\DUET\
+# %LOCALAPPDATA%\SAVANNAZ\
 #
 #     Workspaces\
 #         115\
@@ -52,12 +52,12 @@ from developer_bridge.python_runtime import (
 
 
 logger = logging.getLogger(
-    "duet.developer_bridge.environment"
+    "savannaz.developer_bridge.environment"
 )
 
 
 ENVIRONMENTS_ROOT = (
-    DUET_LOCAL_ROOT
+    SAVANNAZ_LOCAL_ROOT
     / "Environments"
 )
 
@@ -90,7 +90,7 @@ class ProjectEnvironment:
         pelo VS Code / PyCharm / Cursor.
 
     environment_root:
-        Pasta técnica do ambiente DUET.
+        Pasta técnica do ambiente SAVANNAZ.
 
     created:
         True quando o venv foi criado nesta execução.

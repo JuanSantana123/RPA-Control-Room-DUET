@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEMAS - EXTERNAL IDE
+# SAVANNAZ CORE - SCHEMAS - EXTERNAL IDE
 # ============================================================
 #
 # Contratos HTTP específicos da integração com IDEs externas.
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 
 class DeveloperIdeRedeemRequest(BaseModel):
-    """Código temporário recebido pelo DUET Developer Bridge."""
+    """Código temporário recebido pelo SAVANNAZ Developer Bridge."""
 
     launch_code: str = Field(
         ...,

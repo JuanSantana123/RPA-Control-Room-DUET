@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - MIGRAÇÃO DE CREDENCIAIS DE DISPOSITIVO
+# SAVANNAZ CORE - MIGRAÇÃO DE CREDENCIAIS DE DISPOSITIVO
 # ============================================================
 #
 # Objetivo:
@@ -850,7 +850,7 @@ def executar_migracao() -> None:
     )
 
     print(
-        "DUET CORE - MIGRAÇÃO DE CREDENCIAIS DE DISPOSITIVO"
+        "SAVANNAZ CORE - MIGRAÇÃO DE CREDENCIAIS DE DISPOSITIVO"
     )
 
     print(

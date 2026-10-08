@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Centraliza o estado e as operações da administração de
-//     Templates de automação do DUET CORE.
+//     Templates de automação do SAVANNAZ CORE.
 //
 // Este hook controla:
 //     - listagem de Templates ativos e inativos;

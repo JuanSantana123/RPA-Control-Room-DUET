@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT PAGE
+// SAVANNAZ CORE - VAULT PAGE
 // ============================================================
 //
 // Página principal do Credential Vault.

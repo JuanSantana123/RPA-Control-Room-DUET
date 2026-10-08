@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE PREFLIGHT
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE PREFLIGHT
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos técnicos que

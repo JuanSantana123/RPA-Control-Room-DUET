@@ -54,7 +54,7 @@ from development.serializers import (
 )
 
 
-# DUET_PROJECT_CHECKOUT_V22_20261002:CHECKOUT_HISTORY
+# SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:CHECKOUT_HISTORY
 from development.checkout_history_service import (
     registrar_evento_checkout,
 )
@@ -698,7 +698,7 @@ def realizar_checkin_projeto_service(
 
     # Guardamos o instante antes de excluir o registro para
     # utilização na auditoria.
-    # DUET_LIBRARY_CHECKOUT_V1:PROJECT_CHECKIN_GUARD
+    # SAVANNAZ_LIBRARY_CHECKOUT_V1:PROJECT_CHECKIN_GUARD
     # O projeto não pode liberar seu Checkout enquanto possuir
     # Checkout de Library ativo neste mesmo contexto.
     from libraries.checkout_service import (

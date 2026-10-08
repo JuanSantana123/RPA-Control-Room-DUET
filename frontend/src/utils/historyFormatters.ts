@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY - FORMATTERS
+// SAVANNAZ CORE - HISTORY - FORMATTERS
 // ============================================================
 //
 // Funções puras utilizadas para apresentação do histórico.

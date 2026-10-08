@@ -1,9 +1,9 @@
 # ============================================================
-# DUET CORE - ROBOTS - IMPORTAÇÃO DE PACOTE
+# SAVANNAZ CORE - ROBOTS - IMPORTAÇÃO DE PACOTE
 # ============================================================
 #
 # Responsável por importar um pacote ZIP para o catálogo de
-# Robots do DUET.
+# Robots do SAVANNAZ.
 #
 # IMPORTANTE:
 #
@@ -19,7 +19,7 @@
 #     - dependências resolvidas no catálogo local.
 #
 # Dessa forma um pacote exportado pode ser importado novamente
-# sem deixar o duet-release.json inconsistente.
+# sem deixar o savannaz-release.json inconsistente.
 # ============================================================
 
 import json
@@ -258,7 +258,7 @@ async def import_robot_package_service(
     Importa um pacote de Robot para o Control Room.
 
     O ZIP recebido nunca é simplesmente reutilizado quando possui
-    duet-release.json.
+    savannaz-release.json.
 
     O manifesto é reconstruído utilizando a identidade do Robot
     criada/localizada neste Control Room.
@@ -276,7 +276,7 @@ async def import_robot_package_service(
         raise HTTPException(
             status_code=400,
             detail=(
-                "A importação de pacote DUET aceita somente "
+                "A importação de pacote SAVANNAZ aceita somente "
                 "arquivos .zip."
             ),
         )
@@ -386,7 +386,7 @@ async def import_robot_package_service(
         # 7. ENTRYPOINT
         # ====================================================
         #
-        # Pacote DUET:
+        # Pacote SAVANNAZ:
         #     preserva o EntryPoint do Release.
         #
         # ZIP Python comum:
@@ -436,7 +436,7 @@ async def import_robot_package_service(
             # Reimportar exatamente o mesmo conteúdo funcional e
             # as mesmas dependências NÃO cria uma nova versão.
             #
-            # A comparação ignora duet-release.json porque ele
+            # A comparação ignora savannaz-release.json porque ele
             # contém identidade/auditoria locais deste ambiente.
             # ====================================================
 

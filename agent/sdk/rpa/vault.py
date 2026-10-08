@@ -1,5 +1,5 @@
 """
-Cliente do Vault para automações DUET RPA.
+Cliente do Vault para automações SAVANNAZ RPA.
 
 Este módulo NÃO acessa diretamente o Control Room.
 
@@ -33,7 +33,7 @@ from urllib import request as urllib_request
 
 def get(credential_name: str) -> dict:
     """
-    Obtém uma credencial armazenada no Vault do DUET.
+    Obtém uma credencial armazenada no Vault do SAVANNAZ.
 
     Parameters
     ----------
@@ -51,7 +51,7 @@ def get(credential_name: str) -> dict:
         Quando o nome da credencial não foi informado.
 
     RuntimeError
-        Quando a execução não possui contexto DUET válido,
+        Quando a execução não possui contexto SAVANNAZ válido,
         o Agent rejeita a solicitação ou ocorre erro de comunicação.
     """
 
@@ -77,22 +77,22 @@ def get(credential_name: str) -> dict:
     # Essas três informações são obrigatórias.
     #
     # Se não existirem, provavelmente o código está sendo
-    # executado fora do DUET RPA Agent.
+    # executado fora do SAVANNAZ RPA Agent.
     # --------------------------------------------------------
 
     if not agent_url:
         raise RuntimeError(
-            "RPA_AGENT_URL não foi disponibilizado pelo DUET Agent."
+            "RPA_AGENT_URL não foi disponibilizado pelo SAVANNAZ Agent."
         )
 
     if not execution_id:
         raise RuntimeError(
-            "RPA_EXECUTION_ID não foi disponibilizado pelo DUET Agent."
+            "RPA_EXECUTION_ID não foi disponibilizado pelo SAVANNAZ Agent."
         )
 
     if not vault_token:
         raise RuntimeError(
-            "RPA_VAULT_TOKEN não foi disponibilizado pelo DUET Agent."
+            "RPA_VAULT_TOKEN não foi disponibilizado pelo SAVANNAZ Agent."
         )
 
     # --------------------------------------------------------
@@ -104,7 +104,7 @@ def get(credential_name: str) -> dict:
 
     except (TypeError, ValueError) as error:
         raise RuntimeError(
-            "RPA_EXECUTION_ID recebido do DUET Agent é inválido."
+            "RPA_EXECUTION_ID recebido do SAVANNAZ Agent é inválido."
         ) from error
 
     # --------------------------------------------------------
@@ -134,7 +134,7 @@ def get(credential_name: str) -> dict:
     # SERIALIZA O PAYLOAD PARA JSON
     # --------------------------------------------------------
     #
-    # A SDK do DUET utiliza somente bibliotecas nativas do
+    # A SDK do SAVANNAZ utiliza somente bibliotecas nativas do
     # Python. Dessa forma, funcionalidades da plataforma como
     # Vault não dependem de pacotes do requirements.txt do
     # Robot.
@@ -195,7 +195,7 @@ def get(credential_name: str) -> dict:
 
         except json.JSONDecodeError as error:
             raise RuntimeError(
-                "Resposta inválida do DUET Agent: "
+                "Resposta inválida do SAVANNAZ Agent: "
                 "o conteúdo retornado não é JSON válido."
             ) from error
 
@@ -209,7 +209,7 @@ def get(credential_name: str) -> dict:
 
         if not 200 <= status_code < 300:
             raise RuntimeError(
-                f"DUET Agent retornou HTTP "
+                f"SAVANNAZ Agent retornou HTTP "
                 f"{status_code}: {resposta}"
             )
 
@@ -239,7 +239,7 @@ def get(credential_name: str) -> dict:
             detalhe = str(error)
 
         raise RuntimeError(
-            f"DUET Agent retornou HTTP "
+            f"SAVANNAZ Agent retornou HTTP "
             f"{error.code}: {detalhe}"
         ) from error
 
@@ -250,7 +250,7 @@ def get(credential_name: str) -> dict:
         # ----------------------------------------------------
 
         raise RuntimeError(
-            f"Erro ao comunicar com o DUET RPA Agent: "
+            f"Erro ao comunicar com o SAVANNAZ RPA Agent: "
             f"{error.reason}"
         ) from error
 
@@ -258,7 +258,7 @@ def get(credential_name: str) -> dict:
 
         raise RuntimeError(
             "Tempo limite excedido ao comunicar "
-            "com o DUET RPA Agent."
+            "com o SAVANNAZ RPA Agent."
         ) from error
 
 
@@ -279,7 +279,7 @@ def get(credential_name: str) -> dict:
         raise RuntimeError(
             resposta.get(
                 "message",
-                "O DUET Agent não retornou a credencial."
+                "O SAVANNAZ Agent não retornou a credencial."
             )
         )
 
@@ -287,7 +287,7 @@ def get(credential_name: str) -> dict:
 
     if not isinstance(credential, dict):
         raise RuntimeError(
-            "Resposta inválida do DUET Agent: "
+            "Resposta inválida do SAVANNAZ Agent: "
             "'credential' não foi retornado."
         )
 
@@ -295,7 +295,7 @@ def get(credential_name: str) -> dict:
 
     if not isinstance(fields, dict):
         raise RuntimeError(
-            "Resposta inválida do DUET Agent: "
+            "Resposta inválida do SAVANNAZ Agent: "
             "'credential.fields' não foi retornado."
         )
 

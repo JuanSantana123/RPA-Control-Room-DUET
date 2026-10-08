@@ -39,4 +39,4 @@ As cores canônicas vivem em `frontend/src/styles/tokens.css`. Oliva e âmbar id
 
 ## Assets e compatibilidade
 
-As marcas de produto estão em `frontend/public/brand/{lion,cheetah,weaver,rhino,meerkat}.svg`. `BrandMark.tsx`, `duet-mark.svg` e identificadores `DUET_*` permanecem apenas como compatibilidade técnica até uma migração contratual dedicada.
+As marcas de produto estão em `frontend/public/brand/{lion,cheetah,weaver,rhino,meerkat}.svg`. Contratos ativos usam somente identificadores `SAVANNAZ_*`; a leitura de configurações anteriores fica confinada ao adaptador temporário documentado.

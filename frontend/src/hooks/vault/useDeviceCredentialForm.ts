@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIAL FORM WORKFLOW
+// SAVANNAZ CORE - DEVICE CREDENTIAL FORM WORKFLOW
 // ============================================================
 //
 // Hook responsável SOMENTE pelo fluxo do formulário de

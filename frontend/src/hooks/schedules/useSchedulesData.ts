@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES - DATA HOOK
+// SAVANNAZ CORE - SCHEDULES - DATA HOOK
 // ============================================================
 //
 // Hook responsável pela camada operacional da lista de

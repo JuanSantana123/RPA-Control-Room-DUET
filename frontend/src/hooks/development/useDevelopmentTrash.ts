@@ -16,7 +16,7 @@
 //     - exclusão permanente de um projeto.
 //
 // Integração:
-//     - utiliza o client HTTP padrão do DUET CORE;
+//     - utiliza o client HTTP padrão do SAVANNAZ CORE;
 //     - recebe as permissões já calculadas pela página;
 //     - comunica alterações na lista de projetos ativos através
 //       de callbacks fornecidos pelo Development.tsx.

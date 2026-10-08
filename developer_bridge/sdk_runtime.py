@@ -4,25 +4,27 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.legacy_compat import read_compatible_env
+
 from developer_bridge.config import (
     DEVELOPER_TOOLS_ROOT,
 )
 
 
 # ============================================================
-# DUET DEVELOPER BRIDGE - SDK RUNTIME
+# SAVANNAZ DEVELOPER BRIDGE - SDK RUNTIME
 # ============================================================
 #
 # Responsabilidade:
 #
-# - localizar o SDK oficial Python do DUET;
+# - localizar o SDK oficial Python do SAVANNAZ;
 # - permitir que IDEs externas resolvam:
 #
 #       from rpa import vault
 #
 # - não depender exclusivamente da instalação do Agent;
 # - permitir futuro empacotamento do SDK junto ao
-#   DUET Developer Tools.
+#   SAVANNAZ Developer Tools.
 #
 # O SDK NÃO pertence:
 #
@@ -30,7 +32,7 @@ from developer_bridge.config import (
 # - às Libraries do AutomationProject;
 # - à venv do Developer Bridge.
 #
-# Ele é uma dependência de plataforma do próprio DUET.
+# Ele é uma dependência de plataforma do próprio SAVANNAZ.
 # ============================================================
 
 
@@ -43,7 +45,7 @@ PROJECT_ROOT = (
 
 
 @dataclass(frozen=True)
-class DuetSdkRuntime:
+class SavannazSdkRuntime:
     """
     Representa o SDK oficial localizado.
 
@@ -71,7 +73,7 @@ def _is_valid_sdk(
 ) -> bool:
     """
     Verifica se o diretório contém a estrutura mínima
-    esperada do SDK Python do DUET.
+    esperada do SDK Python do SAVANNAZ.
     """
 
     package = (
@@ -112,11 +114,9 @@ def _candidate_sdk_roots() -> list[Path]:
     # 1. OVERRIDE EXPLÍCITO
     # --------------------------------------------------------
 
-    configured = (
-        os.environ.get(
-            "DUET_DEVELOPER_SDK"
-        )
-    )
+    configured = read_compatible_env(
+        "SAVANNAZ_DEVELOPER_SDK",
+    ).value
 
     if configured:
 
@@ -133,7 +133,7 @@ def _candidate_sdk_roots() -> list[Path]:
     #
     # No produto final poderemos distribuir:
     #
-    # %LOCALAPPDATA%\DUET\DeveloperTools\sdk\rpa
+    # %LOCALAPPDATA%\SAVANNAZ\DeveloperTools\sdk\rpa
     #
     # sem exigir que o Agent esteja instalado na máquina
     # do desenvolvedor.
@@ -146,7 +146,7 @@ def _candidate_sdk_roots() -> list[Path]:
 
 
     # --------------------------------------------------------
-    # 3. AMBIENTE DE DESENVOLVIMENTO DO DUET
+    # 3. AMBIENTE DE DESENVOLVIMENTO DO SAVANNAZ
     # --------------------------------------------------------
     #
     # Estrutura atual:
@@ -184,9 +184,9 @@ def _candidate_sdk_roots() -> list[Path]:
     return candidates
 
 
-def discover_duet_sdk() -> DuetSdkRuntime:
+def discover_savannaz_sdk() -> SavannazSdkRuntime:
     """
-    Localiza o SDK oficial Python do DUET.
+    Localiza o SDK oficial Python do SAVANNAZ.
 
     Falha explicitamente se nenhum SDK válido estiver
     disponível, evitando um ModuleNotFoundError obscuro
@@ -226,7 +226,7 @@ def discover_duet_sdk() -> DuetSdkRuntime:
             continue
 
 
-        return DuetSdkRuntime(
+        return SavannazSdkRuntime(
             root=resolved,
             package=(
                 resolved
@@ -242,7 +242,7 @@ def discover_duet_sdk() -> DuetSdkRuntime:
 
 
     raise RuntimeError(
-        "SDK Python do DUET não foi encontrado.\n"
+        "SDK Python do SAVANNAZ não foi encontrado.\n"
         "Diretórios verificados:\n"
         f"{formatted}"
     )

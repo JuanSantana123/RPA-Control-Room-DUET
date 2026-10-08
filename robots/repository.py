@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - REPOSITÓRIO E INTEGRIDADE
+# SAVANNAZ CORE - ROBOTS - REPOSITÓRIO E INTEGRIDADE
 # ============================================================
 #
 # Centraliza somente a localização física do repositório de

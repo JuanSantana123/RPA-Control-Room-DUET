@@ -1,10 +1,10 @@
 // ============================================================
-// DUET CORE - EXTERNAL IDE API
+// SAVANNAZ LION - EXTERNAL IDE API
 // ============================================================
 //
 // Responsabilidade:
 // - solicitar código de abertura ao Control Room;
-// - disparar o protocolo local duet://;
+// - disparar o protocolo local savannaz://;
 // - não conhecer regras de Checkout/Workspace.
 // ============================================================
 
@@ -69,7 +69,7 @@ export function openDeveloperIdeProtocol(
         });
 
     // O protocolo é registrado localmente pelo
-    // DUET Developer Tools.
+    // SAVANNAZ Developer Tools.
     window.location.href =
-        `duet://open?${params.toString()}`;
+        `savannaz://open?${params.toString()}`;
 }

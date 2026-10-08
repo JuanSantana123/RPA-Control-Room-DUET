@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - TABLE ROW
+// SAVANNAZ CORE - EXECUTIONS - TABLE ROW
 // ============================================================
 //
 // Representa visualmente uma única execução dentro da tabela.

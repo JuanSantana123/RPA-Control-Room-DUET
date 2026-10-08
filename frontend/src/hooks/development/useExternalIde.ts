@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVELOPMENT - EXTERNAL IDE HOOK
+// SAVANNAZ CORE - DEVELOPMENT - EXTERNAL IDE HOOK
 // ============================================================
 //
 // Responsabilidade:

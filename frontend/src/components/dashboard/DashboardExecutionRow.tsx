@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - EXECUTION ROW
+// SAVANNAZ CORE - DASHBOARD - EXECUTION ROW
 // ============================================================
 //
 // Linha individual da tabela de execuções em andamento.

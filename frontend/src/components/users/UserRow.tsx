@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - USER ROW
+// SAVANNAZ CORE - USERS - USER ROW
 // ============================================================
 //
 // Representação visual de um usuário na tabela.

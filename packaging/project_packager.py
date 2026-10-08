@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - PROJECT PACKAGER
+# SAVANNAZ CORE - PROJECT PACKAGER
 # ============================================================
 #
 # Responsável por montar um pacote executável de um
@@ -148,7 +148,7 @@ IGNORED_FILES = {
 }
 
 # Manifesto técnico usado somente em builds de execução de Development.
-RUNTIME_MANIFEST = "duet-runtime.json"
+RUNTIME_MANIFEST = "savannaz-runtime.json"
 
 
 # ============================================================
@@ -298,7 +298,7 @@ def gravar_runtime_manifest(
 
     if manifest_path.exists():
         raise RuntimeError(
-            f"{RUNTIME_MANIFEST} é reservado ao runtime do DUET."
+            f"{RUNTIME_MANIFEST} é reservado ao runtime do SAVANNAZ."
         )
 
     manifest_path.write_text(

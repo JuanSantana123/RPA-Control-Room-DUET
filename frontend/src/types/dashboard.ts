@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - TYPES
+// SAVANNAZ CORE - DASHBOARD - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados exclusivamente pelo

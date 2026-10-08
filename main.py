@@ -71,7 +71,7 @@ from api.executions import router as executions_router
 from api.robots import router as robots_router
 
 # Importa o router responsável pela área
-# de Desenvolvimento do DUET CORE.
+# de Desenvolvimento do SAVANNAZ CORE.
 from api.development import router as development_router
 # Router da configuração de entrypoint dos AutomationProjects.
 from api.development_entrypoint import router as development_entrypoint_router
@@ -81,7 +81,7 @@ from api.development_entrypoint import router as development_entrypoint_router
 # ============================================================
 #
 # Router responsável exclusivamente pela comunicação entre
-# o Control Room e o DUET Developer Bridge.
+# o Control Room e o SAVANNAZ Developer Bridge.
 #
 # Este router permite:
 # - emitir código temporário de abertura;
@@ -96,9 +96,9 @@ from api.developer_ide import (
 )
 
 # Importa o router responsável pelo módulo de
-# Bibliotecas reutilizáveis do DUET CORE.
+# Bibliotecas reutilizáveis do SAVANNAZ CORE.
 from api.libraries import router as libraries_router
-# DUET_LIBRARY_CHECKOUT_V1:ROUTER
+# SAVANNAZ_LIBRARY_CHECKOUT_V1:ROUTER
 # Checkout global das Libraries realizado dentro do Robot Studio.
 from api.library_checkout import router as library_checkout_router
 # Importa o router responsável pelo catálogo versionado de Templates.
@@ -204,7 +204,7 @@ app.include_router(development_router)
 # Registra a configuração de arquivo de entrada dos projetos.
 app.include_router(development_entrypoint_router)
 
-# Registra as APIs utilizadas pelo DUET Developer Bridge
+# Registra as APIs utilizadas pelo SAVANNAZ Developer Bridge
 # para integração com IDEs externas.
 app.include_router(developer_ide_router)
 
@@ -303,7 +303,7 @@ app.include_router(role_vault_permissions_router)
 #
 # Produção:
 #
-#     CONTROL_ROOM_ALLOWED_ORIGINS=https://duet.empresa.com.br
+#     CONTROL_ROOM_ALLOWED_ORIGINS=https://savannaz.empresa.com.br
 #
 # Múltiplos Origins podem ser separados por vírgula.
 # ============================================================
@@ -494,7 +494,7 @@ except Exception as error:
 # SINCRONIZA PERMISSÕES DA ROLE ADMINISTRADOR
 # ============================================================
 #
-# O catálogo de Permissions pode crescer entre versões do DUET.
+# O catálogo de Permissions pode crescer entre versões do SAVANNAZ.
 #
 # Em uma instalação nova, criar_admin_inicial() já concede todas
 # as Permissions existentes à Role Administrador.

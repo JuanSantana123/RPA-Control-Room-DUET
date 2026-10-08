@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - ENTRYPOINT CONTROL
+// SAVANNAZ CORE - ROBOT STUDIO - ENTRYPOINT CONTROL
 // ============================================================
 // Componente puramente visual. Usa somente tokens já existentes
 // do Studio; não cria paleta própria.

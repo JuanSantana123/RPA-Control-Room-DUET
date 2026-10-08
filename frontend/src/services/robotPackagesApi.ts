@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - PACKAGE API
+// SAVANNAZ CORE - ROBOTS - PACKAGE API
 // ============================================================
 //
 // Responsabilidade:
@@ -96,7 +96,7 @@ export interface RobotImportAnalysis {
  * O backend:
  * - valida a segurança do ZIP;
  * - localiza arquivos .py;
- * - verifica eventual duet-release.json;
+ * - verifica eventual savannaz-release.json;
  * - informa EntryPoint existente/sugerido.
  */
 export async function analyzeRobotPackage(
@@ -148,7 +148,7 @@ export interface RobotImportResponse {
  * Para ZIP comum, entrypointPath representa a escolha explícita
  * feita pelo usuário.
  *
- * Para pacote DUET exportado, corresponde ao EntryPoint imutável
+ * Para pacote SAVANNAZ exportado, corresponde ao EntryPoint imutável
  * já registrado no Release.
  */
 export async function importRobotPackage(

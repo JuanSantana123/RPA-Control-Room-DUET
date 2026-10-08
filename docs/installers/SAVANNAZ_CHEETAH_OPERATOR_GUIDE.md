@@ -10,7 +10,7 @@ O Cheetah leva Python 3.12.3 embutido; não instale Python global nem altere PAT
 
 O instalador é individual por Runner. O token é solicitado em campo mascarado somente durante a instalação e gravado diretamente no `config.json` protegido; não entra no workspace de build, no `.iss`, nos argumentos nem no nome do arquivo. Transfira o instalador por canal autorizado e nunca compartilhe o `config.json` gerado.
 
-O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `DUETAgentService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
+O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `SAVANNAZAgentService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
 
 ## Operação
 

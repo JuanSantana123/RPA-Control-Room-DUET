@@ -52,7 +52,7 @@ AGENT_REQUEST_TIMEOUT = (
 # PROTOCOLO DE COMUNICAÇÃO CONTROL ROOM -> AGENT
 # ============================================================
 #
-# Permite preparar o DUET para HTTP ou HTTPS sem alterar
+# Permite preparar o SAVANNAZ para HTTP ou HTTPS sem alterar
 # os services que consomem ValidatedAgentTarget.base_url.
 #
 # Valores aceitos:
@@ -65,7 +65,7 @@ AGENT_REQUEST_TIMEOUT = (
 #
 # Exemplo futuro:
 #
-#     DUET_AGENT_SCHEME=https
+#     SAVANNAZ_AGENT_SCHEME=https
 #
 # Quando HTTPS for efetivamente habilitado, a configuração
 # de confiança da CA/certificado será tratada separadamente.
@@ -86,7 +86,6 @@ def obter_agent_scheme() -> str:
     scheme = (
         read_compatible_env(
             AGENT_SCHEME_ENV,
-            legacy_names=("DUET_AGENT_SCHEME",),
             default="http",
         ).value
         or "http"
@@ -133,7 +132,7 @@ class ValidatedAgentTarget:
         Monta a URL base utilizada pelo Control Room para
         comunicação com este RPA-Agent.
 
-        O protocolo é obtido através de DUET_AGENT_SCHEME.
+        O protocolo é obtido através de SAVANNAZ_AGENT_SCHEME.
 
         Padrão:
             http
@@ -297,7 +296,7 @@ def _validar_ip(ip_texto: str):
     """
     Valida um endereço resolvido.
 
-    Política do DUET:
+    Política do SAVANNAZ:
     - IP privado é permitido;
     - IP público é permitido;
     - loopback é bloqueado;

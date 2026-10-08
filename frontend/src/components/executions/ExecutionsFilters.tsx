@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - FILTERS
+// SAVANNAZ CORE - EXECUTIONS - FILTERS
 // ============================================================
 //
 // Componente visual dos filtros da página de Execuções.

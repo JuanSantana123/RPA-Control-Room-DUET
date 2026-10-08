@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Centraliza regras de interpretação e formatação de datas
-//     utilizadas pelo frontend do DUET CORE.
+//     utilizadas pelo frontend do SAVANNAZ CORE.
 //
 // Principais cuidados:
 //     - alguns DateTime do backend representam UTC, mas chegam

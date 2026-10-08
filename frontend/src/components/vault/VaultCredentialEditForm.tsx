@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIAL EDIT FORM
+// SAVANNAZ CORE - VAULT - CREDENTIAL EDIT FORM
 // ============================================================
 //
 // Formulário visual para edição dos campos de uma credencial.

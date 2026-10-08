@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - DATA HOOK
+// SAVANNAZ CORE - DASHBOARD - DATA HOOK
 // ============================================================
 //
 // Hook responsável pelos dados operacionais do Dashboard.

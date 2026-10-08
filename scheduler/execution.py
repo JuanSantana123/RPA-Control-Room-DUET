@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEDULER - MATERIALIZAÇÃO DE OCORRÊNCIAS
+# SAVANNAZ CORE - SCHEDULER - MATERIALIZAÇÃO DE OCORRÊNCIAS
 # ============================================================
 #
 # Responsabilidade:

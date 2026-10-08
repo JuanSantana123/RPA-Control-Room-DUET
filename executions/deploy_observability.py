@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE DEPLOY
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE DEPLOY
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos técnicos

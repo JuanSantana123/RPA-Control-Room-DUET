@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - API - EXTERNAL IDE
+# SAVANNAZ CORE - API - EXTERNAL IDE
 # ============================================================
 #
 # Router fino. Reutiliza integralmente os services oficiais do

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - CREATE PANEL
+// SAVANNAZ CORE - USERS - CREATE PANEL
 // ============================================================
 //
 // Formulário visual de criação de usuários.

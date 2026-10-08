@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - LIBRARY CHECKOUT SERVICE
+# SAVANNAZ CORE - LIBRARY CHECKOUT SERVICE
 # ============================================================
 #
 # Responsabilidade:
@@ -651,7 +651,7 @@ def exigir_checkout_biblioteca_para_caminho(
         raise HTTPException(
             status_code=409,
             detail=(
-                "A pasta _libraries é gerenciada pelo DUET e não "
+                "A pasta _libraries é gerenciada pelo SAVANNAZ e não "
                 "pode ser alterada diretamente."
             ),
         )

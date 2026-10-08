@@ -231,7 +231,7 @@ def criar_agent_service(
             "message": (
                 "O dispositivo não pôde ser criado porque a chave de proteção "
                 "dos tokens dos Agents não está configurada no Control Room. "
-                "Solicite ao administrador que configure DUET_AGENT_TOKEN_KEY "
+                "Solicite ao administrador que configure SAVANNAZ_AGENT_TOKEN_KEY "
                 "e reinicie o serviço antes de tentar novamente."
             ),
         }

@@ -34,7 +34,7 @@ function buildTerminalWebSocketUrl(
 ): string {
 
   /*
-   * O frontend do DUET roda no Vite (porta 5173),
+   * O frontend do SAVANNAZ roda no Vite (porta 5173),
    * enquanto o Control Room/FastAPI roda na porta 9000.
    *
    * O WebSocket pertence ao Control Room, portanto precisa
@@ -45,7 +45,7 @@ function buildTerminalWebSocketUrl(
    * pelo cliente Axios em services/api.ts.
    */
     /*
-   * Usa o mesmo host/IP pelo qual o DUET foi aberto.
+   * Usa o mesmo host/IP pelo qual o SAVANNAZ foi aberto.
    *
    * Exemplos:
    * - http://localhost:5173

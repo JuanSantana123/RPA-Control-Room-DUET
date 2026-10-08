@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - CHECKOUT
+// SAVANNAZ CORE - ROBOT STUDIO - CHECKOUT
 // ============================================================
 //
 // Responsabilidade:

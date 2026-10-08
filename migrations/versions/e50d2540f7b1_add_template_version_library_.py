@@ -6,7 +6,7 @@ imutável das LibraryVersions utilizadas naquele momento.
 
 Exemplo:
 
-    Template Padrão DUET
+    Template Padrão SAVANNAZ
         v3
             logging_core -> 2.0.0
             excel_utils  -> 4.1.0

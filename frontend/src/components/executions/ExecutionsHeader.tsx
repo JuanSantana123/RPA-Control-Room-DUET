@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - HEADER
+// SAVANNAZ CORE - EXECUTIONS - HEADER
 // ============================================================
 //
 // Cabeçalho visual da página de Execuções.

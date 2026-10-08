@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 os.environ.setdefault(
     "DATABASE_URL",
-    "postgresql://duet_test:duet_test@127.0.0.1:1/duet_test",
+    "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test",
 )
 
 from scheduler.execution import aplicar_politica_de_ocorrencia_perdida

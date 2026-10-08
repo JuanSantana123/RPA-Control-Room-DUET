@@ -2,7 +2,7 @@
 # LIBRARIES API
 # ============================================================
 #
-# Camada HTTP do domínio global de Libraries do DUET CORE.
+# Camada HTTP do domínio global de Libraries do SAVANNAZ CORE.
 #
 # RESPONSABILIDADES DESTE ARQUIVO:
 #

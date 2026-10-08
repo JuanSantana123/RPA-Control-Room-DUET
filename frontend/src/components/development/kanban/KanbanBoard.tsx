@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza o quadro completo de Workflow da área de
-//     Desenvolvimento do DUET CORE.
+//     Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - estado de carregamento do Workflow;

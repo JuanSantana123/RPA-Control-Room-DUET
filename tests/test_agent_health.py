@@ -52,7 +52,7 @@ class AgentHealthTests(unittest.TestCase):
         for raw_value in ("", "invalid", "14", "3601"):
             with self.subTest(raw_value=raw_value), patch.dict(
                 os.environ,
-                {"DUET_AGENT_HEARTBEAT_TIMEOUT_SECONDS": raw_value},
+                {"SAVANNAZ_AGENT_HEARTBEAT_TIMEOUT_SECONDS": raw_value},
                 clear=False,
             ):
                 self.assertEqual(
@@ -62,7 +62,7 @@ class AgentHealthTests(unittest.TestCase):
 
         with patch.dict(
             os.environ,
-            {"DUET_AGENT_HEARTBEAT_TIMEOUT_SECONDS": "120"},
+            {"SAVANNAZ_AGENT_HEARTBEAT_TIMEOUT_SECONDS": "120"},
             clear=False,
         ):
             self.assertEqual(get_agent_heartbeat_timeout_seconds(), 120)

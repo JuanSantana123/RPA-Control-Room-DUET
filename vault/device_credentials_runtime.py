@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - DEVICE CREDENTIAL RUNTIME
+# SAVANNAZ CORE - DEVICE CREDENTIAL RUNTIME
 # ============================================================
 #
 # Responsabilidade:

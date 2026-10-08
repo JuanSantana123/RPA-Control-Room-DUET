@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterator
 
+from developer_bridge.config import resolve_workspace_metadata_root
+
 
 STATE_VERSION = 1
 LOCK_RETRY_SECONDS = 0.05
@@ -19,9 +21,9 @@ LOCK_TIMEOUT_SECONDS = 10.0
 class PendingSyncStore:
     """
     Fila persistente das alterações locais que ainda precisam chegar
-    ao Workspace oficial do DUET.
+    ao Workspace oficial do SAVANNAZ.
 
-    O arquivo fica dentro de .duet, portanto:
+    O arquivo fica dentro de .savannaz, portanto:
     - não faz parte do código do Robot;
     - não é enviado ao Control Room;
     - sobrevive a reinício do Bridge e da IDE.
@@ -35,7 +37,7 @@ class PendingSyncStore:
         workspace: Path,
     ) -> None:
         self.workspace = workspace.resolve()
-        self.state_dir = self.workspace / ".duet"
+        self.state_dir = resolve_workspace_metadata_root(self.workspace)
         self.state_file = self.state_dir / "pending_changes.json"
         self.lock_file = self.state_dir / "pending_changes.lock"
         self._thread_lock = threading.RLock()

@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE INÍCIO
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE INÍCIO
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos técnicos entre

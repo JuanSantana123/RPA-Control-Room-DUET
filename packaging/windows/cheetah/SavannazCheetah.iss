@@ -47,7 +47,7 @@ Name: "{commonappdata}\Savannaz\Cheetah\diagnostics"; Permissions: admins-full s
 
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\tools\runtime_bootstrap.ps1"" -AgentRoot ""{app}"" -PythonVersion 3.12.3"; StatusMsg: "Validando runtime Python isolado..."; Flags: runhidden waituntilterminated
-Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\native\credential_provider\register_duet_credential_provider.ps1"""; StatusMsg: "Integrando sessão Windows..."; Flags: runhidden waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\native\credential_provider\register_savannaz_credential_provider.ps1"""; StatusMsg: "Integrando sessão Windows..."; Flags: runhidden waituntilterminated
 Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "--startup auto install"; StatusMsg: "Registrando o serviço Cheetah..."; Flags: runhidden waituntilterminated; Check: not ServiceExists
 Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "--startup auto update"; StatusMsg: "Atualizando o serviço Cheetah..."; Flags: runhidden waituntilterminated; Check: ServiceExists
 Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "start --wait 30"; StatusMsg: "Conectando ao Control Room..."; Flags: runhidden waituntilterminated
@@ -60,7 +60,7 @@ Name: "{group}\Reinscrever Runner"; Filename: "{app}\RPA-Agent.exe"; Parameters:
 [UninstallRun]
 Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "stop --wait 30"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopCheetahService"
 Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveCheetahService"
-Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\native\credential_provider\rollback_duet_credential_provider.ps1"""; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveCheetahProvider"
+Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\native\credential_provider\rollback_savannaz_credential_provider.ps1"""; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveCheetahProvider"
 
 [Code]
 var
@@ -93,7 +93,7 @@ end;
 function ServiceExists: Boolean;
 var ResultCode: Integer;
 begin
-  Exec(ExpandConstant('{sys}\sc.exe'), 'query DUETAgentService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec(ExpandConstant('{sys}\sc.exe'), 'query SAVANNAZAgentService', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := ResultCode = 0;
 end;
 

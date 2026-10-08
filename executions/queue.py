@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - EXECUTIONS - QUEUE WORKER
+# SAVANNAZ CORE - EXECUTIONS - QUEUE WORKER
 # ============================================================
 #
 # Responsabilidade:

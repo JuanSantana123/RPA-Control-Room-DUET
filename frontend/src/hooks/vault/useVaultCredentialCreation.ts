@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIAL CREATION HOOK
+// SAVANNAZ CORE - VAULT - CREDENTIAL CREATION HOOK
 // ============================================================
 //
 // Hook responsável pela criação de credenciais.

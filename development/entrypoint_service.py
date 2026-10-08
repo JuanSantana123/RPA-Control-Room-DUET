@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - DEVELOPMENT - PROJECT ENTRYPOINT SERVICE
+# SAVANNAZ CORE - DEVELOPMENT - PROJECT ENTRYPOINT SERVICE
 # ============================================================
 #
 # Responsabilidade:
@@ -60,7 +60,7 @@ def normalizar_entrypoint_path(value: str | None) -> str:
 def obter_workspace_projeto(project_id: int) -> Path:
     """Retorna a raiz física do Workspace oficial do projeto."""
 
-    # DUET_ENTRYPOINT_V1_0_1_WORKSPACE_REPOSITORY_IMPORT
+    # SAVANNAZ_ENTRYPOINT_V1_0_1_WORKSPACE_REPOSITORY_IMPORT
     # WORKSPACE_REPOSITORY pertence ao project_packager; o import local mantém o acoplamento explícito e evita import incorreto.
     from packaging.project_packager import WORKSPACE_REPOSITORY
 

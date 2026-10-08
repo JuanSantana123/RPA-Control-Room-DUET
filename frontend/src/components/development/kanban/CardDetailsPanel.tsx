@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza o painel lateral de detalhes de uma demanda do
-//     Kanban da área de Desenvolvimento do DUET CORE.
+//     Kanban da área de Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - responsável funcional;

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - OPERATIONAL STATUS
+// SAVANNAZ CORE - DASHBOARD - OPERATIONAL STATUS
 // ============================================================
 //
 // Módulo visual de status operacional da infraestrutura.

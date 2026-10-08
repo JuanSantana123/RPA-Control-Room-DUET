@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE SESSÃO WINDOWS
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE SESSÃO WINDOWS
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos técnicos

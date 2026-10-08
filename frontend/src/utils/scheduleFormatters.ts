@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES - FORMATTERS
+// SAVANNAZ CORE - SCHEDULES - FORMATTERS
 // ============================================================
 //
 // Funções puras de apresentação utilizadas pela área

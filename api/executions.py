@@ -48,7 +48,7 @@ from auth.dependencies import get_usuario_atual
 from auth.permissions import require_permission
 
 
-# DUET_PROJECT_CHECKOUT_V22_20261002:EXECUTION_GUARD
+# SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:EXECUTION_GUARD
 from development.checkout_service import exigir_checkout_workspace
 
 
@@ -215,7 +215,7 @@ def run_development_project(
     as LibraryVersions fixadas no projeto.
     """
 
-    # DUET_PROJECT_CHECKOUT_V22_20261002:EXECUTION_GUARD
+    # SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:EXECUTION_GUARD
     # Execução de projeto em Desenvolvimento exige o Checkout do
     # próprio usuário. A regra fica no backend contra bypass HTTP.
     checkout_db = SessionLocal()

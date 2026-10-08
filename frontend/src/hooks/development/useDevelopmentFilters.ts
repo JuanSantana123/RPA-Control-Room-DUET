@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Centraliza a lógica de filtragem utilizada pela página
-//     Development do DUET CORE.
+//     Development do SAVANNAZ CORE.
 //
 // O hook calcula:
 //     - projetos ativos filtrados;

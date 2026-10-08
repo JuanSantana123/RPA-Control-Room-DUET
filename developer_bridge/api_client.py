@@ -7,7 +7,7 @@ import threading
 import requests
 
 
-class DuetApiError(RuntimeError):
+class SavannazApiError(RuntimeError):
     """Erro HTTP normalizado do Control Room."""
 
     def __init__(self, message: str, status_code: int | None = None):
@@ -37,7 +37,7 @@ def _response_message(response: requests.Response) -> str:
     return f"Control Room respondeu HTTP {response.status_code}."
 
 
-class DuetApiClient:
+class SavannazApiClient:
     """Cliente HTTP exclusivo do Developer Bridge."""
 
     def __init__(self, server: str):
@@ -64,7 +64,7 @@ class DuetApiClient:
         """
         Executa uma chamada autenticada de forma serializada.
 
-        Erros de transporte também são normalizados como DuetApiError
+        Erros de transporte também são normalizados como SavannazApiError
         para que a camada de sincronização consiga manter a alteração
         local pendente em vez de perdê-la.
         """
@@ -79,16 +79,16 @@ class DuetApiClient:
                     **kwargs,
                 )
             except requests.RequestException as error:
-                raise DuetApiError(
+                raise SavannazApiError(
                     (
                         "Não foi possível comunicar com o "
-                        "DUET Control Room."
+                        "SAVANNAZ Control Room."
                     ),
                     None,
                 ) from error
 
             if not response.ok:
-                raise DuetApiError(
+                raise SavannazApiError(
                     _response_message(response),
                     response.status_code,
                 )

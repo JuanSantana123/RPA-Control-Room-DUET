@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - CONSULTAS DE VERSÃO
+# SAVANNAZ CORE - ROBOTS - CONSULTAS DE VERSÃO
 # ============================================================
 #
 # Contém operações de leitura ligadas às versões publicadas:

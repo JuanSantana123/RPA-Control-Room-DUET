@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - PLATFORM SUMMARY
+// SAVANNAZ CORE - DASHBOARD - PLATFORM SUMMARY
 // ============================================================
 //
 // Resumo geral da plataforma apresentado na área inferior

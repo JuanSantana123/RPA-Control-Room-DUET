@@ -1,14 +1,14 @@
-﻿<#
+<#
 .SYNOPSIS
-    DUET RPA - Rollback do Credential Provider.
+    SAVANNAZ RPA - Rollback do Credential Provider.
 
 .DESCRIPTION
-    Remove SOMENTE o Credential Provider do DUET do Registro do Windows.
+    Remove SOMENTE o Credential Provider do SAVANNAZ do Registro do Windows.
 
     Este script existe para ser preparado e testado ANTES do primeiro
     registro real da DLL.
 
-    CLSID DUET:
+    CLSID SAVANNAZ:
         {5CA94EF5-C6CE-4F61-8CF2-201B142EB819}
 
     Chaves tratadas:
@@ -27,21 +27,21 @@
 #>
 
 # ============================================================
-# CONFIGURAÇÃO FIXA DO DUET
+# CONFIGURAÇÃO FIXA DO SAVANNAZ
 # ============================================================
 
 $ErrorActionPreference = "Stop"
 
-$DuetClsid = "{5CA94EF5-C6CE-4F61-8CF2-201B142EB819}"
+$SavannazClsid = "{5CA94EF5-C6CE-4F61-8CF2-201B142EB819}"
 
 $CredentialProviderKey =
-    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\$DuetClsid"
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\$SavannazClsid"
 
 $CredentialProviderFilterKey =
-    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider Filters\$DuetClsid"
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider Filters\$SavannazClsid"
 
 $ComClassKey =
-    "HKLM:\SOFTWARE\Classes\CLSID\$DuetClsid"
+    "HKLM:\SOFTWARE\Classes\CLSID\$SavannazClsid"
 
 
 # ============================================================
@@ -73,7 +73,7 @@ function Test-IsAdministrator
 # FUNÇÃO - REMOVE UMA CHAVE, SE EXISTIR
 # ============================================================
 
-function Remove-DuetRegistryKey
+function Remove-SavannazRegistryKey
 {
     param
     (
@@ -112,10 +112,10 @@ function Remove-DuetRegistryKey
 
 Write-Host ""
 Write-Host "============================================================"
-Write-Host " DUET RPA - CREDENTIAL PROVIDER ROLLBACK"
+Write-Host " SAVANNAZ RPA - CREDENTIAL PROVIDER ROLLBACK"
 Write-Host "============================================================"
 Write-Host ""
-Write-Host "CLSID: $DuetClsid"
+Write-Host "CLSID: $SavannazClsid"
 
 
 # ============================================================
@@ -142,34 +142,34 @@ Write-Host "[OK] Processo executando com privilégios de Administrador."
 # REMOVE REGISTRO DO CREDENTIAL PROVIDER
 # ============================================================
 
-Remove-DuetRegistryKey `
+Remove-SavannazRegistryKey `
     -Path $CredentialProviderKey `
-    -Description "Registro do DUET em Credential Providers"
+    -Description "Registro do SAVANNAZ em Credential Providers"
 
 
 # ============================================================
-# REMOVE FILTER DO DUET, CASO EXISTA
+# REMOVE FILTER DO SAVANNAZ, CASO EXISTA
 # ============================================================
 #
 # A arquitetura atual NÃO precisa registrar Credential Provider
 # Filter.
 #
 # Ainda assim removemos defensivamente somente um eventual filtro
-# que use exatamente o CLSID do DUET.
+# que use exatamente o CLSID do SAVANNAZ.
 # ============================================================
 
-Remove-DuetRegistryKey `
+Remove-SavannazRegistryKey `
     -Path $CredentialProviderFilterKey `
-    -Description "Eventual Credential Provider Filter do DUET"
+    -Description "Eventual Credential Provider Filter do SAVANNAZ"
 
 
 # ============================================================
 # REMOVE REGISTRO COM
 # ============================================================
 
-Remove-DuetRegistryKey `
+Remove-SavannazRegistryKey `
     -Path $ComClassKey `
-    -Description "Registro COM do DuetCredentialProvider"
+    -Description "Registro COM do SavannazCredentialProvider"
 
 
 # ============================================================
@@ -212,7 +212,7 @@ $RemainingKeys =
 if ($RemainingKeys.Count -gt 0)
 {
     Write-Host ""
-    Write-Host "[ERRO] Uma ou mais chaves do DUET ainda existem:"
+    Write-Host "[ERRO] Uma ou mais chaves do SAVANNAZ ainda existem:"
 
     foreach ($Key in $RemainingKeys)
     {
@@ -226,7 +226,7 @@ if ($RemainingKeys.Count -gt 0)
 
 
 Write-Host ""
-Write-Host "[OK] Nenhuma chave de registro do DUET permanece."
+Write-Host "[OK] Nenhuma chave de registro do SAVANNAZ permanece."
 Write-Host ""
 Write-Host "A DLL NÃO foi apagada do disco."
 Write-Host "Nenhum Credential Provider nativo foi alterado."
@@ -234,7 +234,7 @@ Write-Host ""
 Write-Host "Se este rollback tiver sido usado após um registro real,"
 Write-Host "reinicie o Windows antes de validar novamente a tela de logon."
 Write-Host ""
-Write-Host "ROLLBACK DUET FINALIZADO COM SUCESSO"
+Write-Host "ROLLBACK SAVANNAZ FINALIZADO COM SUCESSO"
 Write-Host ""
 
 exit 0

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY - TYPES
+// SAVANNAZ CORE - HISTORY - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pela área de histórico.

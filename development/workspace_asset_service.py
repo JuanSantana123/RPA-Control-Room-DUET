@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Responsável por arquivos não textuais ou auxiliares dentro de
-# Working Copies de Libraries no DUET Studio.
+# Working Copies de Libraries no SAVANNAZ Studio.
 #
 # Este módulo NÃO abre arquivos no editor e NÃO executa conteúdo.
 # Ele apenas:
@@ -63,7 +63,6 @@ DEFAULT_MAX_UPLOAD_BYTES = (
 def _max_upload_bytes() -> int:
     raw = read_compatible_env(
         "SAVANNAZ_WORKSPACE_ASSET_MAX_BYTES",
-        legacy_names=("DUET_WORKSPACE_ASSET_MAX_BYTES",),
         default=str(DEFAULT_MAX_UPLOAD_BYTES),
     ).value
 
@@ -248,7 +247,7 @@ async def enviar_asset_workspace_service(
 
     temporary = (
         target_folder
-        / f".{filename}.{uuid4().hex}.duet_upload"
+        / f".{filename}.{uuid4().hex}.savannaz_upload"
     )
 
     total = 0
@@ -366,7 +365,7 @@ def _criar_zip_pasta(
     source: Path,
 ) -> Path:
     temp = tempfile.NamedTemporaryFile(
-        prefix="duet_asset_",
+        prefix="savannaz_asset_",
         suffix=".zip",
         delete=False,
     )

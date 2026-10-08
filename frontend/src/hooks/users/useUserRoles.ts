@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - ROLE EDITING HOOK
+// SAVANNAZ CORE - USERS - ROLE EDITING HOOK
 // ============================================================
 //
 // Hook responsável exclusivamente pela edição das Roles

@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - SERVIÇO DE EXCLUSÃO
+# SAVANNAZ CORE - ROBOTS - SERVIÇO DE EXCLUSÃO
 # ============================================================
 #
 # Preserva integralmente as regras atuais de hard delete:

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - WORKSPACE
+// SAVANNAZ CORE - ROBOT STUDIO - WORKSPACE
 // ============================================================
 //
 // Responsabilidade:

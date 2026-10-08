@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - FORMATTERS
+// SAVANNAZ CORE - DASHBOARD - FORMATTERS
 // ============================================================
 //
 // Funções puras de formatação utilizadas pelo Dashboard.

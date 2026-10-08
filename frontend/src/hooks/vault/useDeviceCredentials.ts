@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIALS HOOK
+// SAVANNAZ CORE - DEVICE CREDENTIALS HOOK
 // ============================================================
 //
 // Hook responsável pelo estado e pelas operações de negócio

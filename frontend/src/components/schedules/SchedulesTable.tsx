@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES - TABLE
+// SAVANNAZ CORE - SCHEDULES - TABLE
 // ============================================================
 //
 // Tabela visual da área de Agendamentos.

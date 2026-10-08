@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - API - DEVELOPMENT PROJECT ENTRYPOINT
+# SAVANNAZ CORE - API - DEVELOPMENT PROJECT ENTRYPOINT
 # ============================================================
 # Router fino: autenticação/RBAC HTTP e delegação ao service.
 # ============================================================

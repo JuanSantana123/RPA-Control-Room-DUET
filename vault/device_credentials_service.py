@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Regras de negócio responsáveis EXCLUSIVAMENTE pelas
-# credenciais Windows utilizadas pelos Devices/Agents do DUET.
+# credenciais Windows utilizadas pelos Devices/Agents do SAVANNAZ.
 #
 # RESPONSABILIDADES DESTE ARQUIVO:
 #

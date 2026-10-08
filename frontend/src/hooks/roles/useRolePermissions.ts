@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - PERMISSIONS HOOK
+// SAVANNAZ CORE - ROLES - PERMISSIONS HOOK
 // ============================================================
 //
 // Hook responsável pela configuração de permissões das Roles.

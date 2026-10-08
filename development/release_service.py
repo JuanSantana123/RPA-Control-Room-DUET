@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Integra o domínio de Desenvolvimento com o mecanismo global
-# de Release do DUET CORE.
+# de Release do SAVANNAZ CORE.
 #
 # Este módulo concentra:
 #

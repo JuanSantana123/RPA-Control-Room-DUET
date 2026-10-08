@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - TEMPLATES PAGE
+// SAVANNAZ CORE - TEMPLATES PAGE
 // ============================================================
 //
 // Administração dos Templates versionados utilizados como base

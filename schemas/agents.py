@@ -47,7 +47,7 @@ class AgentCreateRequest(BaseModel):
     # Ambiente operacional atribuído ao Agent.
     #
     # Literal impede que a API aceite valores arbitrários.
-    # Somente os dois ambientes oficiais do DUET são válidos.
+    # Somente os dois ambientes oficiais do SAVANNAZ são válidos.
     environment: Literal[
         "development",
         "production",
@@ -148,7 +148,7 @@ class AgentExecutionUserUpdateRequest(BaseModel):
 class AgentExecutionCredentialUpdateRequest(BaseModel):
     """
     Associa ao Agent uma Credencial de Dispositivo existente
-    no Vault do DUET.
+    no Vault do SAVANNAZ.
 
     O Agent não recebe nem armazena senha nesta configuração.
 

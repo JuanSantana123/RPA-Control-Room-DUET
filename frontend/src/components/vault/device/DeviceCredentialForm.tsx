@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIAL FORM
+// SAVANNAZ CORE - DEVICE CREDENTIAL FORM
 // ============================================================
 //
 // Formulário visual reutilizado para:

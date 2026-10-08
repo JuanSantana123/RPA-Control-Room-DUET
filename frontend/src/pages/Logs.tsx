@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - LOGS PAGE
+// SAVANNAZ CORE - LOGS PAGE
 // ============================================================
 //
 // Página principal de acompanhamento dos Logs do Control Room.

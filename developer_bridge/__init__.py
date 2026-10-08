@@ -1,1 +1,1 @@
-"""DUET Developer Bridge."""
+"""SAVANNAZ Developer Bridge."""

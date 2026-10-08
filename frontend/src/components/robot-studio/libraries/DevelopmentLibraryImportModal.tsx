@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVELOPMENT LIBRARY IMPORT MODAL
+// SAVANNAZ CORE - DEVELOPMENT LIBRARY IMPORT MODAL
 // ============================================================
 //
 // Responsabilidade:

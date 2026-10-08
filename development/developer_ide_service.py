@@ -1,11 +1,11 @@
 # ============================================================
-# DUET CORE - DEVELOPMENT - EXTERNAL IDE SERVICE
+# SAVANNAZ CORE - DEVELOPMENT - EXTERNAL IDE SERVICE
 # ============================================================
 #
 # Responsabilidade:
 # - emitir códigos temporários de abertura;
 # - trocar o código por sessão restrita ao projeto;
-# - autenticar o DUET Developer Bridge;
+# - autenticar o SAVANNAZ Developer Bridge;
 # - renovar sessões ativas sem interromper desenvolvimento longo;
 # - preservar RBAC e Checkout existentes.
 # ============================================================
@@ -120,7 +120,7 @@ def criar_abertura_ide_service(
     projeto = _require_active_project(db, project_id)
     _require_external_ide_permissions(db, usuario)
 
-    # DUET_EXTERNAL_IDE_REQUIRE_OWN_CHECKOUT_V1
+    # SAVANNAZ_EXTERNAL_IDE_REQUIRE_OWN_CHECKOUT_V1
     # A IDE externa NÃO adquire Checkout automaticamente.
     # O usuário precisa reservar explicitamente o projeto antes
     # de abrir qualquer ambiente externo com capacidade de escrita.

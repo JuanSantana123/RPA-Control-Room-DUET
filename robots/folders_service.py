@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - SERVIÇO DE PASTAS
+# SAVANNAZ CORE - ROBOTS - SERVIÇO DE PASTAS
 # ============================================================
 #
 # Agrupa a lógica existente de criação, exclusão e consulta das

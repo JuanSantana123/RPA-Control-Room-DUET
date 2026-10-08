@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Fornecer ao seletor de Libraries dos Templates uma visão
-//     simples do catálogo global já existente no DUET.
+//     simples do catálogo global já existente no SAVANNAZ.
 //
 // Este hook:
 //     - carrega o catálogo incluindo identidades arquivadas para que

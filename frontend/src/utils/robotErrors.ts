@@ -1,7 +1,7 @@
 // ============================================================
 
 import { getApiErrorMessage } from "./apiErrors";
-// DUET CORE - ROBOTS - API ERROR UTILITIES
+// SAVANNAZ CORE - ROBOTS - API ERROR UTILITIES
 // ============================================================
 //
 // Responsabilidade:

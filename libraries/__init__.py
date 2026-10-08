@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Pacote responsável pelas regras de negócio do domínio global
-# de bibliotecas reutilizáveis do DUET.
+# de bibliotecas reutilizáveis do SAVANNAZ.
 #
 # A arquitetura separa:
 #

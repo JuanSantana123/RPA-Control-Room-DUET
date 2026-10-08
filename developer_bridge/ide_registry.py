@@ -9,7 +9,7 @@ from typing import Mapping
 
 
 # ============================================================
-# DUET DEVELOPER BRIDGE - IDE REGISTRY
+# SAVANNAZ DEVELOPER BRIDGE - IDE REGISTRY
 # ============================================================
 #
 # Responsabilidade:
@@ -17,7 +17,7 @@ from typing import Mapping
 # - detectar IDEs instaladas;
 # - permitir seleção da IDE;
 # - abrir o Workspace local;
-# - propagar o ambiente Python preparado pelo DUET.
+# - propagar o ambiente Python preparado pelo SAVANNAZ.
 #
 # Este módulo NÃO:
 #
@@ -232,7 +232,7 @@ def _launch(
     """
     Abre a IDE apontando para o Workspace.
 
-    Quando o ambiente DUET foi preparado, a IDE recebe:
+    Quando o ambiente SAVANNAZ foi preparado, a IDE recebe:
     - PATH;
     - VIRTUAL_ENV;
     - PYTHONPATH.
@@ -300,7 +300,7 @@ def choose_and_launch_ide(
     root = tk.Tk()
 
     root.title(
-        "DUET Developer Tools"
+        "SAVANNAZ Developer Tools"
     )
 
     root.geometry(
@@ -346,7 +346,7 @@ def choose_and_launch_ide(
         root,
         text=(
             "Escolha a IDE que deve abrir o Workspace "
-            "sincronizado do DUET.\n"
+            "sincronizado do SAVANNAZ.\n"
             "O ambiente Python do projeto será configurado "
             "automaticamente."
         ),
@@ -423,7 +423,7 @@ def choose_and_launch_ide(
         if not selection:
 
             messagebox.showinfo(
-                "DUET",
+                "SAVANNAZ",
                 "Selecione uma IDE.",
             )
 

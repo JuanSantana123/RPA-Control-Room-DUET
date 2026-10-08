@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - PERMISSIONS PANEL
+// SAVANNAZ CORE - ROLES - PERMISSIONS PANEL
 // ============================================================
 //
 // Painel visual de configuração das permissões de uma Role.

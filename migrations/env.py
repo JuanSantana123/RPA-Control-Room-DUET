@@ -12,7 +12,7 @@ config = context.config
 
 if config.config_file_name is not None:
     # O Alembic pode reconfigurar o logging durante migrations,
-    # porém não deve desabilitar os loggers já criados pelo DUET.
+    # porém não deve desabilitar os loggers já criados pelo SAVANNAZ.
     #
     # Sem disable_existing_loggers=False, o logger
     # "control_room" é marcado como disabled=True durante

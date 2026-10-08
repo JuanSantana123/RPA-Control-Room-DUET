@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Centraliza as chamadas HTTP utilizadas pela área de
-//     Desenvolvimento do DUET CORE.
+//     Desenvolvimento do SAVANNAZ CORE.
 //
 // Este service utiliza o client Axios global já existente em:
 //

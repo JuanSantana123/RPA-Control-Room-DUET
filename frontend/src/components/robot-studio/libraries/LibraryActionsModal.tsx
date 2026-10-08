@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - LIBRARY ACTIONS MODAL
+// SAVANNAZ CORE - ROBOT STUDIO - LIBRARY ACTIONS MODAL
 // ============================================================
 //
 // Responsabilidade:

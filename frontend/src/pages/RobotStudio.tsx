@@ -72,7 +72,7 @@ import type { AddExistingLibrariesModalStyles } from "../components/robot-studio
 import type { CreateLibraryModalStyles } from "../components/robot-studio/libraries/CreateLibraryModal";
 import "./RobotStudio.css";
 // ============================================================
-// DUET CORE - ROBOT STUDIO
+// SAVANNAZ CORE - ROBOT STUDIO
 // ============================================================
 //
 // Página orquestradora do ambiente de desenvolvimento.
@@ -229,7 +229,7 @@ function RobotStudio() {
     });
 
 
-    // DUET_LIBRARY_CHECKOUT_V1:HOOK
+    // SAVANNAZ_LIBRARY_CHECKOUT_V1:HOOK
     // ========================================================
     // LIBRARY CHECKOUT
     // ========================================================

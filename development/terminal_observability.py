@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Eventos técnicos relacionados ao terminal interativo do
-# DUET Studio.
+# SAVANNAZ Studio.
 #
 # Este módulo NÃO:
 #

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY PAGE
+// SAVANNAZ CORE - HISTORY PAGE
 // ============================================================
 //
 // Página principal do histórico de execuções.

@@ -1,4 +1,4 @@
-# DUET — Credenciais de Dispositivo
+# SAVANNAZ — Credenciais de Dispositivo
 
 ## Objetivo
 
@@ -88,7 +88,7 @@ session_authenticator.py
     ↓
 RPA-Agent-Session-Broker.exe
     ↓
-DuetCredentialProvider.dll
+SavannazCredentialProvider.dll
     ↓
 LogonUI / Winlogon
 ```

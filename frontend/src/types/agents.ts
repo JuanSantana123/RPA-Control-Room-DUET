@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AGENTS - TYPES
+// SAVANNAZ CORE - AGENTS - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pela área de Devices/Agents.

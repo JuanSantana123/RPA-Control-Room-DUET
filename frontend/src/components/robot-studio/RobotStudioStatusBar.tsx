@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - STATUS BAR
+// SAVANNAZ CORE - ROBOT STUDIO - STATUS BAR
 // ============================================================
 //
 // Responsabilidade:

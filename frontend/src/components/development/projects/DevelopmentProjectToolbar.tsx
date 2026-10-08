@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza o cabeçalho e a barra de navegação da área
-//     principal de Desenvolvimento do DUET CORE.
+//     principal de Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - título contextual da visualização atual;

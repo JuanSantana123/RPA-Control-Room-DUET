@@ -14,7 +14,7 @@ Data: 07/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado
 | catálogo | Aprovada | 10 cenários em 320/390/768/1440, claro/escuro, sistema e movimento reduzido; 0 falhas |
 | matriz visual | Aprovada | 71 cenários, 0 falhas, reexecutados integralmente após o refinamento de lint |
 | inspeção visual manual | Aprovada na amostra | Dashboard 1440 escuro, Kanban 390 escuro/1440 claro, Bibliotecas 390 escuro e modal de agenda 768 claro revisados |
-| workflow/performance autenticados | Bloqueada | `DUET_TEST_ADMIN_PASSWORD` ausente; nenhuma credencial foi inferida |
+| workflow/performance autenticados | Bloqueada | `SAVANNAZ_TEST_ADMIN_PASSWORD` ausente; nenhuma credencial foi inferida |
 
 A inspeção confirmou hierarquia consistente, quatro métricas sem lacuna, respiro do Kanban, adaptação mobile, modal com backdrop integral/rodapé alcançável e árvore contextual em tema escuro. Não substitui leitor de tela nem homologação com dados reais.
 

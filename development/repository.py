@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Responsável pela infraestrutura básica dos workspaces
-# utilizados pelos AutomationProjects do DUET CORE.
+# utilizados pelos AutomationProjects do SAVANNAZ CORE.
 #
 # Este módulo centraliza:
 #
@@ -97,7 +97,7 @@ WORKSPACE_REPOSITORY.mkdir(
 # SEGURANÇA DO FILESYSTEM DO WORKSPACE
 # ============================================================
 #
-# O DUET precisa produzir Workspaces portáveis para Agents
+# O SAVANNAZ precisa produzir Workspaces portáveis para Agents
 # Windows. Por isso aplicamos as restrições de nomes do Windows
 # mesmo quando o Control Room estiver rodando em outro SO.
 #
@@ -583,12 +583,12 @@ def garantir_workspace(
         main_file.write_text(
             (
                 "# ============================================================\n"
-                "# DUET CORE - ROBÔ\n"
+                "# SAVANNAZ CORE - ROBÔ\n"
                 "# ============================================================\n"
                 "\n"
                 "\n"
                 "def main():\n"
-                "    print(\"DUET CORE - robô iniciado\")\n"
+                "    print(\"SAVANNAZ CORE - robô iniciado\")\n"
                 "\n"
                 "\n"
                 "if __name__ == \"__main__\":\n"
@@ -733,7 +733,7 @@ def montar_arvore_workspace(
 ) -> list[dict]:
     """
     Percorre o filesystem e monta a árvore utilizada pelo
-    Explorer do DUET Studio.
+    Explorer do SAVANNAZ Studio.
 
     Parâmetros:
         raiz:

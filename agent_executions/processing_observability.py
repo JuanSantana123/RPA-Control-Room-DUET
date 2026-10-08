@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - AGENT EXECUTIONS - OBSERVABILIDADE DE PROCESSAMENTO
+# SAVANNAZ - AGENT EXECUTIONS - OBSERVABILIDADE DE PROCESSAMENTO
 # ============================================================
 #
 # Responsável exclusivamente por falhas técnicas internas

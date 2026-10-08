@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT CREDENTIAL TABS
+// SAVANNAZ CORE - VAULT CREDENTIAL TABS
 // ============================================================
 //
 // Componente visual responsável EXCLUSIVAMENTE por alternar

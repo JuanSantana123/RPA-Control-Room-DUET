@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza uma coluna individual do Workflow / Kanban
-//     da área de Desenvolvimento do DUET CORE.
+//     da área de Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - nome da etapa;

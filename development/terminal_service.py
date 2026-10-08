@@ -2,7 +2,7 @@
 # DEVELOPMENT - TERMINAL SERVICE
 # ============================================================
 #
-# Responsável pelo terminal interativo do DUET Studio.
+# Responsável pelo terminal interativo do SAVANNAZ Studio.
 #
 # RESPONSABILIDADES:
 #
@@ -45,7 +45,7 @@ from development.checkout_service import (
 )
 
 
-# DUET_LIBRARY_CHECKOUT_V1:TERMINAL_GUARD
+# SAVANNAZ_LIBRARY_CHECKOUT_V1:TERMINAL_GUARD
 from libraries.checkout_service import (
     exigir_checkouts_bibliotecas_para_terminal,
 )
@@ -103,7 +103,7 @@ def _carregar_pty_process():
 # ============================================================
 class DevelopmentTerminalSession:
     """
-    Representa uma sessão de terminal interativo do DUET Studio.
+    Representa uma sessão de terminal interativo do SAVANNAZ Studio.
 
     No Windows utiliza pywinpty/ConPTY para que cmd.exe seja
     executado dentro de um pseudoterminal real.

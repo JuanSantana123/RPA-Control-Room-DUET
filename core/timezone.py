@@ -14,7 +14,7 @@ def _load_timezone(name: str) -> ZoneInfo:
         return ZoneInfo(name)
     except ZoneInfoNotFoundError as error:
         raise RuntimeError(
-            f"DUET_TIMEZONE inválido: '{name}'. Use um identificador IANA, "
+            f"SAVANNAZ_TIMEZONE inválido: '{name}'. Use um identificador IANA, "
             "por exemplo America/Sao_Paulo."
         ) from error
 
@@ -22,7 +22,6 @@ def _load_timezone(name: str) -> ZoneInfo:
 def get_control_room_timezone_name() -> str:
     name = read_compatible_env(
         "SAVANNAZ_TIMEZONE",
-        legacy_names=("DUET_TIMEZONE",),
         default=DEFAULT_CONTROL_ROOM_TIMEZONE,
     ).value
     assert name is not None

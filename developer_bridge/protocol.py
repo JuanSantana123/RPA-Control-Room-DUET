@@ -3,6 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlparse
 
+from core.legacy_compat import LEGACY_PROTOCOL_SCHEME
+
+
+PROTOCOL_SCHEME = "savannaz"
+
 
 @dataclass(frozen=True)
 class OpenProjectRequest:
@@ -13,15 +18,15 @@ class OpenProjectRequest:
 
 
 def parse_open_project_uri(uri: str) -> OpenProjectRequest:
-    """Interpreta duet://open?server=...&project_id=...&project_name=...&code=..."""
+    """Interpreta savannaz://open?server=...&project_id=...&project_name=...&code=..."""
 
     parsed = urlparse(uri)
 
-    if parsed.scheme.lower() != "duet":
+    if parsed.scheme.lower() not in {PROTOCOL_SCHEME, LEGACY_PROTOCOL_SCHEME}:
         raise ValueError("Protocolo inválido.")
 
     if parsed.netloc.lower() != "open":
-        raise ValueError("Ação do protocolo DUET não suportada.")
+        raise ValueError("Ação do protocolo SAVANNAZ não suportada.")
 
     params = parse_qs(parsed.query)
 

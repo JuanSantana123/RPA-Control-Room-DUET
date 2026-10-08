@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - BROWSER DOWNLOAD
+// SAVANNAZ CORE - BROWSER DOWNLOAD
 // ============================================================
 //
 // Responsabilidade:

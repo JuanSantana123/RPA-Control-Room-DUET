@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES PAGE
+// SAVANNAZ CORE - ROLES PAGE
 // ============================================================
 //
 // Página principal da área de controle de acesso por Roles.

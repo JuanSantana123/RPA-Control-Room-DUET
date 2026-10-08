@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS PAGE
+// SAVANNAZ CORE - USERS PAGE
 // ============================================================
 //
 // Página principal da gestão de usuários do Control Room.

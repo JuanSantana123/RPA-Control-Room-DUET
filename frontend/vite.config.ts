@@ -2,13 +2,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // ============================================================
-// DUET CORE - VITE
+// SAVANNAZ CORE - VITE
 // ============================================================
 //
 // Configuração do servidor de desenvolvimento do frontend.
 //
 // allowedHosts:
-// Autoriza o hostname privado oficial utilizado pelo DUET
+// Autoriza o hostname privado oficial utilizado pelo SAVANNAZ
 // dentro da rede privada.
 //
 // Não utilizamos "true" aqui porque isso liberaria qualquer
@@ -21,7 +21,7 @@ export default defineConfig({
 
   server: {
     allowedHosts: [
-      'duet-core',
+      'savannaz-core',
     ],
   },
 })

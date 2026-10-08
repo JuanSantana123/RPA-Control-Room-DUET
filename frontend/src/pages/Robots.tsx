@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS
+// SAVANNAZ CORE - ROBOTS
 // ============================================================
 //
 // Página responsável pela composição da área de Robots.

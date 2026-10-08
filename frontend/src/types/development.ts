@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Centraliza os tipos TypeScript utilizados pela área de
-//     Desenvolvimento do DUET CORE.
+//     Desenvolvimento do SAVANNAZ CORE.
 //
 // Este arquivo descreve estruturas utilizadas em:
 //     - projetos de Desenvolvimento;
@@ -56,7 +56,7 @@ export interface ProjectMenuState {
 // O mesmo projeto pode aparecer:
 //     - na lista tradicional;
 //     - no Workflow / Kanban;
-//     - no DUET Studio.
+//     - no SAVANNAZ Studio.
 // ============================================================
 
 export interface DevelopmentProject {

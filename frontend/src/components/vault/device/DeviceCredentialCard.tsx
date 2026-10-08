@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIAL CARD
+// SAVANNAZ CORE - DEVICE CREDENTIAL CARD
 // ============================================================
 //
 // Card visual de uma Credencial de Dispositivo.

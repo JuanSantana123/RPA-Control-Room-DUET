@@ -34,7 +34,7 @@ interface RobotStudioTerminalProps {
    */
   enabled: boolean;
 
-  // DUET_LIBRARY_CHECKOUT_V1:TERMINAL_MESSAGE
+  // SAVANNAZ_LIBRARY_CHECKOUT_V1:TERMINAL_MESSAGE
   // Explica por que o terminal está bloqueado sem acoplar o
   // componente às regras de Project/Library Checkout.
   disabledMessage?: string;

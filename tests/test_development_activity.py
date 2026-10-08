@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 os.environ.setdefault(
     "DATABASE_URL",
-    "postgresql://duet_test:duet_test@127.0.0.1:1/duet_test",
+    "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test",
 )
 
 from development.comment_attachments_service import (
@@ -92,7 +92,7 @@ class DevelopmentActivityContractTests(unittest.TestCase):
     def test_image_type_is_detected_from_signature(self):
         self.assertEqual(_detectar_imagem(b"\x89PNG\r\n\x1a\nresto"), ("image/png", "png"))
         self.assertIsNone(_detectar_imagem(b"arquivo-nao-imagem"))
-        self.assertFalse(_estrutura_imagem_valida("image/png", b"\x89PNG\r\n\x1a\nDUET", b"DUET", 12))
+        self.assertFalse(_estrutura_imagem_valida("image/png", b"\x89PNG\r\n\x1a\nSAVANNAZ", b"SAVANNAZ", 12))
 
     def test_stage_movement_serializer_contains_immutable_audit_context(self):
         timestamp = datetime(2026, 9, 27, 10, 2)

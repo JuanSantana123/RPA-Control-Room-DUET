@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - SUMMARY CARDS
+// SAVANNAZ CORE - DASHBOARD - SUMMARY CARDS
 // ============================================================
 //
 // Conjunto de indicadores principais apresentados no topo

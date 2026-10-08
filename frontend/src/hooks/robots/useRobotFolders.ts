@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - FOLDERS HOOK
+// SAVANNAZ CORE - ROBOTS - FOLDERS HOOK
 // ============================================================
 //
 // Responsabilidade:

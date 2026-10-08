@@ -43,7 +43,7 @@ depends_on: Union[
 def upgrade() -> None:
     """
     Cria exclusivamente a infraestrutura persistente utilizada
-    pelas sessões do DUET Developer Bridge.
+    pelas sessões do SAVANNAZ Developer Bridge.
 
     Esta migration NÃO altera Agents, Executions, Vault,
     Scheduler ou qualquer outra estrutura existente.
@@ -70,7 +70,7 @@ def upgrade() -> None:
             nullable=False,
         ),
 
-        # Usuário do DUET proprietário da sessão.
+        # Usuário do SAVANNAZ proprietário da sessão.
         sa.Column(
             "user_id",
             sa.Integer(),

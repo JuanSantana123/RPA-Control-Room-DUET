@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - ROLE CARD
+// SAVANNAZ CORE - ROLES - ROLE CARD
 // ============================================================
 //
 // Representação visual de uma Role na lista.

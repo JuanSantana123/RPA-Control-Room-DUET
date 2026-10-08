@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - PROJECT ENTRYPOINT SCHEMAS
+# SAVANNAZ CORE - PROJECT ENTRYPOINT SCHEMAS
 # ============================================================
 #
 # Contratos HTTP relacionados ao EntryPoint de um

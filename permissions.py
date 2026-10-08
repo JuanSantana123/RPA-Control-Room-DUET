@@ -187,7 +187,7 @@ PERMISSOES_INICIAIS = [
     # ========================================================
     #
     # Permissões utilizadas pela área de Desenvolvimento,
-    # DUET Studio, Checkout, Lixeira e Workflow/Kanban.
+    # SAVANNAZ Studio, Checkout, Lixeira e Workflow/Kanban.
     # ========================================================
 
     ("Development", "view"),
@@ -215,7 +215,7 @@ PERMISSOES_INICIAIS = [
     # LIBRARIES
     # ========================================================
     #
-    # Bibliotecas reutilizáveis e versionadas do DUET CORE.
+    # Bibliotecas reutilizáveis e versionadas do SAVANNAZ CORE.
     #
     # view:
     #     Visualizar bibliotecas, versões e dependências.
@@ -343,7 +343,7 @@ def sincronizar_permissoes_administrador():
 
     Finalidade:
         preservar o acesso administrativo quando uma atualização
-        do DUET introduzir novas Permissions.
+        do SAVANNAZ introduzir novas Permissions.
 
     Exemplo:
         uma versão antiga pode não possuir Dashboard:view.

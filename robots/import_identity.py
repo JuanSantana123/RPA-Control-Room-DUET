@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - IDENTIDADE DE PACOTE IMPORTADO
+# SAVANNAZ CORE - ROBOTS - IDENTIDADE DE PACOTE IMPORTADO
 # ============================================================
 #
 # Responsabilidade:
@@ -8,7 +8,7 @@
 # - decidir se uma importação é idempotente.
 #
 # IMPORTANTE:
-# O duet-release.json não participa do fingerprint funcional porque
+# O savannaz-release.json não participa do fingerprint funcional porque
 # contém dados locais/voláteis como robot_id, robot_version,
 # published_by e published_at.
 # ============================================================
@@ -18,6 +18,7 @@ from hashlib import sha256
 
 from fastapi import HTTPException
 
+from core.legacy_compat import LEGACY_RELEASE_MANIFEST, compatible_mapping_key
 from models import (
     Library,
     LibraryVersion,
@@ -42,7 +43,7 @@ def calculate_content_fingerprint(
     Calcula uma identidade determinística do conteúdo funcional.
 
     A identidade considera caminho + bytes exatos de cada arquivo,
-    em ordem determinística, ignorando somente duet-release.json.
+    em ordem determinística, ignorando somente savannaz-release.json.
     """
 
     hasher = sha256()
@@ -51,7 +52,7 @@ def calculate_content_fingerprint(
         (
             (name, data)
             for name, data in contents.items()
-            if name != MANIFEST
+            if name not in {MANIFEST, LEGACY_RELEASE_MANIFEST}
         ),
         key=lambda item: item[0],
     ):
@@ -240,10 +241,15 @@ def is_same_as_current_version(
     # Manifesto ausente é tolerado para compatibilidade com snapshots
     # legados. Se existir, porém, precisa representar exatamente a
     # RobotVersion vigente.
-    if MANIFEST in current_contents:
+    manifest_key = compatible_mapping_key(
+        current_contents,
+        MANIFEST,
+        legacy_names=(LEGACY_RELEASE_MANIFEST,),
+    )
+    if manifest_key is not None:
         try:
             current_manifest = json.loads(
-                current_contents[MANIFEST]
+                current_contents[manifest_key]
             )
         except Exception as error:
             raise HTTPException(

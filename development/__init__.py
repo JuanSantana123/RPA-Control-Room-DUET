@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Pacote responsável pelas regras de negócio da área de
-# Desenvolvimento do DUET CORE.
+# Desenvolvimento do SAVANNAZ CORE.
 #
 # A camada HTTP permanece em:
 #

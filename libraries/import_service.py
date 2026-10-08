@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Regra de negócio responsável por importar uma Library Python
-# já existente diretamente para o catálogo global do DUET.
+# já existente diretamente para o catálogo global do SAVANNAZ.
 #
 # RESPONSABILIDADES:
 #
@@ -96,7 +96,7 @@ async def importar_biblioteca_standalone_service(
 ) -> dict:
     """
     Importa uma biblioteca Python existente diretamente para o
-    catálogo global do DUET, sem depender de AutomationProject.
+    catálogo global do SAVANNAZ, sem depender de AutomationProject.
 
     Fluxo:
 

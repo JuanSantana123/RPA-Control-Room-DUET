@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD PAGE
+// SAVANNAZ CORE - DASHBOARD PAGE
 // ============================================================
 //
 // Página principal do Dashboard do Control Room.

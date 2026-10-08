@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - ROBOT CARD
+// SAVANNAZ CORE - ROBOTS - ROBOT CARD
 // ============================================================
 //
 // Responsabilidade:

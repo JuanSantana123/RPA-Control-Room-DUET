@@ -565,11 +565,11 @@ def update_agent_execution_user(
 
     Exemplo:
 
-        RPA\\duet_rpa
+        RPA\\savannaz_rpa
 
     A senha não pertence a este endpoint.
     O material de autenticação será tratado posteriormente
-    através do Vault do DUET.
+    através do Vault do SAVANNAZ.
 
     Permissão:
         Agents:edit

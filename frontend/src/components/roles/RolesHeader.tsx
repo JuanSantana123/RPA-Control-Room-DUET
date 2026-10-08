@@ -4,7 +4,7 @@ import { ShieldPlus } from "lucide-react";
 import { Button } from "../ui/Button";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PageHeader from "../ui/PageHeader";
-// DUET CORE - ROLES - HEADER
+// SAVANNAZ CORE - ROLES - HEADER
 // ============================================================
 //
 // Cabeçalho visual da área de Roles.

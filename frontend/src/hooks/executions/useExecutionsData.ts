@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - DATA HOOK
+// SAVANNAZ CORE - EXECUTIONS - DATA HOOK
 // ============================================================
 //
 // Responsabilidade:

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - FOLDER NODE
+// SAVANNAZ CORE - VAULT - FOLDER NODE
 // ============================================================
 //
 // Representa um nó da árvore hierárquica do Vault.

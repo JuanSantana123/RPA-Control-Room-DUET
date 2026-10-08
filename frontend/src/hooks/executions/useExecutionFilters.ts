@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - FILTERS HOOK
+// SAVANNAZ CORE - EXECUTIONS - FILTERS HOOK
 // ============================================================
 //
 // Responsabilidade:

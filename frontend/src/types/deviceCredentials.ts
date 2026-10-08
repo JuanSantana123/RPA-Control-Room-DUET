@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIAL TYPES
+// SAVANNAZ CORE - DEVICE CREDENTIAL TYPES
 // ============================================================
 //
 // Tipos utilizados exclusivamente pelo frontend das

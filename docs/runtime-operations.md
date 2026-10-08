@@ -1,4 +1,4 @@
-# Operação do runtime DUET
+# Operação do runtime SAVANNAZ
 
 ## Superadministrador inicial
 
@@ -41,7 +41,7 @@ registrado no log estruturado sem bloquear indefinidamente o desligamento.
 ## Verificação
 
 ```powershell
-$env:DATABASE_URL = "postgresql://duet_test:duet_test@127.0.0.1:1/duet_test"
+$env:DATABASE_URL = "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test"
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 Remove-Item Env:DATABASE_URL
 ```
@@ -73,10 +73,10 @@ está em `docs/database-migrations.md`.
 ## Fuso horário dos agendamentos
 
 O Scheduler interpreta datas e horários no fuso IANA definido por
-`DUET_TIMEZONE`. O padrão retrocompatível é:
+`SAVANNAZ_TIMEZONE`. O padrão retrocompatível é:
 
 ```text
-DUET_TIMEZONE=America/Sao_Paulo
+SAVANNAZ_TIMEZONE=America/Sao_Paulo
 ```
 
 Todas as réplicas HTTP e o processo responsável pelos workers devem usar o mesmo
@@ -115,7 +115,7 @@ retirou a execução da fila.
 A Central de Execuções sinaliza esperas acima da janela operacional configurada:
 
 ```text
-DUET_QUEUE_WARNING_SECONDS=900
+SAVANNAZ_QUEUE_WARNING_SECONDS=900
 ```
 
 O valor aceito fica entre 60 e 86.400 segundos; ausência ou valor inválido retorna
@@ -138,7 +138,7 @@ pausados; agendamentos vinculados aguardam disponibilidade sem serem descartados
 A janela que classifica heartbeat atrasado e aciona o monitor é única:
 
 ```text
-DUET_AGENT_HEARTBEAT_TIMEOUT_SECONDS=60
+SAVANNAZ_AGENT_HEARTBEAT_TIMEOUT_SECONDS=60
 ```
 
 São aceitos valores entre 15 e 3.600 segundos; valores ausentes ou inválidos usam

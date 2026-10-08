@@ -45,10 +45,10 @@
     {
       "name": "savannaz-credential-provider",
       "version": "1.0.0",
-      "source": "repository://agent/native/credential_provider/DuetCredentialProvider.dll",
+      "source": "repository://agent/native/credential_provider/SavannazCredentialProvider.dll",
       "license": "Proprietary",
       "sha256": "d1fced292cd2ab59f760f869bc35b039c2660e0946e7dc35c0ef7b834f11d0b5",
-      "path": "agent/native/credential_provider/DuetCredentialProvider.dll"
+      "path": "agent/native/credential_provider/SavannazCredentialProvider.dll"
     }
   ]
 }

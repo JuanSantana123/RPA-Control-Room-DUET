@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Contratos Pydantic utilizados pela API de credenciais
-# de Device do DUET.
+# de Device do SAVANNAZ.
 #
 # RESPONSABILIDADE DESTE ARQUIVO:
 #

@@ -28,7 +28,7 @@ from auth.security import (
 # SEGURANÇA RBAC
 # ============================================================
 #
-# Impede que operações sobre usuários deixem o DUET sem
+# Impede que operações sobre usuários deixem o SAVANNAZ sem
 # nenhum usuário ativo capaz de administrar o próprio RBAC.
 # ============================================================
 
@@ -691,7 +691,7 @@ def excluir_usuario_service(
     # PROTEÇÃO CONTRA LOCKOUT ADMINISTRATIVO
     # --------------------------------------------------------
     #
-    # A exclusão do DUET é operacional:
+    # A exclusão do SAVANNAZ é operacional:
     #
     #     - desativa o usuário;
     #     - revoga suas credenciais;

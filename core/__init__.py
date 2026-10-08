@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - CORE PACKAGE
+# SAVANNAZ CORE - CORE PACKAGE
 # ============================================================
 #
 # Pacote responsável por infraestrutura compartilhada da

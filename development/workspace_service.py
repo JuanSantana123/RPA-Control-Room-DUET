@@ -48,7 +48,7 @@ from development.checkout_service import (
 )
 
 
-# DUET_LIBRARY_CHECKOUT_V1:IMPORT
+# SAVANNAZ_LIBRARY_CHECKOUT_V1:IMPORT
 from libraries.checkout_service import (
     exigir_checkout_biblioteca_para_caminho,
 )
@@ -279,7 +279,7 @@ def salvar_arquivo_workspace_service(
         db=db,
     )
 
-    # DUET_LIBRARY_CHECKOUT_V1:PATH_GUARD:salvar_arquivo_workspace_service
+    # SAVANNAZ_LIBRARY_CHECKOUT_V1:PATH_GUARD:salvar_arquivo_workspace_service
     # Paths de Library exigem um segundo lock global da própria Library.
     exigir_checkout_biblioteca_para_caminho(
         db=db,
@@ -332,7 +332,7 @@ def salvar_arquivo_workspace_service(
             arquivo_path.parent /
             (
                 f".{arquivo_path.name}."
-                f"{uuid4().hex}.duet_tmp"
+                f"{uuid4().hex}.savannaz_tmp"
             )
         )
 
@@ -478,7 +478,7 @@ def criar_arquivo_workspace_service(
         db=db,
     )
 
-    # DUET_LIBRARY_CHECKOUT_V1:PATH_GUARD:criar_arquivo_workspace_service
+    # SAVANNAZ_LIBRARY_CHECKOUT_V1:PATH_GUARD:criar_arquivo_workspace_service
     # Paths de Library exigem um segundo lock global da própria Library.
     exigir_checkout_biblioteca_para_caminho(
         db=db,
@@ -598,7 +598,7 @@ def criar_pasta_workspace_service(
         db=db,
     )
 
-    # DUET_LIBRARY_CHECKOUT_V1:PATH_GUARD:criar_pasta_workspace_service
+    # SAVANNAZ_LIBRARY_CHECKOUT_V1:PATH_GUARD:criar_pasta_workspace_service
     # Paths de Library exigem um segundo lock global da própria Library.
     exigir_checkout_biblioteca_para_caminho(
         db=db,
@@ -616,7 +616,7 @@ def criar_pasta_workspace_service(
     # ========================================================
     #
     # _libraries e seus namespaces imediatos são gerenciados
-    # pelo DUET.
+    # pelo SAVANNAZ.
     #
     # Subpastas dentro da Library são permitidas.
     # ========================================================
@@ -720,7 +720,7 @@ def renomear_item_workspace_service(
         db=db,
     )
 
-    # DUET_LIBRARY_CHECKOUT_V1:PATH_GUARD:renomear_item_workspace_service
+    # SAVANNAZ_LIBRARY_CHECKOUT_V1:PATH_GUARD:renomear_item_workspace_service
     # Paths de Library exigem um segundo lock global da própria Library.
     exigir_checkout_biblioteca_para_caminho(
         db=db,
@@ -985,7 +985,7 @@ def excluir_item_workspace_service(
         db=db,
     )
 
-    # DUET_LIBRARY_CHECKOUT_V1:PATH_GUARD:excluir_item_workspace_service
+    # SAVANNAZ_LIBRARY_CHECKOUT_V1:PATH_GUARD:excluir_item_workspace_service
     # Paths de Library exigem um segundo lock global da própria Library.
     exigir_checkout_biblioteca_para_caminho(
         db=db,

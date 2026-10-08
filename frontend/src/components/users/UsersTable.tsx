@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - TABLE
+// SAVANNAZ CORE - USERS - TABLE
 // ============================================================
 //
 // Painel principal da lista de usuários.

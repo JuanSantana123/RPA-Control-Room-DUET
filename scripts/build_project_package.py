@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - BUILD DE TESTE DE AUTOMATIONPROJECT
+# SAVANNAZ CORE - BUILD DE TESTE DE AUTOMATIONPROJECT
 # ============================================================
 #
 # Script temporário de validação do Project Packager.
@@ -74,7 +74,7 @@ def main() -> None:
 
         print()
         print("=" * 60)
-        print("DUET CORE - PROJECT PACKAGE BUILD")
+        print("SAVANNAZ CORE - PROJECT PACKAGE BUILD")
         print("=" * 60)
         print(f"Project ID : {project_id}")
         print()

@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SEGURANÇA DE ARTEFATOS
+# SAVANNAZ CORE - SEGURANÇA DE ARTEFATOS
 # ============================================================
 #
 # Regras compartilhadas de segurança para pacotes ZIP.

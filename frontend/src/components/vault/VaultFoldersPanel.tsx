@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - FOLDERS PANEL
+// SAVANNAZ CORE - VAULT - FOLDERS PANEL
 // ============================================================
 //
 // Painel da árvore de pastas do Credential Vault.

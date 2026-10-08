@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - EXECUTIONS - SERVIÇO DE EXECUÇÃO
+# SAVANNAZ CORE - EXECUTIONS - SERVIÇO DE EXECUÇÃO
 # ============================================================
 #
 # Responsável pela lógica interna utilizada para executar

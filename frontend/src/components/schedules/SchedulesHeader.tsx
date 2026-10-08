@@ -4,7 +4,7 @@ import { CalendarPlus } from "lucide-react";
 import { Button } from "../ui/Button";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PageHeader from "../ui/PageHeader";
-// DUET CORE - SCHEDULES - HEADER
+// SAVANNAZ CORE - SCHEDULES - HEADER
 // ============================================================
 //
 // Cabeçalho visual da página de Agendamentos.

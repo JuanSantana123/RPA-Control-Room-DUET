@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES - FORM HOOK
+// SAVANNAZ CORE - SCHEDULES - FORM HOOK
 // ============================================================
 //
 // Hook responsável pelo ciclo completo do formulário de

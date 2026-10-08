@@ -276,7 +276,7 @@ def validar_delegacao_permissoes(
 #
 # Um "administrador funcional" não depende do nome de uma Role.
 #
-# Para conseguir recuperar/configurar o próprio RBAC do DUET,
+# Para conseguir recuperar/configurar o próprio RBAC do SAVANNAZ,
 # pelo menos um usuário ATIVO precisa possuir simultaneamente:
 #
 #     Roles:edit
@@ -352,7 +352,7 @@ def validar_admin_funcional_restante(
 ) -> None:
     """
     Simula o estado final do RBAC e impede que uma operação
-    deixe o DUET sem nenhum administrador funcional.
+    deixe o SAVANNAZ sem nenhum administrador funcional.
 
     Parâmetros opcionais:
 
@@ -447,7 +447,7 @@ def validar_admin_funcional_restante(
         status_code=409,
         detail=(
             "Esta alteração não pode ser concluída porque "
-            "deixaria o DUET sem nenhum usuário ativo capaz "
+            "deixaria o SAVANNAZ sem nenhum usuário ativo capaz "
             "de administrar perfis e permissões."
         ),
     )

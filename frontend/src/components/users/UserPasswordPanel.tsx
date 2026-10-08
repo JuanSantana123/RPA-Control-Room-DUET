@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - PASSWORD PANEL
+// SAVANNAZ CORE - USERS - PASSWORD PANEL
 // ============================================================
 //
 // Formulário visual para alteração de senha de um usuário.

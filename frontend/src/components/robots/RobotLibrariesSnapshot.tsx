@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - LIBRARIES SNAPSHOT
+// SAVANNAZ CORE - ROBOTS - LIBRARIES SNAPSHOT
 // ============================================================
 //
 // Responsabilidade:

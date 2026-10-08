@@ -730,7 +730,7 @@ function KanbanCard({
                 </Button>
 
 
-                {/* Abre o workspace no DUET Studio. */}
+                {/* Abre o workspace no SAVANNAZ Studio. */}
                 <Button
                     variant="secondary"
                     size="sm"

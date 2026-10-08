@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIALS PANEL
+// SAVANNAZ CORE - VAULT - CREDENTIALS PANEL
 // ============================================================
 //
 // Painel principal das credenciais da pasta selecionada.

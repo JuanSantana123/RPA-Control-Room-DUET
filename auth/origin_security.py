@@ -15,7 +15,7 @@
 #
 # Exemplo:
 #
-#     http://localhost:5173,https://duet.empresa.com.br
+#     http://localhost:5173,https://savannaz.empresa.com.br
 #
 # Em desenvolvimento, quando a variável não existir, o
 # Frontend local permanece permitido.
@@ -49,7 +49,7 @@ def obter_origins_permitidos() -> list[str]:
     Exemplo:
 
         CONTROL_ROOM_ALLOWED_ORIGINS=
-        https://duet.empresa.com.br,https://admin.empresa.com.br
+        https://savannaz.empresa.com.br,https://admin.empresa.com.br
 
     Quando a variável não está configurada, utiliza somente
     o Frontend local de desenvolvimento.

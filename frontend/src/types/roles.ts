@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - TYPES
+// SAVANNAZ CORE - ROLES - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pela área de controle

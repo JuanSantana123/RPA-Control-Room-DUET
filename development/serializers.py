@@ -106,7 +106,7 @@ def serializar_projeto(
             Quando None, o projeto foi criado do zero ou o
             Robot de origem não está mais disponível.
 
-    Mantém os campos utilizados pelo frontend do DUET CORE
+    Mantém os campos utilizados pelo frontend do SAVANNAZ CORE
     e acrescenta a identificação amigável do Robot de origem.
     """
 

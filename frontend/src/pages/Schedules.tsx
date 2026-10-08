@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES PAGE
+// SAVANNAZ CORE - SCHEDULES PAGE
 // ============================================================
 //
 // Página principal da área de Agendamentos.

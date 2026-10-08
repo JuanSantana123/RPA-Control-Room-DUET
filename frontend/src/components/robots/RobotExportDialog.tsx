@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - EXPORT DIALOG
+// SAVANNAZ CORE - ROBOTS - EXPORT DIALOG
 // ============================================================
 //
 // Responsabilidade:

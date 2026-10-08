@@ -2,10 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
-const password = process.env.DUET_TEST_ADMIN_PASSWORD;
-if (!password) throw new Error("Defina DUET_TEST_ADMIN_PASSWORD para a conta sintética local.");
+const password = process.env.SAVANNAZ_TEST_ADMIN_PASSWORD;
+if (!password) throw new Error("Defina SAVANNAZ_TEST_ADMIN_PASSWORD para a conta sintética local.");
 
-const baseUrl = process.env.DUET_FRONTEND_URL ?? "http://localhost:5173";
+const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "performance");
 const profiles = [
@@ -21,21 +21,21 @@ try {
   for (const profile of profiles) {
     const context = await browser.newContext({ viewport: profile, locale: "pt-BR" });
     await context.addInitScript(() => {
-      window.__duetLabMetrics = { cls: 0, lcp: 0, eventDuration: 0 };
+      window.__savannazLabMetrics = { cls: 0, lcp: 0, eventDuration: 0 };
       try {
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
-            if (!entry.hadRecentInput) window.__duetLabMetrics.cls += entry.value;
+            if (!entry.hadRecentInput) window.__savannazLabMetrics.cls += entry.value;
           }
         }).observe({ type: "layout-shift", buffered: true });
         new PerformanceObserver((list) => {
           const entries = list.getEntries();
           const last = entries.at(-1);
-          if (last) window.__duetLabMetrics.lcp = last.startTime;
+          if (last) window.__savannazLabMetrics.lcp = last.startTime;
         }).observe({ type: "largest-contentful-paint", buffered: true });
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
-            window.__duetLabMetrics.eventDuration = Math.max(window.__duetLabMetrics.eventDuration, entry.duration);
+            window.__savannazLabMetrics.eventDuration = Math.max(window.__savannazLabMetrics.eventDuration, entry.duration);
           }
         }).observe({ type: "event", buffered: true, durationThreshold: 16 });
       } catch {
@@ -62,7 +62,7 @@ try {
 
     const metrics = await page.evaluate(() => {
       const navigation = performance.getEntriesByType("navigation")[0];
-      const observed = window.__duetLabMetrics ?? {};
+      const observed = window.__savannazLabMetrics ?? {};
       return {
         lcpMs: observed.lcp || null,
         cls: observed.cls ?? null,

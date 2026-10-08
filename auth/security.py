@@ -50,7 +50,7 @@ pwd_context = CryptContext(
 # ============================================================
 
 DUMMY_PASSWORD_HASH = pwd_context.hash(
-    "DUET-DUMMY-PASSWORD-NOT-A-REAL-USER"
+    "SAVANNAZ-DUMMY-PASSWORD-NOT-A-REAL-USER"
 )
 
 # ============================================================

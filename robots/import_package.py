@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - REGRAS DO PACOTE IMPORTADO
+# SAVANNAZ CORE - ROBOTS - REGRAS DO PACOTE IMPORTADO
 # ============================================================
 #
 # Responsabilidade:
@@ -23,6 +23,7 @@ from pathlib import PurePosixPath
 
 from fastapi import HTTPException
 
+from core.legacy_compat import LEGACY_RELEASE_MANIFEST, compatible_mapping_key
 from releases.service import MANIFEST
 
 
@@ -36,7 +37,7 @@ def read_import_source_manifest(
     consume: bool,
 ) -> dict | None:
     """
-    Lê o duet-release.json existente no pacote.
+    Lê o savannaz-release.json existente no pacote.
 
     consume=True:
         remove o manifesto original do conteúdo para que o
@@ -46,13 +47,18 @@ def read_import_source_manifest(
         apenas consulta, sem alterar o conteúdo.
     """
 
-    if MANIFEST not in contents:
+    manifest_key = compatible_mapping_key(
+        contents,
+        MANIFEST,
+        legacy_names=(LEGACY_RELEASE_MANIFEST,),
+    )
+    if manifest_key is None:
         return None
 
     raw_manifest = (
-        contents.pop(MANIFEST)
+        contents.pop(manifest_key)
         if consume
-        else contents[MANIFEST]
+        else contents[manifest_key]
     )
 
     try:
@@ -63,13 +69,13 @@ def read_import_source_manifest(
     except Exception as error:
         raise HTTPException(
             status_code=409,
-            detail="O duet-release.json do pacote é inválido.",
+            detail="O savannaz-release.json do pacote é inválido.",
         ) from error
 
     if not isinstance(manifest, dict):
         raise HTTPException(
             status_code=409,
-            detail="O duet-release.json do pacote é inválido.",
+            detail="O savannaz-release.json do pacote é inválido.",
         )
 
     if manifest.get("schema_version") != 1:
@@ -244,7 +250,7 @@ def resolve_import_entrypoint(
     """
     Define o EntryPoint que será gravado na nova RobotVersion.
 
-    Pacote DUET moderno:
+    Pacote SAVANNAZ moderno:
         preserva obrigatoriamente o EntryPoint original.
 
     ZIP Python comum / pacote legado:
@@ -258,7 +264,7 @@ def resolve_import_entrypoint(
     )
 
     # --------------------------------------------------------
-    # PACOTE DUET COM ENTRYPOINT DEFINIDO
+    # PACOTE SAVANNAZ COM ENTRYPOINT DEFINIDO
     # --------------------------------------------------------
 
     if configured_entrypoint:
@@ -268,7 +274,7 @@ def resolve_import_entrypoint(
                 status_code=409,
                 detail=(
                     "O pacote não contém o EntryPoint "
-                    "registrado no duet-release.json: "
+                    "registrado no savannaz-release.json: "
                     f"{configured_entrypoint}."
                 ),
             )
@@ -288,7 +294,7 @@ def resolve_import_entrypoint(
                 raise HTTPException(
                     status_code=409,
                     detail=(
-                        "Este pacote DUET já possui um EntryPoint "
+                        "Este pacote SAVANNAZ já possui um EntryPoint "
                         "imutável definido no Release: "
                         f"{configured_entrypoint}."
                     ),

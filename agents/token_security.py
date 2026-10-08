@@ -93,7 +93,6 @@ def _obter_fernet() -> Fernet:
 
     chave = read_compatible_env(
         AGENT_TOKEN_KEY_ENV,
-        legacy_names=("DUET_AGENT_TOKEN_KEY",),
     ).value
 
     if not chave:

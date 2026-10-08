@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - LIBRARY CHECKOUT
+// SAVANNAZ CORE - ROBOT STUDIO - LIBRARY CHECKOUT
 // ============================================================
 //
 // Mantém o Checkout global das Libraries usadas dentro do Studio.

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - FORMATTERS
+// SAVANNAZ CORE - EXECUTIONS - FORMATTERS
 // ============================================================
 //
 // Funções puras de apresentação utilizadas pelo domínio

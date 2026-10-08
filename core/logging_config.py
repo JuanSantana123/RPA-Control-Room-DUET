@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - CONFIGURAÇÃO DE LOGGING
+# SAVANNAZ CORE - CONFIGURAÇÃO DE LOGGING
 # ============================================================
 #
 # Responsável pela infraestrutura central de logging do
@@ -334,7 +334,7 @@ file_handler.setFormatter(
 # LOGGER PRINCIPAL DO CONTROL ROOM
 # ============================================================
 #
-# O logger do DUET possui seu próprio handler em vez de
+# O logger do SAVANNAZ possui seu próprio handler em vez de
 # depender do root logger do Python.
 #
 # Isso é importante porque bibliotecas e ferramentas externas,
@@ -343,10 +343,10 @@ file_handler.setFormatter(
 #
 # Dessa forma:
 #
-# - logs do DUET continuam indo para control_room.log;
+# - logs do SAVANNAZ continuam indo para control_room.log;
 # - Alembic pode configurar seu próprio logging;
 # - Uvicorn pode configurar seu próprio logging;
-# - nenhuma dessas configurações remove o handler do DUET;
+# - nenhuma dessas configurações remove o handler do SAVANNAZ;
 # - evita duplicação através do root logger.
 # ============================================================
 

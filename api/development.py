@@ -2,7 +2,7 @@
 # DEVELOPMENT API
 # ============================================================
 #
-# Router HTTP da área de Desenvolvimento do DUET CORE.
+# Router HTTP da área de Desenvolvimento do SAVANNAZ CORE.
 #
 # RESPONSABILIDADE DESTE ARQUIVO:
 #
@@ -139,7 +139,7 @@ from development.checkout_service import (
 )
 
 
-# DUET_PROJECT_CHECKOUT_V22_20261002:CHECKOUT_OVERVIEW_API
+# SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:CHECKOUT_OVERVIEW_API
 from development.checkout_history_service import (
     listar_estados_checkout_service,
     listar_historico_checkout_service,
@@ -219,7 +219,7 @@ from development.release_service import (
 #
 # O WebSocket não utiliza automaticamente o mesmo fluxo de
 # Depends() das rotas HTTP. Por isso reutilizamos diretamente
-# as primitivas de autenticação e RBAC já existentes no DUET.
+# as primitivas de autenticação e RBAC já existentes no SAVANNAZ.
 # ============================================================
 
 from auth.session import obter_usuario_da_sessao
@@ -705,7 +705,7 @@ def publicar_projeto_workflow(
 
 
 # ============================================================
-# DUET_PROJECT_CHECKOUT_V22_20261002:CHECKOUT_OVERVIEW_API
+# SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:CHECKOUT_OVERVIEW_API
 # CHECKOUT - VISIBILIDADE E RASTREABILIDADE
 # ============================================================
 
@@ -1450,7 +1450,7 @@ async def terminal_development_websocket(
         # 2. AUTENTICAÇÃO
         # ====================================================
         #
-        # O frontend do DUET já utiliza session_id.
+        # O frontend do SAVANNAZ já utiliza session_id.
         # O navegador envia esse cookie automaticamente durante
         # o handshake WebSocket quando aplicável ao host.
         # ====================================================

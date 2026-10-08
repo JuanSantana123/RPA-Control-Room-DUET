@@ -190,11 +190,11 @@ class Agent(Base):
     # Exemplo:
     #
     # execution_domain   = "RPA"
-    # execution_username = "duet_rpa"
+    # execution_username = "savannaz_rpa"
     #
     # A senha NÃO é armazenada nestes campos.
     # A credencial de autenticação será tratada separadamente
-    # através do Vault do DUET.
+    # através do Vault do SAVANNAZ.
     #
     # nullable=True é mantido nesta etapa para preservar
     # compatibilidade com Agents já cadastrados antes desta
@@ -360,7 +360,7 @@ class RobotFolder(Base):
 class DevelopmentFolder(Base):
     """
     Representa uma pasta utilizada para organizar os projetos
-    dentro da área de Desenvolvimento do DUET CORE.
+    dentro da área de Desenvolvimento do SAVANNAZ CORE.
 
     Esta estrutura é separada de RobotFolder porque:
 
@@ -697,7 +697,7 @@ class TemplateVersionLibraryDependency(Base):
 
     Exemplo:
 
-        Template Padrão DUET
+        Template Padrão SAVANNAZ
             v3
                 logging_core -> 2.0.0
                 excel_utils  -> 4.1.0
@@ -838,7 +838,7 @@ class TemplateVersionLibraryDependency(Base):
 class AutomationProject(Base):
     """
     Representa um projeto editável dentro da área
-    Desenvolvimento do DUET CORE.
+    Desenvolvimento do SAVANNAZ CORE.
 
     AutomationProject NÃO é o mesmo que Robot.
 
@@ -884,7 +884,7 @@ class AutomationProject(Base):
     )
 
     # Nome do projeto exibido na área de Desenvolvimento
-    # e no DUET Studio.
+    # e no SAVANNAZ Studio.
     name = Column(
         String,
         nullable=False,
@@ -1115,7 +1115,7 @@ class AutomationProject(Base):
     # RESPONSÁVEL FUNCIONAL
     # --------------------------------------------------------
     #
-    # Usuário do DUET responsável pela parte funcional
+    # Usuário do SAVANNAZ responsável pela parte funcional
     # da demanda.
     #
     # NULL significa que ainda não foi definido.
@@ -1139,7 +1139,7 @@ class AutomationProject(Base):
     # RESPONSÁVEL TÉCNICO
     # --------------------------------------------------------
     #
-    # Usuário do DUET responsável pelo desenvolvimento
+    # Usuário do SAVANNAZ responsável pelo desenvolvimento
     # técnico da demanda.
     #
     # Este campo é independente do Checkout.
@@ -1340,7 +1340,7 @@ class ProjectStageHistory(Base):
 
     # Projeto que foi movimentado.
     #
-    # ondelete="CASCADE" é importante porque o DUET já possui
+    # ondelete="CASCADE" é importante porque o SAVANNAZ já possui
     # exclusão permanente de AutomationProject.
     #
     # Se o projeto for realmente apagado de forma permanente,
@@ -1374,7 +1374,7 @@ class ProjectStageHistory(Base):
         index=True
     )
 
-    # Usuário do DUET que realizou a movimentação.
+    # Usuário do SAVANNAZ que realizou a movimentação.
     changed_by = Column(
         Integer,
         ForeignKey("users.id"),
@@ -1539,7 +1539,7 @@ class DeveloperIdeSession(Base):
 
     IMPORTANTE:
 
-    O DUET não armazena o token real da sessão.
+    O SAVANNAZ não armazena o token real da sessão.
 
     São armazenados apenas hashes SHA-256 dos códigos utilizados
     pelo Developer Bridge.
@@ -1583,7 +1583,7 @@ class DeveloperIdeSession(Base):
     # USUÁRIO
     # ========================================================
     #
-    # Usuário do DUET que iniciou a edição externa.
+    # Usuário do SAVANNAZ que iniciou a edição externa.
     # ========================================================
 
     user_id = Column(
@@ -1758,7 +1758,7 @@ class ProjectComment(Base):
     )
 
 
-    # Usuário do DUET que escreveu o comentário.
+    # Usuário do SAVANNAZ que escreveu o comentário.
     user_id = Column(
         Integer,
         ForeignKey("users.id"),
@@ -1842,7 +1842,7 @@ class ProjectCommentAttachment(Base):
 class LibraryFolder(Base):
     """
     Representa uma pasta organizacional do catálogo global
-    de Bibliotecas do DUET CORE.
+    de Bibliotecas do SAVANNAZ CORE.
 
     Esta árvore é independente da estrutura Python existente
     DENTRO de cada biblioteca.
@@ -1929,7 +1929,7 @@ class LibraryFolder(Base):
 
 class Library(Base):
     """
-    Representa uma biblioteca reutilizável gerenciada pelo DUET CORE.
+    Representa uma biblioteca reutilizável gerenciada pelo SAVANNAZ CORE.
 
     A biblioteca possui uma identidade estável, enquanto cada publicação
     de código gera um registro imutável em LibraryVersion.
@@ -1965,7 +1965,7 @@ class Library(Base):
 
     # Nome técnico utilizado nos imports Python.
     #
-    # Deve ser único no DUET para impedir duas bibliotecas diferentes
+    # Deve ser único no SAVANNAZ para impedir duas bibliotecas diferentes
     # de disputarem o mesmo namespace de importação.
     #
     # Exemplo:
@@ -2047,7 +2047,7 @@ class Library(Base):
         index=True
     )
 
-    # Usuário que cadastrou a biblioteca no DUET.
+    # Usuário que cadastrou a biblioteca no SAVANNAZ.
     created_by = Column(
         Integer,
         ForeignKey("users.id"),
@@ -2092,7 +2092,7 @@ class LibraryVersion(Base):
 
     2. robot
        O código existia dentro de uma automação publicada e foi
-       publicado pelo DUET como uma biblioteca reutilizável.
+       publicado pelo SAVANNAZ como uma biblioteca reutilizável.
 
     IMPORTANTE:
     Quando a origem for um Robot, a versão da biblioteca recebe seu
@@ -2399,7 +2399,7 @@ class ProjectLibraryDraft(Base):
     # O frontend nunca deve escolher este caminho.
     #
     # Exemplo:
-    #     workspaces/10/.duet/libraries/5/
+    #     workspaces/10/.savannaz/libraries/5/
     workspace_path = Column(
         String,
         nullable=False
@@ -2448,7 +2448,7 @@ class ProjectLibraryDraft(Base):
         onupdate=datetime.utcnow
     )
 
-# DUET_LIBRARY_CHECKOUT_V1:MODELS
+# SAVANNAZ_LIBRARY_CHECKOUT_V1:MODELS
 # ============================================================
 # LIBRARY CHECKOUT
 # ============================================================
@@ -2852,7 +2852,7 @@ class RobotVersion(Base):
     )
 
     # Momento em que este registro entrou no catálogo
-    # de RobotVersions do DUET.
+    # de RobotVersions do SAVANNAZ.
     created_at = Column(
         DateTime,
         nullable=False,

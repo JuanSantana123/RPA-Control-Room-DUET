@@ -39,7 +39,7 @@ def criar_agent_teste(**overrides):
         "last_heartbeat": datetime(2026, 9, 26, 10, 30),
         "session_status": "ready",
         "username": "sessao.atual",
-        "execution_username": "duet_rpa",
+        "execution_username": "savannaz_rpa",
         "execution_domain": "RPA",
         "display_width": 1920,
         "display_height": 1080,

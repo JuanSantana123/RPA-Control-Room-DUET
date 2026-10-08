@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE RECONCILIAÇÃO
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE RECONCILIAÇÃO
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos relevantes gerados

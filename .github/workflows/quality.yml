@@ -48,34 +48,34 @@ jobs:
       - name: Iniciar interface de auditoria
         shell: bash
         run: |
-          npm run dev -- --host 127.0.0.1 > /tmp/duet-vite.log 2>&1 &
-          echo $! > /tmp/duet-vite.pid
+          npm run dev -- --host 127.0.0.1 > /tmp/savannaz-vite.log 2>&1 &
+          echo $! > /tmp/savannaz-vite.pid
           for attempt in {1..30}; do
             if curl --fail --silent http://127.0.0.1:5173 >/dev/null; then
               exit 0
             fi
             sleep 1
           done
-          cat /tmp/duet-vite.log
+          cat /tmp/savannaz-vite.log
           exit 1
 
       - name: Auditar componentes
         env:
           CHROME_PATH: /usr/bin/google-chrome
-          DUET_FRONTEND_URL: http://127.0.0.1:5173
+          SAVANNAZ_FRONTEND_URL: http://127.0.0.1:5173
         run: npm run test:components
 
       - name: Auditar páginas e responsividade
         env:
           CHROME_PATH: /usr/bin/google-chrome
-          DUET_FRONTEND_URL: http://127.0.0.1:5173
+          SAVANNAZ_FRONTEND_URL: http://127.0.0.1:5173
         run: npm run test:visual
 
       - name: Publicar evidências visuais em caso de falha
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: duet-visual-evidence
+          name: savannaz-visual-evidence
           path: .e2e
           if-no-files-found: ignore
           retention-days: 7
@@ -85,20 +85,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DATABASE_URL: postgresql://duet_test:duet_test@127.0.0.1:5432/duet_test
-      DUET_RUN_DATABASE_TESTS: "true"
+      DATABASE_URL: postgresql://savannaz_test:savannaz_test@127.0.0.1:5432/savannaz_test
+      SAVANNAZ_RUN_DATABASE_TESTS: "true"
 
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: duet_test
-          POSTGRES_PASSWORD: duet_test
-          POSTGRES_DB: duet_test
+          POSTGRES_USER: savannaz_test
+          POSTGRES_PASSWORD: savannaz_test
+          POSTGRES_DB: savannaz_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U duet_test -d duet_test"
+          --health-cmd "pg_isready -U savannaz_test -d savannaz_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10

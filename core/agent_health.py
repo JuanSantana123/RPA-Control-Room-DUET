@@ -15,7 +15,6 @@ AgentHealthState = Literal["healthy", "stale", "offline", "never_seen"]
 def get_agent_heartbeat_timeout_seconds() -> int:
     raw_value = read_compatible_env(
         "SAVANNAZ_AGENT_HEARTBEAT_TIMEOUT_SECONDS",
-        legacy_names=("DUET_AGENT_HEARTBEAT_TIMEOUT_SECONDS",),
         default=str(DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS),
     ).value
     try:

@@ -42,7 +42,7 @@
     //     - estados e feedback do modal.
     //
     // Development.tsx apenas conecta esse fluxo aos componentes.
-    // DUET_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE
+    // SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE
 import useDevelopmentCheckoutOverview
     from "../hooks/development/useDevelopmentCheckoutOverview";
 import useProjectCheckoutHistory
@@ -58,7 +58,7 @@ import useDevelopmentExecution
     // ============================================================
     //
     // Orquestra a abertura do AutomationProject através do
-    // DUET Developer Bridge sem acoplar Development.tsx
+    // SAVANNAZ Developer Bridge sem acoplar Development.tsx
     // a uma IDE específica.
     // ============================================================
 
@@ -550,7 +550,7 @@ import useDevelopmentExecution
         });
 
 
-        // DUET_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE
+        // SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE
         const { checkoutStates } = useDevelopmentCheckoutOverview({
             enabled: permissionsLoaded && canViewDevelopment,
         });
@@ -1153,7 +1153,7 @@ import useDevelopmentExecution
 
 
         // ========================================================
-        // ABRIR PROJETO NO DUET STUDIO
+        // ABRIR PROJETO NO SAVANNAZ STUDIO
         // ========================================================
 
         const openProject = (
@@ -2244,7 +2244,7 @@ canOpenExternalIde={
                     onClose={closeCheckoutHistory}
                 />
 
-                {/* DUET_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE */}
+                {/* SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE */}
                 <ExecutionModal
 
                     // Projeto selecionado para execução.

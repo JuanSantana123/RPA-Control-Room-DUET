@@ -14,8 +14,8 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 # CONFIGURAÇÃO DA CHAVE MESTRA DO VAULT
 # ============================================================
 
-# Nome da pasta utilizada pelo DUET CORE dentro do ProgramData.
-VAULT_FOLDER_NAME = "DuetCore"
+# Nome da pasta utilizada pelo SAVANNAZ CORE dentro do ProgramData.
+VAULT_FOLDER_NAME = "SavannazCore"
 
 
 # Nome do arquivo que armazenará a Master Key protegida
@@ -37,7 +37,7 @@ VAULT_BACKUP_VERSION = 1
 #
 # Ela ajuda a impedir que um arquivo qualquer seja tratado
 # acidentalmente como um backup válido do Vault.
-VAULT_BACKUP_TYPE = "DUET_CORE_VAULT_BACKUP"
+VAULT_BACKUP_TYPE = "SAVANNAZ_CORE_VAULT_BACKUP"
 
 
 # Tamanho mínimo aceito para a senha de recuperação.
@@ -156,7 +156,7 @@ def _proteger_com_dpapi(
         ctypes.byref(
             entrada_blob
         ),
-        "DUET CORE Vault Master Key",
+        "SAVANNAZ CORE Vault Master Key",
         None,
         None,
         None,
@@ -261,7 +261,7 @@ def _obter_caminho_chave_mestra() -> Path:
 
     No Windows será utilizado:
 
-    C:\\ProgramData\\DuetCore\\Vault\\master.key
+    C:\\ProgramData\\SavannazCore\\Vault\\master.key
     """
 
     program_data = os.getenv(
@@ -754,7 +754,7 @@ def importar_chave_mestra(
 
         raise RuntimeError(
             "O arquivo informado não pertence ao Vault "
-            "do DUET CORE."
+            "do SAVANNAZ CORE."
         )
 
 

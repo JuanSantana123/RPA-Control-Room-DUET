@@ -146,7 +146,7 @@ def validar_versao(
 ) -> str:
     """
     Normaliza e valida uma versão usando o padrão SemVer aceito
-    atualmente pelo DUET.
+    atualmente pelo SAVANNAZ.
     """
 
     version = value.strip()

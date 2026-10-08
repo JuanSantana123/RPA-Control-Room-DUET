@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AGENTS - HEADER
+// SAVANNAZ CORE - AGENTS - HEADER
 // ============================================================
 //
 // Cabeçalho visual da área de Devices/Agents.

@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Centraliza eventos técnicos importantes relacionados ao
-# Scheduler do DUET.
+# Scheduler do SAVANNAZ.
 #
 # Este módulo NÃO:
 #

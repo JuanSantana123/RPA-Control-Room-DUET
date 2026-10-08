@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE GESTÃO DA FILA
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE GESTÃO DA FILA
 # ============================================================
 #
 # Responsável exclusivamente pelas falhas técnicas ocorridas

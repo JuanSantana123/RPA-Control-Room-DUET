@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIALS DATA HOOK
+// SAVANNAZ CORE - VAULT - CREDENTIALS DATA HOOK
 // ============================================================
 //
 // Hook responsável pela lista de credenciais da pasta atual.

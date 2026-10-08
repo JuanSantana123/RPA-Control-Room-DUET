@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - PASSWORD HOOK
+// SAVANNAZ CORE - USERS - PASSWORD HOOK
 // ============================================================
 //
 // Hook responsável exclusivamente pela alteração de senha.

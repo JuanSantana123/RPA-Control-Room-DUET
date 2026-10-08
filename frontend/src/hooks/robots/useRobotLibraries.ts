@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - LIBRARIES HOOK
+// SAVANNAZ CORE - ROBOTS - LIBRARIES HOOK
 // ============================================================
 //
 // Responsabilidade:

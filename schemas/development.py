@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Contratos de entrada utilizados pela API de Desenvolvimento
-# do DUET CORE.
+# do SAVANNAZ CORE.
 #
 # Este módulo contém somente estruturas Pydantic.
 #
@@ -115,10 +115,10 @@ class AutomationProjectCardUpdate(BaseModel):
     - enviar explicitamente None permite limpar o valor.
     """
 
-    # Usuário do DUET responsável pela parte funcional.
+    # Usuário do SAVANNAZ responsável pela parte funcional.
     functional_responsible_id: int | None = None
 
-    # Usuário do DUET responsável pela parte técnica.
+    # Usuário do SAVANNAZ responsável pela parte técnica.
     #
     # Este campo NÃO representa quem possui Checkout.
     technical_responsible_id: int | None = None

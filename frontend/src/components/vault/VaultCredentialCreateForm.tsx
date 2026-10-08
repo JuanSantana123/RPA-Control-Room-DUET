@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIAL CREATE FORM
+// SAVANNAZ CORE - VAULT - CREDENTIAL CREATE FORM
 // ============================================================
 //
 // Formulário visual para criação de uma credencial.

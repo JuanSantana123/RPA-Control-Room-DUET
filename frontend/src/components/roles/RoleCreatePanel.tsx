@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - CREATE PANEL
+// SAVANNAZ CORE - ROLES - CREATE PANEL
 // ============================================================
 //
 // Formulário visual de criação de uma Role.

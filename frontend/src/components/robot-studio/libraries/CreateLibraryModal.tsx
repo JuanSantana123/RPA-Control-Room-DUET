@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - CREATE LIBRARY MODAL
+// SAVANNAZ CORE - ROBOT STUDIO - CREATE LIBRARY MODAL
 // ============================================================
 //
 // Responsabilidade:

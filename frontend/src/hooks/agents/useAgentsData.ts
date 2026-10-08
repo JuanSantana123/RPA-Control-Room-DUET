@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AGENTS - DATA HOOK
+// SAVANNAZ CORE - AGENTS - DATA HOOK
 // ============================================================
 //
 // Hook responsável pela camada operacional da área de
@@ -298,7 +298,7 @@ export function useAgentsData() {
                     const message = response.data.error_code === "agent_token_key_unavailable"
                         ? backendMessage
                         : backendMessage === "Não foi possível criar o Agent."
-                            ? "O Control Room recusou o cadastro sem detalhar a causa. Confirme se DUET_AGENT_TOKEN_KEY está configurada e reinicie o serviço; se ela já estiver configurada, consulte o evento agent_creation_failed nos logs."
+                            ? "O Control Room recusou o cadastro sem detalhar a causa. Confirme se SAVANNAZ_AGENT_TOKEN_KEY está configurada e reinicie o serviço; se ela já estiver configurada, consulte o evento agent_creation_failed nos logs."
                             : backendMessage || "Não foi possível cadastrar o dispositivo. O Control Room não retornou um motivo; consulte os logs do sistema e tente novamente.";
 
                     reportOperationError(

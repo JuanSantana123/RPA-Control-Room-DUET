@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MonitorCheck, RefreshCw, TriangleAlert, Wrench } from "lucide-react";
-// DUET CORE - AGENTS PAGE
+// SAVANNAZ CORE - AGENTS PAGE
 // ============================================================
 //
 // Página principal da área de Devices/Agents.

@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - LOG SANITIZER
+# SAVANNAZ CORE - LOG SANITIZER
 # ============================================================
 #
 # Responsabilidade:
@@ -11,7 +11,7 @@
 #
 #     Dessa forma, futuros coletores como Datadog,
 #     OpenTelemetry Collector, Splunk ou Elastic nunca recebem
-#     o segredo original através dos arquivos do DUET.
+#     o segredo original através dos arquivos do SAVANNAZ.
 # ============================================================
 
 from __future__ import annotations

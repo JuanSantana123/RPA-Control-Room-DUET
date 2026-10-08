@@ -117,7 +117,7 @@ class AgentHeartbeatRequest(BaseModel):
     # Relação de resoluções anunciadas pelo Windows/driver
     # desta máquina.
     #
-    # Não existe catálogo global de resoluções no DUET:
+    # Não existe catálogo global de resoluções no SAVANNAZ:
     # cada Agent informa suas próprias capacidades.
     # ========================================================
 

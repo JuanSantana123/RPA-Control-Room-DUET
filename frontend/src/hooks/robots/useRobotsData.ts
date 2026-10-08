@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - ROBOTS DATA HOOK
+// SAVANNAZ CORE - ROBOTS - ROBOTS DATA HOOK
 // ============================================================
 //
 // Responsabilidade:

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIALS API
+// SAVANNAZ CORE - DEVICE CREDENTIALS API
 // ============================================================
 //
 // Camada HTTP exclusiva das Credenciais de Dispositivo.
@@ -7,7 +7,7 @@
 // Responsabilidade:
 //
 // - centralizar as chamadas HTTP do módulo;
-// - reutilizar a instância Axios oficial do DUET;
+// - reutilizar a instância Axios oficial do SAVANNAZ;
 // - aplicar os contratos TypeScript corretos;
 // - manter os endpoints de Device separados dos endpoints
 //   das Credenciais de Automação.

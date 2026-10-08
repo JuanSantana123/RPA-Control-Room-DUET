@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza o modal utilizado para executar um projeto da
-//     área de Desenvolvimento em um Agent do DUET CORE.
+//     área de Desenvolvimento em um Agent do SAVANNAZ CORE.
 //
 // O modal apresenta:
 //     - projeto que será executado;

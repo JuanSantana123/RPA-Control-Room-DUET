@@ -1,9 +1,9 @@
 # ============================================================
-# DUET CORE - EVENT LOGGER
+# SAVANNAZ CORE - EVENT LOGGER
 # ============================================================
 #
 # Responsabilidade:
-#     Padronizar a emissão de eventos estruturados do DUET.
+#     Padronizar a emissão de eventos estruturados do SAVANNAZ.
 #
 # Este módulo concentra o contrato utilizado por eventos de:
 #

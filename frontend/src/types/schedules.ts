@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES - TYPES
+// SAVANNAZ CORE - SCHEDULES - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pela área de Agendamentos.

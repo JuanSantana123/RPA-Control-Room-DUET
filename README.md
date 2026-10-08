@@ -1,4 +1,4 @@
-# DUET CORE — Release de Robôs e Bibliotecas
+# SAVANNAZ CORE — Release de Robôs e Bibliotecas
 
 Implementação preparada sobre os arquivos enviados nesta conversa em 15/09/2026.
 Os arquivos são completos: substitua os correspondentes, não cole blocos no final.
@@ -127,7 +127,7 @@ Um HTTP 403 deve ser tratado na Role do usuário; não remova as verificações 
 
 Os Releases usam caminhos exclusivos dentro de `storage/releases`, por ID e versão.
 `Robot.file_path` aponta ao pacote atual, mantendo o contrato do executor existente.
-O ZIP contém `duet-release.json` com origem, autor e versões das Bibliotecas.
+O ZIP contém `savannaz-release.json` com origem, autor e versões das Bibliotecas.
 Os uploads manuais também passam a gravar em caminhos exclusivos, em vez de
 sobrescrever o arquivo anterior.
 

@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEMAS - ROBOTS
+# SAVANNAZ CORE - SCHEMAS - ROBOTS
 # ============================================================
 #
 # Contratos Pydantic utilizados pelos endpoints de Robots.

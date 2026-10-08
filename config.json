@@ -1,4 +1,4 @@
 {
-    "control_room_url": "http://duet-core:9000",
+    "control_room_url": "http://savannaz-core:9000",
     "port": 9000
 }

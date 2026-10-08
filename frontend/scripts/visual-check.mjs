@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
-const baseUrl = process.env.DUET_FRONTEND_URL ?? "http://localhost:5173";
+const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "frontend-rebuild");
 const allCases = [
@@ -78,7 +78,7 @@ const allCases = [
   { name: "development-create-390-dark", route: "/automations/build", width: 390, height: 844, colorScheme: "dark", authenticated: true, interaction: "development-create" },
   { name: "development-create-1440-dark", route: "/automations/build", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, interaction: "development-create" },
 ];
-const requestedCase = process.env.DUET_VISUAL_CASE;
+const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
   ? allCases.filter((testCase) => testCase.name === requestedCase)
   : allCases;
@@ -152,7 +152,7 @@ try {
           dependencies: [], versions: [], tree: [],
         };
         const body = method === "PATCH" && pathname.endsWith("/availability")
-          ? { status: "success", message: "Device colocado em manutenção.", agent: { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\DUET\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização preventiva do runtime", availability_updated_at: "2026-09-26T15:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "duet.rpa", execution_username: "duet.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] } }
+          ? { status: "success", message: "Device colocado em manutenção.", agent: { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização preventiva do runtime", availability_updated_at: "2026-09-26T15:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "savannaz.rpa", execution_username: "savannaz.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] } }
           : pathname === "/auth/me"
           ? testCase.authenticated
             ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions } }
@@ -163,14 +163,14 @@ try {
             ? { status: "error", error_code: "agent_token_key_unavailable", message: "O dispositivo não pôde ser criado porque a chave de proteção dos tokens dos Agents não está configurada no Control Room." }
           : pathname === "/agents"
             ? { status: "success", total: testCase.agentData ? 3 : 0, agents: testCase.agentData ? [
-                { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\DUET\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: "2026-09-26T10:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "duet.rpa", execution_username: "duet.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
-                { agent_id: "runner-fiscal-02", name: "Fiscal 02", environment: "development", host: "FISCAL-RPA-02", port: 8000, rpa_directory: "C:\\DUET\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização programada do Windows", availability_updated_at: "2026-09-26T13:40:00", last_heartbeat: "2026-09-26T14:57:10", heartbeat_age_seconds: 20, health_state: "healthy", session_status: "ready", username: "duet.fiscal", execution_username: "duet.fiscal", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
-                { agent_id: "runner-rh-03", name: "Recursos Humanos 03", environment: "production", host: "RH-RPA-03", port: 8000, rpa_directory: "C:\\DUET\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: null, last_heartbeat: "2026-09-26T14:55:00", heartbeat_age_seconds: 210, health_state: "stale", session_status: "ready", username: "duet.rh", execution_username: "duet.rh", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
+                { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: "2026-09-26T10:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "savannaz.rpa", execution_username: "savannaz.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
+                { agent_id: "runner-fiscal-02", name: "Fiscal 02", environment: "development", host: "FISCAL-RPA-02", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização programada do Windows", availability_updated_at: "2026-09-26T13:40:00", last_heartbeat: "2026-09-26T14:57:10", heartbeat_age_seconds: 20, health_state: "healthy", session_status: "ready", username: "savannaz.fiscal", execution_username: "savannaz.fiscal", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
+                { agent_id: "runner-rh-03", name: "Recursos Humanos 03", environment: "production", host: "RH-RPA-03", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: null, last_heartbeat: "2026-09-26T14:55:00", heartbeat_age_seconds: 210, health_state: "stale", session_status: "ready", username: "savannaz.rh", execution_username: "savannaz.rh", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
               ] : [] }
           : pathname === "/agents/execution/available-agents"
             ? { status: "success", agents: testCase.automationData ? [
-                { agent_id: "runner-fin-01", name: "Financeiro 01", status: "online", session_status: "ready", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\DUET\\Robots", username: "duet.rpa" },
-                { agent_id: "runner-rh-03", name: "Recursos Humanos 03", status: "online", session_status: "ready", host: "RH-RPA-03", port: 8000, rpa_directory: "C:\\DUET\\Robots", username: "duet.rh" },
+                { agent_id: "runner-fin-01", name: "Financeiro 01", status: "online", session_status: "ready", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", username: "savannaz.rpa" },
+                { agent_id: "runner-rh-03", name: "Recursos Humanos 03", status: "online", session_status: "ready", host: "RH-RPA-03", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", username: "savannaz.rh" },
               ] : [] }
           : pathname === "/development/projects"
             ? { status: "success", projects: testCase.automationData || testCase.kanbanData ? [
@@ -189,11 +189,11 @@ try {
                 { id: 7, code: "PUBLISHED", name: "Publicado", position: 7, is_active: true, total_projects: 0, projects: [] },
               ] : [] }
           : pathname === "/development/card-users"
-            ? { status: "success", users: [{ id: 1, name: "Operador DUET" }, { id: 2, name: "Marina Costa" }] }
+            ? { status: "success", users: [{ id: 1, name: "Operador SAVANNAZ" }, { id: 2, name: "Marina Costa" }] }
           : pathname === "/development/projects/37/comments"
             ? { status: "success", project_id: 37, total: 2, comments: [
                 { id: 8, event_key: "comment-8", kind: "comment", project_id: 37, user_id: 2, user_name: "Marina Costa", content: "Validação concluída. Consulte a [documentação](https://example.com/validacao).", attachments: [], created_at: "2026-09-26T17:30:00Z", updated_at: "2026-09-26T17:30:00Z" },
-                { id: 12, event_key: "stage-movement-12", kind: "stage_movement", project_id: 37, user_id: 1, user_name: "Operador DUET", content: null, attachments: [], from_stage: { id: 2, code: "DEVELOPMENT", name: "Em desenvolvimento" }, to_stage: { id: 1, code: "BACKLOG", name: "Backlog" }, created_at: "2026-09-26T18:15:00Z", updated_at: "2026-09-26T18:15:00Z" },
+                { id: 12, event_key: "stage-movement-12", kind: "stage_movement", project_id: 37, user_id: 1, user_name: "Operador SAVANNAZ", content: null, attachments: [], from_stage: { id: 2, code: "DEVELOPMENT", name: "Em desenvolvimento" }, to_stage: { id: 1, code: "BACKLOG", name: "Backlog" }, created_at: "2026-09-26T18:15:00Z", updated_at: "2026-09-26T18:15:00Z" },
               ] }
           : pathname === "/robot-folders"
             ? { status: "success", folders: testCase.automationData ? [{ id: 1, name: "Financeiro", parent_id: null }, { id: 2, name: "Fiscal", parent_id: null }, { id: 3, name: "RH", parent_id: null }, { id: 4, name: "Conciliações", parent_id: 1 }, { id: 5, name: "Fechamento mensal", parent_id: 4 }] : [] }
@@ -201,23 +201,23 @@ try {
             ? { status: "success", total: testCase.robotData || testCase.automationData ? 1 : 0, robots: testCase.robotData || testCase.automationData ? [{ id: 12, name: "Conciliação financeira", filename: "conciliacao-financeira.zip", version: 4, file_hash: "a".repeat(64), file_path: "storage/releases/12/v4.zip" }] : [] }
           : pathname === "/robots/12/versions"
             ? { status: "success", robot: { id: 12, name: "Conciliação financeira", filename: "conciliacao-financeira.zip", current_version: 4 }, total: 3, versions: [
-                { id: 104, version: 4, filename: "conciliacao-financeira-v4.zip", file_hash: "a".repeat(64), published_at: "2026-09-26T18:30:00Z", created_at: "2026-09-26T18:30:02Z", is_current: true, publisher: { id: 1, name: "Operador DUET", username: "operador" }, source_project: { id: 37, name: "Conciliação — regra fiscal setembro" } },
+                { id: 104, version: 4, filename: "conciliacao-financeira-v4.zip", file_hash: "a".repeat(64), published_at: "2026-09-26T18:30:00Z", created_at: "2026-09-26T18:30:02Z", is_current: true, publisher: { id: 1, name: "Operador SAVANNAZ", username: "operador" }, source_project: { id: 37, name: "Conciliação — regra fiscal setembro" } },
                 { id: 103, version: 3, filename: "conciliacao-financeira-v3.zip", file_hash: "b".repeat(64), published_at: "2026-08-18T11:20:00Z", created_at: "2026-08-18T11:20:01Z", is_current: false, publisher: { id: 2, name: "Marina Costa", username: "marina" }, source_project: { id: 31, name: "Conciliação — tolerância bancária" } },
                 { id: 102, version: 2, filename: "conciliacao-financeira-v2.zip", file_hash: "c".repeat(64), published_at: null, created_at: "2026-07-02T09:10:00Z", is_current: false, publisher: null, source_project: null },
               ] }
           : pathname === "/robots/12/versions/4/libraries"
             ? { status: "success", total: 2, libraries: [
-                { library_id: 8, name: "Integração Bancária", import_name: "duet_bank", library_version_id: 19, version: "2.4.0", is_current_production: true },
-                { library_id: 11, name: "Documentos Fiscais", import_name: "duet_fiscal", library_version_id: 22, version: "1.8.2", is_current_production: false },
+                { library_id: 8, name: "Integração Bancária", import_name: "savannaz_bank", library_version_id: 19, version: "2.4.0", is_current_production: true },
+                { library_id: 11, name: "Documentos Fiscais", import_name: "savannaz_fiscal", library_version_id: 22, version: "1.8.2", is_current_production: false },
               ] }
           : pathname === "/libraries/tree"
             ? { status: "success", total_folders: testCase.libraryData ? 3 : 0, total_libraries: testCase.libraryData ? 2 : 0, tree: testCase.libraryData ? [{
                 type: "folder", id: 31, name: "Integrações", parent_id: null, created_by: 1, created_at: "2026-08-10T12:00:00Z", updated_at: "2026-09-20T09:00:00Z", is_active: true, children: [{
                   type: "folder", id: 32, name: "Financeiro", parent_id: 31, created_by: 1, created_at: "2026-08-10T12:00:00Z", updated_at: "2026-09-20T09:00:00Z", is_active: true, children: [{
-                    type: "library", id: 45, name: "Conciliação bancária", import_name: "duet_bank", description: "Rotinas compartilhadas de conciliação.", folder_id: 32, created_by: 1, created_at: "2026-08-12T12:00:00Z", updated_at: "2026-09-22T09:00:00Z", is_active: true,
+                    type: "library", id: 45, name: "Conciliação bancária", import_name: "savannaz_bank", description: "Rotinas compartilhadas de conciliação.", folder_id: 32, created_by: 1, created_at: "2026-08-12T12:00:00Z", updated_at: "2026-09-22T09:00:00Z", is_active: true,
                   }],
                 }, {
-                  type: "library", id: 44, name: "Conectores ERP", import_name: "duet_erp", description: "Conectores reutilizáveis para os ERPs homologados.", folder_id: 31, created_by: 1, created_at: "2026-08-11T12:00:00Z", updated_at: "2026-09-21T09:00:00Z", is_active: true,
+                  type: "library", id: 44, name: "Conectores ERP", import_name: "savannaz_erp", description: "Conectores reutilizáveis para os ERPs homologados.", folder_id: 31, created_by: 1, created_at: "2026-08-11T12:00:00Z", updated_at: "2026-09-21T09:00:00Z", is_active: true,
                 }],
               }, {
                 type: "folder", id: 33, name: "Documentos", parent_id: null, created_by: 1, created_at: "2026-08-13T12:00:00Z", updated_at: "2026-09-23T09:00:00Z", is_active: true, children: [],
@@ -231,7 +231,7 @@ try {
           : pathname === "/vault/credentials"
             ? { status: "success", credentials: testCase.vaultData ? [
                 { id: 21, name: "ERP Financeiro", folder_id: 7, created_at: "2026-06-12T10:00:00Z", updated_at: "2026-09-25T16:40:00Z", fields: [
-                  { id: 81, name: "Usuário", value: "svc.duet.financeiro", is_secret: false },
+                  { id: 81, name: "Usuário", value: "svc.savannaz.financeiro", is_secret: false },
                   { id: 82, name: "Senha", value: "********", is_secret: true },
                   { id: 83, name: "Tenant", value: "BR-SP-01", is_secret: false },
                 ] },
@@ -254,10 +254,10 @@ try {
             : pathname === "/auth/users"
               ? testCase.userData ? [{ id: 12, username: "ana.operacao", name: "Ana Operação", is_active: 1, roles: [{ id: 7, name: "Operação assistida" }] }] : []
             : pathname === "/executions"
-              ? { status: "success", total: testCase.forceEmpty ? 0 : 1, queue_warning_seconds: 900, executions: testCase.forceEmpty ? [] : [{ id: 142, source_type: "robot", robot_id: 9, robot_version: 3, project_id: null, robot_name: "Conciliação financeira", filename: "conciliacao.zip", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador DUET", agent_id: "runner-03", agent_name: "Financeiro 03", schedule_id: null, schedule_run_id: null, pid: testCase.queueData ? null : 4872, status: testCase.queueData ? "queued" : "running", priority: testCase.queueData ? "urgent" : "normal", queued_at: testCase.queueData ? "2026-09-26T10:00:00Z" : null, queue_position: testCase.queueData ? 1 : null, started_at: testCase.queueData ? null : "2026-09-26T14:45:00Z", finished_at: null, error_message: null }] }
+              ? { status: "success", total: testCase.forceEmpty ? 0 : 1, queue_warning_seconds: 900, executions: testCase.forceEmpty ? [] : [{ id: 142, source_type: "robot", robot_id: 9, robot_version: 3, project_id: null, robot_name: "Conciliação financeira", filename: "conciliacao.zip", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_id: "runner-03", agent_name: "Financeiro 03", schedule_id: null, schedule_run_id: null, pid: testCase.queueData ? null : 4872, status: testCase.queueData ? "queued" : "running", priority: testCase.queueData ? "urgent" : "normal", queued_at: testCase.queueData ? "2026-09-26T10:00:00Z" : null, queue_position: testCase.queueData ? 1 : null, started_at: testCase.queueData ? null : "2026-09-26T14:45:00Z", finished_at: null, error_message: null }] }
               : pathname === "/executions/history"
                 ? { status: "success", executions: testCase.historyData ? [
-                    { id: 381, robot_name: "Conciliação financeira", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador DUET", agent_name: "Financeiro 03", started_at: "2026-09-26T17:40:00Z", finished_at: "2026-09-26T17:41:18Z", status: "success", error_message: null },
+                    { id: 381, robot_name: "Conciliação financeira", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_name: "Financeiro 03", started_at: "2026-09-26T17:40:00Z", finished_at: "2026-09-26T17:41:18Z", status: "success", error_message: null },
                     { id: 380, robot_name: "Importação fiscal", folder_name: "Fiscal", user_id: 2, username: "ana.operacao", user_name: "Ana Operação", agent_name: "Fiscal 02", started_at: "2026-09-26T16:10:00Z", finished_at: "2026-09-26T16:10:23Z", status: "error", error_message: "Falha controlada ao validar o arquivo de entrada." },
                   ] : [] }
               : pathname === "/logs"

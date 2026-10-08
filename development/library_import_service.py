@@ -741,7 +741,7 @@ async def importar_biblioteca_projeto_service(
         staging_root = Path(
             tempfile.mkdtemp(
                 prefix=(
-                    f".duet-import-"
+                    f".savannaz-import-"
                     f"{namespace}-"
                 ),
                 dir=target.parent,

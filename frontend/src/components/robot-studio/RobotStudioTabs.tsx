@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - TABS
+// SAVANNAZ CORE - ROBOT STUDIO - TABS
 // ============================================================
 //
 // Responsabilidade:

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - HEADER
+// SAVANNAZ CORE - ROBOT STUDIO - HEADER
 // ============================================================
 //
 // Responsabilidade:

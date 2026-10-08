@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - EXECUTION HOOK
+// SAVANNAZ CORE - ROBOTS - EXECUTION HOOK
 // ============================================================
 //
 // Responsabilidade:

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - TYPES
+// SAVANNAZ CORE - USERS - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pela gestão de usuários.

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AGENTS - LIST
+// SAVANNAZ CORE - AGENTS - LIST
 // ============================================================
 //
 // Painel responsável pela apresentação da coleção de

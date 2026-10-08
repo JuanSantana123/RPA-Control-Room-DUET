@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIAL CARD
+// SAVANNAZ CORE - VAULT - CREDENTIAL CARD
 // ============================================================
 //
 // Card de uma credencial armazenada no Vault.

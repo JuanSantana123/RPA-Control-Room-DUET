@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 os.environ.setdefault(
     "DATABASE_URL",
-    "postgresql://duet_test:duet_test@127.0.0.1:1/duet_test",
+    "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test",
 )
 
 from agents import monitoring_service  # noqa: E402

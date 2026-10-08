@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AGENTS - CREATE PANEL
+// SAVANNAZ CORE - AGENTS - CREATE PANEL
 // ============================================================
 //
 // Painel visual responsável pelo formulário de cadastro

@@ -3,7 +3,7 @@
 import { FolderPlus } from "lucide-react";
 import { Button } from "../ui/Button";
 import PageHeader from "../ui/PageHeader";
-// DUET CORE - VAULT - HEADER
+// SAVANNAZ CORE - VAULT - HEADER
 // ============================================================
 //
 // Cabeçalho principal do Credential Vault.

@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Responsável pelas regras de negócio relacionadas às pastas
-# da área de Desenvolvimento do DUET CORE.
+# da área de Desenvolvimento do SAVANNAZ CORE.
 #
 # Este módulo concentra:
 #

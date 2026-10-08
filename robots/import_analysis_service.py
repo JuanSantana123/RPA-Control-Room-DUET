@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - ANÁLISE DE PACOTE PARA IMPORTAÇÃO
+# SAVANNAZ CORE - ROBOTS - ANÁLISE DE PACOTE PARA IMPORTAÇÃO
 # ============================================================
 #
 # Responsabilidade:
@@ -7,7 +7,7 @@
 # - receber o ZIP antes da importação;
 # - validar o pacote utilizando a mesma política de segurança
 #   utilizada pelos Releases;
-# - ler o duet-release.json quando existir;
+# - ler o savannaz-release.json quando existir;
 # - localizar todos os arquivos Python do pacote;
 # - informar o EntryPoint publicado, quando existir;
 # - sugerir main.py quando aplicável, SEM selecioná-lo
@@ -67,7 +67,7 @@ async def analyze_robot_package_service(
     O objetivo desta operação é permitir ao frontend conhecer:
 
         - os arquivos Python existentes;
-        - o EntryPoint imutável de um Release DUET;
+        - o EntryPoint imutável de um Release SAVANNAZ;
         - uma possível sugestão de EntryPoint para ZIP comum.
 
     Nenhuma entidade de Robot ou RobotVersion é criada aqui.
@@ -120,7 +120,7 @@ async def analyze_robot_package_service(
     # ========================================================
     #
     # read_package() é a mesma leitura utilizada pelo fluxo de
-    # Release/Import do DUET.
+    # Release/Import do SAVANNAZ.
     #
     # Dessa forma a análise não cria uma segunda política
     # independente de segurança.
@@ -188,11 +188,11 @@ async def analyze_robot_package_service(
     # 6. ENTRYPOINT PUBLICADO
     # ========================================================
     #
-    # Um Release DUET moderno pode possuir:
+    # Um Release SAVANNAZ moderno pode possuir:
     #
     #     entrypoint_path
     #
-    # no duet-release.json.
+    # no savannaz-release.json.
     #
     # Esse valor pertence à versão publicada e é imutável.
     # Portanto ele será bloqueado no frontend.
@@ -218,7 +218,7 @@ async def analyze_robot_package_service(
                 status_code=409,
                 detail=(
                     "O pacote não contém o EntryPoint "
-                    "configurado no duet-release.json: "
+                    "configurado no savannaz-release.json: "
                     f"{configured_entrypoint}."
                 ),
             )
@@ -229,7 +229,7 @@ async def analyze_robot_package_service(
                 status_code=409,
                 detail=(
                     "O EntryPoint configurado no "
-                    "duet-release.json não é um arquivo "
+                    "savannaz-release.json não é um arquivo "
                     f"Python válido: {configured_entrypoint}."
                 ),
             )
@@ -247,7 +247,7 @@ async def analyze_robot_package_service(
     # Ele NÃO é selecionado automaticamente. A decisão continua
     # sendo explícita do usuário no frontend.
     #
-    # Para Release DUET o EntryPoint já está configurado e,
+    # Para Release SAVANNAZ o EntryPoint já está configurado e,
     # portanto, não precisamos fazer inferência.
     # ========================================================
 

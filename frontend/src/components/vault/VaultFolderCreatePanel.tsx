@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - FOLDER CREATE PANEL
+// SAVANNAZ CORE - VAULT - FOLDER CREATE PANEL
 // ============================================================
 //
 // Formulário visual para criação de pastas do Vault.

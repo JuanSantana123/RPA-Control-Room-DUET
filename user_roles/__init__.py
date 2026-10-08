@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Domínio responsável pelas associações entre usuários e
-# Roles dentro do DUET Control Room.
+# Roles dentro do SAVANNAZ Control Room.
 #
 # A camada HTTP permanece em:
 #

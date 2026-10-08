@@ -33,7 +33,6 @@ def get_queue_warning_seconds() -> int:
 
     raw_value = read_compatible_env(
         "SAVANNAZ_QUEUE_WARNING_SECONDS",
-        legacy_names=("DUET_QUEUE_WARNING_SECONDS",),
         default="",
     ).value or ""
     if not raw_value:

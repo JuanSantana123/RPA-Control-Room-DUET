@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - ROLE EDIT PANEL
+// SAVANNAZ CORE - USERS - ROLE EDIT PANEL
 // ============================================================
 //
 // Painel visual para alteração das Roles de um usuário.

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - TIPOS
+// SAVANNAZ CORE - ROBOT STUDIO - TIPOS
 // ============================================================
 //
 // Responsabilidade:
@@ -96,7 +96,7 @@ export interface AutomationProject {
     // ID real do projeto no PostgreSQL.
     id: number;
 
-    // Nome exibido no DUET Studio.
+    // Nome exibido no SAVANNAZ Studio.
     name: string;
 
     // Descrição opcional.

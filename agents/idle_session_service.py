@@ -1,6 +1,6 @@
 """
 Gerenciamento do bloqueio automático da sessão Windows
-quando um Agent do DUET permanece ocioso.
+quando um Agent do SAVANNAZ permanece ocioso.
 
 Responsabilidades deste módulo:
 

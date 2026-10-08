@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY - DATA HOOK
+// SAVANNAZ CORE - HISTORY - DATA HOOK
 // ============================================================
 //
 // Hook responsável pelo carregamento do histórico.

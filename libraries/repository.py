@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Infraestrutura física utilizada pelo domínio global de
-# Libraries do DUET.
+# Libraries do SAVANNAZ.
 #
 # RESPONSABILIDADES:
 #

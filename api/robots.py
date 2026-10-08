@@ -224,7 +224,7 @@ async def analyze_robot_package(
     )
 
 # ============================================================
-# IMPORTAÇÃO DE PACOTE DUET
+# IMPORTAÇÃO DE PACOTE SAVANNAZ
 # ============================================================
 
 @router.post(
@@ -261,15 +261,15 @@ async def import_robot_package(
     # Para ZIPs Python comuns, o usuário escolhe explicitamente
     # qual arquivo .py será usado como ponto de entrada.
     #
-    # Pacotes DUET que já possuem entrypoint_path no
-    # duet-release.json preservam o EntryPoint publicado.
+    # Pacotes SAVANNAZ que já possuem entrypoint_path no
+    # savannaz-release.json preservam o EntryPoint publicado.
     # ========================================================
 
     entrypoint_path: str | None = Form(
         None,
         description=(
             "EntryPoint Python escolhido para ZIPs sem "
-            "EntryPoint definido no duet-release.json."
+            "EntryPoint definido no savannaz-release.json."
         ),
     ),
 
@@ -602,7 +602,7 @@ def list_root_robots():
 # BIBLIOTECAS UTILIZADAS POR UMA VERSÃO DO ROBOT
 # ============================================================
 #
-# Cada Release do DUET registra um snapshot imutável contendo
+# Cada Release do SAVANNAZ registra um snapshot imutável contendo
 # as versões EXATAS das bibliotecas utilizadas pelo Robot.
 #
 # Exemplo:

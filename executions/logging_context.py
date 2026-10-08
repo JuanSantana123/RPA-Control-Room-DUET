@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - EXECUTIONS - CONTEXTO DE LOG
+# SAVANNAZ CORE - EXECUTIONS - CONTEXTO DE LOG
 # ============================================================
 #
 # Responsável por montar o contexto técnico usado nos logs

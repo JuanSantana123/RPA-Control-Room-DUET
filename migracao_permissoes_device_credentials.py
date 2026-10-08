@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - MIGRAÇÃO DE PERMISSÕES
+# SAVANNAZ CORE - MIGRAÇÃO DE PERMISSÕES
 # CREDENCIAIS DE DISPOSITIVO
 # ============================================================
 #
@@ -23,7 +23,7 @@
 # - pode ser executada novamente sem duplicar registros.
 #
 # A associação destas permissões às Roles continuará sendo
-# feita pelo mecanismo de Roles já existente no DUET.
+# feita pelo mecanismo de Roles já existente no SAVANNAZ.
 # ============================================================
 
 from database import SessionLocal
@@ -65,7 +65,7 @@ def cadastrar_permissoes() -> None:
 
         print()
         print("=" * 72)
-        print("DUET CORE - PERMISSÕES DE CREDENCIAIS DE DISPOSITIVO")
+        print("SAVANNAZ CORE - PERMISSÕES DE CREDENCIAIS DE DISPOSITIVO")
         print("=" * 72)
         print()
 

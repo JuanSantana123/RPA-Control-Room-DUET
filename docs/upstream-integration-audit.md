@@ -19,7 +19,7 @@ rich-comment, RBAC, scheduling, queue, Vault, and accessibility contracts.
 
 | Path | Classification | Decision | Reason |
 | --- | --- | --- | --- |
-| `backups/duet_before_alembic_20260926_202836.dump` | Generated database backup | Removed | Runtime data may contain operational information and is reproducible outside source control. |
+| `backups/savannaz_before_alembic_20260926_202836.dump` | Generated database backup | Removed | Runtime data may contain operational information and is reproducible outside source control. |
 | `cd` | Empty accidental file | Removed | No executable or documentation purpose. |
 | `development/projects_service_old.py` | Obsolete source copy | Removed | Divergent copy of the active service; no references. Git history is the recovery mechanism. |
 | `migracao_templates.py` | Parallel manual migration | Removed | Duplicates schema evolution now represented by Alembic revisions. |

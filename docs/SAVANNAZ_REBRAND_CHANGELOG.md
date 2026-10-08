@@ -15,7 +15,7 @@
 
 ## Compatibilidade preservada
 
-- Endpoints, permissões e modelos persistidos com nomes DUET não foram renomeados.
+- Endpoints, permissões e modelos persistidos com nomes SAVANNAZ não foram renomeados.
 - Rotas antigas continuam encaminhando aos módulos consolidados.
 - O envelope público de erro do download do Runner permanece `{status, message}` e o sucesso continua `FileResponse`.
 - Desinstalação preserva dados por padrão; assinatura e VM são gates de release, não atalhos no código.
@@ -23,5 +23,5 @@
 ## Limites conhecidos
 
 - O payload offline Lion foi montado localmente com Python 3.12.3, PostgreSQL 17 e WinSW 2.12.0 verificado. Permanecem externos: aceite formal das licenças/payloads, Inno Setup 7, certificado Authenticode e VMs limpas.
-- Workflows/performance autenticados desta passagem não rodaram sem `DUET_TEST_ADMIN_PASSWORD`.
+- Workflows/performance autenticados desta passagem não rodaram sem `SAVANNAZ_TEST_ADMIN_PASSWORD`.
 - Leitor de tela, SmartScreen, Web Vitals de campo e dispositivos reais exigem ambiente externo.

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - SUMMARY
+// SAVANNAZ CORE - EXECUTIONS - SUMMARY
 // ============================================================
 //
 // Resumo visual da página de Execuções.

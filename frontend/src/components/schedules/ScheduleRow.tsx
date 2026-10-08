@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - SCHEDULES - TABLE ROW
+// SAVANNAZ CORE - SCHEDULES - TABLE ROW
 // ============================================================
 //
 // Representa visualmente uma única linha da tabela de

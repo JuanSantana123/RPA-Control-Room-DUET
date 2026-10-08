@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - AGENT EXECUTIONS - OBSERVABILIDADE DE CALLBACK
+# SAVANNAZ - AGENT EXECUTIONS - OBSERVABILIDADE DE CALLBACK
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos de observabilidade

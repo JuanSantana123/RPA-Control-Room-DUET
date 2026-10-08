@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - STATUS BADGE
+// SAVANNAZ CORE - EXECUTIONS - STATUS BADGE
 // ============================================================
 //
 // Componente visual responsável por representar o status

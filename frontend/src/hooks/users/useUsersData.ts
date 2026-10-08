@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - DATA HOOK
+// SAVANNAZ CORE - USERS - DATA HOOK
 // ============================================================
 //
 // Hook principal de dados da gestão de usuários.

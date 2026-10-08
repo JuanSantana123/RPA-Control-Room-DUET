@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - CREDENTIAL EDITING HOOK
+// SAVANNAZ CORE - VAULT - CREDENTIAL EDITING HOOK
 // ============================================================
 //
 // Hook responsável exclusivamente pela edição de credenciais.

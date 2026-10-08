@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - TYPES
+// SAVANNAZ CORE - EXECUTIONS - TYPES
 // ============================================================
 //
 // Contratos compartilhados do domínio de Execuções.

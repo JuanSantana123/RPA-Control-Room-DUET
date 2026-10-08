@@ -2,7 +2,7 @@ import os
 import unittest
 
 
-RUN_DATABASE_TESTS = os.getenv("DUET_RUN_DATABASE_TESTS") == "true"
+RUN_DATABASE_TESTS = os.getenv("SAVANNAZ_RUN_DATABASE_TESTS") == "true"
 
 if RUN_DATABASE_TESTS:
     import models  # noqa: F401
@@ -12,13 +12,13 @@ if RUN_DATABASE_TESTS:
 
 @unittest.skipUnless(
     RUN_DATABASE_TESTS,
-    "Defina DUET_RUN_DATABASE_TESTS=true somente em um PostgreSQL descartável.",
+    "Defina SAVANNAZ_RUN_DATABASE_TESTS=true somente em um PostgreSQL descartável.",
 )
 class DatabaseMigrationTests(unittest.TestCase):
     def setUp(self):
         database_url = os.environ["DATABASE_URL"]
-        if "duet_test" not in database_url:
-            self.fail("Os testes de migração exigem um banco descartável chamado duet_test.")
+        if "savannaz_test" not in database_url:
+            self.fail("Os testes de migração exigem um banco descartável chamado savannaz_test.")
         self._reset_database()
 
     def tearDown(self):

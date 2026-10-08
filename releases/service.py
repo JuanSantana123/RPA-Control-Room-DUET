@@ -36,7 +36,12 @@ from security.artifacts import (
     normalizar_membro_zip,
     validar_zip,
 )
-MANIFEST = "duet-release.json"
+from core.legacy_compat import (
+    LEGACY_RELEASE_MANIFEST,
+    LEGACY_RUNTIME_MANIFEST,
+    compatible_mapping_key,
+)
+MANIFEST = "savannaz-release.json"
 
 
 class NewReleaseLibrary(BaseModel):
@@ -298,6 +303,7 @@ def collect_snapshot(db, project):
         contents = read_package(result.package_path)
         # O runtime manifest pertence apenas ao build de Development.
         contents.pop(packager.RUNTIME_MANIFEST, None)
+        contents.pop(LEGACY_RUNTIME_MANIFEST, None)
     if MANIFEST in contents:
         raise HTTPException(409, f"{MANIFEST} é reservado ao Release; remova esse arquivo do workspace.")
     return result.dependencies, contents
@@ -329,7 +335,7 @@ def snapshot_token(project, robot, dependencies, contents):
 def next_library_version(db, library_id: int) -> str:
     """Retorna a próxima versão MAJOR oficial da biblioteca.
 
-    Regra atual do DUET:
+    Regra atual do SAVANNAZ:
         1.x.x -> 2.0.0
         2.x.x -> 3.0.0
 
@@ -518,7 +524,7 @@ def prepare_release(db, project, request, user_id, created_paths):
         ].strip()
 
         # Segue o mesmo validador semântico utilizado pela publicação
-        # standalone, mas aplica a política atual do DUET: nova biblioteca
+        # standalone, mas aplica a política atual do SAVANNAZ: nova biblioteca
         # começa em 1.0.0 e cada alteração publicada sobe a MAJOR.
         from libraries.validators import validar_versao
         version_name = validar_versao(version_name)
@@ -1073,15 +1079,12 @@ def restore_project_from_robot(db, project, robot, user_id):
     )
 
 
-    manifest = (
-        json.loads(
-            contents.pop(
-                MANIFEST
-            )
-        )
-        if MANIFEST in contents
-        else None
+    manifest_key = compatible_mapping_key(
+        contents,
+        MANIFEST,
+        legacy_names=(LEGACY_RELEASE_MANIFEST,),
     )
+    manifest = json.loads(contents.pop(manifest_key)) if manifest_key else None
 
 
     # ============================================================

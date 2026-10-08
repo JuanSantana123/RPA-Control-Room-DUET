@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - DATA
+// SAVANNAZ CORE - ROBOT STUDIO - DATA
 // ============================================================
 //
 // Responsabilidade:

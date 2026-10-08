@@ -17,7 +17,7 @@ def active_execution_payload(**overrides):
         "folder_name": "Financeiro / Fechamento",
         "user_id": 1,
         "username": "operador",
-        "user_name": "Operador DUET",
+        "user_name": "Operador SAVANNAZ",
         "agent_id": "runner-03",
         "agent_name": "Financeiro 03",
         "schedule_id": None,

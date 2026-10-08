@@ -2,10 +2,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
-const password = process.env.DUET_TEST_ADMIN_PASSWORD;
-if (!password) throw new Error("Defina DUET_TEST_ADMIN_PASSWORD para a conta sintética local.");
+const password = process.env.SAVANNAZ_TEST_ADMIN_PASSWORD;
+if (!password) throw new Error("Defina SAVANNAZ_TEST_ADMIN_PASSWORD para a conta sintética local.");
 
-const baseUrl = process.env.DUET_FRONTEND_URL ?? "http://localhost:5173";
+const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "frontend-live");
 const routes = ["/", "/agents", "/development", "/robots", "/executions", "/history", "/schedules", "/logs", "/vault", "/roles", "/users"];

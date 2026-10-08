@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - LOGS - TYPES
+// SAVANNAZ CORE - LOGS - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pela área de Logs.

@@ -1,6 +1,6 @@
 # Migrações versionadas do PostgreSQL
 
-O schema do DUET é controlado por Alembic. A revisão inicial
+O schema do SAVANNAZ é controlado por Alembic. A revisão inicial
 `5e3799a70fb6` preserva o baseline integral e as evoluções seguintes são
 incrementais. O head atual é `f7a1d4b3c902`: depois das políticas de ocorrências
 atrasadas e prioridade da fila, esta revisão separa a disponibilidade operacional
@@ -24,7 +24,7 @@ incompleto como atualizado.
 Sempre faça backup verificado antes de migrar um ambiente operacional.
 
 ```powershell
-$env:DATABASE_URL = "postgresql://usuario:senha@host:5432/duet"
+$env:DATABASE_URL = "postgresql://usuario:senha@host:5432/savannaz"
 .\.venv\Scripts\alembic.exe current
 .\.venv\Scripts\alembic.exe upgrade head
 .\.venv\Scripts\alembic.exe check
@@ -53,6 +53,6 @@ A evolução `5e3799a70fb6 → 9c31b2f4d802 → e42f6c19a7d1 → f7a1d4b3c902` t
 incluindo banco vazio, upgrade incremental, constraints, downgrade da revisão e
 `alembic check` sem diferenças.
 
-O banco local de desenvolvimento `duet-ui-dev-db` também foi comparado antes do
+O banco local de desenvolvimento `savannaz-ui-dev-db` também foi comparado antes do
 stamp: zero diferenças foram encontradas. Nenhuma base externa ou de produção foi
 acessada.

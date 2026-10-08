@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - IMPORT HOOK
+// SAVANNAZ CORE - ROBOTS - IMPORT HOOK
 // ============================================================
 //
 // Responsabilidade:
@@ -13,7 +13,7 @@
 // IMPORTANTE:
 // - analisar NÃO cria Robot;
 // - ZIP comum NÃO recebe EntryPoint automaticamente;
-// - pacote DUET preserva o EntryPoint do Release;
+// - pacote SAVANNAZ preserva o EntryPoint do Release;
 // - este hook NÃO reutiliza /robots/upload.
 // ============================================================
 
@@ -304,7 +304,7 @@ export function useRobotImport({
                 );
 
                 // ------------------------------------------------
-                // PACOTE DUET
+                // PACOTE SAVANNAZ
                 // ------------------------------------------------
                 //
                 // Se o Release já possui EntryPoint, ele faz parte

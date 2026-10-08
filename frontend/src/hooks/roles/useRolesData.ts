@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - DATA HOOK
+// SAVANNAZ CORE - ROLES - DATA HOOK
 // ============================================================
 //
 // Hook responsável pela gestão da coleção de Roles.

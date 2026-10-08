@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza o modal de Release/Publicação de um projeto
-//     da área de Desenvolvimento do DUET CORE.
+//     da área de Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - versão do Robot que será publicada;

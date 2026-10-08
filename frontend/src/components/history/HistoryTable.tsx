@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY - TABLE
+// SAVANNAZ CORE - HISTORY - TABLE
 // ============================================================
 //
 // Painel e tabela principal do histórico de execuções.

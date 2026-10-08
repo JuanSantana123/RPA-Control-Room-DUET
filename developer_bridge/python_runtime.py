@@ -8,9 +8,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from core.legacy_compat import read_compatible_env
+
 
 # ============================================================
-# DUET DEVELOPER BRIDGE - PYTHON RUNTIME
+# SAVANNAZ DEVELOPER BRIDGE - PYTHON RUNTIME
 # ============================================================
 #
 # Responsabilidade:
@@ -218,21 +220,19 @@ def _configured_python() -> list[Path]:
 
     Exemplo futuro:
 
-        DUET_DEVELOPER_PYTHON=
+        SAVANNAZ_DEVELOPER_PYTHON=
             C:\\Python312\\python.exe
 
     Essa configuração é opcional.
     """
 
     configured = (
-        os.environ
-        .get(
-            "DUET_DEVELOPER_PYTHON",
-            "",
-        )
-        .strip()
-        .strip('"')
-    )
+        read_compatible_env(
+            "SAVANNAZ_DEVELOPER_PYTHON",
+            default="",
+        ).value
+        or ""
+    ).strip('"')
 
 
     if not configured:
@@ -397,7 +397,7 @@ def discover_system_python() -> PythonRuntime:
 
     Ordem:
 
-    1. DUET_DEVELOPER_PYTHON;
+    1. SAVANNAZ_DEVELOPER_PYTHON;
     2. Python base do Bridge;
     3. Python Launcher do Windows;
     4. PATH.
@@ -458,5 +458,5 @@ def discover_system_python() -> PythonRuntime:
     raise PythonRuntimeNotFoundError(
         "Nenhum Python instalado foi encontrado para "
         "execução local do AutomationProject. "
-        "O DUET Developer Tools não instala Python."
+        "O SAVANNAZ Developer Tools não instala Python."
     )

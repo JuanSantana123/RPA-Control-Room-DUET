@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - EXPLORER
+// SAVANNAZ CORE - ROBOT STUDIO - EXPLORER
 // ============================================================
 //
 // Responsabilidade:

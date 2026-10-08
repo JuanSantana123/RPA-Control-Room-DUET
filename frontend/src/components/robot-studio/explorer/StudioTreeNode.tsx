@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - STUDIO TREE NODE
+// SAVANNAZ CORE - ROBOT STUDIO - STUDIO TREE NODE
 // ============================================================
 //
 // Responsabilidade:

@@ -8,12 +8,13 @@ from typing import Mapping
 from developer_bridge.environment_manager import (
     ProjectEnvironment,
 )
+from developer_bridge.config import WORKSPACE_METADATA_NAME, resolve_workspace_metadata_root
 from developer_bridge.sdk_runtime import (
-    discover_duet_sdk,
+    discover_savannaz_sdk,
 )
 
 # ============================================================
-# DUET DEVELOPER BRIDGE - IDE PROJECT CONFIGURATION
+# SAVANNAZ DEVELOPER BRIDGE - IDE PROJECT CONFIGURATION
 # ============================================================
 #
 # Responsabilidade:
@@ -28,7 +29,7 @@ from developer_bridge.sdk_runtime import (
 #
 # Workspace/
 #
-#   .duet/
+#   .savannaz/
 #       python.env
 #
 #   .vscode/
@@ -37,7 +38,7 @@ from developer_bridge.sdk_runtime import (
 #
 # IMPORTANTE:
 #
-# .duet e .vscode já são ignorados pelo WorkspaceSync.
+# .savannaz e .vscode já são ignorados pelo WorkspaceSync.
 #
 # Portanto:
 #
@@ -48,15 +49,15 @@ from developer_bridge.sdk_runtime import (
 # ============================================================
 
 
-DUET_DIRECTORY_NAME = ".duet"
+SAVANNAZ_DIRECTORY_NAME = WORKSPACE_METADATA_NAME
 VSCODE_DIRECTORY_NAME = ".vscode"
 
 PYTHON_ENV_FILE_NAME = "python.env"
 VSCODE_SETTINGS_FILE_NAME = "settings.json"
 VSCODE_LAUNCH_FILE_NAME = "launch.json"
 
-DUET_DEBUG_CONFIGURATION_NAME = (
-    "DUET: Executar Automação"
+SAVANNAZ_DEBUG_CONFIGURATION_NAME = (
+    "SAVANNAZ: Executar Automação"
 )
 
 
@@ -159,7 +160,7 @@ def _python_path_value(
 
     1. raiz do AutomationProject;
     2. Working Copies das Libraries;
-    3. SDK oficial Python do DUET.
+    3. SDK oficial Python do SAVANNAZ.
 
     Isso permite simultaneamente:
 
@@ -169,7 +170,7 @@ def _python_path_value(
     """
 
     sdk = (
-        discover_duet_sdk()
+        discover_savannaz_sdk()
     )
 
 
@@ -194,7 +195,7 @@ def _python_path_value(
         entries
     )
 # ============================================================
-# .DUET/PYTHON.ENV
+# .SAVANNAZ/PYTHON.ENV
 # ============================================================
 
 def _write_python_environment_file(
@@ -205,21 +206,18 @@ def _write_python_environment_file(
     """
     Gera arquivo de ambiente consumido pelo VS Code/debugpy.
 
-    O arquivo fica dentro de .duet e não é sincronizado.
+    O arquivo fica dentro de .savannaz e não é sincronizado.
     """
 
-    duet_directory = (
-        workspace
-        / DUET_DIRECTORY_NAME
-    )
+    savannaz_directory = resolve_workspace_metadata_root(workspace)
 
-    duet_directory.mkdir(
+    savannaz_directory.mkdir(
         parents=True,
         exist_ok=True,
     )
 
     destination = (
-        duet_directory
+        savannaz_directory
         / PYTHON_ENV_FILE_NAME
     )
 
@@ -306,7 +304,7 @@ def _prepare_vscode_settings(
     settings[
         "python.envFile"
     ] = (
-        "${workspaceFolder}\\.duet\\python.env"
+        "${workspaceFolder}\\.savannaz\\python.env"
     )
 
 
@@ -315,7 +313,7 @@ def _prepare_vscode_settings(
     # --------------------------------------------------------
 
     sdk = (
-    discover_duet_sdk()
+    discover_savannaz_sdk()
     )
 
 
@@ -415,7 +413,7 @@ def _prepare_vscode_launch(
     environment: ProjectEnvironment,
 ) -> None:
     """
-    Cria configuração de Debug/Run do DUET.
+    Cria configuração de Debug/Run do SAVANNAZ.
 
     O desenvolvedor poderá utilizar F5 diretamente.
     """
@@ -447,7 +445,7 @@ def _prepare_vscode_launch(
         configurations = []
 
 
-    # Remove somente uma configuração anterior gerada pelo DUET.
+    # Remove somente uma configuração anterior gerada pelo SAVANNAZ.
     #
     # Qualquer outra configuração criada pelo desenvolvedor
     # permanece intacta.
@@ -462,7 +460,7 @@ def _prepare_vscode_launch(
             and item.get(
                 "name"
             )
-            == DUET_DEBUG_CONFIGURATION_NAME
+            == SAVANNAZ_DEBUG_CONFIGURATION_NAME
         )
     ]
 
@@ -470,7 +468,7 @@ def _prepare_vscode_launch(
     configurations.append(
         {
             "name":
-                DUET_DEBUG_CONFIGURATION_NAME,
+                SAVANNAZ_DEBUG_CONFIGURATION_NAME,
 
             "type":
                 "debugpy",
@@ -493,7 +491,7 @@ def _prepare_vscode_launch(
                 ),
 
             "envFile":
-                "${workspaceFolder}\\.duet\\python.env",
+                "${workspaceFolder}\\.savannaz\\python.env",
 
             "justMyCode":
                 False,
@@ -575,7 +573,7 @@ def build_ide_process_environment(
     )
 
 
-    duet_python_path = (
+    savannaz_python_path = (
         _python_path_value(
             workspace
         )
@@ -587,7 +585,7 @@ def build_ide_process_environment(
         process_environment[
             "PYTHONPATH"
         ] = (
-            duet_python_path
+            savannaz_python_path
             + os.pathsep
             + existing_python_path
         )
@@ -596,7 +594,7 @@ def build_ide_process_environment(
 
         process_environment[
             "PYTHONPATH"
-        ] = duet_python_path
+        ] = savannaz_python_path
 
 
     return process_environment
@@ -615,7 +613,7 @@ def prepare_ide_workspace(
     Prepara arquivos técnicos locais da IDE.
 
     Atualmente:
-    - .duet/python.env;
+    - .savannaz/python.env;
     - VS Code;
     - Cursor, que reutiliza o formato VS Code.
 

@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEDULER - ENGINE
+# SAVANNAZ CORE - SCHEDULER - ENGINE
 # ============================================================
 #
 # Responsabilidade:

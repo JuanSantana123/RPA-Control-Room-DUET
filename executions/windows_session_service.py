@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - WINDOWS SESSION SERVICE
+# SAVANNAZ CORE - WINDOWS SESSION SERVICE
 # ============================================================
 #
 # Responsabilidade desta camada:

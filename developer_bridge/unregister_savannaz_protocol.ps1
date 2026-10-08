@@ -1,8 +1,8 @@
 $ErrorActionPreference = "Stop"
-$ProtocolKey = "HKCU:\Software\Classes\duet"
+$ProtocolKey = "HKCU:\Software\Classes\savannaz"
 
 if (Test-Path $ProtocolKey) {
     Remove-Item -Path $ProtocolKey -Recurse -Force
 }
 
-Write-Host "Protocolo duet:// removido."
+Write-Host "Protocolo savannaz:// removido."

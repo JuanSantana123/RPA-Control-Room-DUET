@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - FOLDERS HOOK
+// SAVANNAZ CORE - VAULT - FOLDERS HOOK
 // ============================================================
 //
 // Hook responsável pelo gerenciamento das pastas do Vault.

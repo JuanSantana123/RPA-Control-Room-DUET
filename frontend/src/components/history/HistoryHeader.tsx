@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - HISTORY - HEADER
+// SAVANNAZ CORE - HISTORY - HEADER
 // ============================================================
 //
 // Cabeçalho visual da página de histórico.

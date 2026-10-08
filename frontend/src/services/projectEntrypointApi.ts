@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - PROJECT ENTRYPOINT API
+// SAVANNAZ CORE - PROJECT ENTRYPOINT API
 // ============================================================
 
 import api from "./api";

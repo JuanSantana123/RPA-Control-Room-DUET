@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - LIBRARY CHECKOUT API CLIENT
+// SAVANNAZ CORE - LIBRARY CHECKOUT API CLIENT
 // ============================================================
 
 import api from "./api";

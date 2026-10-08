@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AGENTS - CARD
+// SAVANNAZ CORE - AGENTS - CARD
 // ============================================================
 //
 // Card visual de um Device/Agent cadastrado.

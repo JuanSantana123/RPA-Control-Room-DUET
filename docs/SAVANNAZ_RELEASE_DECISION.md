@@ -16,7 +16,7 @@ A aplicação, o design system e os pipelines de empacotamento passaram nas veri
 | componentes, rotas, responsividade e estados | Aprovado no ambiente simulado | catálogo 10/10; visual 71/71 reexecutado integralmente no estado final |
 | lint, TypeScript e build | Aprovado | zero avisos; build com 2.195 módulos |
 | contratos backend | Aprovado | 63 testes, 3 skips protegidos, 8 subtestes |
-| workflow/performance autenticados | Bloqueado | fornecer conta sintética via `DUET_TEST_ADMIN_PASSWORD` |
+| workflow/performance autenticados | Bloqueado | fornecer conta sintética via `SAVANNAZ_TEST_ADMIN_PASSWORD` |
 | migração PostgreSQL descartável atual | Bloqueado nesta passagem | provisionar banco dedicado e executar upgrade/downgrade/check |
 | Lion offline | Aprovado localmente | Python 3.12.3, dependências, PostgreSQL 17 e WinSW 2.12.0 presentes com manifesto/hash; aceite formal permanece externo |
 | compilador de release | Bloqueado | Inno Setup 7.1.0 está disponível oficialmente, mas instalação/licença não foi assumida |

@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza a visualização em grade dos AutomationProjects
-//     ativos da área de Desenvolvimento do DUET CORE.
+//     ativos da área de Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - estado de carregamento;
@@ -12,7 +12,7 @@
 //     - ausência de resultados da pesquisa;
 //     - cards dos projetos;
 //     - status amigável do projeto;
-//     - acesso ao DUET Studio;
+//     - acesso ao SAVANNAZ Studio;
 //     - execução em Agent;
 //     - botão de opções do projeto.
 //
@@ -108,7 +108,7 @@ interface ProjectGridProps {
 
 
 
-    // DUET_PROJECT_CHECKOUT_V22_20261002:PROJECT_GRID
+    // SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:PROJECT_GRID
     checkoutStates:
         Record<number, {
             project_id: number;
@@ -151,7 +151,7 @@ interface ProjectGridProps {
         number | null;
 
     // Projeto que está iniciando uma sessão
-    // no DUET Developer Bridge.
+    // no SAVANNAZ Developer Bridge.
     openingIdeProjectId:
         number | null;
 
@@ -434,7 +434,7 @@ function ProjectGrid({
 
                             </div>
 
-                            {/* DUET_PROJECT_CHECKOUT_V22_20261002:PROJECT_GRID */}
+                            {/* SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:PROJECT_GRID */}
                             <div className="robot-card-meta">
                                 <span>Checkout</span>
                                 <strong>

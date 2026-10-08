@@ -65,7 +65,7 @@ from libraries.catalog_observability import (
 )
 
 
-# DUET_LIBRARY_CHECKOUT_V1:DEPENDENCY_GUARD
+# SAVANNAZ_LIBRARY_CHECKOUT_V1:DEPENDENCY_GUARD
 from libraries.checkout_service import (
     exigir_biblioteca_sem_checkout_neste_projeto,
 )

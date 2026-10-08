@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - EXPORT HOOK
+// SAVANNAZ CORE - ROBOTS - EXPORT HOOK
 // ============================================================
 //
 // Responsabilidade:

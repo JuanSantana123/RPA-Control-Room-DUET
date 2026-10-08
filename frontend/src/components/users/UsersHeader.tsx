@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - USERS - HEADER
+// SAVANNAZ CORE - USERS - HEADER
 // ============================================================
 //
 // Cabeçalho visual da área de gerenciamento de usuários.

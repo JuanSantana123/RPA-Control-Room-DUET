@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Responsável pelas regras de negócio e armazenamento físico
-# dos Templates de automação do DUET CORE.
+# dos Templates de automação do SAVANNAZ CORE.
 #
 # Conceito desta primeira versão:
 #

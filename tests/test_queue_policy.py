@@ -40,12 +40,12 @@ class QueuePolicyTests(unittest.TestCase):
         for raw_value in ("", "invalid", "59", "86401"):
             with self.subTest(raw_value=raw_value), patch.dict(
                 os.environ,
-                {"DUET_QUEUE_WARNING_SECONDS": raw_value},
+                {"SAVANNAZ_QUEUE_WARNING_SECONDS": raw_value},
                 clear=False,
             ):
                 self.assertEqual(get_queue_warning_seconds(), DEFAULT_QUEUE_WARNING_SECONDS)
 
-        with patch.dict(os.environ, {"DUET_QUEUE_WARNING_SECONDS": "1800"}, clear=False):
+        with patch.dict(os.environ, {"SAVANNAZ_QUEUE_WARNING_SECONDS": "1800"}, clear=False):
             self.assertEqual(get_queue_warning_seconds(), 1800)
 
     def test_priority_contract_rejects_unknown_values(self):

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOT STUDIO - PROJECT ENTRYPOINT
+// SAVANNAZ CORE - ROBOT STUDIO - PROJECT ENTRYPOINT
 // ============================================================
 // Mantém a configuração do arquivo de entrada fora da página.
 // Alterar entrypoint não adquire Checkout: o backend exige que o

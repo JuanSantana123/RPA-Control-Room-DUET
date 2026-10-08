@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - VAULT - TYPES
+// SAVANNAZ CORE - VAULT - TYPES
 // ============================================================
 //
 // Contratos TypeScript utilizados pelo Credential Vault.

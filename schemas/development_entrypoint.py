@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEMAS - DEVELOPMENT ENTRYPOINT
+# SAVANNAZ CORE - SCHEMAS - DEVELOPMENT ENTRYPOINT
 # ============================================================
 
 from pydantic import BaseModel, Field

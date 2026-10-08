@@ -35,7 +35,7 @@ config.ini
 Thumbs.db
 
 # ============================================================
-# DUET - Artefatos gerados em runtime
+# SAVANNAZ - Artefatos gerados em runtime
 # ============================================================
 
 # Instaladores personalizados gerados pelo Control Room.
@@ -64,7 +64,7 @@ frontend/dist/
 
 
 # ============================================================
-# DUET - Workspaces de Desenvolvimento
+# SAVANNAZ - Workspaces de Desenvolvimento
 # ============================================================
 
 # Workspaces são cópias de trabalho criadas e alteradas durante
@@ -74,19 +74,19 @@ workspaces/
 
 
 # ============================================================
-# DUET - Storage interno
+# SAVANNAZ - Storage interno
 # ============================================================
 
 # Builds, Libraries e Releases são artefatos administrados pelo
-# próprio DUET em runtime.
+# próprio SAVANNAZ em runtime.
 storage/
 
 
 # ============================================================
-# DUET - Repositório de artefatos
+# SAVANNAZ - Repositório de artefatos
 # ============================================================
 
-# Pacotes e versões de robôs são dados administrados pelo DUET,
+# Pacotes e versões de robôs são dados administrados pelo SAVANNAZ,
 # e não código-fonte do Control Room.
 repository/
 

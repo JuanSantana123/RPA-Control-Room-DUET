@@ -1,7 +1,7 @@
 """
-SDK oficial do DUET RPA.
+SDK oficial do SAVANNAZ RPA.
 
-Este pacote expõe funcionalidades da plataforma DUET para
+Este pacote expõe funcionalidades da plataforma SAVANNAZ para
 as automações executadas pelo RPA Agent.
 
 Exemplo:

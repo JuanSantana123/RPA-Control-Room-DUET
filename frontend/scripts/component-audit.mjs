@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
-const baseUrl = process.env.DUET_FRONTEND_URL ?? "http://localhost:5173";
+const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "component-catalog");
 const cases = [
@@ -49,7 +49,7 @@ try {
     if (testCase.legacyTheme) {
       await page.addInitScript((legacyTheme) => {
         localStorage.removeItem("savannaz-theme");
-        localStorage.setItem("duet-theme", legacyTheme);
+        localStorage.setItem("savannaz-theme", legacyTheme);
       }, testCase.legacyTheme);
     } else if (testCase.systemThemeChange) {
       await page.addInitScript(() => localStorage.setItem("savannaz-theme", "system"));

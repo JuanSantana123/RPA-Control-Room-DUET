@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - LIBRARY CHECKOUT API
+# SAVANNAZ CORE - LIBRARY CHECKOUT API
 # ============================================================
 #
 # Router fino para o Checkout/Check-in de Libraries realizado

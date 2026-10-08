@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - ROBOTS - SERVIÇO DE UPLOAD/PUBLICAÇÃO DIRETA
+# SAVANNAZ CORE - ROBOTS - SERVIÇO DE UPLOAD/PUBLICAÇÃO DIRETA
 # ============================================================
 #
 # Responsabilidades:

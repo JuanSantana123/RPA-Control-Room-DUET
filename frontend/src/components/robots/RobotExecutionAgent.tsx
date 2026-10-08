@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROBOTS - EXECUTION AGENT SELECTOR
+// SAVANNAZ CORE - ROBOTS - EXECUTION AGENT SELECTOR
 // ============================================================
 //
 // Responsabilidade:

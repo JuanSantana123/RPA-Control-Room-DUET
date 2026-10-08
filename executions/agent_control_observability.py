@@ -1,5 +1,5 @@
 # ============================================================
-# DUET - EXECUTIONS - OBSERVABILIDADE DE CONTROLE DO AGENT
+# SAVANNAZ - EXECUTIONS - OBSERVABILIDADE DE CONTROLE DO AGENT
 # ============================================================
 #
 # Responsável exclusivamente pelos eventos técnicos gerados

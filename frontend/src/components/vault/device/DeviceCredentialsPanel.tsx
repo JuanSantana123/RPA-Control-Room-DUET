@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVICE CREDENTIALS PANEL
+// SAVANNAZ CORE - DEVICE CREDENTIALS PANEL
 // ============================================================
 //
 // Painel de composição das Credenciais de Dispositivo.

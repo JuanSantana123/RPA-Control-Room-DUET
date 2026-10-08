@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS - TABLE
+// SAVANNAZ CORE - EXECUTIONS - TABLE
 // ============================================================
 //
 // Componente visual responsável pela tabela de Execuções.

@@ -16,9 +16,9 @@ Atualizada em 07/10/2026. O inventário detalhado por componente permanece em `d
 
 ## Resíduos classificados
 
-- `DUET` em comentários, nomes de variáveis de compatibilidade, permissões, banco e protocolos internos é identificador técnico preservado para não quebrar integrações.
-- `frontend/public/duet-mark.svg` e `BrandMark.tsx` são shims de compatibilidade; a interface pública renderiza `SavannazMark`.
-- “DUET Studio” em comentários e contratos históricos não define a marca pública atual.
+- `SAVANNAZ` em comentários, nomes de variáveis de compatibilidade, permissões, banco e protocolos internos é identificador técnico preservado para não quebrar integrações.
+- `frontend/public/savannaz-mark.svg` e `BrandMark.tsx` são shims de compatibilidade; a interface pública renderiza `SavannazMark`.
+- “SAVANNAZ Studio” em comentários e contratos históricos não define a marca pública atual.
 - Não foram encontrados emojis de identidade, assets de exemplo Vite/React ou texto público principal usando a marca anterior dentro do conjunto coberto pelo contrato.
 
 ## Critério de conclusão

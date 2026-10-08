@@ -647,7 +647,7 @@ def criar_biblioteca_projeto_service(
         ).write_text(
             (
                 "# ============================================================\n"
-                "# DUET CORE - BIBLIOTECA\n"
+                "# SAVANNAZ CORE - BIBLIOTECA\n"
                 "# ============================================================\n"
                 "\n"
             ),
@@ -1111,7 +1111,7 @@ def excluir_biblioteca_projeto_service(
         backup_path = physical_target.with_name(
             (
                 f".{physical_target.name}."
-                f"duet-delete-{uuid4().hex}"
+                f"savannaz-delete-{uuid4().hex}"
             )
         )
 

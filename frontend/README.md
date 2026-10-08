@@ -1,4 +1,4 @@
-# DUET Control Room — frontend
+# SAVANNAZ Control Room — frontend
 
 Interface React + TypeScript do Control Room.
 
@@ -8,8 +8,8 @@ Por padrão, a interface usa o mesmo host acessado no navegador e a porta `9000`
 para a API. Ambientes com proxy reverso ou outra topologia podem configurar:
 
 ```text
-VITE_DUET_API_URL=https://control-room.exemplo.local/api
-VITE_DUET_API_TIMEOUT_MS=60000
+VITE_SAVANNAZ_API_URL=https://control-room.exemplo.local/api
+VITE_SAVANNAZ_API_TIMEOUT_MS=60000
 ```
 
 O timeout aceita valores entre 5 segundos e 5 minutos. O mesmo endereço base é

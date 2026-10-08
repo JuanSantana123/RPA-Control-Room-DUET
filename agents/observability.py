@@ -3,7 +3,7 @@
 # ============================================================
 #
 # Centraliza eventos técnicos importantes relacionados aos
-# Agents do DUET.
+# Agents do SAVANNAZ.
 #
 # Este módulo NÃO:
 #

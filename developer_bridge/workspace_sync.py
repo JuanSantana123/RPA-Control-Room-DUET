@@ -9,14 +9,17 @@ from pathlib import Path
 from watchdog.events import FileSystemEvent, FileSystemEventHandler, FileSystemMovedEvent
 from watchdog.observers import Observer
 
-from developer_bridge.api_client import DuetApiClient, DuetApiError
+from core.legacy_compat import LEGACY_WORKSPACE_METADATA_NAME
+from developer_bridge.api_client import SavannazApiClient, SavannazApiError
+from developer_bridge.config import WORKSPACE_METADATA_NAME, resolve_workspace_metadata_root
 from developer_bridge.pending_sync import PendingSyncStore
 
 
-logger = logging.getLogger("duet.developer_bridge.sync")
+logger = logging.getLogger("savannaz.developer_bridge.sync")
 
 IGNORED_PARTS = {
-    ".duet",
+    WORKSPACE_METADATA_NAME,
+    LEGACY_WORKSPACE_METADATA_NAME,
     ".git",
     ".venv",
     "venv",
@@ -57,9 +60,9 @@ def _flatten_tree(nodes: list[dict]) -> tuple[set[str], set[str]]:
 
 
 class WorkspaceSync:
-    """Sincroniza automaticamente filesystem local -> Workspace DUET."""
+    """Sincroniza automaticamente filesystem local -> Workspace SAVANNAZ."""
 
-    def __init__(self, api: DuetApiClient, workspace: Path):
+    def __init__(self, api: SavannazApiClient, workspace: Path):
         self.api = api
         self.workspace = workspace.resolve()
         self._observer: Observer | None = None
@@ -67,7 +70,7 @@ class WorkspaceSync:
         self._timers_lock = threading.Lock()
 
         # Alterações locais que ainda não chegaram ao Control Room.
-        # O estado é persistido em .duet/pending_changes.json.
+        # O estado é persistido em .savannaz/pending_changes.json.
         self._pending = PendingSyncStore(
             self.workspace
         )
@@ -99,8 +102,7 @@ class WorkspaceSync:
         """Preserva conteúdo local divergente antes do pull sobrescrever."""
 
         recovery_root = (
-            self.workspace
-            / ".duet"
+            resolve_workspace_metadata_root(self.workspace)
             / "recovery"
             / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         )
@@ -164,12 +166,11 @@ class WorkspaceSync:
         - caminhos ignorados pelo Bridge nunca são removidos;
         - diretórios obsoletos são tratados pela raiz para evitar
           backups duplicados;
-        - todo item removido é movido antes para .duet/recovery.
+        - todo item removido é movido antes para .savannaz/recovery.
         """
 
         recovery_root = (
-            self.workspace
-            / ".duet"
+            resolve_workspace_metadata_root(self.workspace)
             / "recovery"
             / datetime.now().strftime(
                 "%Y%m%d-%H%M%S-%f"
@@ -307,7 +308,7 @@ class WorkspaceSync:
 
             try:
                 content = self.api.get_file(relative)
-            except DuetApiError as error:
+            except SavannazApiError as error:
                 if error.status_code == 415:
                     logger.info("Arquivo não textual ignorado: %s", relative)
                     continue
@@ -329,7 +330,7 @@ class WorkspaceSync:
         # Depois de materializar o estado remoto atual, removemos da
         # cópia local tudo que deixou de existir no Control Room.
         #
-        # Antes de remover, o conteúdo é movido para .duet/recovery.
+        # Antes de remover, o conteúdo é movido para .savannaz/recovery.
         self._cleanup_stale_local_items(
             remote_folders=folders,
             remote_files=files,
@@ -348,7 +349,7 @@ class WorkspaceSync:
             remote_path = current.as_posix()
             try:
                 self.api.create_folder(remote_path)
-            except DuetApiError as error:
+            except SavannazApiError as error:
                 if error.status_code != 409:
                     raise
 
@@ -384,7 +385,7 @@ class WorkspaceSync:
                 relative,
                 content,
             )
-        except DuetApiError as error:
+        except SavannazApiError as error:
             if error.status_code != 404:
                 raise
 
@@ -396,7 +397,7 @@ class WorkspaceSync:
                 self.api.create_file(
                     relative
                 )
-            except DuetApiError as create_error:
+            except SavannazApiError as create_error:
                 if create_error.status_code != 409:
                     raise
 
@@ -466,7 +467,7 @@ class WorkspaceSync:
             self.api.create_folder(
                 relative
             )
-        except DuetApiError as error:
+        except SavannazApiError as error:
             if error.status_code != 409:
                 raise
 
@@ -484,7 +485,7 @@ class WorkspaceSync:
                 relative,
                 recursive=True,
             )
-        except DuetApiError as error:
+        except SavannazApiError as error:
             # O item pode já ter sido removido por uma operação anterior.
             if error.status_code != 404:
                 raise
@@ -492,7 +493,7 @@ class WorkspaceSync:
     def pending_count(
         self,
     ) -> int:
-        """Quantidade de alterações locais ainda não confirmadas no DUET."""
+        """Quantidade de alterações locais ainda não confirmadas no SAVANNAZ."""
 
         return self._pending.count()
 
@@ -598,7 +599,7 @@ class WorkspaceSync:
                             )
                         )
 
-                except DuetApiError as error:
+                except SavannazApiError as error:
                     logger.warning(
                         (
                             "Sincronização pendente mantida | "

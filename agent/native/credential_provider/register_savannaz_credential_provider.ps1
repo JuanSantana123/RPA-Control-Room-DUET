@@ -1,9 +1,9 @@
-﻿<#
+<#
 .SYNOPSIS
-    Registra o DUET RPA Credential Provider no Windows.
+    Registra o SAVANNAZ RPA Credential Provider no Windows.
 
 .DESCRIPTION
-    Registra SOMENTE o Credential Provider do DUET.
+    Registra SOMENTE o Credential Provider do SAVANNAZ.
 
     O script:
       - exige Administrador;
@@ -11,9 +11,9 @@
       - valida a DLL compilada;
       - exige que o rollback esteja disponível;
       - copia a DLL para C:\Windows\System32;
-      - registra o CLSID COM do DUET;
+      - registra o CLSID COM do SAVANNAZ;
       - configura ThreadingModel = Apartment;
-      - registra o DUET em Credential Providers;
+      - registra o SAVANNAZ em Credential Providers;
       - NÃO cria Credential Provider Filter;
       - NÃO altera providers nativos;
       - NÃO reinicia, bloqueia ou faz logoff;
@@ -29,18 +29,18 @@ $ErrorActionPreference = "Stop"
 # CONFIGURAÇÃO
 # ============================================================
 
-$DuetClsid = "{5CA94EF5-C6CE-4F61-8CF2-201B142EB819}"
-$FriendlyName = "DUET RPA Credential Provider"
+$SavannazClsid = "{5CA94EF5-C6CE-4F61-8CF2-201B142EB819}"
+$FriendlyName = "SAVANNAZ RPA Credential Provider"
 
 $ScriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$SourceDll = Join-Path $ScriptDirectory "DuetCredentialProvider.dll"
-$RollbackScript = Join-Path $ScriptDirectory "rollback_duet_credential_provider.ps1"
+$SourceDll = Join-Path $ScriptDirectory "SavannazCredentialProvider.dll"
+$RollbackScript = Join-Path $ScriptDirectory "rollback_savannaz_credential_provider.ps1"
 
-$DestinationDll = Join-Path $env:SystemRoot "System32\DuetCredentialProvider.dll"
+$DestinationDll = Join-Path $env:SystemRoot "System32\SavannazCredentialProvider.dll"
 
-$CredentialProviderKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\$DuetClsid"
-$ComClassKey = "HKLM:\SOFTWARE\Classes\CLSID\$DuetClsid"
+$CredentialProviderKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\$SavannazClsid"
+$ComClassKey = "HKLM:\SOFTWARE\Classes\CLSID\$SavannazClsid"
 $InprocServerKey = "$ComClassKey\InprocServer32"
 
 
@@ -74,10 +74,10 @@ function Get-RegistryDefaultValue
 }
 
 
-function Remove-PartialDuetRegistration
+function Remove-PartialSavannazRegistration
 {
     Write-Host ""
-    Write-Host "[ROLLBACK INTERNO] Removendo somente chaves do DUET..."
+    Write-Host "[ROLLBACK INTERNO] Removendo somente chaves do SAVANNAZ..."
 
     foreach ($RegistryKey in @($CredentialProviderKey, $ComClassKey))
     {
@@ -96,11 +96,11 @@ function Remove-PartialDuetRegistration
 
 Write-Host ""
 Write-Host "============================================================"
-Write-Host " DUET RPA - CREDENTIAL PROVIDER REGISTER"
+Write-Host " SAVANNAZ RPA - CREDENTIAL PROVIDER REGISTER"
 Write-Host "============================================================"
 Write-Host ""
 Write-Host "CLSID:"
-Write-Host "  $DuetClsid"
+Write-Host "  $SavannazClsid"
 Write-Host ""
 Write-Host "DLL origem:"
 Write-Host "  $SourceDll"
@@ -146,7 +146,7 @@ Write-Host "[OK] Windows x64."
 if (-not (Test-Path -LiteralPath $SourceDll -PathType Leaf))
 {
     Write-Host ""
-    Write-Host "[ERRO] DuetCredentialProvider.dll não encontrada."
+    Write-Host "[ERRO] SavannazCredentialProvider.dll não encontrada."
     Write-Host "Esperado:"
     Write-Host "  $SourceDll"
     exit 4
@@ -162,7 +162,7 @@ if (-not (Test-Path -LiteralPath $RollbackScript -PathType Leaf))
     Write-Host "Esperado:"
     Write-Host "  $RollbackScript"
     Write-Host ""
-    Write-Host "O DUET não será registrado sem rollback preparado."
+    Write-Host "O SAVANNAZ não será registrado sem rollback preparado."
     exit 5
 }
 
@@ -172,7 +172,7 @@ Write-Host "[OK] Rollback disponível."
 if (Test-Path -LiteralPath $CredentialProviderKey)
 {
     Write-Host ""
-    Write-Host "[ERRO] O DUET já está registrado em Credential Providers."
+    Write-Host "[ERRO] O SAVANNAZ já está registrado em Credential Providers."
     Write-Host "Execute primeiro o rollback validado."
     exit 6
 }
@@ -181,12 +181,12 @@ if (Test-Path -LiteralPath $CredentialProviderKey)
 if (Test-Path -LiteralPath $ComClassKey)
 {
     Write-Host ""
-    Write-Host "[ERRO] O CLSID COM do DUET já existe."
+    Write-Host "[ERRO] O CLSID COM do SAVANNAZ já existe."
     Write-Host "Execute primeiro o rollback validado."
     exit 7
 }
 
-Write-Host "[OK] Nenhum registro anterior do DUET encontrado."
+Write-Host "[OK] Nenhum registro anterior do SAVANNAZ encontrado."
 
 
 # ============================================================
@@ -214,7 +214,7 @@ if (Test-Path -LiteralPath $DestinationDll -PathType Leaf)
         $BackupDll = "$DestinationDll.bak-$Timestamp"
 
         Write-Host ""
-        Write-Host "[INFO] Já existe uma DLL DUET diferente em System32."
+        Write-Host "[INFO] Já existe uma DLL SAVANNAZ diferente em System32."
         Write-Host "[INFO] Criando backup:"
         Write-Host "       $BackupDll"
 
@@ -293,7 +293,7 @@ try
     New-Item -Path $CredentialProviderKey -Force | Out-Null
     Set-Item -LiteralPath $CredentialProviderKey -Value $FriendlyName
 
-    Write-Host "[OK] DUET registrado em Credential Providers."
+    Write-Host "[OK] SAVANNAZ registrado em Credential Providers."
     Write-Host "[OK] Nenhum Credential Provider Filter foi criado."
     Write-Host "[OK] Nenhum provider nativo foi alterado."
 }
@@ -305,7 +305,7 @@ catch
 
     try
     {
-        Remove-PartialDuetRegistration
+        Remove-PartialSavannazRegistration
     }
     catch
     {
@@ -336,7 +336,7 @@ $VerificationErrors = @()
 # Credential Provider
 if (-not (Test-Path -LiteralPath $CredentialProviderKey))
 {
-    $VerificationErrors += "Chave Credential Providers do DUET não existe."
+    $VerificationErrors += "Chave Credential Providers do SAVANNAZ não existe."
 }
 else
 {
@@ -352,14 +352,14 @@ else
 # COM CLSID
 if (-not (Test-Path -LiteralPath $ComClassKey))
 {
-    $VerificationErrors += "CLSID COM do DUET não existe."
+    $VerificationErrors += "CLSID COM do SAVANNAZ não existe."
 }
 
 
 # InprocServer32
 if (-not (Test-Path -LiteralPath $InprocServerKey))
 {
-    $VerificationErrors += "InprocServer32 do DUET não existe."
+    $VerificationErrors += "InprocServer32 do SAVANNAZ não existe."
 }
 else
 {
@@ -419,7 +419,7 @@ if ($VerificationErrors.Count -gt 0)
 
     try
     {
-        Remove-PartialDuetRegistration
+        Remove-PartialSavannazRegistration
     }
     catch
     {
@@ -457,7 +457,7 @@ Write-Host "  - Nenhum provider nativo foi desabilitado."
 Write-Host "  - Não teste a tela de logon ainda sem o próximo passo."
 Write-Host "  - Mantenha o rollback disponível."
 Write-Host ""
-Write-Host "REGISTRO DUET FINALIZADO COM SUCESSO"
+Write-Host "REGISTRO SAVANNAZ FINALIZADO COM SUCESSO"
 Write-Host ""
 
 exit 0

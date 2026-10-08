@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - EXECUTIONS
+// SAVANNAZ CORE - EXECUTIONS
 // ============================================================
 //
 // Página responsável pela composição da área de Execuções.

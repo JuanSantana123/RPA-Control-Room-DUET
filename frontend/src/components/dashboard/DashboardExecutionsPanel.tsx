@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DASHBOARD - EXECUTIONS PANEL
+// SAVANNAZ CORE - DASHBOARD - EXECUTIONS PANEL
 // ============================================================
 //
 // Painel de execuções atualmente processadas pelos Agents.

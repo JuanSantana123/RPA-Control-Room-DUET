@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - DEVELOPMENT PROJECT IMPORT API
+// SAVANNAZ CORE - DEVELOPMENT PROJECT IMPORT API
 // ============================================================
 //
 // Responsabilidade:

@@ -3,12 +3,14 @@ from __future__ import annotations
 import msvcrt
 from pathlib import Path
 
+from developer_bridge.config import resolve_workspace_metadata_root
+
 
 class ProjectBridgeLock:
     """Evita dois watchers concorrentes para o mesmo projeto."""
 
     def __init__(self, workspace: Path):
-        self.meta_dir = workspace / ".duet"
+        self.meta_dir = resolve_workspace_metadata_root(workspace)
         self.path = self.meta_dir / "bridge.lock"
         self.handle = None
 

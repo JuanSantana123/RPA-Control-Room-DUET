@@ -1,5 +1,5 @@
 # ============================================================
-# DUET CORE - SCHEMAS - EXECUTIONS
+# SAVANNAZ CORE - SCHEMAS - EXECUTIONS
 # ============================================================
 #
 # Contratos Pydantic utilizados pelos fluxos de execução.

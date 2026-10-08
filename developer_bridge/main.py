@@ -35,8 +35,8 @@ if str(
 # ============================================================
 
 from developer_bridge.api_client import (
-    DuetApiClient,
-    DuetApiError,
+    SavannazApiClient,
+    SavannazApiError,
 )
 
 from developer_bridge.config import (
@@ -75,7 +75,7 @@ from developer_bridge.workspace_sync import (
 
 
 logger = logging.getLogger(
-    "duet.developer_bridge"
+    "savannaz.developer_bridge"
 )
 
 
@@ -158,7 +158,7 @@ def _prepare_local_development(
 
 
 # ============================================================
-# ABRIR IDE COM AMBIENTE DUET
+# ABRIR IDE COM AMBIENTE SAVANNAZ
 # ============================================================
 
 def _open_ide(
@@ -218,7 +218,7 @@ def _refresh_existing_bridge_workspace(
     quando encontra conteúdo local divergente antes de sobrescrever.
     """
 
-    refresh_api = DuetApiClient(
+    refresh_api = SavannazApiClient(
         server
     )
 
@@ -237,7 +237,7 @@ def _refresh_existing_bridge_workspace(
         )
 
         # Antes de qualquer pull remoto verificamos se o Workspace
-        # possui alterações locais que ainda não chegaram ao DUET.
+        # possui alterações locais que ainda não chegaram ao SAVANNAZ.
         #
         # Como esta abertura recebeu um launch_code novo, podemos usar
         # a sessão temporária para recuperar pendências inclusive quando
@@ -299,7 +299,7 @@ def _refresh_existing_bridge_workspace(
 
 
 # ============================================================
-# EXECUÇÃO PRINCIPAL DO PROTOCOLO DUET://
+# EXECUÇÃO PRINCIPAL DO PROTOCOLO SAVANNAZ://
 # ============================================================
 
 def run(
@@ -414,7 +414,7 @@ def run(
     # NOVA SESSÃO DO BRIDGE
     # ========================================================
 
-    api = DuetApiClient(
+    api = SavannazApiClient(
         request.server
     )
 
@@ -449,7 +449,7 @@ def run(
         # RECUPERAR ALTERAÇÕES LOCAIS PENDENTES
         # ----------------------------------------------------
         #
-        # Se uma sessão anterior perdeu conexão, o JSON em .duet
+        # Se uma sessão anterior perdeu conexão, o JSON em .savannaz
         # sobreviveu ao processo. Com a nova sessão autenticada,
         # tentamos enviar essas alterações ANTES de qualquer pull.
         #
@@ -537,7 +537,7 @@ def run(
         # - enquanto o Control Room estiver acessível, a sessão é
         #   renovada preventivamente;
         # - se rede/servidor cair, o watcher continua protegendo o
-        #   Workspace local e registrando alterações em .duet;
+        #   Workspace local e registrando alterações em .savannaz;
         # - pendências são tentadas novamente periodicamente.
         # ----------------------------------------------------
 
@@ -595,7 +595,7 @@ def run(
                         ),
                     )
 
-                except DuetApiError as error:
+                except SavannazApiError as error:
                     # Não encerramos o watcher. O código continua sendo
                     # salvo localmente e as operações ficam pendentes.
                     logger.warning(
@@ -695,7 +695,7 @@ def main() -> int:
     except Exception:
 
         logger.exception(
-            "Falha no DUET Developer Bridge."
+            "Falha no SAVANNAZ Developer Bridge."
         )
 
 

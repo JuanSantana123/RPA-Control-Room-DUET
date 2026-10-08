@@ -4,7 +4,7 @@
 //
 // Responsabilidade:
 //     Renderiza a visualização dos AutomationProjects presentes
-//     na Lixeira da área de Desenvolvimento do DUET CORE.
+//     na Lixeira da área de Desenvolvimento do SAVANNAZ CORE.
 //
 // Este componente apresenta:
 //     - estado de carregamento da Lixeira;

@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - ROLES - PERMISSION UTILITIES
+// SAVANNAZ CORE - ROLES - PERMISSION UTILITIES
 // ============================================================
 //
 // Utilitários puros utilizados para organizar permissões.
