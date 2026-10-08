@@ -94,6 +94,7 @@ repository/
 installers/**/bin/
 installers/**/obj/
 installers/artifacts/
+installers/src/*/Embedded/Payload.zip
 
 # Artefatos locais do visual companion (brainstorming)
 .superpowers/

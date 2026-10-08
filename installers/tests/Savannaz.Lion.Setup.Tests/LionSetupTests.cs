@@ -1,0 +1,106 @@
+using System.IO;
+using System.IO.Compression;
+using Savannaz.Installer.Core;
+using Savannaz.Lion.Setup;
+
+namespace Savannaz.Lion.Setup.Tests;
+
+public sealed class LionSetupTests
+{
+    [Fact]
+    public void ExpressDefaults_UseManagedPostgresAndRecommendedPorts()
+    {
+        var plan = LionPlanFactory.Create(InstallMode.Express);
+
+        Assert.Equal("9000", plan.Options["httpPort"]);
+        Assert.Equal("5432", plan.Options["databasePort"]);
+        Assert.Equal("local", plan.Options["databaseMode"]);
+        Assert.Equal("disable", plan.Options["databaseSslMode"]);
+    }
+
+    [Fact]
+    public void CustomPlan_AcceptsExternalPostgresWithoutLeakingPassword()
+    {
+        var plan = LionPlanFactory.Create(
+            InstallMode.Custom,
+            new Dictionary<string, string>
+            {
+                ["httpPort"] = "9443",
+                ["databasePort"] = "5439",
+                ["databaseMode"] = "external",
+                ["databaseHost"] = "postgres.internal",
+            },
+            new Dictionary<string, string> { ["databasePassword"] = "lion-secret" });
+
+        Assert.True(LionPlanFactory.Validate(plan, _ => false).IsValid);
+        Assert.DoesNotContain("lion-secret", LionWorker.CreateSafeCommandPreview(plan));
+        Assert.Equal("lion-secret", plan.Secrets["databasePassword"]);
+    }
+
+    [Fact]
+    public void CustomPlan_BlocksDuplicateOrOccupiedPorts()
+    {
+        var duplicate = LionPlanFactory.Create(InstallMode.Custom, new Dictionary<string, string>
+        {
+            ["httpPort"] = "8080", ["databasePort"] = "8080",
+        });
+        var occupied = LionPlanFactory.Create(InstallMode.Custom, new Dictionary<string, string>
+        {
+            ["httpPort"] = "9000", ["databasePort"] = "5432",
+        });
+
+        Assert.False(LionPlanFactory.Validate(duplicate, _ => false).IsValid);
+        Assert.False(LionPlanFactory.Validate(occupied, port => port == 9000).IsValid);
+    }
+
+    [Fact]
+    public void ArtifactName_IsDeterministicAndProductSpecific()
+    {
+        Assert.Equal("SAVANNAZ-Lion-Setup-2.4.1-win-x64.exe", LionArtifactNaming.ForVersion("2.4.1"));
+    }
+
+    [Fact]
+    public void EmbeddedPayload_RejectsTraversalAndExtractsSafeEntries()
+    {
+        using var safe = ZipWith(("payload/file.txt", "ok"));
+        using var unsafeZip = ZipWith(("../outside.txt", "bad"));
+        var root = Directory.CreateTempSubdirectory("savannaz-lion-test-");
+        try
+        {
+            EmbeddedPayload.Extract(safe, root.FullName);
+            Assert.Equal("ok", File.ReadAllText(Path.Combine(root.FullName, "payload", "file.txt")));
+            Assert.Throws<InvalidDataException>(() => EmbeddedPayload.Extract(unsafeZip, root.FullName));
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void WorkerArguments_NeverContainSecrets()
+    {
+        var plan = LionPlanFactory.Create(
+            InstallMode.Custom,
+            secrets: new Dictionary<string, string> { ["databasePassword"] = "never-on-command-line" });
+
+        var start = LionWorker.CreateStartInfo("worker.ps1", "C:\\payload", plan);
+
+        Assert.True(start.RedirectStandardInput);
+        Assert.DoesNotContain("never-on-command-line", start.Arguments);
+        Assert.DoesNotContain("databasePassword", start.Arguments);
+    }
+
+    private static MemoryStream ZipWith(params (string Name, string Contents)[] entries)
+    {
+        var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, contents) in entries)
+            {
+                var entry = archive.CreateEntry(name);
+                using var writer = new StreamWriter(entry.Open());
+                writer.Write(contents);
+            }
+        }
+        stream.Position = 0;
+        return stream;
+    }
+}

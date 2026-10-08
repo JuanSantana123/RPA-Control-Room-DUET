@@ -6,6 +6,7 @@ import pytest
 from installer_tooling.windows.lion.build_installer import (
     InstallerBuildError,
     build_lion_installer,
+    build_native_lion_installer,
     locate_inno_compiler,
     render_lion_script,
 )
@@ -49,6 +50,21 @@ def test_inno_7_is_a_release_gate(monkeypatch):
 
 def test_development_build_can_receive_an_explicit_compiler():
     assert "compiler" in signature(build_lion_installer).parameters
+    assert signature(build_lion_installer).parameters["engine"].default == "native"
+    assert "dotnet" in signature(build_native_lion_installer).parameters
+
+
+def test_native_host_is_single_file_branded_and_elevated():
+    root = Path(__file__).resolve().parents[2]
+    project = (root / "installers/src/Savannaz.Lion.Setup/Savannaz.Lion.Setup.csproj").read_text(encoding="utf-8")
+    manifest = (root / "installers/src/Savannaz.Lion.Setup/app.manifest").read_text(encoding="utf-8")
+    worker = (root / "installers/src/Savannaz.Lion.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
+
+    assert "<PublishSingleFile>true</PublishSingleFile>" in project
+    assert "<SelfContained>true</SelfContained>" in project
+    assert 'level="requireAdministrator"' in manifest
+    assert "[Console]::In.ReadToEnd()" in worker
+    assert "databasePassword" not in worker.split("param(", 1)[1].split(")", 1)[0]
 
 
 def test_lion_service_bootstrap_uses_protected_runtime_configuration():

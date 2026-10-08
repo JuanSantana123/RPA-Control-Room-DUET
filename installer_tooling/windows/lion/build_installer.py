@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -76,6 +77,29 @@ def build_lion_installer(
     version: str,
     signing: bool = False,
     compiler: Path | None = None,
+    engine: str = "native",
+) -> InstallerArtifact:
+    if engine == "native" and compiler is None:
+        return build_native_lion_installer(bundle, output_dir, version=version, signing=signing)
+    if engine not in {"native", "inno"}:
+        raise InstallerBuildError("Engine de empacotamento Lion desconhecido.")
+
+    return build_lion_inno_installer(
+        bundle,
+        output_dir,
+        version=version,
+        signing=signing,
+        compiler=compiler,
+    )
+
+
+def build_lion_inno_installer(
+    bundle: Path,
+    output_dir: Path,
+    *,
+    version: str,
+    signing: bool = False,
+    compiler: Path | None = None,
 ) -> InstallerArtifact:
     iscc = compiler or locate_inno_compiler()
     if not (bundle / "bundle-manifest.json").is_file():
@@ -104,3 +128,61 @@ def build_lion_installer(
     status = "signature-requested-unverified" if signing else "development-unsigned"
     shutil.rmtree(workspace)
     return InstallerArtifact(artifact, sha256_file(artifact), version, status)
+
+
+def _write_deterministic_payload(bundle: Path, destination: Path) -> None:
+    forbidden = {"settings.json", ".postgres-password", "initial-superadmin.json"}
+    files = sorted(path for path in bundle.rglob("*") if path.is_file())
+    if not files or not (bundle / "bundle-manifest.json").is_file():
+        raise InstallerBuildError("Bundle Lion sem manifesto de integridade.")
+    unsafe = [path for path in files if path.name.casefold() in forbidden]
+    if unsafe:
+        raise InstallerBuildError("O bundle contém configuração ou credencial operacional.")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for source in files:
+            relative = source.relative_to(bundle).as_posix()
+            info = zipfile.ZipInfo(relative, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, source.read_bytes())
+
+
+def build_native_lion_installer(
+    bundle: Path,
+    output_dir: Path,
+    *,
+    version: str,
+    signing: bool = False,
+    dotnet: str = "dotnet",
+) -> InstallerArtifact:
+    root = Path(__file__).resolve().parents[3]
+    project = root / "installers" / "src" / "Savannaz.Lion.Setup" / "Savannaz.Lion.Setup.csproj"
+    embedded = project.parent / "Embedded" / "Payload.zip"
+    publish_dir = output_dir / ".lion-native-publish"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if publish_dir.exists():
+        shutil.rmtree(publish_dir)
+
+    try:
+        _write_deterministic_payload(bundle.resolve(), embedded)
+        command = [
+            dotnet, "publish", str(project), "-c", "Release", "-r", "win-x64",
+            "--self-contained", "true", "-p:PublishSingleFile=true",
+            f"-p:Version={version}", "-o", str(publish_dir),
+        ]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        if result.returncode != 0:
+            raise InstallerBuildError(f"Falha ao publicar o instalador nativo Lion (código {result.returncode}).")
+        published = publish_dir / "SAVANNAZ-Lion-Setup.exe"
+        if not published.is_file():
+            raise InstallerBuildError("A publicação nativa não produziu o executável Lion esperado.")
+        artifact = output_dir / f"SAVANNAZ-Lion-Setup-{version}-win-x64.exe"
+        shutil.copy2(published, artifact)
+        status = "signature-requested-unverified" if signing else "development-unsigned"
+        return InstallerArtifact(artifact, sha256_file(artifact), version, status)
+    finally:
+        embedded.unlink(missing_ok=True)
+        if publish_dir.exists():
+            shutil.rmtree(publish_dir)

@@ -30,12 +30,6 @@ public partial class InstallerShell : Window
             ViewModel.Next();
             return;
         }
-
-        var before = ViewModel.ValidationMessage;
-        ViewModel.Next();
-        if (string.IsNullOrEmpty(ViewModel.ValidationMessage) && string.IsNullOrEmpty(before))
-            InstallRequested?.Invoke(this, EventArgs.Empty);
-        else if (string.IsNullOrEmpty(ViewModel.ValidationMessage))
-            InstallRequested?.Invoke(this, EventArgs.Empty);
+        InstallRequested?.Invoke(this, EventArgs.Empty);
     }
 }
