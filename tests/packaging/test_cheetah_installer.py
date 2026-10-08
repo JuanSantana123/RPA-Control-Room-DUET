@@ -8,9 +8,12 @@ from unittest.mock import patch
 from installer_tooling.windows.cheetah.build_installer import (
     InstallerBuildError,
     _safe_filename,
+    build_cheetah_installer,
+    build_native_cheetah_installer,
     render_cheetah_script,
     validate_runtime_artifacts,
 )
+from inspect import signature
 from installer_tooling.windows.cheetah.config import CheetahInstallerConfig
 from agents.installer_service import gerar_instalador_agent_service
 
@@ -92,3 +95,14 @@ def test_invalid_runtime_hash_blocks_compilation(tmp_path: Path):
     }), encoding="utf-8")
     with pytest.raises(InstallerBuildError, match="hash_mismatch"):
         validate_runtime_artifacts(tmp_path)
+
+
+def test_native_wpf_host_is_the_default_and_never_receives_token_as_build_input():
+    assert signature(build_cheetah_installer).parameters["engine"].default == "native"
+    assert "config" in signature(build_native_cheetah_installer).parameters
+    root = Path(__file__).resolve().parents[2]
+    project = (root / "installers/src/Savannaz.Cheetah.Setup/Savannaz.Cheetah.Setup.csproj").read_text(encoding="utf-8")
+    worker = (root / "installers/src/Savannaz.Cheetah.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
+    assert "<PublishSingleFile>true</PublishSingleFile>" in project
+    assert "[Console]::In.ReadToEnd()" in worker
+    assert "enrollmentToken" not in worker.split("param(", 1)[1].split(")", 1)[0]

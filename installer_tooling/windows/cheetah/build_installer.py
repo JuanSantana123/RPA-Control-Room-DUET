@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -78,9 +79,32 @@ def build_cheetah_installer(
     *,
     source_root: Path | None = None,
     compiler: Path | None = None,
+    version: str = "1.0.0",
+    engine: str = "native",
 ) -> CheetahInstallerArtifact:
     root = (source_root or Path(__file__).resolve().parents[3]).resolve()
     validate_runtime_artifacts(root)
+    if engine == "native" and compiler is None:
+        return build_native_cheetah_installer(
+            config,
+            output_dir,
+            source_root=root,
+            version=version,
+        )
+    if engine not in {"native", "inno"}:
+        raise InstallerBuildError("Engine de empacotamento Cheetah desconhecido.")
+
+    return build_cheetah_inno_installer(config, output_dir, source_root=root, compiler=compiler)
+
+
+def build_cheetah_inno_installer(
+    config: CheetahInstallerConfig,
+    output_dir: Path,
+    *,
+    source_root: Path,
+    compiler: Path | None = None,
+) -> CheetahInstallerArtifact:
+    root = source_root
     iscc = compiler or locate_inno_compiler()
     output_dir.mkdir(parents=True, exist_ok=True)
     build_id = uuid.uuid4().hex
@@ -110,3 +134,84 @@ def build_cheetah_installer(
     if not artifact.is_file():
         raise InstallerBuildError("O instalador Cheetah esperado não foi gerado.")
     return CheetahInstallerArtifact(artifact, friendly_name, sha256_file(artifact), "development-unsigned")
+
+
+def _write_native_payload(source_root: Path, destination: Path) -> None:
+    mappings = [
+        (source_root / "agent" / "RPA-Agent.exe", Path("RPA-Agent.exe")),
+        (source_root / "agent" / "RPA-Agent-Service.exe", Path("RPA-Agent-Service.exe")),
+        (source_root / "agent" / "RPA-Agent-Session-Broker.exe", Path("RPA-Agent-Session-Broker.exe")),
+        (source_root / "agent" / "runtime" / "python", Path("runtime/python")),
+        (source_root / "agent" / "sdk", Path("sdk")),
+        (source_root / "agent" / "native" / "credential_provider", Path("native/credential_provider")),
+        (source_root / "agent" / "runtime_bootstrap.ps1", Path("tools/runtime_bootstrap.ps1")),
+    ]
+    entries: list[tuple[Path, Path]] = []
+    for source, target in mappings:
+        if source.is_dir():
+            entries.extend(
+                (file, target / file.relative_to(source))
+                for file in sorted(source.rglob("*"))
+                if file.is_file() and "__pycache__" not in file.parts and file.suffix != ".pyc"
+            )
+        elif source.is_file():
+            entries.append((source, target))
+        else:
+            raise InstallerBuildError(f"Componente Cheetah ausente: {source.name}.")
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        for source, target in sorted(entries, key=lambda item: item[1].as_posix()):
+            info = zipfile.ZipInfo(target.as_posix(), date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, source.read_bytes())
+
+
+def build_native_cheetah_installer(
+    config: CheetahInstallerConfig,
+    output_dir: Path,
+    *,
+    source_root: Path,
+    version: str,
+    dotnet: str = "dotnet",
+) -> CheetahInstallerArtifact:
+    project = source_root / "installers" / "src" / "Savannaz.Cheetah.Setup" / "Savannaz.Cheetah.Setup.csproj"
+    embedded = project.parent / "Embedded" / "Payload.zip"
+    publish_dir = output_dir / ".cheetah-native-publish"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if publish_dir.exists():
+        shutil.rmtree(publish_dir)
+
+    try:
+        _write_native_payload(source_root, embedded)
+        result = subprocess.run(
+            [
+                dotnet, "publish", str(project), "-c", "Release", "-r", "win-x64",
+                "--self-contained", "true", "-p:PublishSingleFile=true",
+                f"-p:Version={version}", "-o", str(publish_dir),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise InstallerBuildError(f"Falha ao publicar o instalador nativo Cheetah (código {result.returncode}).")
+        published = publish_dir / "SAVANNAZ-Cheetah-Setup.exe"
+        if not published.is_file():
+            raise InstallerBuildError("A publicação nativa não produziu o executável Cheetah esperado.")
+        artifact = output_dir / f"SAVANNAZ-Cheetah-Setup-{version}-win-x64.exe"
+        shutil.copy2(published, artifact)
+        if config.enrollment_token.encode("utf-8") in artifact.read_bytes():
+            artifact.unlink(missing_ok=True)
+            raise InstallerBuildError("O token de inscrição foi encontrado no artefato e a build foi bloqueada.")
+        return CheetahInstallerArtifact(
+            artifact,
+            artifact.name,
+            sha256_file(artifact),
+            "development-unsigned",
+        )
+    finally:
+        embedded.unlink(missing_ok=True)
+        if publish_dir.exists():
+            shutil.rmtree(publish_dir)

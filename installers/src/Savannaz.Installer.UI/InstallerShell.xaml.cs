@@ -21,7 +21,20 @@ public partial class InstallerShell : Window
     }
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void Close_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.IsBusy)
+        {
+            InstallerDialog.Show(
+                this,
+                "Instalação protegida em andamento",
+                "Aguarde a conclusão ou a reversão segura antes de fechar o instalador.",
+                InstallerDialogTone.Warning);
+            return;
+        }
+
+        Close();
+    }
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {

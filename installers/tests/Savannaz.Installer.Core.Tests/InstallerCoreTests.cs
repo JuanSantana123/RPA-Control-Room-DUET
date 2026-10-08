@@ -82,7 +82,7 @@ public sealed class InstallerCoreTests
 
         var result = await runner.RunAsync(
             InstallPlan.Create(InstallerProduct.Lion, InstallMode.Express),
-            new Progress<InstallationProgress>(events.Add),
+            new ImmediateProgress<InstallationProgress>(events.Add),
             CancellationToken.None);
 
         Assert.True(result.Succeeded);
@@ -123,6 +123,11 @@ public sealed class InstallerCoreTests
         Assert.True(result.Cancelled);
         Assert.Equal(0, second.ExecutionCount);
         Assert.True(first.WasRolledBack);
+    }
+
+    private sealed class ImmediateProgress<T>(Action<T> handler) : IProgress<T>
+    {
+        public void Report(T value) => handler(value);
     }
 
     private sealed class RecordingStep(

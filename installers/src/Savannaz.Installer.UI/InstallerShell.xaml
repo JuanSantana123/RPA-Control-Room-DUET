@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Savannaz.Installer.UI"
         Title="SAVANNAZ Setup" Width="980" Height="680" MinWidth="760" MinHeight="540"
-        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="NoResize"
         Background="Transparent" AllowsTransparency="True">
   <Window.Resources>
     <ResourceDictionary>
@@ -122,7 +122,7 @@
             <TextBlock Text="As escolhas ficam preservadas ao voltar." Foreground="{StaticResource InstallerMuted}" FontSize="10" VerticalAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
               <Button Style="{StaticResource InstallerButton}" Content="Voltar" Command="{Binding BackCommand}" Margin="0,0,10,0" AutomationProperties.Name="Voltar" />
-              <Button Style="{StaticResource InstallerPrimaryButton}" Content="{Binding NextLabel}" Click="Next_Click" MinWidth="120" AutomationProperties.Name="Avançar" />
+              <Button Style="{StaticResource InstallerPrimaryButton}" Content="{Binding NextLabel}" Click="Next_Click" MinWidth="120" AutomationProperties.Name="{Binding NextLabel}" />
             </StackPanel>
           </Grid>
         </Border>

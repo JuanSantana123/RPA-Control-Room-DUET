@@ -34,6 +34,8 @@ public static class UrlValidator
             return ValidationResult.Failure("Informe uma URL válida do Control Room.");
         if (!string.IsNullOrEmpty(uri.UserInfo))
             return ValidationResult.Failure("A URL não pode conter credenciais.");
+        if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            return ValidationResult.Failure("A URL não pode conter query ou fragmento.");
 
         var localHttp = uri.Scheme == Uri.UriSchemeHttp &&
             (uri.IsLoopback || uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
