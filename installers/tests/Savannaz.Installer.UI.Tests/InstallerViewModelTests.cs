@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
@@ -80,6 +81,80 @@ public sealed class InstallerViewModelTests
         Assert.Contains("HORIZON CIRCUIT", xaml);
         Assert.Contains("<local:SavannazBrandMark", xaml);
         Assert.Contains("InstallerChromeButton", xaml);
+    }
+
+    [Fact]
+    public void ErrorDialogCopiesTheSafeDiagnosticDetails()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = Application.Current ?? new Application();
+                const string details = "Falha sintética segura · referência LION-TEST";
+                var dialog = CreateDialog("Instalação não concluída", details, InstallerDialogTone.Error);
+                var copyButton = Assert.IsType<Button>(dialog.FindName("CopyDetailsButton"));
+
+                Assert.Equal(Visibility.Visible, copyButton.Visibility);
+                copyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(details, Clipboard.GetText());
+                Assert.Equal("Copiado", copyButton.Content);
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "A validação da cópia excedeu o tempo limite.");
+        Assert.Null(failure);
+    }
+
+    [Fact]
+    public void ErrorDialog_RendersVisualSmokeEvidence()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = Application.Current ?? new Application();
+                var dialog = CreateDialog(
+                    "Instalação não concluída",
+                    "O PostgreSQL local não pôde ser inicializado. Copie os detalhes para o suporte e tente novamente.",
+                    InstallerDialogTone.Error);
+                dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+                dialog.Left = -10000;
+                dialog.Top = -10000;
+                dialog.Show();
+                dialog.UpdateLayout();
+                var surface = Assert.IsAssignableFrom<FrameworkElement>(dialog.Content);
+                surface.Measure(new Size(dialog.Width, dialog.Height));
+                surface.Arrange(new Rect(0, 0, dialog.Width, dialog.Height));
+                surface.UpdateLayout();
+                var bitmap = new RenderTargetBitmap(
+                    Math.Max(1, (int)Math.Ceiling(surface.ActualWidth)),
+                    Math.Max(1, (int)Math.Ceiling(surface.ActualHeight)),
+                    96,
+                    96,
+                    PixelFormats.Pbgra32);
+                bitmap.Render(surface);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                var installers = FindInstallersDirectory();
+                var output = Path.Combine(installers.Parent!.FullName, ".artifacts", "native-ui", "installer-error-dialog.png");
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                using var stream = File.Create(output);
+                encoder.Save(stream);
+                dialog.Close();
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "A renderização do diálogo excedeu o tempo limite.");
+        Assert.Null(failure);
+        var artifact = Path.Combine(FindInstallersDirectory().Parent!.FullName, ".artifacts", "native-ui", "installer-error-dialog.png");
+        Assert.True(new FileInfo(artifact).Length > 10_000);
     }
 
     [Fact]
@@ -347,6 +422,17 @@ public sealed class InstallerViewModelTests
             if (child is T match) yield return match;
             foreach (var descendant in VisualChildren<T>(child)) yield return descendant;
         }
+    }
+
+    private static InstallerDialog CreateDialog(string title, string message, InstallerDialogTone tone)
+    {
+        var constructor = typeof(InstallerDialog).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            binder: null,
+            new[] { typeof(string), typeof(string), typeof(InstallerDialogTone) },
+            modifiers: null);
+        Assert.NotNull(constructor);
+        return Assert.IsType<InstallerDialog>(constructor.Invoke(new object[] { title, message, tone }));
     }
 
     private static string SourceFile(string relative)

@@ -23,6 +23,46 @@ function Protect-SavannazPath {
     return $resolved
 }
 
+function Get-SavannazCurrentUserSid {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($null -eq $identity.User -or [string]::IsNullOrWhiteSpace($identity.User.Value)) {
+        throw 'Não foi possível identificar o usuário do instalador.'
+    }
+    return $identity.User.Value
+}
+
+function Grant-SavannazCurrentUserDirectoryAccess {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $resolved = [IO.Path]::GetFullPath($Path)
+    $currentSid = Get-SavannazCurrentUserSid
+    & icacls.exe $resolved /grant:r "*${currentSid}:(OI)(CI)F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar o diretório para inicialização segura.' }
+}
+
+function Revoke-SavannazCurrentUserDirectoryAccess {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $resolved = [IO.Path]::GetFullPath($Path)
+    $currentSid = Get-SavannazCurrentUserSid
+    & icacls.exe $resolved /remove:g "*$currentSid" /T /C | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Não foi possível restaurar as permissões do diretório protegido.' }
+}
+
+function New-SavannazEphemeralSecretFile {
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value)
+    $currentSid = Get-SavannazCurrentUserSid
+    $path = Join-Path ([IO.Path]::GetTempPath()) ("savannaz-pg-{0}.tmp" -f ([Guid]::NewGuid().ToString('N')))
+    try {
+        $utf8WithoutBom = New-Object Text.UTF8Encoding($false)
+        [IO.File]::WriteAllText($path, $Value, $utf8WithoutBom)
+        & icacls.exe $path /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' "*${currentSid}:R" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Não foi possível proteger a credencial temporária do PostgreSQL.' }
+        return $path
+    } catch {
+        Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+        throw
+    }
+}
+
 function Test-TcpPortFree {
     param([int]$Port)
     $listener = $null

@@ -327,7 +327,7 @@ catch
 
 Write-Host ""
 Write-Host "============================================================"
-Write-Host " VERIFICAÇÃO PÓS-REGISTRO"
+Write-Host " VERIFICACAO POS-REGISTRO"
 Write-Host "============================================================"
 
 $VerificationErrors = @()

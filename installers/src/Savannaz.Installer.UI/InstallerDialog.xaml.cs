@@ -14,11 +14,20 @@ public enum InstallerDialogTone
 
 public partial class InstallerDialog : Window
 {
+    private readonly string _copyText;
+
     private InstallerDialog(string title, string message, InstallerDialogTone tone)
     {
         InitializeComponent();
+        _copyText = message;
         DialogTitle.Text = title;
         DialogMessage.Text = message;
+        CopyDetailsButton.Visibility = tone == InstallerDialogTone.Error
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        FooterBrand.Visibility = tone == InstallerDialogTone.Error
+            ? Visibility.Collapsed
+            : Visibility.Visible;
         ApplyTone(tone);
     }
 
@@ -52,4 +61,17 @@ public partial class InstallerDialog : Window
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void CopyDetails_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(_copyText);
+            CopyDetailsButton.Content = "Copiado";
+        }
+        catch
+        {
+            CopyDetailsButton.Content = "Tente novamente";
+        }
+    }
 }

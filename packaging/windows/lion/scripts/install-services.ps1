@@ -21,13 +21,22 @@ try {
     if ($settings.databaseMode -eq 'local') {
         $dataRoot = Protect-SavannazPath "$env:ProgramData\Savannaz\Lion\data\postgres"
         if (-not (Test-Path -LiteralPath (Join-Path $dataRoot 'PG_VERSION'))) {
-            $passwordFile = Join-Path "$env:ProgramData\Savannaz\Lion\config" '.postgres-password'
-            Set-Content -LiteralPath $passwordFile -Value ([string]$settings.databasePassword) -Encoding UTF8 -NoNewline
-            & icacls.exe $passwordFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
+            Grant-SavannazCurrentUserDirectoryAccess $dataRoot
+            $passwordFile = $null
             try {
+                $passwordFile = New-SavannazEphemeralSecretFile -Value ([string]$settings.databasePassword)
                 & (Join-Path $postgresBin 'initdb.exe') -D $dataRoot -U ([string]$settings.databaseUser) --pwfile=$passwordFile --auth=scram-sha-256 --encoding=UTF8
                 if ($LASTEXITCODE -ne 0) { throw 'Falha ao inicializar PostgreSQL local.' }
-            } finally { Remove-Item -LiteralPath $passwordFile -Force -ErrorAction SilentlyContinue }
+            } finally {
+                try {
+                    if (-not [string]::IsNullOrWhiteSpace([string]$passwordFile)) {
+                        Remove-Item -LiteralPath $passwordFile -Force -ErrorAction Stop
+                    }
+                } finally {
+                    try { Revoke-SavannazCurrentUserDirectoryAccess $dataRoot }
+                    finally { Protect-SavannazPath $dataRoot | Out-Null }
+                }
+            }
         }
         if ($null -eq (Get-Service -Name SavannazPostgreSQL -ErrorAction SilentlyContinue)) {
             & $pgCtl register -N SavannazPostgreSQL -D $dataRoot -S auto -o "-p $([int]$settings.databasePort)"

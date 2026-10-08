@@ -1,5 +1,8 @@
 from inspect import signature
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -108,3 +111,79 @@ def test_native_installer_assets_follow_horizon_teal_contract():
         assert "13, 111, 115" in contents
         assert "92, 82, 240" not in contents
         assert "violet" not in contents.casefold()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="ACL contract is Windows-specific")
+def test_ephemeral_postgres_secret_is_current_user_readable_without_utf8_bom():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$secretPath = New-SavannazEphemeralSecretFile -Value 'synthetic-secret'
+try {{
+    $bytes = [IO.File]::ReadAllBytes($secretPath)
+    if ($bytes.Length -ne 16) {{ exit 11 }}
+    if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {{ exit 12 }}
+    if ([IO.File]::ReadAllText($secretPath) -ne 'synthetic-secret') {{ exit 13 }}
+}} finally {{
+    $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    & icacls.exe $secretPath /grant:r "*${{currentSid}}:F" | Out-Null
+    Remove-Item -LiteralPath $secretPath -Force -ErrorAction SilentlyContinue
+}}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="ACL contract is Windows-specific")
+def test_postgres_data_access_is_granted_and_revoked_for_the_installer_user(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    data_root = tmp_path / "postgres-data"
+    data_root.mkdir()
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    data_literal = str(data_root).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$dataRoot = '{data_literal}'
+$currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+function Test-CurrentUserAce([Security.AccessControl.DirectorySecurity]$Acl) {{
+    foreach ($entry in $Acl.Access) {{
+        try {{
+            $entrySid = $entry.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value
+            if ($entrySid -eq $currentSid -and $entry.AccessControlType -eq 'Allow') {{ return $true }}
+        }} catch {{ }}
+    }}
+    return $false
+}}
+try {{
+    & icacls.exe $dataRoot /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
+    Grant-SavannazCurrentUserDirectoryAccess $dataRoot
+    if (-not (Test-CurrentUserAce (Get-Acl -LiteralPath $dataRoot))) {{ exit 21 }}
+    Revoke-SavannazCurrentUserDirectoryAccess $dataRoot
+    if (Test-CurrentUserAce (Get-Acl -LiteralPath $dataRoot)) {{ exit 22 }}
+}} finally {{
+    & icacls.exe $dataRoot /grant:r "*${{currentSid}}:F" | Out-Null
+}}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout

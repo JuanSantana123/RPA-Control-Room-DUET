@@ -41,8 +41,8 @@ Não ficou regressão nova conhecida nas verificações executadas. Durante a qu
 
 - Fonte do candidato: branch `codex/savannaz-implementation`; o commit publicado deve ser o mesmo usado para repetir os hashes e a matriz em VM.
 - Runtime Cheetah `python.exe`: `15b41a488c356c0e331facdea6c836a6cec021f12d5fde9844e7ca4a1aa0361a`.
-- Candidato Lion nativo: `964e1cd496fa00915549ace08cd36f3c6985fb1f3781ffc3cff50083f2f4b817`.
-- Candidato Cheetah nativo: `26bcb54cd2c9f07c0b3cb5df693982d443518cd8c432b85e5de3a64a25d2c446`.
+- Candidato Lion nativo: `e96fc8830cb918f6a0744ebae494a411ab809a1bba11042333a18c601d50db42`.
+- Candidato Cheetah nativo: `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`.
 - Não existe hash de instalador de release: os executáveis locais são deliberadamente não assinados e não são publicáveis como produção.
 
 A decisão muda para `ready-with-documented-limitations` somente depois que todos os gates de instalador e VM forem executados; assinatura ausente sempre mantém o estado `not-ready` para produção.

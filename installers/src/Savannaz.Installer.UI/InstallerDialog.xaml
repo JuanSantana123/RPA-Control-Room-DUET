@@ -74,8 +74,13 @@
       <Border Grid.Row="2" Background="#0B1513" BorderBrush="{StaticResource InstallerBorder}"
               BorderThickness="0,1,0,0">
         <Grid Margin="28,0">
-          <TextBlock Text="HORIZON CIRCUIT" Foreground="{StaticResource InstallerSubtle}"
-                     FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock x:Name="FooterBrand" Text="HORIZON CIRCUIT"
+                     Foreground="{StaticResource InstallerSubtle}" FontSize="9"
+                     FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button x:Name="CopyDetailsButton" HorizontalAlignment="Left" VerticalAlignment="Center"
+                  Style="{StaticResource InstallerButton}" Content="Copiar detalhes"
+                  Visibility="Collapsed" Click="CopyDetails_Click"
+                  AutomationProperties.Name="Copiar detalhes do erro" />
           <Button HorizontalAlignment="Right" VerticalAlignment="Center" MinWidth="104"
                   Style="{StaticResource InstallerPrimaryButton}" Content="Entendi" IsDefault="True"
                   Click="Close_Click" AutomationProperties.Name="Fechar mensagem" />

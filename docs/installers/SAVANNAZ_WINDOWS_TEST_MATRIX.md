@@ -54,13 +54,13 @@ O relatório schema 2 valida cabeçalho PE, nome de produto, versão, tamanho, S
 
 ## Evidência local de 08/10/2026
 
-- 39 testes .NET aprovados: 14 Core, 10 UI, 6 Lion e 9 Cheetah.
+- 41 testes .NET aprovados: 14 Core, 12 UI, 6 Lion e 9 Cheetah.
 - 25 contratos Python de packaging aprovados.
 - Parser PowerShell: zero erros nos workers nativos e scripts de ciclo de vida.
 - Build frontend: 2.197 módulos, concluído.
 - Shell WPF renderizado em 1.000 × 700 e inspecionado manualmente; marcas oficiais SAVANNAZ/Lion, campos, escolhas, ações e rodapé permanecem legíveis e visíveis.
-- Lion nativo: 260.349.610 bytes, SHA-256 `964e1cd496fa00915549ace08cd36f3c6985fb1f3781ffc3cff50083f2f4b817`, `NotSigned`.
-- Cheetah nativo: 202.231.484 bytes, SHA-256 `26bcb54cd2c9f07c0b3cb5df693982d443518cd8c432b85e5de3a64a25d2c446`, `NotSigned`.
+- Lion nativo: 260.350.634 bytes, SHA-256 `e96fc8830cb918f6a0744ebae494a411ab809a1bba11042333a18c601d50db42`, `NotSigned`.
+- Cheetah nativo: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`, `NotSigned`.
 - Matriz local dry-run gerada sem executar serviços nem alterar a estação.
 
 Essas evidências aprovam código, publicação e composição local; não substituem a matriz em VM nem autorizam distribuição de produção sem assinatura.
