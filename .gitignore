@@ -90,6 +90,11 @@ storage/
 # e não código-fonte do Control Room.
 repository/
 
+# .NET build outputs for native installers
+installers/**/bin/
+installers/**/obj/
+installers/artifacts/
+
 # Artefatos locais do visual companion (brainstorming)
 .superpowers/
 
