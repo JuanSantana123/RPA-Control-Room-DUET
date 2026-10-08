@@ -43,15 +43,15 @@ table { width: 100%; border-collapse: collapse; }
 .sidebar-brand { display: flex; min-height: var(--header-height); align-items: center; justify-content: space-between; padding: 0 22px; border-bottom: 1px solid rgba(255,255,255,.07); }
 .brand-mark { display: inline-flex; min-width: 0; align-items: center; gap: 10px; color: var(--color-sidebar-text-strong); }
 .brand-mark svg { width: 36px; height: 36px; flex: 0 0 auto; }
-.savannaz-mark__horizon, .savannaz-mark__flow, .savannaz-mark__weave { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.savannaz-mark__horizon { stroke: var(--brand-olive); stroke-width: 5; }
-.savannaz-mark__flow { stroke: var(--interaction-teal); stroke-width: 5; }
-.savannaz-mark__weave { stroke: var(--brand-amber); stroke-width: 2; }
+.savannaz-mark__circuit, .savannaz-mark__signal { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.savannaz-mark__circuit { stroke: var(--interaction-teal); stroke-width: 4.2; }
+.savannaz-mark__signal { stroke: var(--brand-amber); stroke-width: 2; }
+.savannaz-mark__gateway { fill: var(--color-sidebar-text-strong); }
 .savannaz-mark__node--origin { fill: var(--brand-amber); }
-.savannaz-mark__node--event { fill: var(--brand-olive); }
-.savannaz-mark--monochrome .savannaz-mark__horizon,
-.savannaz-mark--monochrome .savannaz-mark__flow,
-.savannaz-mark--monochrome .savannaz-mark__weave { stroke: currentColor; }
+.savannaz-mark__node--event { fill: var(--interaction-teal); }
+.savannaz-mark--monochrome .savannaz-mark__circuit,
+.savannaz-mark--monochrome .savannaz-mark__signal { stroke: currentColor; }
+.savannaz-mark--monochrome .savannaz-mark__gateway,
 .savannaz-mark--monochrome .savannaz-mark__node { fill: currentColor; }
 .brand-wordmark { display: inline-flex; min-width: 0; flex-direction: column; line-height: 1; }
 .brand-wordmark strong { font-size: .92rem; font-weight: 760; letter-spacing: .11em; }
@@ -59,7 +59,9 @@ table { width: 100%; border-collapse: collapse; }
 .brand-mark--compact .brand-wordmark { display: none; }
 .product-mark { display: inline-grid; width: var(--product-mark-size); height: var(--product-mark-size); flex: 0 0 auto; place-items: center; color: var(--color-primary); }
 .product-mark svg { width: 100%; height: 100%; }
-.product-mark path { fill: currentColor; }
+.product-mark path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.product-mark__circuit { stroke: currentColor; stroke-width: 2.8; }
+.product-mark__signal { stroke: var(--brand-amber); stroke-width: 2; }
 .product-mark__node { fill: var(--brand-amber); }
 .product-mark--lion { color: var(--brand-olive); }
 .product-mark--cheetah { color: var(--brand-amber); }

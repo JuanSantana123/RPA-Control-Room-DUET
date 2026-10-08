@@ -17,12 +17,12 @@ export function SavannazMark({ compact = false, tone = "auto", className = "" }:
 
   return (
     <span className={classes} aria-label="SAVANNAZ">
-      <svg viewBox="0 0 48 48" role="img" aria-hidden="true" focusable="false">
-        <path className="savannaz-mark__horizon" d="M7 14.5C13.8 8.1 23.4 7 32 9.4c3.5 1 6.4 2.6 9 4.8" />
-        <path className="savannaz-mark__flow" d="M40.5 12.5c-3.8 6-10.8 7.7-17.2 9.2-7 1.6-13.8 3.7-16.1 10.4 6.7 6.8 17.3 8.8 26.2 5.8 3.1-1 5.7-2.7 7.7-4.8" />
-        <path className="savannaz-mark__weave" d="M11.8 35.4c4-6.1 10.8-7.8 17.2-9.3 5.5-1.3 10.8-2.8 13.8-6.8" />
-        <circle className="savannaz-mark__node savannaz-mark__node--origin" cx="7" cy="14.5" r="2.5" />
-        <circle className="savannaz-mark__node savannaz-mark__node--event" cx="41" cy="33.1" r="2.5" />
+      <svg viewBox="0 0 48 48" role="img" aria-hidden="true" focusable="false" data-brand-geometry="horizon-circuit-v2">
+        <path className="savannaz-mark__circuit" d="M39 10C32 6 22 6 15 10 8 14 8 20 14 23c5 3 14-1 21 3 7 4 5 11-2 14-8 4-18 1-24-3" />
+        <path className="savannaz-mark__signal" d="M9 11c7 6 15 7 24 3M15 35c8-5 17-4 25 2" />
+        <path className="savannaz-mark__gateway" d="m24 20 4 4-4 4-4-4 4-4Z" />
+        <circle className="savannaz-mark__node savannaz-mark__node--origin" cx="39" cy="10" r="2.4" />
+        <circle className="savannaz-mark__node savannaz-mark__node--event" cx="9" cy="37" r="2.4" />
       </svg>
       {!compact && (
         <span className="brand-wordmark savannaz-wordmark">

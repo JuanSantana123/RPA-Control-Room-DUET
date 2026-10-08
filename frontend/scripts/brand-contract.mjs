@@ -39,14 +39,25 @@ for (const productId of productIds) {
   const asset = await read(`public/brand/${productId}.svg`);
   assert.match(asset, new RegExp(`aria-label="SAVANNAZ ${productId[0].toUpperCase()}${productId.slice(1)}`));
   assert.match(asset, /<path\b/);
+  assert.match(asset, /data-brand-family="horizon-circuit"/);
+  assert.ok((asset.match(/<path\b/g) ?? []).length >= 2, `${productId} needs primary and signal layers`);
 }
 
-const pathDefinitions = [...productMark.matchAll(/\b(?:lion|cheetah|weaver|rhino|meerkat):\s*"([^"]+)"/g)].map((match) => match[1]);
-assert.equal(pathDefinitions.length, productIds.length);
-assert.equal(new Set(pathDefinitions).size, productIds.length, "product symbols must use unique paths");
+const [circuitSection = "", signalSection = ""] = [
+  productMark.match(/const SYMBOL_PATHS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1],
+  productMark.match(/const SIGNAL_PATHS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1],
+];
+const collectPaths = (section) => [...section.matchAll(/\b(?:lion|cheetah|weaver|rhino|meerkat):\s*"([^"]+)"/g)].map((match) => match[1]);
+const circuitDefinitions = collectPaths(circuitSection);
+const signalDefinitions = collectPaths(signalSection);
+assert.equal(circuitDefinitions.length, productIds.length);
+assert.equal(signalDefinitions.length, productIds.length);
+assert.equal(new Set(circuitDefinitions).size, productIds.length, "product circuits must use unique paths");
+assert.equal(new Set(signalDefinitions).size, productIds.length, "product signals must use unique paths");
 assert.match(savannazMark, /aria-label="SAVANNAZ"/);
 assert.match(savannazMark, /compact/);
 assert.match(savannazMark, /tone/);
+assert.match(savannazMark, /data-brand-geometry="horizon-circuit-v2"/);
 assert.match(compatibilityMark, /SavannazMark/);
 
 const publicAssets = await Promise.all([
@@ -58,7 +69,7 @@ const publicText = [types, registry, savannazMark, productMark, compatibilityMar
 assert.doesNotMatch(publicText, /[🦁🐆🦏🦒🐘🐾]/u, "brand contract must not use generic animal emoji");
 assert.ok(publicAssets.every((asset) => asset.includes("<svg")));
 
-const forbiddenPurple = /\b(?:purple|violet|indigo)\b|#(?:594ec7|6a5ee0|7c3aed|8900ff|8b5cf6|9135ff|968ceb|a78bfa|b0a8ff|bdb6ff|c2bcff|c4b5fd|ebe9f9|eee6ff)|rgba\(\s*(?:89\s*,\s*78\s*,\s*199|109\s*,\s*93\s*,\s*252|124\s*,\s*58\s*,\s*237|139\s*,\s*92\s*,\s*246)/i;
+const forbiddenPurple = /\b(?:purple|violet|indigo)\b|#(?:594ec7|5a52d6|6a5ee0|7c3aed|8900ff|8b5cf6|9135ff|968ceb|a78bfa|b0a8ff|bdb6ff|c2bcff|c4b5fd|ebe9f9|eee6ff)|rgba\(\s*(?:89\s*,\s*78\s*,\s*199|109\s*,\s*93\s*,\s*252|124\s*,\s*58\s*,\s*237|139\s*,\s*92\s*,\s*246)/i;
 const visualFiles = [
   ...await collectTextFiles("src"),
   ...await collectTextFiles("public"),

@@ -3,11 +3,19 @@ import { PRODUCTS } from "../../brand/registry";
 import type { ProductId } from "../../brand/types";
 
 const SYMBOL_PATHS: Record<ProductId, string> = {
-  lion: "M7 24c3-8 9-13 17-13s14 5 17 13c-3 8-9 13-17 13S10 32 7 24Zm9-2 8-6 8 16-8-6-8 6V22Z",
-  cheetah: "M6 30c7-12 16-18 27-18h9l-7 6 7 4-10 2c-7 1-13 5-18 12L6 30Z",
-  weaver: "M7 13h12l5 7 5-7h12L30 25l11 10H29l-5-7-5 7H7l11-10L7 13Z",
-  rhino: "M6 29 14 15h19l9 8-9 2 4 10H17L6 29Zm27-14 8-5-3 10-5-5Z",
-  meerkat: "M14 37V18l10-8 10 8v19h-7V25h-6v12h-7Zm3-21h14l-7-6-7 6Z",
+  lion: "M9 31V17l15-8 15 8v14l-15 8L9 31Zm15-22v30M9 17l15 8 15-8",
+  cheetah: "M7 35c9-16 19-23 34-23l-8 8 8 5c-13 0-21 4-28 14L7 35Z",
+  weaver: "M8 12c9 0 11 24 20 24 5 0 8-4 12-10M8 36c9 0 11-24 20-24 5 0 8 4 12 10",
+  rhino: "M24 7 39 14v10c0 9-6 14-15 18C15 38 9 33 9 24V14L24 7Zm0 9v17",
+  meerkat: "M10 35V18l14-9 14 9v17M17 35V24h14v11M13 17h22",
+};
+
+const SIGNAL_PATHS: Record<ProductId, string> = {
+  lion: "M16 31 24 25l8 6",
+  cheetah: "M10 28h12M16 21h12M24 15h11",
+  weaver: "M11 24h26",
+  rhino: "m18 24 4 4 8-9",
+  meerkat: "M24 16v4m-7 1 3 3m11-3-3 3",
 };
 
 export interface ProductMarkProps {
@@ -26,8 +34,9 @@ export function ProductMark({ product, size = 32, className = "" }: ProductMarkP
       aria-label={definition.name}
       title={`${definition.name} — ${definition.role}`}
     >
-      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-        <path d={SYMBOL_PATHS[product]} />
+      <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" data-brand-family="horizon-circuit">
+        <path className="product-mark__circuit" d={SYMBOL_PATHS[product]} />
+        <path className="product-mark__signal" d={SIGNAL_PATHS[product]} />
         <circle cx="39" cy="9" r="2.4" className="product-mark__node" />
       </svg>
     </span>
