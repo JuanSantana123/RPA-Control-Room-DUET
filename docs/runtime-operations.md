@@ -1,5 +1,21 @@
 # Operação do runtime DUET
 
+## Superadministrador inicial
+
+Use a ferramenta idempotente depois das migrações e da criação do catálogo de
+permissões:
+
+```powershell
+python -m tools.create_superadmin --generate --username superadmin --name Superadministrador
+```
+
+A senha não é exibida. Quando uma credencial é criada ou substituída, ela é
+gravada por padrão em
+`%LOCALAPPDATA%\SAVANNAZ\credentials\initial-superadmin.json`, com herança de
+ACL removida e acesso concedido somente ao usuário atual. O comando não troca a
+senha de uma conta existente sem `--update-password` e não sobrescreve um
+arquivo de credenciais existente.
+
 ## Processos de background
 
 O Control Room executa três loops internos: Scheduler, fila de execuções e
