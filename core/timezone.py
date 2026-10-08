@@ -1,7 +1,8 @@
-import os
 from datetime import UTC, datetime
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from core.legacy_compat import read_compatible_env
 
 
 DEFAULT_CONTROL_ROOM_TIMEZONE = "America/Sao_Paulo"
@@ -19,7 +20,12 @@ def _load_timezone(name: str) -> ZoneInfo:
 
 
 def get_control_room_timezone_name() -> str:
-    name = os.getenv("DUET_TIMEZONE", DEFAULT_CONTROL_ROOM_TIMEZONE).strip()
+    name = read_compatible_env(
+        "SAVANNAZ_TIMEZONE",
+        legacy_names=("DUET_TIMEZONE",),
+        default=DEFAULT_CONTROL_ROOM_TIMEZONE,
+    ).value
+    assert name is not None
     if not name:
         name = DEFAULT_CONTROL_ROOM_TIMEZONE
 

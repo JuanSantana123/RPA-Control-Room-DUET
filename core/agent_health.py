@@ -1,7 +1,7 @@
-import os
 from datetime import datetime
 from typing import Literal
 
+from core.legacy_compat import read_compatible_env
 from core.timezone import local_now_naive
 
 
@@ -13,10 +13,11 @@ AgentHealthState = Literal["healthy", "stale", "offline", "never_seen"]
 
 
 def get_agent_heartbeat_timeout_seconds() -> int:
-    raw_value = os.getenv(
-        "DUET_AGENT_HEARTBEAT_TIMEOUT_SECONDS",
-        str(DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS),
-    )
+    raw_value = read_compatible_env(
+        "SAVANNAZ_AGENT_HEARTBEAT_TIMEOUT_SECONDS",
+        legacy_names=("DUET_AGENT_HEARTBEAT_TIMEOUT_SECONDS",),
+        default=str(DEFAULT_AGENT_HEARTBEAT_TIMEOUT_SECONDS),
+    ).value
     try:
         value = int(raw_value)
     except (TypeError, ValueError):

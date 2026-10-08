@@ -19,7 +19,6 @@
 # ============================================================
 
 import logging
-import os
 import tempfile
 import zipfile
 from dataclasses import dataclass
@@ -30,6 +29,8 @@ from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from models import AutomationProject
+
+from core.legacy_compat import read_compatible_env
 
 from development.checkout_service import (
     exigir_checkout_workspace,
@@ -60,10 +61,11 @@ DEFAULT_MAX_UPLOAD_BYTES = (
 
 
 def _max_upload_bytes() -> int:
-    raw = os.getenv(
-        "DUET_WORKSPACE_ASSET_MAX_BYTES",
-        str(DEFAULT_MAX_UPLOAD_BYTES),
-    )
+    raw = read_compatible_env(
+        "SAVANNAZ_WORKSPACE_ASSET_MAX_BYTES",
+        legacy_names=("DUET_WORKSPACE_ASSET_MAX_BYTES",),
+        default=str(DEFAULT_MAX_UPLOAD_BYTES),
+    ).value
 
     try:
         value = int(raw)

@@ -1,5 +1,6 @@
-import os
 from datetime import datetime
+
+from core.legacy_compat import read_compatible_env
 
 
 DEFAULT_QUEUE_WARNING_SECONDS = 900
@@ -30,7 +31,11 @@ def queue_sort_key(
 def get_queue_warning_seconds() -> int:
     """Return the operational wait threshold without accepting unsafe values."""
 
-    raw_value = os.getenv("DUET_QUEUE_WARNING_SECONDS", "").strip()
+    raw_value = read_compatible_env(
+        "SAVANNAZ_QUEUE_WARNING_SECONDS",
+        legacy_names=("DUET_QUEUE_WARNING_SECONDS",),
+        default="",
+    ).value or ""
     if not raw_value:
         return DEFAULT_QUEUE_WARNING_SECONDS
 

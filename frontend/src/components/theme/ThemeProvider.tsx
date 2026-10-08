@@ -1,24 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ThemeContext, type ThemePreference } from "../../context/theme";
+import { migrateThemePreference } from "../../config/legacyCompatibility";
 
 const STORAGE_KEY = "savannaz-theme";
-const LEGACY_STORAGE_KEY = "duet-theme";
-
-function isThemePreference(value: string | null): value is ThemePreference {
-  return value === "light" || value === "dark" || value === "system";
-}
 
 function getStoredPreference(): ThemePreference {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (isThemePreference(stored)) return stored;
-
-  const legacyPreference = localStorage.getItem(LEGACY_STORAGE_KEY);
-  if (isThemePreference(legacyPreference)) {
-    localStorage.setItem(STORAGE_KEY, legacyPreference);
-    return legacyPreference;
-  }
-
-  return "system";
+  return migrateThemePreference(localStorage);
 }
 
 function getSystemTheme(): "light" | "dark" {

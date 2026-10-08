@@ -8,13 +8,12 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111510" />
     <meta name="description" content="SAVANNAZ Lion — governo e orquestração segura de automações." />
     <title>SAVANNAZ Lion</title>
+    <script src="/legacy-theme-bootstrap.js"></script>
     <script>
       (() => {
         const valid = (value) => value === "light" || value === "dark" || value === "system";
         const current = localStorage.getItem("savannaz-theme");
-        const legacy = localStorage.getItem("duet-theme");
-        const preference = valid(current) ? current : valid(legacy) ? legacy : "system";
-        if (!valid(current) && valid(legacy)) localStorage.setItem("savannaz-theme", legacy);
+        const preference = valid(current) ? current : "system";
         const theme = preference === "light" || preference === "dark"
           ? preference
           : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";

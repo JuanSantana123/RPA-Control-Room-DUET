@@ -18,9 +18,10 @@ executam dentro da infraestrutura privada da organização.
 """
 
 import ipaddress
-import os
 import socket
 from dataclasses import dataclass
+
+from core.legacy_compat import read_compatible_env
 
 
 # ============================================================
@@ -70,7 +71,7 @@ AGENT_REQUEST_TIMEOUT = (
 # de confiança da CA/certificado será tratada separadamente.
 # ============================================================
 
-AGENT_SCHEME_ENV = "DUET_AGENT_SCHEME"
+AGENT_SCHEME_ENV = "SAVANNAZ_AGENT_SCHEME"
 
 
 def obter_agent_scheme() -> str:
@@ -83,13 +84,13 @@ def obter_agent_scheme() -> str:
     """
 
     scheme = (
-        os.getenv(
+        read_compatible_env(
             AGENT_SCHEME_ENV,
-            "http",
-        )
-        .strip()
-        .lower()
-    )
+            legacy_names=("DUET_AGENT_SCHEME",),
+            default="http",
+        ).value
+        or "http"
+    ).lower()
 
     if scheme not in {
         "http",

@@ -20,12 +20,12 @@
 # ============================================================
 
 import hashlib
-import os
-
 from cryptography.fernet import (
     Fernet,
     InvalidToken,
 )
+
+from core.legacy_compat import read_compatible_env
 
 
 # ============================================================
@@ -42,7 +42,7 @@ from cryptography.fernet import (
 # Ela deve existir somente no ambiente do Control Room.
 # ============================================================
 
-AGENT_TOKEN_KEY_ENV = "DUET_AGENT_TOKEN_KEY"
+AGENT_TOKEN_KEY_ENV = "SAVANNAZ_AGENT_TOKEN_KEY"
 
 
 class AgentTokenSecurityError(Exception):
@@ -91,9 +91,10 @@ def _obter_fernet() -> Fernet:
     reinicialização do Control Room.
     """
 
-    chave = os.getenv(
-        AGENT_TOKEN_KEY_ENV
-    )
+    chave = read_compatible_env(
+        AGENT_TOKEN_KEY_ENV,
+        legacy_names=("DUET_AGENT_TOKEN_KEY",),
+    ).value
 
     if not chave:
         raise AgentTokenSecurityError(
