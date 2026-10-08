@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:brand": "node scripts/brand-contract.mjs",
+    "test:login": "node --no-warnings --experimental-strip-types scripts/login-contract.mjs",
     "preview": "vite preview",
     "test:visual": "node scripts/visual-check.mjs",
     "test:live-ui": "node scripts/live-ui-audit.mjs",

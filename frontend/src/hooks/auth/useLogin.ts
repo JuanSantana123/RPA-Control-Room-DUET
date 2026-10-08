@@ -1,5 +1,5 @@
 // ============================================================
-// DUET CORE - AUTH - LOGIN HOOK
+// SAVANNAZ LION - AUTH - LOGIN HOOK
 // ============================================================
 //
 // Hook responsável pela lógica operacional da tela de Login.
@@ -137,7 +137,7 @@ export function useLogin() {
                 // O AuthContext continua responsável pela sessão.
                 // =================================================
 
-                const loginRealizado =
+                const resultado =
                     await login(
                         username,
                         password
@@ -148,7 +148,7 @@ export function useLogin() {
                 // SUCESSO
                 // =================================================
 
-                if (loginRealizado) {
+                if (resultado.ok) {
 
                     navigate("/");
 
@@ -160,9 +160,7 @@ export function useLogin() {
                 // CREDENCIAIS REJEITADAS
                 // =================================================
 
-                setErrorMessage(
-                    "Usuário ou senha inválidos."
-                );
+                setErrorMessage(resultado.failure.message);
 
             } catch (error) {
 
@@ -170,14 +168,8 @@ export function useLogin() {
                 // ERRO INESPERADO
                 // =================================================
 
-                console.error(
-                    "Erro ao realizar login:",
-                    error
-                );
-
-
                 setErrorMessage(
-                    "Não foi possível conectar ao Control Room."
+                    "Não foi possível concluir o acesso. Tente novamente ou procure o administrador da instalação."
                 );
             } finally {
                 setIsSubmitting(false);

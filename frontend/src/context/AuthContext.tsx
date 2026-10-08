@@ -12,6 +12,8 @@ import {
 // Importa a instância do Axios utilizada pelo Frontend.
 import api from "../services/api";
 import { AuthContext, type AuthUser } from "./auth-context";
+import type { LoginResult } from "./auth-context";
+import { classifyLoginError, invalidCredentialsFailure } from "../utils/loginError";
 
 // ============================================================
 // TIPAGEM DO USUÁRIO
@@ -67,7 +69,7 @@ export function AuthProvider({
     const login = async (
         username: string,
         password: string
-    ): Promise<boolean> => {
+    ): Promise<LoginResult> => {
         try {
             // Envia as credenciais para o Backend.
             //
@@ -83,7 +85,7 @@ export function AuthProvider({
 
             // Verifica se o Backend confirmou o login.
             if (response.data.status !== "success") {
-                return false;
+                return { ok: false, failure: invalidCredentialsFailure() };
             }
 
             // Depois que o login foi realizado, consulta
@@ -103,20 +105,15 @@ export function AuthProvider({
                     usuarioResponse.data.user
                 );
 
-                return true;
+                return { ok: true };
             }
 
-            return false;
+            return { ok: false, failure: classifyLoginError(new Error("Sessão não confirmada")) };
 
         } catch (error) {
             // Caso o Backend não esteja disponível
             // ou ocorra algum erro durante o login.
-            console.error(
-                "Erro ao realizar login:",
-                error
-            );
-
-            return false;
+            return { ok: false, failure: classifyLoginError(error) };
         }
     };
 
