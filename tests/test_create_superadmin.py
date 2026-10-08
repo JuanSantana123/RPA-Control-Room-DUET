@@ -10,7 +10,12 @@ from sqlalchemy.orm import sessionmaker
 
 from auth.security import verificar_senha
 from models import Base, Permission, Role, RolePermission, User, UserRole
-from tools.create_superadmin import credential_file_is_private, provision_superadmin, write_private_credentials
+from tools.create_superadmin import (
+    credential_file_is_private,
+    provision_superadmin,
+    provision_superadmin_with_credential,
+    write_private_credentials,
+)
 
 
 class SuperadminProvisioningTests(unittest.TestCase):
@@ -92,6 +97,43 @@ class SuperadminProvisioningTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 write_private_credentials(destination, "superadmin", "Different-passphrase-84")
             self.assertEqual(destination.read_text(encoding="utf-8"), contents)
+
+    def test_generated_credential_preflight_prevents_database_mutation(self):
+        with tempfile.TemporaryDirectory() as directory, self.Session() as session:
+            destination = Path(directory) / "initial-superadmin.json"
+            destination.write_text("preserve", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                provision_superadmin_with_credential(
+                    session,
+                    "superadmin",
+                    "Superadministrador",
+                    "Generated-passphrase-42",
+                    destination,
+                )
+            self.assertEqual(session.query(User).count(), 0)
+            self.assertEqual(destination.read_text(encoding="utf-8"), "preserve")
+
+    def test_unused_generated_credential_is_removed_for_existing_account(self):
+        with tempfile.TemporaryDirectory() as directory, self.Session() as session:
+            provision_superadmin(session, "superadmin", "Superadministrador", "Original-passphrase-42")
+            destination = Path(directory) / "initial-superadmin.json"
+            result = provision_superadmin_with_credential(
+                session,
+                "superadmin",
+                "Superadministrador",
+                "Unused-passphrase-84",
+                destination,
+            )
+            self.assertFalse(result.password_changed)
+            self.assertFalse(destination.exists())
+
+    def test_existing_predictable_temporary_file_is_never_reused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / "initial-superadmin.json"
+            sentinel = destination.with_suffix(".json.tmp")
+            sentinel.write_text("do-not-touch", encoding="utf-8")
+            write_private_credentials(destination, "superadmin", "Generated-passphrase-42")
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "do-not-touch")
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -122,19 +123,65 @@ def write_private_credentials(destination: Path, username: str, password: str) -
     """Grava a credencial uma única vez com permissões restritas ao usuário atual."""
 
     destination = destination.resolve()
-    if destination.exists():
-        raise FileExistsError(f"O arquivo de credenciais já existe: {destination}")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(f"{destination.suffix}.tmp")
+    temporary: Path | None = None
+    placeholder_created = False
     payload = {"username": username, "password": password}
     try:
-        temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=destination.parent,
+            prefix=".savannaz-credential-",
+            suffix=".tmp",
+            delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
         _apply_private_permissions(temporary)
-        temporary.replace(destination)
+        descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(descriptor)
+        placeholder_created = True
+        os.replace(temporary, destination)
+        placeholder_created = False
         _apply_private_permissions(destination)
     finally:
-        if temporary.exists():
+        if temporary is not None and temporary.exists():
             temporary.unlink()
+        if placeholder_created and destination.exists():
+            destination.unlink()
+
+
+def provision_superadmin_with_credential(
+    session: Session,
+    username: str,
+    display_name: str,
+    password: str,
+    destination: Path,
+    *,
+    update_password: bool = False,
+) -> ProvisioningResult:
+    """Protege a credencial antes de efetivar uma senha que o operador não conhece."""
+
+    destination = destination.resolve()
+    write_private_credentials(destination, username, password)
+    try:
+        result = provision_superadmin(
+            session,
+            username,
+            display_name,
+            password,
+            update_password=update_password,
+        )
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
+    if not result.password_changed:
+        destination.unlink(missing_ok=True)
+    return result
 
 
 def _windows_identity() -> str:
@@ -220,23 +267,34 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     password = secrets.token_urlsafe(24) if args.generate else _password_from_prompt()
 
-    from database import SessionLocal
-
-    with SessionLocal() as session:
-        result = provision_superadmin(
-            session,
-            args.username,
-            args.name,
-            password,
-            update_password=args.update_password,
-        )
-
-    if args.generate and result.password_changed:
-        destination = (args.credential_output or default_credential_path()).resolve()
+    destination = (args.credential_output or default_credential_path()).resolve() if args.generate else None
+    if destination is not None:
         repository_root = Path(__file__).resolve().parents[1]
         if destination == repository_root or repository_root in destination.parents:
             raise ValueError("A credencial deve ser gravada fora do repositório.")
-        write_private_credentials(destination, args.username, password)
+
+    from database import SessionLocal
+
+    with SessionLocal() as session:
+        if destination is not None:
+            result = provision_superadmin_with_credential(
+                session,
+                args.username,
+                args.name,
+                password,
+                destination,
+                update_password=args.update_password,
+            )
+        else:
+            result = provision_superadmin(
+                session,
+                args.username,
+                args.name,
+                password,
+                update_password=args.update_password,
+            )
+
+    if destination is not None and result.password_changed:
         print(f"Credencial inicial protegida em: {destination}")
 
     action = "criado" if result.created else "sincronizado"
