@@ -56,6 +56,42 @@ public sealed class InstallerViewModelTests
     }
 
     [Fact]
+    public void ConditionalNavigation_UsesSelectedModeAndPreservesCustomValues()
+    {
+        var mode = ValidStep("mode");
+        var express = new InstallerStepViewModel("automatic", "Automatic", "", () => ValidationResult.Success, scope: InstallerStepScope.Express);
+        express.Fields.Add(new InstallerFieldViewModel
+        {
+            Key = "effectivePort", Label = "Porta efetiva", Value = "9001", Presentation = InstallerFieldPresentation.ReadOnly,
+        });
+        var custom = new InstallerStepViewModel("destination", "Destination", "", () => ValidationResult.Success, scope: InstallerStepScope.Custom);
+        custom.Fields.Add(new InstallerFieldViewModel
+        {
+            Key = "installPath", Label = "Pasta", Value = @"C:\SAVANNAZ personalizado", Presentation = InstallerFieldPresentation.Path,
+        });
+        var viewModel = new InstallerViewModel(new[] { mode, express, custom, ValidStep("review") }, reducedMotion: true);
+
+        viewModel.SelectMode(InstallMode.Express);
+        Assert.Equal(new[] { "mode", "automatic", "review" }, viewModel.VisibleSteps.Select(step => step.Id));
+        Assert.Equal(InstallerRunState.Configuring, viewModel.RunState);
+
+        viewModel.SelectMode(InstallMode.Custom);
+        viewModel.Next();
+        viewModel.Back();
+
+        Assert.Equal(new[] { "mode", "destination", "review" }, viewModel.VisibleSteps.Select(step => step.Id));
+        Assert.Equal(@"C:\SAVANNAZ personalizado", custom.Fields.Single().Value);
+    }
+
+    [Fact]
+    public void UnscopedSteps_RemainVisibleForCheetah()
+    {
+        var viewModel = new InstallerViewModel(new[] { ValidStep("connection"), ValidStep("runtime"), ValidStep("review") }, reducedMotion: true);
+
+        Assert.Equal(3, viewModel.VisibleSteps.Count);
+    }
+
+    [Fact]
     public void ShellXaml_KeepsActionsReachableAndUsesOnlyCustomChrome()
     {
         var xaml = File.ReadAllText(SourceFile("InstallerShell.xaml"));

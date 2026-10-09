@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using Savannaz.Installer.Core;
+using Savannaz.Installer.UI;
 using Savannaz.Lion.Setup;
 
 namespace Savannaz.Lion.Setup.Tests;
@@ -16,6 +17,33 @@ public sealed class LionSetupTests
         Assert.Equal("5432", plan.Options["databasePort"]);
         Assert.Equal("local", plan.Options["databaseMode"]);
         Assert.Equal("disable", plan.Options["databaseSslMode"]);
+    }
+
+    [Fact]
+    public void ExpressExperience_ContainsOnlyReadOnlyConfigurationAfterMode()
+    {
+        var viewModel = LionPlanFactory.CreateExperience(_ => true);
+
+        viewModel.SelectMode(InstallMode.Express);
+
+        Assert.Equal(new[] { "mode", "automatic", "review", "progress", "completion" }, viewModel.VisibleSteps.Select(step => step.Id));
+        Assert.All(
+            viewModel.VisibleSteps.Where(step => step.Id != "mode").SelectMany(step => step.Fields),
+            field => Assert.Equal(InstallerFieldPresentation.ReadOnly, field.Presentation));
+    }
+
+    [Fact]
+    public void CustomExperience_ExposesDestinationNetworkDatabaseAndIdentity()
+    {
+        var viewModel = LionPlanFactory.CreateExperience(_ => true);
+
+        viewModel.SelectMode(InstallMode.Custom);
+
+        Assert.Equal(
+            new[] { "mode", "destination", "network", "database", "identity", "review", "progress", "completion" },
+            viewModel.VisibleSteps.Select(step => step.Id));
+        var path = viewModel.VisibleSteps.Single(step => step.Id == "destination").Fields.Single(field => field.Key == "installPath");
+        Assert.Equal(InstallerFieldPresentation.Path, path.Presentation);
     }
 
     [Fact]

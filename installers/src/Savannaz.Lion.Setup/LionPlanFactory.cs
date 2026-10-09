@@ -95,36 +95,52 @@ public static class LionPlanFactory
             port => IsManagedSavannazPort(plan, port),
             LionInstallDestinationValidator.ProbeMachine);
 
-    public static InstallerViewModel CreateExperience()
+    public static InstallerViewModel CreateExperience(Func<int, bool>? isPortAvailable = null)
     {
-        var mode = new InstallerStepViewModel("mode", "Como deseja instalar?", "Escolha rapidez ou controle detalhado.", () => ValidationResult.Success, "1 · EXPERIÊNCIA");
+        var availability = isPortAvailable ?? (port => !IsPortOccupied(port));
+        var (_, resolvedPorts) = CreateExpressResolved(availability);
+        var defaultPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Lion");
+
+        var mode = new InstallerStepViewModel("mode", "Como deseja instalar?", "Escolha rapidez ou controle detalhado.", () => ValidationResult.Success, "Experiência");
         mode.Fields.Add(Choice("installMode", "Modo de instalação", "Expressa", "Expressa", "Personalizada"));
 
-        var network = new InstallerStepViewModel("network", "Rede e acesso", "Defina as portas locais usadas pelo Control Room e pelo banco gerenciado.", () => ValidationResult.Success, "2 · CONECTIVIDADE");
+        var automatic = new InstallerStepViewModel("automatic", "Configuração automática", "Tudo pronto para instalar sem preenchimento.", () => ValidationResult.Success, "Padrões seguros", InstallerStepScope.Express);
+        automatic.Fields.Add(ReadOnly("installPath", "Local da instalação", defaultPath));
+        automatic.Fields.Add(ReadOnly("databaseMode", "Banco de dados", "PostgreSQL local gerenciado"));
+        automatic.Fields.Add(ReadOnly("httpPort", "Porta do SAVANNAZ Lion", resolvedPorts.Http.EffectivePort.ToString(), PortDescription(resolvedPorts.Http)));
+        automatic.Fields.Add(ReadOnly("databasePort", "Porta do PostgreSQL", resolvedPorts.Database.EffectivePort.ToString(), PortDescription(resolvedPorts.Database)));
+        automatic.Fields.Add(ReadOnly("adminUsername", "Usuário inicial", "superadmin"));
+
+        var destination = new InstallerStepViewModel("destination", "Onde instalar?", "Escolha uma pasta local segura para os binários do SAVANNAZ Lion.", () => ValidationResult.Success, "Destino", InstallerStepScope.Custom);
+        destination.Fields.Add(Field("installPath", "Pasta de instalação", defaultPath, "São necessários pelo menos 2 GB livres.", required: true, presentation: InstallerFieldPresentation.Path));
+
+        var network = new InstallerStepViewModel("network", "Rede e acesso", "Defina as portas locais usadas pelo Control Room e pelo banco gerenciado.", () => ValidationResult.Success, "Conectividade", InstallerStepScope.Custom);
         network.Fields.Add(Field("httpPort", "Porta do SAVANNAZ Lion", "9000", "Disponibiliza a interface e a API na rede autorizada.", required: true));
         network.Fields.Add(Field("databasePort", "Porta PostgreSQL", "5432", "Usada pelo banco local ou pela conexão externa.", required: true));
 
-        var database = new InstallerStepViewModel("database", "Dados e credenciais", "Use PostgreSQL gerenciado neste servidor ou conecte uma instância existente.", () => ValidationResult.Success, "3 · PERSISTÊNCIA");
+        var database = new InstallerStepViewModel("database", "Dados e credenciais", "Use PostgreSQL gerenciado neste servidor ou conecte uma instância existente.", () => ValidationResult.Success, "Persistência", InstallerStepScope.Custom);
         database.Fields.Add(Choice("databaseMode", "Origem do banco", "local", "local", "external"));
         database.Fields.Add(Field("databaseHost", "Servidor", "127.0.0.1", "Para banco local, mantenha o endereço de loopback.", required: true));
         database.Fields.Add(Field("databaseName", "Banco", "savannaz", required: true));
         database.Fields.Add(Field("databaseUser", "Usuário", "savannaz", required: true));
         database.Fields.Add(Field("databasePassword", "Senha do banco", string.Empty, "Se ficar vazia no modo local, será gerada com segurança.", secret: true));
 
-        var identity = new InstallerStepViewModel("identity", "Administração inicial", "Configure o primeiro acesso e o destino dos binários.", () => ValidationResult.Success, "4 · IDENTIDADE");
+        var identity = new InstallerStepViewModel("identity", "Administração inicial", "Configure o primeiro acesso ao ambiente.", () => ValidationResult.Success, "Identidade", InstallerStepScope.Custom);
         identity.Fields.Add(Field("adminUsername", "Usuário superadministrador", "superadmin", required: true));
         identity.Fields.Add(Field("adminPassword", "Senha inicial", string.Empty, "Se ficar vazia, o instalador gera uma credencial e informa onde recuperá-la.", secret: true));
-        identity.Fields.Add(Field("installPath", "Pasta de instalação", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Lion"), required: true));
 
-        var steps = new List<InstallerStepViewModel> { mode, network, database, identity };
+        var steps = new List<InstallerStepViewModel> { mode, automatic, destination, network, database, identity };
         InstallerViewModel? viewModel = null;
         var review = new InstallerStepViewModel("review", "Pronto para implantar", "As configurações serão validadas novamente antes de qualquer alteração. Dados existentes são preservados.", () =>
         {
             var plan = FromViewModel(viewModel!);
             return ValidateForMachine(plan);
-        }, "5 · REVISÃO");
+        }, "Revisão");
         steps.Add(review);
+        steps.Add(new InstallerStepViewModel("progress", "Implantando o ambiente", "Acompanhe cada validação e serviço configurado.", () => ValidationResult.Success, "Instalação"));
+        steps.Add(new InstallerStepViewModel("completion", "Ambiente preparado", "Consulte os acessos e o resumo técnico da instalação.", () => ValidationResult.Success, "Conclusão"));
         viewModel = new InstallerViewModel(steps, !SystemParameters.ClientAreaAnimation, "SAVANNAZ Lion", "Control Room on-premises · seguro, observável e sob seu controle");
+        viewModel.SelectMode(InstallMode.Express);
         return viewModel;
     }
 
@@ -136,15 +152,22 @@ public static class LionPlanFactory
         return Create(mode, captured.Options, captured.Secrets);
     }
 
-    private static InstallerFieldViewModel Field(string key, string label, string value, string description = "", bool required = false, bool secret = false) =>
-        new() { Key = key, Label = label, Value = value, Description = description, IsRequired = required, IsSecret = secret };
+    private static InstallerFieldViewModel Field(string key, string label, string value, string description = "", bool required = false, bool secret = false, InstallerFieldPresentation presentation = InstallerFieldPresentation.Text) =>
+        new() { Key = key, Label = label, Value = value, Description = description, IsRequired = required, IsSecret = secret, Presentation = secret ? InstallerFieldPresentation.Secret : presentation };
+
+    private static InstallerFieldViewModel ReadOnly(string key, string label, string value, string description = "") =>
+        Field(key, label, value, description, presentation: InstallerFieldPresentation.ReadOnly);
 
     private static InstallerFieldViewModel Choice(string key, string label, string value, params string[] choices)
     {
-        var field = Field(key, label, value, required: true);
+        var field = Field(key, label, value, required: true, presentation: InstallerFieldPresentation.Choice);
         foreach (var choice in choices) field.Choices.Add(choice);
         return field;
     }
+
+    private static string PortDescription(PortSelection selection) => selection.Changed
+        ? $"A porta {selection.PreferredPort} está ocupada; o instalador utilizará {selection.EffectivePort}."
+        : "Porta recomendada disponível.";
 
     private static bool TryPort(InstallPlan plan, string key, out int value) =>
         int.TryParse(plan.Options.GetValueOrDefault(key), out value);

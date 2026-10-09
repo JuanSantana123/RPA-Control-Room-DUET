@@ -7,6 +7,9 @@ using Savannaz.Installer.Core;
 namespace Savannaz.Installer.UI;
 
 public enum InstallerStepState { Pending, Current, Complete }
+public enum InstallerStepScope { All, Express, Custom }
+public enum InstallerFieldPresentation { Text, Secret, Choice, ReadOnly, Path }
+public enum InstallerRunState { Configuring, Installing, ReportPending, Complete, Failed }
 
 public sealed class InstallerFieldViewModel : ObservableObject
 {
@@ -18,6 +21,7 @@ public sealed class InstallerFieldViewModel : ObservableObject
     public string Placeholder { get; init; } = string.Empty;
     public bool IsSecret { get; init; }
     public bool IsRequired { get; init; }
+    public InstallerFieldPresentation Presentation { get; init; } = InstallerFieldPresentation.Text;
     public ObservableCollection<string> Choices { get; } = [];
     public bool HasChoices => Choices.Count > 0;
 
@@ -43,12 +47,14 @@ public sealed class InstallerStepViewModel : ObservableObject
         string title,
         string description,
         Func<ValidationResult> validate,
-        string eyebrow = "CONFIGURAÇÃO")
+        string eyebrow = "Configuração",
+        InstallerStepScope scope = InstallerStepScope.All)
     {
         Id = id;
         Title = title;
         Description = description;
         Eyebrow = eyebrow;
+        Scope = scope;
         _validate = validate;
     }
 
@@ -56,6 +62,7 @@ public sealed class InstallerStepViewModel : ObservableObject
     public string Title { get; }
     public string Description { get; }
     public string Eyebrow { get; }
+    public InstallerStepScope Scope { get; }
     public ObservableCollection<InstallerFieldViewModel> Fields { get; } = [];
 
     public InstallerStepState State
@@ -82,6 +89,8 @@ public sealed class InstallerViewModel : ObservableObject
     private bool _isBusy;
     private int _progress;
     private string _progressMessage = string.Empty;
+    private InstallMode? _selectedMode;
+    private InstallerRunState _runState = InstallerRunState.Configuring;
 
     public InstallerViewModel(
         IEnumerable<InstallerStepViewModel> steps,
@@ -91,6 +100,7 @@ public sealed class InstallerViewModel : ObservableObject
     {
         Steps = new ObservableCollection<InstallerStepViewModel>(steps);
         if (Steps.Count == 0) throw new ArgumentException("Informe ao menos uma etapa.", nameof(steps));
+        VisibleSteps = new ObservableCollection<InstallerStepViewModel>(Steps);
         ReducedMotion = reducedMotion;
         ProductName = productName;
         ProductSubtitle = productSubtitle;
@@ -102,14 +112,15 @@ public sealed class InstallerViewModel : ObservableObject
     public string ProductName { get; }
     public string ProductSubtitle { get; }
     public ObservableCollection<InstallerStepViewModel> Steps { get; }
-    public InstallerStepViewModel CurrentStep => Steps[CurrentStepIndex];
+    public ObservableCollection<InstallerStepViewModel> VisibleSteps { get; }
+    public InstallerStepViewModel CurrentStep => VisibleSteps[CurrentStepIndex];
     public bool ReducedMotion { get; }
     public bool UseMotion => !ReducedMotion;
     public IReadOnlyDictionary<string, string> Options => _options;
     public IReadOnlyCollection<string> SecretKeys => _secrets.Keys;
     public ICommand NextCommand { get; }
     public ICommand BackCommand { get; }
-    public bool IsLastStep => CurrentStepIndex == Steps.Count - 1;
+    public bool IsLastStep => CurrentStepIndex == VisibleSteps.Count - 1;
     public string NextLabel => IsLastStep ? "Instalar" : "Avançar";
 
     public int CurrentStepIndex
@@ -143,9 +154,28 @@ public sealed class InstallerViewModel : ObservableObject
 
     public int Progress { get => _progress; set => SetField(ref _progress, value); }
     public string ProgressMessage { get => _progressMessage; set => SetField(ref _progressMessage, value); }
+    public InstallMode? SelectedMode => _selectedMode;
+    public InstallerRunState RunState
+    {
+        get => _runState;
+        set => SetField(ref _runState, value);
+    }
 
     public void SetOption(string key, string value) => _options[key] = value;
     public void SetSecret(string key, string value) => _secrets[key] = value;
+
+    public void SelectMode(InstallMode mode)
+    {
+        _selectedMode = mode;
+        OnPropertyChanged(nameof(SelectedMode));
+        VisibleSteps.Clear();
+        foreach (var step in Steps.Where(step => AppliesTo(step.Scope, mode))) VisibleSteps.Add(step);
+        CurrentStepIndex = 0;
+        OnPropertyChanged(nameof(CurrentStep));
+        OnPropertyChanged(nameof(IsLastStep));
+        OnPropertyChanged(nameof(NextLabel));
+        RefreshStates();
+    }
 
     public void Next()
     {
@@ -157,6 +187,9 @@ public sealed class InstallerViewModel : ObservableObject
         }
         ValidationMessage = string.Empty;
         CaptureFields();
+        if (CurrentStep.Id.Equals("mode", StringComparison.OrdinalIgnoreCase) &&
+            _options.TryGetValue("installMode", out var selected))
+            SelectMode(selected.Equals("Personalizada", StringComparison.OrdinalIgnoreCase) ? InstallMode.Custom : InstallMode.Express);
         if (!IsLastStep) CurrentStepIndex++;
     }
 
@@ -179,7 +212,7 @@ public sealed class InstallerViewModel : ObservableObject
 
     private void CaptureFields()
     {
-        foreach (var field in Steps.SelectMany(step => step.Fields))
+        foreach (var field in VisibleSteps.SelectMany(step => step.Fields))
         {
             if (field.IsSecret) _secrets[field.Key] = field.Value;
             else _options[field.Key] = field.Value;
@@ -188,11 +221,16 @@ public sealed class InstallerViewModel : ObservableObject
 
     private void RefreshStates()
     {
-        for (var index = 0; index < Steps.Count; index++)
-            Steps[index].State = index < CurrentStepIndex
+        for (var index = 0; index < VisibleSteps.Count; index++)
+            VisibleSteps[index].State = index < CurrentStepIndex
                 ? InstallerStepState.Complete
                 : index == CurrentStepIndex ? InstallerStepState.Current : InstallerStepState.Pending;
     }
+
+    private static bool AppliesTo(InstallerStepScope scope, InstallMode mode) =>
+        scope == InstallerStepScope.All ||
+        scope == InstallerStepScope.Express && mode == InstallMode.Express ||
+        scope == InstallerStepScope.Custom && mode == InstallMode.Custom;
 }
 
 public abstract class ObservableObject : INotifyPropertyChanged
