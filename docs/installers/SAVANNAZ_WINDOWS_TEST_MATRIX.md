@@ -60,12 +60,12 @@ O relatório schema 2 valida cabeçalho PE, nome de produto, versão, tamanho, S
 
 ## Evidência local de 09/10/2026
 
-- 84 testes .NET aprovados: 14 Core, 20 UI, 41 Lion e 9 Cheetah.
+- 86 testes .NET aprovados: 14 Core, 20 UI, 43 Lion e 9 Cheetah.
 - 32 contratos Python de packaging aprovados.
 - Parser PowerShell: zero erros nos workers nativos e scripts de ciclo de vida.
 - Build frontend: 2.197 módulos, concluído.
 - Shell WPF renderizado em 1.000 × 700 e inspecionado manualmente; marcas oficiais SAVANNAZ/Lion, campos, escolhas, ações e rodapé permanecem legíveis e visíveis.
-- Lion nativo: 262.725.937 bytes, SHA-256 `2b886e82c0e35bcfde6d3ba561d8c06c7fa8a9dc79e8072d7faa217b269b36fa`, `NotSigned`, versão de arquivo `1.0.0.0`.
+- Lion nativo: 262.730.545 bytes, SHA-256 `47fe2b85971c1e54ce1c8eab03ed0970ac81c22b13aef593f13a6f4784829e98`, `NotSigned`, versão de arquivo `1.0.0.0`.
 - WinSW 2.12: comando `test` aprovado com a política `roll-by-size`; configurações temporais sem `pattern` são bloqueadas pelo builder.
 - Cheetah nativo: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`, `NotSigned`.
 - PDF sintético: uma página, 83.961 bytes, SHA-256 `c1634055f6c926fe5de6767337b0384843abe475a3369dfa832c8674ae39ce80`; reaberto, texto extraído, valores secretos sintéticos ausentes e todas as páginas inspecionadas visualmente.
