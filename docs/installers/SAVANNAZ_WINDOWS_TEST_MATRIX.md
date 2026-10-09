@@ -65,9 +65,10 @@ O relatório schema 2 valida cabeçalho PE, nome de produto, versão, tamanho, S
 - Parser PowerShell: zero erros nos workers nativos e scripts de ciclo de vida.
 - Build frontend: 2.197 módulos, concluído.
 - Shell WPF renderizado em 1.000 × 700 e inspecionado manualmente; marcas oficiais SAVANNAZ/Lion, campos, escolhas, ações e rodapé permanecem legíveis e visíveis.
-- Lion nativo: 260.354.730 bytes, SHA-256 `dd5cbeb5aa2d36bc2e1eba5a806705dc562d257846fa61b5914058eba375abbe`, `NotSigned`.
+- Lion nativo: 262.725.937 bytes, SHA-256 `2b886e82c0e35bcfde6d3ba561d8c06c7fa8a9dc79e8072d7faa217b269b36fa`, `NotSigned`, versão de arquivo `1.0.0.0`.
 - WinSW 2.12: comando `test` aprovado com a política `roll-by-size`; configurações temporais sem `pattern` são bloqueadas pelo builder.
 - Cheetah nativo: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`, `NotSigned`.
-- Matriz local dry-run gerada sem executar serviços nem alterar a estação.
+- PDF sintético: uma página, 83.961 bytes, SHA-256 `c1634055f6c926fe5de6767337b0384843abe475a3369dfa832c8674ae39ce80`; reaberto, texto extraído, valores secretos sintéticos ausentes e todas as páginas inspecionadas visualmente.
+- Matriz local dry-run: artefatos PE/produto/versão/hash/assinatura reconhecidos e 17 casos registrados como `not-run`, sem executar serviços nem alterar a estação.
 
 Essas evidências aprovam código, publicação e composição local; não substituem a matriz em VM nem autorizam distribuição de produção sem assinatura.
