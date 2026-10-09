@@ -4,6 +4,6 @@
              xmlns:local="clr-namespace:Savannaz.Lion.Setup"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-         
+
     </Application.Resources>
 </Application>

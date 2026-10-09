@@ -4,6 +4,6 @@
              xmlns:local="clr-namespace:Savannaz.Cheetah.Setup"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
-         
+
     </Application.Resources>
 </Application>

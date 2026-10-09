@@ -449,4 +449,3 @@ Skip this commit when no correction was required.
 - [ ] Manifest and PDF contain no synthetic secrets used by tests.
 - [ ] Cheetah installer tests still pass.
 - [ ] Final executable hash, size, version, signing status, and validation boundary are reported.
-

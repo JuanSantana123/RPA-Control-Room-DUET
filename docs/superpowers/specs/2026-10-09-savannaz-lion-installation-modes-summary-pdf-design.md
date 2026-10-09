@@ -1,7 +1,9 @@
 # SAVANNAZ Lion — modos de instalação e resumo PDF
 
-**Data:** 2026-10-09  
-**Status:** aprovado para planejamento  
+**Data:** 2026-10-09
+
+**Status:** aprovado para planejamento
+
 **Escopo:** instalador nativo Windows do SAVANNAZ Lion
 
 ## 1. Objetivo
@@ -292,4 +294,3 @@ A janela não fecha automaticamente após sucesso.
 - geração do PDF por serviço remoto;
 - alteração do protocolo de comunicação do Runner/Cheetah;
 - assinatura digital com certificado não fornecido.
-
