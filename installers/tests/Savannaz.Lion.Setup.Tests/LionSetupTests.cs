@@ -33,6 +33,20 @@ public sealed class LionSetupTests
     }
 
     [Fact]
+    public void ExpressExperience_StillLoadsWhenAutomaticPortRangesAreExhausted()
+    {
+        var viewModel = LionPlanFactory.CreateExperience(_ => false);
+
+        var automatic = viewModel.VisibleSteps.Single(step => step.Id == "automatic");
+        Assert.Equal("9000", automatic.Fields.Single(field => field.Key == "httpPort").Value);
+        Assert.Equal("5432", automatic.Fields.Single(field => field.Key == "databasePort").Value);
+        Assert.Contains(
+            "será confirmada novamente",
+            automatic.Fields.Single(field => field.Key == "httpPort").Description,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void CustomExperience_ExposesDestinationNetworkDatabaseAndIdentity()
     {
         var viewModel = LionPlanFactory.CreateExperience(_ => true);
@@ -44,6 +58,22 @@ public sealed class LionSetupTests
             viewModel.VisibleSteps.Select(step => step.Id));
         var path = viewModel.VisibleSteps.Single(step => step.Id == "destination").Fields.Single(field => field.Key == "installPath");
         Assert.Equal(InstallerFieldPresentation.Path, path.Presentation);
+    }
+
+    [Fact]
+    public void FromViewModel_NormalizesTheCustomDestinationBeforeExecution()
+    {
+        var viewModel = LionPlanFactory.CreateExperience(_ => true);
+        viewModel.SelectMode(InstallMode.Custom);
+        var field = viewModel.VisibleSteps
+            .Single(step => step.Id == "destination")
+            .Fields.Single(item => item.Key == "installPath");
+        field.Value = Path.Combine(Path.GetTempPath(), "Instalação SAVANNAZ", "..", "Lion");
+
+        var plan = LionPlanFactory.FromViewModel(viewModel, clearSecrets: false);
+
+        Assert.Equal(Path.GetFullPath(field.Value), plan.Options["installPath"]);
+        Assert.DoesNotContain($"{Path.DirectorySeparatorChar}..{Path.DirectorySeparatorChar}", plan.Options["installPath"], StringComparison.Ordinal);
     }
 
     [Fact]

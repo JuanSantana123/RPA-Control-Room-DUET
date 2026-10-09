@@ -108,7 +108,13 @@ public static class LionPlanFactory
     public static InstallerViewModel CreateExperience(Func<int, bool>? isPortAvailable = null)
     {
         var availability = isPortAvailable ?? (port => !IsPortOccupied(port));
-        var (_, resolvedPorts) = CreateExpressResolved(availability);
+        var resolutionResult = LionPortAllocator.Resolve(availability);
+        var resolvedPorts = resolutionResult.Resolution ?? new LionPortResolution(
+            new PortSelection(9000, 9000),
+            new PortSelection(5432, 5432));
+        var availabilityNotice = resolutionResult.Succeeded
+            ? string.Empty
+            : "A disponibilidade será confirmada novamente antes da instalação.";
         var defaultPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Lion");
 
         var mode = new InstallerStepViewModel("mode", "Como deseja instalar?", "Escolha rapidez ou controle detalhado.", () => ValidationResult.Success, "Experiência");
@@ -117,8 +123,8 @@ public static class LionPlanFactory
         var automatic = new InstallerStepViewModel("automatic", "Configuração automática", "Tudo pronto para instalar sem preenchimento.", () => ValidationResult.Success, "Padrões seguros", InstallerStepScope.Express);
         automatic.Fields.Add(ReadOnly("installPath", "Local da instalação", defaultPath));
         automatic.Fields.Add(ReadOnly("databaseMode", "Banco de dados", "PostgreSQL local gerenciado"));
-        automatic.Fields.Add(ReadOnly("httpPort", "Porta do SAVANNAZ Lion", resolvedPorts.Http.EffectivePort.ToString(), PortDescription(resolvedPorts.Http)));
-        automatic.Fields.Add(ReadOnly("databasePort", "Porta do PostgreSQL", resolvedPorts.Database.EffectivePort.ToString(), PortDescription(resolvedPorts.Database)));
+        automatic.Fields.Add(ReadOnly("httpPort", "Porta do SAVANNAZ Lion", resolvedPorts.Http.EffectivePort.ToString(), availabilityNotice.Length > 0 ? availabilityNotice : PortDescription(resolvedPorts.Http)));
+        automatic.Fields.Add(ReadOnly("databasePort", "Porta do PostgreSQL", resolvedPorts.Database.EffectivePort.ToString(), availabilityNotice.Length > 0 ? availabilityNotice : PortDescription(resolvedPorts.Database)));
         automatic.Fields.Add(ReadOnly("adminUsername", "Usuário inicial", "superadmin"));
 
         var destination = new InstallerStepViewModel("destination", "Onde instalar?", "Escolha uma pasta local segura para os binários do SAVANNAZ Lion.", () => ValidationResult.Success, "Destino", InstallerStepScope.Custom);
@@ -157,9 +163,16 @@ public static class LionPlanFactory
     public static InstallPlan FromViewModel(InstallerViewModel viewModel, bool clearSecrets = true)
     {
         var modeValue = viewModel.Steps.SelectMany(step => step.Fields).First(field => field.Key == "installMode").Value;
-        var mode = modeValue.Equals("Personalizada", StringComparison.OrdinalIgnoreCase) ? InstallMode.Custom : InstallMode.Express;
+        var mode = viewModel.SelectedMode ??
+                   (modeValue.Equals("Personalizada", StringComparison.OrdinalIgnoreCase) ? InstallMode.Custom : InstallMode.Express);
         var captured = viewModel.BuildPlan(InstallerProduct.Lion, mode, clearSecrets);
-        return Create(mode, captured.Options, captured.Secrets);
+        var options = captured.Options.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        if (mode == InstallMode.Custom && !string.IsNullOrWhiteSpace(options.GetValueOrDefault("installPath")))
+        {
+            try { options["installPath"] = Path.GetFullPath(options["installPath"]).TrimEnd(Path.DirectorySeparatorChar); }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { }
+        }
+        return Create(mode, options, captured.Secrets);
     }
 
     private static InstallerFieldViewModel Field(string key, string label, string value, string description = "", bool required = false, bool secret = false, InstallerFieldPresentation presentation = InstallerFieldPresentation.Text) =>

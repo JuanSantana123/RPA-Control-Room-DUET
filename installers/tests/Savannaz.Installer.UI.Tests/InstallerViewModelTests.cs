@@ -192,6 +192,7 @@ public sealed class InstallerViewModelTests
         Assert.Contains("UseShellExecute = true", codeBehind);
         Assert.Contains("Uri.TryCreate", codeBehind);
         Assert.Contains("Path.GetFullPath", codeBehind);
+        Assert.Contains("ViewModel.RunState == InstallerRunState.ReportPending", codeBehind);
     }
 
     [Fact]

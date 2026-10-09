@@ -41,6 +41,15 @@ public partial class InstallerShell : Window
                 InstallerDialogTone.Warning);
             return;
         }
+        if (ViewModel.RunState == InstallerRunState.ReportPending)
+        {
+            InstallerDialog.Show(
+                this,
+                "Resumo da instalação pendente",
+                "Gere o resumo técnico antes de finalizar. O ambiente já está operacional e não será revertido.",
+                InstallerDialogTone.Warning);
+            return;
+        }
 
         Close();
     }
