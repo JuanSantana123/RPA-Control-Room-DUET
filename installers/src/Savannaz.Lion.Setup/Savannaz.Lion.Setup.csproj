@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Savannaz.Installer.UI\Savannaz.Installer.UI.csproj" />
     <ProjectReference Include="..\Savannaz.Installer.Core\Savannaz.Installer.Core.csproj" />
+    <PackageReference Include="PDFsharp-MigraDoc-GDI" Version="6.2.4" />
   </ItemGroup>
 
   <PropertyGroup>
