@@ -60,7 +60,8 @@ public static class LionPlanFactory
     public static ValidationResult Validate(
         InstallPlan plan,
         Func<int, bool> isPortOccupied,
-        Func<int, bool>? isManagedPort = null)
+        Func<int, bool>? isManagedPort = null,
+        Func<string, InstallDestinationProbe>? destinationProbe = null)
     {
         if (!TryPort(plan, "httpPort", out var http) || !TryPort(plan, "databasePort", out var database))
             return ValidationResult.Failure("As portas devem ser números inteiros válidos.");
@@ -73,6 +74,14 @@ public static class LionPlanFactory
             return ValidationResult.Failure("Informe o servidor PostgreSQL externo.");
         if (string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("installPath")))
             return ValidationResult.Failure("Informe a pasta de instalação.");
+        if (plan.Mode == InstallMode.Custom && destinationProbe is not null)
+        {
+            var destination = LionInstallDestinationValidator.Validate(
+                plan.Options["installPath"],
+                LionInstallDestinationValidator.RequiredBytes,
+                destinationProbe);
+            if (!destination.Succeeded) return ValidationResult.Failure(destination.Message);
+        }
         return ValidationResult.Success;
     }
 
@@ -80,7 +89,11 @@ public static class LionPlanFactory
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint => endpoint.Port == port);
 
     public static ValidationResult ValidateForMachine(InstallPlan plan) =>
-        Validate(plan, IsPortOccupied, port => IsManagedSavannazPort(plan, port));
+        Validate(
+            plan,
+            IsPortOccupied,
+            port => IsManagedSavannazPort(plan, port),
+            LionInstallDestinationValidator.ProbeMachine);
 
     public static InstallerViewModel CreateExperience()
     {
