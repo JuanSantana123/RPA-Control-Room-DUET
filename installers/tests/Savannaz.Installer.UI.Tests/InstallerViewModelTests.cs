@@ -107,6 +107,64 @@ public sealed class InstallerViewModelTests
     }
 
     [Fact]
+    public void Shell_UsesConditionalStepsReadOnlyCardsAndAccessibleCompletionActions()
+    {
+        var xaml = File.ReadAllText(SourceFile("InstallerShell.xaml"));
+        var codeBehind = File.ReadAllText(SourceFile("InstallerShell.xaml.cs"));
+
+        Assert.Contains("ItemsSource=\"{Binding VisibleSteps}\"", xaml);
+        Assert.Contains("x:Name=\"ReadOnlyValue\"", xaml);
+        Assert.Contains("Value=\"ReadOnly\"", xaml);
+        Assert.Contains("x:Name=\"PathValue\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"Escolher pasta de instalação\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"Abrir SAVANNAZ Lion\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"Abrir pasta instalada\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"Abrir resumo da instalação\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"Tentar gerar o resumo novamente\"", xaml);
+        Assert.Contains("x:Name=\"FinishButton\"", xaml);
+        Assert.Contains("OpenFolderDialog", codeBehind);
+    }
+
+    [Fact]
+    public void CompletionSurface_DisablesFinishWhileReportIsPending()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = Application.Current ?? new Application();
+                var viewModel = new InstallerViewModel(new[] { ValidStep("completion") }, reducedMotion: true)
+                {
+                    RunState = InstallerRunState.ReportPending,
+                };
+                var shell = new InstallerShell(viewModel)
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = -10000,
+                    Top = -10000,
+                    ShowInTaskbar = false,
+                };
+                shell.Show();
+                shell.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.DataBind);
+                shell.UpdateLayout();
+
+                var finish = Assert.IsType<Button>(shell.FindName("FinishButton"));
+                Assert.Same(viewModel, finish.DataContext);
+                Assert.False(viewModel.CanFinish);
+                Assert.NotNull(finish.GetBindingExpression(UIElement.IsEnabledProperty));
+                Assert.False(finish.IsEnabled);
+                shell.Close();
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)));
+        Assert.Null(failure);
+    }
+
+    [Fact]
     public void Dialog_UsesBrandedChromeInsteadOfWindowsMessageBoxes()
     {
         var xaml = File.ReadAllText(SourceFile("InstallerDialog.xaml"));

@@ -158,8 +158,12 @@ public sealed class InstallerViewModel : ObservableObject
     public InstallerRunState RunState
     {
         get => _runState;
-        set => SetField(ref _runState, value);
+        set
+        {
+            if (SetField(ref _runState, value)) OnPropertyChanged(nameof(CanFinish));
+        }
     }
+    public bool CanFinish => RunState == InstallerRunState.Complete;
 
     public void SetOption(string key, string value) => _options[key] = value;
     public void SetSecret(string key, string value) => _secrets[key] = value;

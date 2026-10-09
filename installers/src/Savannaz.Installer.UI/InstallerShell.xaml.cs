@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using Microsoft.Win32;
 
 namespace Savannaz.Installer.UI;
 
@@ -12,6 +13,12 @@ public partial class InstallerShell : Window
     }
 
     public event EventHandler? InstallRequested;
+    public event EventHandler<InstallerPathSelectedEventArgs>? InstallPathSelected;
+    public event EventHandler? OpenApplicationRequested;
+    public event EventHandler? OpenInstallFolderRequested;
+    public event EventHandler? OpenSummaryRequested;
+    public event EventHandler? RetrySummaryRequested;
+    public event EventHandler? FinishRequested;
 
     private InstallerViewModel ViewModel => (InstallerViewModel)DataContext;
 
@@ -45,4 +52,30 @@ public partial class InstallerShell : Window
         }
         InstallRequested?.Invoke(this, EventArgs.Empty);
     }
+
+    private void BrowsePath_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: InstallerFieldViewModel field }) return;
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Escolha onde instalar o SAVANNAZ Lion",
+            InitialDirectory = field.Value,
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        field.Value = dialog.FolderName;
+        InstallPathSelected?.Invoke(this, new InstallerPathSelectedEventArgs(dialog.FolderName));
+    }
+
+    private void OpenApplication_Click(object sender, RoutedEventArgs e) => OpenApplicationRequested?.Invoke(this, EventArgs.Empty);
+    private void OpenInstallFolder_Click(object sender, RoutedEventArgs e) => OpenInstallFolderRequested?.Invoke(this, EventArgs.Empty);
+    private void OpenSummary_Click(object sender, RoutedEventArgs e) => OpenSummaryRequested?.Invoke(this, EventArgs.Empty);
+    private void RetrySummary_Click(object sender, RoutedEventArgs e) => RetrySummaryRequested?.Invoke(this, EventArgs.Empty);
+    private void Finish_Click(object sender, RoutedEventArgs e)
+    {
+        FinishRequested?.Invoke(this, EventArgs.Empty);
+        Close();
+    }
 }
+
+public sealed record InstallerPathSelectedEventArgs(string Path);
