@@ -91,6 +91,10 @@ public sealed class InstallerViewModel : ObservableObject
     private string _progressMessage = string.Empty;
     private InstallMode? _selectedMode;
     private InstallerRunState _runState = InstallerRunState.Configuring;
+    private string _installPath = string.Empty;
+    private string _applicationUrl = string.Empty;
+    private string _summaryPath = string.Empty;
+    private string _installationReference = string.Empty;
 
     public InstallerViewModel(
         IEnumerable<InstallerStepViewModel> steps,
@@ -121,7 +125,9 @@ public sealed class InstallerViewModel : ObservableObject
     public ICommand NextCommand { get; }
     public ICommand BackCommand { get; }
     public bool IsLastStep => CurrentStepIndex == VisibleSteps.Count - 1;
-    public string NextLabel => IsLastStep ? "Instalar" : "Avançar";
+    public bool IsReadyToInstall => CurrentStep.Id.Equals("review", StringComparison.OrdinalIgnoreCase);
+    public bool CanNavigate => RunState is InstallerRunState.Configuring or InstallerRunState.Failed;
+    public string NextLabel => IsReadyToInstall ? "Instalar" : "Avançar";
 
     public int CurrentStepIndex
     {
@@ -131,6 +137,7 @@ public sealed class InstallerViewModel : ObservableObject
             if (!SetField(ref _currentStepIndex, value)) return;
             OnPropertyChanged(nameof(CurrentStep));
             OnPropertyChanged(nameof(IsLastStep));
+            OnPropertyChanged(nameof(IsReadyToInstall));
             OnPropertyChanged(nameof(NextLabel));
             RefreshStates();
             CommandManager.InvalidateRequerySuggested();
@@ -154,13 +161,19 @@ public sealed class InstallerViewModel : ObservableObject
 
     public int Progress { get => _progress; set => SetField(ref _progress, value); }
     public string ProgressMessage { get => _progressMessage; set => SetField(ref _progressMessage, value); }
+    public string InstallPath { get => _installPath; private set => SetField(ref _installPath, value); }
+    public string ApplicationUrl { get => _applicationUrl; private set => SetField(ref _applicationUrl, value); }
+    public string SummaryPath { get => _summaryPath; private set => SetField(ref _summaryPath, value); }
+    public string InstallationReference { get => _installationReference; private set => SetField(ref _installationReference, value); }
     public InstallMode? SelectedMode => _selectedMode;
     public InstallerRunState RunState
     {
         get => _runState;
         set
         {
-            if (SetField(ref _runState, value)) OnPropertyChanged(nameof(CanFinish));
+            if (!SetField(ref _runState, value)) return;
+            OnPropertyChanged(nameof(CanFinish));
+            OnPropertyChanged(nameof(CanNavigate));
         }
     }
     public bool CanFinish => RunState == InstallerRunState.Complete;
@@ -177,8 +190,40 @@ public sealed class InstallerViewModel : ObservableObject
         CurrentStepIndex = 0;
         OnPropertyChanged(nameof(CurrentStep));
         OnPropertyChanged(nameof(IsLastStep));
+        OnPropertyChanged(nameof(IsReadyToInstall));
         OnPropertyChanged(nameof(NextLabel));
         RefreshStates();
+    }
+
+    public void BeginInstallation(string message)
+    {
+        RunState = InstallerRunState.Installing;
+        IsBusy = true;
+        Progress = 0;
+        ProgressMessage = message;
+        MoveToStep("progress");
+    }
+
+    public void ApplyInstallationOutcome(
+        InstallerRunState state,
+        string installPath,
+        string applicationUrl,
+        string summaryPath,
+        string reference,
+        string message)
+    {
+        InstallPath = installPath;
+        ApplicationUrl = applicationUrl;
+        SummaryPath = summaryPath;
+        InstallationReference = reference;
+        ProgressMessage = message;
+        Progress = state == InstallerRunState.Complete ? 100 : Progress;
+        RunState = state;
+        IsBusy = false;
+        if (state is InstallerRunState.Complete or InstallerRunState.ReportPending)
+            MoveToStep("completion");
+        else if (state == InstallerRunState.Failed)
+            MoveToStep("review");
     }
 
     public void Next()
@@ -204,13 +249,16 @@ public sealed class InstallerViewModel : ObservableObject
         if (CurrentStepIndex > 0) CurrentStepIndex--;
     }
 
-    public InstallPlan BuildPlan(InstallerProduct product, InstallMode mode)
+    public InstallPlan BuildPlan(InstallerProduct product, InstallMode mode, bool clearSecrets = true)
     {
         CaptureFields();
         var plan = InstallPlan.Create(product, mode, _options, _secrets);
-        _secrets.Clear();
-        foreach (var field in Steps.SelectMany(step => step.Fields)) field.ClearSecret();
-        OnPropertyChanged(nameof(SecretKeys));
+        if (clearSecrets)
+        {
+            _secrets.Clear();
+            foreach (var field in Steps.SelectMany(step => step.Fields)) field.ClearSecret();
+            OnPropertyChanged(nameof(SecretKeys));
+        }
         return plan;
     }
 
@@ -221,6 +269,14 @@ public sealed class InstallerViewModel : ObservableObject
             if (field.IsSecret) _secrets[field.Key] = field.Value;
             else _options[field.Key] = field.Value;
         }
+    }
+
+    private void MoveToStep(string id)
+    {
+        var index = VisibleSteps
+            .Select((step, index) => new { step.Id, Index = index })
+            .FirstOrDefault(candidate => candidate.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Index;
+        if (index is not null) CurrentStepIndex = index.Value;
     }
 
     private void RefreshStates()

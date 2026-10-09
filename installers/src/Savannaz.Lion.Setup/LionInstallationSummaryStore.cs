@@ -8,6 +8,7 @@ namespace Savannaz.Lion.Setup;
 public interface ILionInstallationSummaryStore
 {
     Task<string> SaveAsync(LionInstallationSummary summary, CancellationToken cancellationToken);
+    Task<LionInstallationSummary> LoadAsync(CancellationToken cancellationToken);
 }
 
 public sealed class LionInstallationSummaryStore : ILionInstallationSummaryStore
@@ -42,6 +43,16 @@ public sealed class LionInstallationSummaryStore : ILionInstallationSummaryStore
             try { File.Delete(temporaryPath); } catch (IOException) { }
         }
     }
+
+    public async Task<LionInstallationSummary> LoadAsync(CancellationToken cancellationToken)
+    {
+        var path = SummaryPath();
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return await JsonSerializer.DeserializeAsync<LionInstallationSummary>(stream, JsonOptions, cancellationToken)
+            ?? throw new InvalidDataException("O manifesto protegido da instalação está vazio.");
+    }
+
+    private string SummaryPath() => Path.Combine(_programDataRoot, "Savannaz", "Lion", "install", "installation-summary.json");
 
     private static void ProtectDirectory(string directory)
     {

@@ -103,6 +103,16 @@ public sealed class LionSetupTests
     }
 
     [Fact]
+    public void HostValidation_LeavesLateExpressPortConflictsToTheCoordinator()
+    {
+        var express = LionPlanFactory.Create(InstallMode.Express);
+        var custom = LionPlanFactory.Create(InstallMode.Custom);
+
+        Assert.True(LionPlanFactory.ValidateBeforeInstallation(express, _ => true).IsValid);
+        Assert.False(LionPlanFactory.ValidateBeforeInstallation(custom, _ => true).IsValid);
+    }
+
+    [Fact]
     public void ArtifactName_IsDeterministicAndProductSpecific()
     {
         Assert.Equal("SAVANNAZ-Lion-Setup-2.4.1-win-x64.exe", LionArtifactNaming.ForVersion("2.4.1"));
@@ -137,6 +147,17 @@ public sealed class LionSetupTests
         Assert.DoesNotContain("databasePassword", start.Arguments);
     }
 
+    [Fact]
+    public void App_UsesCoordinatorAndKeepsSuccessfulShellOpenForCompletionActions()
+    {
+        var source = File.ReadAllText(SourceFile("App.xaml.cs"));
+
+        Assert.Contains("LionInstallCoordinator", source);
+        Assert.Contains("RetrySummaryRequested", source);
+        Assert.Contains("ApplyInstallationOutcome", source);
+        Assert.DoesNotContain("if (result.Succeeded) shell.Close()", source, StringComparison.Ordinal);
+    }
+
     private static MemoryStream ZipWith(params (string Name, string Contents)[] entries)
     {
         var stream = new MemoryStream();
@@ -151,5 +172,13 @@ public sealed class LionSetupTests
         }
         stream.Position = 0;
         return stream;
+    }
+
+    private static string SourceFile(string relative)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && directory.Name != "installers") directory = directory.Parent;
+        if (directory is null) throw new DirectoryNotFoundException("Diretório installers não encontrado.");
+        return Path.Combine(directory.FullName, "src", "Savannaz.Lion.Setup", relative);
     }
 }

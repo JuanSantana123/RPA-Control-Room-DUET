@@ -92,6 +92,68 @@ public sealed class InstallerViewModelTests
     }
 
     [Fact]
+    public void ReviewStep_IsTheInstallBoundaryInsteadOfTheLastVisibleStep()
+    {
+        var viewModel = new InstallerViewModel(
+            new[] { ValidStep("mode"), ValidStep("review"), ValidStep("progress"), ValidStep("completion") },
+            reducedMotion: true);
+        viewModel.Next();
+
+        Assert.True(viewModel.IsReadyToInstall);
+        Assert.False(viewModel.IsLastStep);
+        Assert.Equal("Instalar", viewModel.NextLabel);
+    }
+
+    [Fact]
+    public void InstallationLifecycle_MovesBetweenDedicatedStepsAndPublishesEffectiveTargets()
+    {
+        var viewModel = new InstallerViewModel(
+            new[] { ValidStep("review"), ValidStep("progress"), ValidStep("completion") },
+            reducedMotion: true);
+
+        viewModel.BeginInstallation("Preparando…");
+
+        Assert.Equal("progress", viewModel.CurrentStep.Id);
+        Assert.Equal(InstallerRunState.Installing, viewModel.RunState);
+        Assert.True(viewModel.IsBusy);
+
+        viewModel.ApplyInstallationOutcome(
+            InstallerRunState.Complete,
+            @"C:\Program Files\Savannaz\Lion",
+            "http://localhost:9001",
+            @"C:\Program Files\Savannaz\Lion\SAVANNAZ-Lion-Installation-Summary.pdf",
+            "LION-REFERENCE",
+            "Concluído.");
+
+        Assert.Equal("completion", viewModel.CurrentStep.Id);
+        Assert.False(viewModel.IsBusy);
+        Assert.True(viewModel.CanFinish);
+        Assert.Equal("http://localhost:9001", viewModel.ApplicationUrl);
+        Assert.EndsWith("SAVANNAZ-Lion-Installation-Summary.pdf", viewModel.SummaryPath, StringComparison.Ordinal);
+        Assert.Equal("LION-REFERENCE", viewModel.InstallationReference);
+    }
+
+    [Fact]
+    public void ReportPending_ShowsCompletionButKeepsFinishDisabled()
+    {
+        var viewModel = new InstallerViewModel(
+            new[] { ValidStep("review"), ValidStep("progress"), ValidStep("completion") },
+            reducedMotion: true);
+
+        viewModel.ApplyInstallationOutcome(
+            InstallerRunState.ReportPending,
+            @"C:\Savannaz\Lion",
+            "http://localhost:9000",
+            string.Empty,
+            "LION-REFERENCE",
+            "Resumo pendente.");
+
+        Assert.Equal("completion", viewModel.CurrentStep.Id);
+        Assert.False(viewModel.CanFinish);
+        Assert.Equal("Resumo pendente.", viewModel.ProgressMessage);
+    }
+
+    [Fact]
     public void ShellXaml_KeepsActionsReachableAndUsesOnlyCustomChrome()
     {
         var xaml = File.ReadAllText(SourceFile("InstallerShell.xaml"));
@@ -123,6 +185,31 @@ public sealed class InstallerViewModelTests
         Assert.Contains("AutomationProperties.Name=\"Tentar gerar o resumo novamente\"", xaml);
         Assert.Contains("x:Name=\"FinishButton\"", xaml);
         Assert.Contains("OpenFolderDialog", codeBehind);
+        Assert.Contains("ViewModel.IsReadyToInstall", codeBehind);
+        Assert.Contains("ViewModel.CanFinish", codeBehind);
+        Assert.Contains("Visibility=\"{Binding CanNavigate, Converter={StaticResource BooleanVisibility}}\"", xaml);
+    }
+
+    [Fact]
+    public void BuildPlan_CanPreviewWithoutDestroyingSecretFields()
+    {
+        var secret = new InstallerFieldViewModel
+        {
+            Key = "adminPassword",
+            Label = "Senha",
+            Value = "temporary-secret",
+            IsSecret = true,
+            Presentation = InstallerFieldPresentation.Secret,
+        };
+        var step = ValidStep("identity");
+        step.Fields.Add(secret);
+        var viewModel = new InstallerViewModel(new[] { step }, reducedMotion: true);
+
+        var preview = viewModel.BuildPlan(InstallerProduct.Lion, InstallMode.Custom, clearSecrets: false);
+
+        Assert.Equal("temporary-secret", preview.Secrets["adminPassword"]);
+        Assert.Equal("temporary-secret", secret.Value);
+        Assert.Contains("adminPassword", viewModel.SecretKeys);
     }
 
     [Fact]

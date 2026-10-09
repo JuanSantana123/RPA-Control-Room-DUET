@@ -45,12 +45,16 @@ public partial class InstallerShell : Window
 
     private void Next_Click(object sender, RoutedEventArgs e)
     {
+        if (ViewModel.IsReadyToInstall)
+        {
+            InstallRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         if (!ViewModel.IsLastStep)
         {
             ViewModel.Next();
             return;
         }
-        InstallRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void BrowsePath_Click(object sender, RoutedEventArgs e)
@@ -73,6 +77,7 @@ public partial class InstallerShell : Window
     private void RetrySummary_Click(object sender, RoutedEventArgs e) => RetrySummaryRequested?.Invoke(this, EventArgs.Empty);
     private void Finish_Click(object sender, RoutedEventArgs e)
     {
+        if (!ViewModel.CanFinish) return;
         FinishRequested?.Invoke(this, EventArgs.Empty);
         Close();
     }

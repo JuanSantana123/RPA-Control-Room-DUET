@@ -95,6 +95,16 @@ public static class LionPlanFactory
             port => IsManagedSavannazPort(plan, port),
             LionInstallDestinationValidator.ProbeMachine);
 
+    public static ValidationResult ValidateBeforeInstallation(InstallPlan plan) =>
+        plan.Mode == InstallMode.Express
+            ? Validate(plan, _ => false)
+            : ValidateForMachine(plan);
+
+    public static ValidationResult ValidateBeforeInstallation(InstallPlan plan, Func<int, bool> isPortOccupied) =>
+        plan.Mode == InstallMode.Express
+            ? Validate(plan, _ => false)
+            : Validate(plan, isPortOccupied);
+
     public static InstallerViewModel CreateExperience(Func<int, bool>? isPortAvailable = null)
     {
         var availability = isPortAvailable ?? (port => !IsPortOccupied(port));
@@ -133,7 +143,7 @@ public static class LionPlanFactory
         InstallerViewModel? viewModel = null;
         var review = new InstallerStepViewModel("review", "Pronto para implantar", "As configurações serão validadas novamente antes de qualquer alteração. Dados existentes são preservados.", () =>
         {
-            var plan = FromViewModel(viewModel!);
+            var plan = FromViewModel(viewModel!, clearSecrets: false);
             return ValidateForMachine(plan);
         }, "Revisão");
         steps.Add(review);
@@ -144,11 +154,11 @@ public static class LionPlanFactory
         return viewModel;
     }
 
-    public static InstallPlan FromViewModel(InstallerViewModel viewModel)
+    public static InstallPlan FromViewModel(InstallerViewModel viewModel, bool clearSecrets = true)
     {
         var modeValue = viewModel.Steps.SelectMany(step => step.Fields).First(field => field.Key == "installMode").Value;
         var mode = modeValue.Equals("Personalizada", StringComparison.OrdinalIgnoreCase) ? InstallMode.Custom : InstallMode.Express;
-        var captured = viewModel.BuildPlan(InstallerProduct.Lion, mode);
+        var captured = viewModel.BuildPlan(InstallerProduct.Lion, mode, clearSecrets);
         return Create(mode, captured.Options, captured.Secrets);
     }
 

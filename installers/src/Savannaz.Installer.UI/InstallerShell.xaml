@@ -359,9 +359,11 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
               <Button Style="{StaticResource InstallerButton}" Content="Voltar"
                       Command="{Binding BackCommand}" Margin="0,0,10,0"
+                      Visibility="{Binding CanNavigate, Converter={StaticResource BooleanVisibility}}"
                       MinWidth="92" AutomationProperties.Name="Voltar" />
               <Button Style="{StaticResource InstallerPrimaryButton}" Content="{Binding NextLabel}"
-                       Click="Next_Click" MinWidth="128" AutomationProperties.Name="{Binding NextLabel}" />
+                       Click="Next_Click" MinWidth="128" AutomationProperties.Name="{Binding NextLabel}"
+                       Visibility="{Binding CanNavigate, Converter={StaticResource BooleanVisibility}}" />
               <Button x:Name="FinishButton"
                       Content="Finalizar" Click="Finish_Click" MinWidth="128" Margin="10,0,0,0"
                       IsEnabled="{Binding CanFinish}"
