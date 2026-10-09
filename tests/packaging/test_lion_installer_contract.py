@@ -70,6 +70,22 @@ def test_native_host_is_single_file_branded_and_elevated():
     assert "databasePassword" not in worker.split("param(", 1)[1].split(")", 1)[0]
 
 
+def test_native_installer_has_allowlisted_structured_completion_report():
+    root = Path(__file__).resolve().parents[2]
+    project = (root / "installers/src/Savannaz.Lion.Setup/Savannaz.Lion.Setup.csproj").read_text(encoding="utf-8")
+    summary = (root / "installers/src/Savannaz.Lion.Setup/LionInstallationSummary.cs").read_text(encoding="utf-8")
+    writer = (root / "installers/src/Savannaz.Lion.Setup/LionInstallationSummaryPdfWriter.cs").read_text(encoding="utf-8")
+    worker_result = (root / "installers/src/Savannaz.Lion.Setup/LionWorkerResult.cs").read_text(encoding="utf-8")
+
+    assert 'PackageReference Include="PDFsharp-MigraDoc-GDI" Version="6.2.4"' in project
+    assert 'FileName = "SAVANNAZ-Lion-Installation-Summary.pdf"' in writer
+    assert "LionInstallationFacts" in worker_result
+    assert "LionInstallationSummaryFactory" in summary
+    prohibited = ("password", "token", "secret", "connectionstring")
+    record_contract = summary.split("public sealed record LionInstallationSummary(", 1)[1].split(");", 1)[0].casefold()
+    assert all(name not in record_contract for name in prohibited)
+
+
 def test_lion_service_bootstrap_uses_protected_runtime_configuration():
     root = Path(__file__).resolve().parents[2]
     install_services = (root / "packaging/windows/lion/scripts/install-services.ps1").read_text(encoding="utf-8")

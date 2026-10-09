@@ -182,9 +182,19 @@
             <TextBlock Text="{Binding CurrentStep.Description}" Foreground="{StaticResource InstallerMuted}"
                        TextWrapping="Wrap" FontSize="13" LineHeight="20" />
 
-            <Border Margin="0,24,0,0" Background="{StaticResource InstallerSurface}"
+            <Border x:Name="ConfigurationSurface" Margin="0,24,0,0" Background="{StaticResource InstallerSurface}"
                     BorderBrush="{StaticResource InstallerBorder}" BorderThickness="1"
                     CornerRadius="14" Padding="20,18,20,2">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Setter Property="Visibility" Value="Visible" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding CurrentStep.Fields.Count}" Value="0">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
               <ItemsControl ItemsSource="{Binding CurrentStep.Fields}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate>
@@ -280,13 +290,6 @@
               </Grid>
             </Border>
 
-            <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource BooleanVisibility}}"
-                        Margin="0,20,0,0">
-              <TextBlock Text="{Binding ProgressMessage}" FontWeight="SemiBold" Margin="0,0,0,9" />
-              <ProgressBar Value="{Binding Progress}" Maximum="100" Height="5"
-                           Foreground="{StaticResource InstallerAccent}" Background="#1B2926" />
-            </StackPanel>
-
             <Border x:Name="DedicatedProgressSurface" Margin="0,22,0,0">
               <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource InstallerTelemetryCard}">
@@ -322,12 +325,34 @@
                 </Style>
               </Border.Style>
               <StackPanel>
-                <TextBlock Text="Circuito validado" Foreground="{StaticResource InstallerAccent}"
-                           FontWeight="SemiBold" FontSize="13" />
-                <TextBlock Text="O SAVANNAZ Lion está pronto para operar." FontSize="22"
-                           FontWeight="SemiBold" Margin="0,8,0,5" />
-                <TextBlock Text="Abra o ambiente, consulte a pasta instalada ou guarde o resumo técnico."
-                           Foreground="{StaticResource InstallerMuted}" TextWrapping="Wrap" />
+                <TextBlock FontWeight="SemiBold" FontSize="13">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Text" Value="Circuito validado" />
+                      <Setter Property="Foreground" Value="{StaticResource InstallerAccent}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding RunState}" Value="ReportPending">
+                          <Setter Property="Text" Value="Ambiente operacional" />
+                          <Setter Property="Foreground" Value="{StaticResource InstallerAmber}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBlock FontSize="22" FontWeight="SemiBold" Margin="0,8,0,5">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Text" Value="O SAVANNAZ Lion está pronto para operar." />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding RunState}" Value="ReportPending">
+                          <Setter Property="Text" Value="Falta apenas gerar o resumo técnico." />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding ProgressMessage}" Foreground="{StaticResource InstallerMuted}"
+                           TextWrapping="Wrap" />
                 <WrapPanel Margin="0,20,0,0">
                   <Button Style="{StaticResource InstallerPrimaryButton}" Content="Abrir SAVANNAZ Lion"
                           Click="OpenApplication_Click" Margin="0,0,9,9"
@@ -335,12 +360,34 @@
                   <Button Style="{StaticResource InstallerButton}" Content="Abrir pasta"
                           Click="OpenInstallFolder_Click" Margin="0,0,9,9"
                           AutomationProperties.Name="Abrir pasta instalada" />
-                  <Button Style="{StaticResource InstallerButton}" Content="Abrir resumo"
+                  <Button x:Name="OpenSummaryButton" Content="Abrir resumo"
                           Click="OpenSummary_Click" Margin="0,0,9,9"
-                          AutomationProperties.Name="Abrir resumo da instalação" />
-                  <Button x:Name="RetrySummaryButton" Style="{StaticResource InstallerButton}"
+                          AutomationProperties.Name="Abrir resumo da instalação">
+                    <Button.Style>
+                      <Style TargetType="Button" BasedOn="{StaticResource InstallerButton}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding RunState}" Value="Complete">
+                            <Setter Property="Visibility" Value="Visible" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
+                  <Button x:Name="RetrySummaryButton"
                           Content="Gerar resumo novamente" Click="RetrySummary_Click" Margin="0,0,9,9"
-                          AutomationProperties.Name="Tentar gerar o resumo novamente" />
+                          AutomationProperties.Name="Tentar gerar o resumo novamente">
+                    <Button.Style>
+                      <Style TargetType="Button" BasedOn="{StaticResource InstallerButton}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding RunState}" Value="ReportPending">
+                            <Setter Property="Visibility" Value="Visible" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Button.Style>
+                  </Button>
                 </WrapPanel>
               </StackPanel>
             </Border>

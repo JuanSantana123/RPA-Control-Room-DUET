@@ -7,7 +7,10 @@ Esta matriz separa contrato de fonte, publicação nativa, inspeção local e ci
 - Lion e Cheetah usam hosts .NET 8/WPF `win-x64`, self-contained e single-file.
 - A experiência visível é Horizon Circuit escura, sem `MessageBox`, chrome ou assistente padrão do Windows.
 - O shell compartilhado mantém rodapé acessível, rolagem interna, foco de teclado, nomes acessíveis e movimento reduzido.
-- Lion oferece instalação Expressa ou Personalizada, portas e PostgreSQL local/externo.
+- Lion oferece instalação Expressa sem preenchimento e Personalizada com destino, portas e PostgreSQL local/externo.
+- A Expressa prefere Lion `9000` e PostgreSQL `5432`, procura alternativas determinísticas em `9000–9099` e `5432–5531` e limita conflitos tardios a três tentativas.
+- A Personalizada valida volume local fixo, escrita e 2 GB livres; portas escolhidas pelo operador nunca são trocadas automaticamente.
+- Conclusão exige manifesto protegido e `SAVANNAZ-Lion-Installation-Summary.pdf` válido. Uma falha isolada de relatório entra em recuperação sem reverter serviços saudáveis.
 - Cheetah solicita URL, identidade, porta, runtime e token em campo protegido.
 - Segredos seguem por `stdin`; não entram no comando, no workspace do builder nem no executável gerado. O token operacional do Cheetah é persistido somente no `config.json` final protegido por ACL, pois o serviço precisa dele para se autenticar.
 - Templates Inno permanecem apenas como caminho transitório de compatibilidade e não definem a interface nativa.
@@ -27,7 +30,10 @@ Esta matriz separa contrato de fonte, publicação nativa, inspeção local e ci
 | instalação limpa | Expressa e Personalizada | inscrição | serviços prontos, UI/Runner saudável | Bloqueado: sem VM limpa |
 | máquina com versão existente | detecção/upgrade | detecção/reparo | nenhuma sobreposição silenciosa | Bloqueado: sem VM limpa |
 | instalação silenciosa suportada | configuração protegida | configuração protegida | sem prompt e sem segredo em processo/log | Bloqueado: sem VM limpa |
-| porta ocupada | HTTP e PostgreSQL | porta local | falha antes de mutação e alternativa segura | Validado no contrato; VM bloqueada |
+| porta ocupada | HTTP e PostgreSQL | porta local | Expressa informa alternativa antes de mutação; Personalizada preserva escolha | Validado no contrato; VM bloqueada |
+| destino personalizado | caminho local com espaços e acentos | n/a | volume fixo, escrita e capacidade validados | Validado em unidade; VM bloqueada |
+| resumo de instalação | manifesto + PDF no destino efetivo | n/a | PDF reabre, não contém segredos e Finish só habilita após validação | Validado sinteticamente; VM bloqueada |
+| falha do PDF | serviços saudáveis | n/a | estado pendente, sem rollback, retentativa pelo manifesto | Validado em unidade; VM bloqueada |
 | sem internet | banco local | runtime embutido | instalação completa usando apenas payload | Payloads completos; instalação bloqueada sem VM |
 | caminho não ASCII | app/dados | app/robôs | instalação, restart e atualização funcionam | Bloqueado: sem VM limpa |
 | usuário padrão/elevação | recusa orientada | recusa orientada | UAC explícito e nenhuma instalação parcial | Manifestos validados; VM bloqueada |
@@ -54,8 +60,8 @@ O relatório schema 2 valida cabeçalho PE, nome de produto, versão, tamanho, S
 
 ## Evidência local de 09/10/2026
 
-- 42 testes .NET aprovados: 14 Core, 12 UI, 7 Lion e 9 Cheetah.
-- 31 contratos Python de packaging aprovados.
+- 84 testes .NET aprovados: 14 Core, 20 UI, 41 Lion e 9 Cheetah.
+- 32 contratos Python de packaging aprovados.
 - Parser PowerShell: zero erros nos workers nativos e scripts de ciclo de vida.
 - Build frontend: 2.197 módulos, concluído.
 - Shell WPF renderizado em 1.000 × 700 e inspecionado manualmente; marcas oficiais SAVANNAZ/Lion, campos, escolhas, ações e rodapé permanecem legíveis e visíveis.

@@ -188,6 +188,10 @@ public sealed class InstallerViewModelTests
         Assert.Contains("ViewModel.IsReadyToInstall", codeBehind);
         Assert.Contains("ViewModel.CanFinish", codeBehind);
         Assert.Contains("Visibility=\"{Binding CanNavigate, Converter={StaticResource BooleanVisibility}}\"", xaml);
+        Assert.Contains("ProcessStartInfo", codeBehind);
+        Assert.Contains("UseShellExecute = true", codeBehind);
+        Assert.Contains("Uri.TryCreate", codeBehind);
+        Assert.Contains("Path.GetFullPath", codeBehind);
     }
 
     [Fact]
@@ -237,10 +241,14 @@ public sealed class InstallerViewModelTests
                 shell.UpdateLayout();
 
                 var finish = Assert.IsType<Button>(shell.FindName("FinishButton"));
+                var openSummary = Assert.IsType<Button>(shell.FindName("OpenSummaryButton"));
+                var retrySummary = Assert.IsType<Button>(shell.FindName("RetrySummaryButton"));
                 Assert.Same(viewModel, finish.DataContext);
                 Assert.False(viewModel.CanFinish);
                 Assert.NotNull(finish.GetBindingExpression(UIElement.IsEnabledProperty));
                 Assert.False(finish.IsEnabled);
+                Assert.Equal(Visibility.Collapsed, openSummary.Visibility);
+                Assert.Equal(Visibility.Visible, retrySummary.Visibility);
                 shell.Close();
             }
             catch (Exception error) { failure = error; }

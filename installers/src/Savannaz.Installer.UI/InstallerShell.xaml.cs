@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Win32;
@@ -71,9 +73,23 @@ public partial class InstallerShell : Window
         InstallPathSelected?.Invoke(this, new InstallerPathSelectedEventArgs(dialog.FolderName));
     }
 
-    private void OpenApplication_Click(object sender, RoutedEventArgs e) => OpenApplicationRequested?.Invoke(this, EventArgs.Empty);
-    private void OpenInstallFolder_Click(object sender, RoutedEventArgs e) => OpenInstallFolderRequested?.Invoke(this, EventArgs.Empty);
-    private void OpenSummary_Click(object sender, RoutedEventArgs e) => OpenSummaryRequested?.Invoke(this, EventArgs.Empty);
+    private void OpenApplication_Click(object sender, RoutedEventArgs e)
+    {
+        if (OpenKnownTarget(ViewModel.ApplicationUrl, CompletionTarget.Application))
+            OpenApplicationRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenInstallFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (OpenKnownTarget(ViewModel.InstallPath, CompletionTarget.InstallFolder))
+            OpenInstallFolderRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OpenSummary_Click(object sender, RoutedEventArgs e)
+    {
+        if (OpenKnownTarget(ViewModel.SummaryPath, CompletionTarget.Summary))
+            OpenSummaryRequested?.Invoke(this, EventArgs.Empty);
+    }
     private void RetrySummary_Click(object sender, RoutedEventArgs e) => RetrySummaryRequested?.Invoke(this, EventArgs.Empty);
     private void Finish_Click(object sender, RoutedEventArgs e)
     {
@@ -81,6 +97,59 @@ public partial class InstallerShell : Window
         FinishRequested?.Invoke(this, EventArgs.Empty);
         Close();
     }
+
+    private bool OpenKnownTarget(string target, CompletionTarget kind)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(target)) return false;
+            string normalized;
+            if (kind == CompletionTarget.Application)
+            {
+                if (!Uri.TryCreate(target, UriKind.Absolute, out var uri) ||
+                    !uri.IsLoopback ||
+                    uri.Scheme is not ("http" or "https")) return false;
+                normalized = uri.AbsoluteUri;
+            }
+            else
+            {
+                normalized = Path.GetFullPath(target);
+                var installRoot = Path.GetFullPath(ViewModel.InstallPath);
+                if (kind == CompletionTarget.InstallFolder)
+                {
+                    if (!PathEquals(normalized, installRoot) || !Directory.Exists(normalized)) return false;
+                }
+                else
+                {
+                    var relative = Path.GetRelativePath(installRoot, normalized);
+                    if (relative.StartsWith("..", StringComparison.Ordinal) ||
+                        Path.IsPathRooted(relative) ||
+                        !Path.GetExtension(normalized).Equals(".pdf", StringComparison.OrdinalIgnoreCase) ||
+                        !File.Exists(normalized)) return false;
+                }
+            }
+
+            Process.Start(new ProcessStartInfo(normalized) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or ArgumentException)
+        {
+            InstallerDialog.Show(
+                this,
+                "Não foi possível abrir",
+                "Confirme se o destino ainda existe e tente novamente.",
+                InstallerDialogTone.Warning);
+            return false;
+        }
+    }
+
+    private static bool PathEquals(string first, string second) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(first),
+            Path.TrimEndingDirectorySeparator(second),
+            StringComparison.OrdinalIgnoreCase);
+
+    private enum CompletionTarget { Application, InstallFolder, Summary }
 }
 
 public sealed record InstallerPathSelectedEventArgs(string Path);
