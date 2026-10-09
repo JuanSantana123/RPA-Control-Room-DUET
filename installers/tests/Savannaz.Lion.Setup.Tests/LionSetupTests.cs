@@ -54,6 +54,27 @@ public sealed class LionSetupTests
     }
 
     [Fact]
+    public void RepairPlan_AllowsOnlyPortsOwnedByTheExistingSavannazInstallation()
+    {
+        var plan = LionPlanFactory.Create(InstallMode.Custom, new Dictionary<string, string>
+        {
+            ["httpPort"] = "9000", ["databasePort"] = "5437",
+        });
+
+        var managedDatabase = LionPlanFactory.Validate(
+            plan,
+            port => port == 5437,
+            port => port == 5437);
+        var unrelatedHttp = LionPlanFactory.Validate(
+            plan,
+            port => port == 9000,
+            port => port == 5437);
+
+        Assert.True(managedDatabase.IsValid);
+        Assert.False(unrelatedHttp.IsValid);
+    }
+
+    [Fact]
     public void ArtifactName_IsDeterministicAndProductSpecific()
     {
         Assert.Equal("SAVANNAZ-Lion-Setup-2.4.1-win-x64.exe", LionArtifactNaming.ForVersion("2.4.1"));

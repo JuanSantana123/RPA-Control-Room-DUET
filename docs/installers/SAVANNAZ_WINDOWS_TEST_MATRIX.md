@@ -52,14 +52,15 @@ O modo padrão apenas inventaria os executáveis e produz resultados `not-run`:
 
 O relatório schema 2 valida cabeçalho PE, nome de produto, versão, tamanho, SHA-256, assinatura e tipo `native-self-contained-win-x64`. `-Execute` é exclusivo do orquestrador de VM com snapshot identificável.
 
-## Evidência local de 08/10/2026
+## Evidência local de 09/10/2026
 
-- 41 testes .NET aprovados: 14 Core, 12 UI, 6 Lion e 9 Cheetah.
-- 25 contratos Python de packaging aprovados.
+- 42 testes .NET aprovados: 14 Core, 12 UI, 7 Lion e 9 Cheetah.
+- 31 contratos Python de packaging aprovados.
 - Parser PowerShell: zero erros nos workers nativos e scripts de ciclo de vida.
 - Build frontend: 2.197 módulos, concluído.
 - Shell WPF renderizado em 1.000 × 700 e inspecionado manualmente; marcas oficiais SAVANNAZ/Lion, campos, escolhas, ações e rodapé permanecem legíveis e visíveis.
-- Lion nativo: 260.350.634 bytes, SHA-256 `e96fc8830cb918f6a0744ebae494a411ab809a1bba11042333a18c601d50db42`, `NotSigned`.
+- Lion nativo: 260.354.730 bytes, SHA-256 `dd5cbeb5aa2d36bc2e1eba5a806705dc562d257846fa61b5914058eba375abbe`, `NotSigned`.
+- WinSW 2.12: comando `test` aprovado com a política `roll-by-size`; configurações temporais sem `pattern` são bloqueadas pelo builder.
 - Cheetah nativo: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`, `NotSigned`.
 - Matriz local dry-run gerada sem executar serviços nem alterar a estação.
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from xml.etree import ElementTree
 
 from installer_tooling.windows.common.hashes import sha256_file
 
@@ -51,6 +52,25 @@ def _validate_payloads(payloads: Path) -> None:
         )
 
 
+def _validate_service_configs(services: Path) -> None:
+    for config in sorted(services.glob("*.xml")):
+        try:
+            root = ElementTree.parse(config).getroot()
+        except ElementTree.ParseError as error:
+            raise ValueError(f"Configuração WinSW inválida em {config.name}: {error}.") from error
+        log = root.find("log")
+        if log is None:
+            continue
+        mode = (log.get("mode") or "append").strip().casefold()
+        if mode in {"roll-by-time", "roll-by-size-time"}:
+            pattern = log.findtext("pattern", default="").strip()
+            if not pattern:
+                raise ValueError(
+                    f"Configuração WinSW inválida em {config.name}: "
+                    f"o modo {mode} exige um pattern de rotação."
+                )
+
+
 def build_lion_bundle(
     version: str,
     output_dir: Path,
@@ -80,6 +100,7 @@ def build_lion_bundle(
     package_root = root / "packaging" / "windows" / "lion"
     shutil.copytree(package_root / "scripts", bundle / "scripts")
     shutil.copytree(package_root / "services", bundle / "services")
+    _validate_service_configs(bundle / "services")
     shutil.copy2(bundle / "services" / "lion-api.xml", bundle / "services" / "SavannazLion.xml")
     shutil.copy2(package_root / "runtime_requirements.lock", bundle / "runtime_requirements.lock")
 

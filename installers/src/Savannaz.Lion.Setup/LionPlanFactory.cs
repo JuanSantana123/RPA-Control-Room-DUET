@@ -1,6 +1,8 @@
 using System.IO;
 using System.Net.NetworkInformation;
 using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Win32;
 using System.Windows;
 using Savannaz.Installer.Core;
 using Savannaz.Installer.UI;
@@ -40,11 +42,16 @@ public static class LionPlanFactory
         return InstallPlan.Create(InstallerProduct.Lion, mode, options, protectedValues);
     }
 
-    public static ValidationResult Validate(InstallPlan plan, Func<int, bool> isPortOccupied)
+    public static ValidationResult Validate(
+        InstallPlan plan,
+        Func<int, bool> isPortOccupied,
+        Func<int, bool>? isManagedPort = null)
     {
         if (!TryPort(plan, "httpPort", out var http) || !TryPort(plan, "databasePort", out var database))
             return ValidationResult.Failure("As portas devem ser números inteiros válidos.");
-        var ports = PortValidator.Validate(new[] { http, database }, isPortOccupied);
+        var ports = PortValidator.Validate(
+            new[] { http, database },
+            port => isPortOccupied(port) && !(isManagedPort?.Invoke(port) ?? false));
         if (!ports.IsValid) return ports;
         if (plan.Options.GetValueOrDefault("databaseMode") == "external" &&
             string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("databaseHost")))
@@ -56,6 +63,9 @@ public static class LionPlanFactory
 
     public static bool IsPortOccupied(int port) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint => endpoint.Port == port);
+
+    public static ValidationResult ValidateForMachine(InstallPlan plan) =>
+        Validate(plan, IsPortOccupied, port => IsManagedSavannazPort(plan, port));
 
     public static InstallerViewModel CreateExperience()
     {
@@ -83,7 +93,7 @@ public static class LionPlanFactory
         var review = new InstallerStepViewModel("review", "Pronto para implantar", "As configurações serão validadas novamente antes de qualquer alteração. Dados existentes são preservados.", () =>
         {
             var plan = FromViewModel(viewModel!);
-            return Validate(plan, IsPortOccupied);
+            return ValidateForMachine(plan);
         }, "5 · REVISÃO");
         steps.Add(review);
         viewModel = new InstallerViewModel(steps, !SystemParameters.ClientAreaAnimation, "SAVANNAZ Lion", "Control Room on-premises · seguro, observável e sob seu controle");
@@ -110,6 +120,40 @@ public static class LionPlanFactory
 
     private static bool TryPort(InstallPlan plan, string key, out int value) =>
         int.TryParse(plan.Options.GetValueOrDefault(key), out value);
+
+    private static bool IsManagedSavannazPort(InstallPlan plan, int port)
+    {
+        try
+        {
+            var installPath = Path.GetFullPath(plan.Options.GetValueOrDefault("installPath") ?? string.Empty);
+            if (!File.Exists(Path.Combine(installPath, "bundle-manifest.json"))) return false;
+            var settingsPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "Savannaz", "Lion", "config", "settings.json");
+            if (!File.Exists(settingsPath)) return false;
+            using var settings = JsonDocument.Parse(File.ReadAllText(settingsPath));
+            var root = settings.RootElement;
+            var httpPort = root.GetProperty("httpPort").GetInt32();
+            var databasePort = root.GetProperty("databasePort").GetInt32();
+            if (port == httpPort)
+                return ServicePointsTo("SavannazLion", Path.Combine(installPath, "services", "SavannazLion.exe"));
+            if (port == databasePort &&
+                plan.Options.GetValueOrDefault("databaseMode")?.Equals("local", StringComparison.OrdinalIgnoreCase) == true)
+                return ServicePointsTo("SavannazPostgreSQL", Path.Combine(installPath, "postgres", "bin", "pg_ctl.exe"));
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (JsonException) { }
+        catch (ArgumentException) { }
+        return false;
+    }
+
+    private static bool ServicePointsTo(string serviceName, string expectedExecutable)
+    {
+        using var key = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{serviceName}");
+        var imagePath = key?.GetValue("ImagePath") as string;
+        return imagePath?.IndexOf(Path.GetFullPath(expectedExecutable), StringComparison.OrdinalIgnoreCase) >= 0;
+    }
 
     private static string NewUrlSafeSecret(int bytes) =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(bytes)).Replace('+', '-').Replace('/', '_');

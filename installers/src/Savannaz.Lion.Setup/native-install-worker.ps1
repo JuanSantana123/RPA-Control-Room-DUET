@@ -55,6 +55,7 @@ try {
     }
 
     Invoke-CheckedScript (Join-Path $bundle 'scripts\preflight.ps1') $inputFile
+    Invoke-CheckedScript (Join-Path $bundle 'scripts\prepare-install.ps1') $inputFile
     [IO.Directory]::CreateDirectory($installPath) | Out-Null
     Get-ChildItem -LiteralPath $bundle -Force | Copy-Item -Destination $installPath -Recurse -Force
     Invoke-CheckedScript (Join-Path $installPath 'scripts\configure-database.ps1') $inputFile

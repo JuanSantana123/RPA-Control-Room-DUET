@@ -21,7 +21,7 @@ public partial class App : Application
     {
         if (viewModel.IsBusy) return;
         var plan = LionPlanFactory.FromViewModel(viewModel);
-        var validation = LionPlanFactory.Validate(plan, LionPlanFactory.IsPortOccupied);
+        var validation = LionPlanFactory.ValidateForMachine(plan);
         if (!validation.IsValid)
         {
             InstallerDialog.Show(shell, "Revise a configuração", validation.Message, InstallerDialogTone.Warning);

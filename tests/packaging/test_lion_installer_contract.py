@@ -187,3 +187,78 @@ try {{
     )
 
     assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell contract is Windows-specific")
+def test_optional_installer_input_property_uses_the_requested_default():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$inputObject = [pscustomobject]@{{ installPath = 'C:\\Savannaz' }}
+$value = Get-SavannazOptionalProperty -InputObject $inputObject -Name 'snapshotPath' -DefaultValue 'missing'
+if ($value -ne 'missing') {{ exit 31 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell contract is Windows-specific")
+def test_busy_port_filter_allows_only_explicitly_managed_ports():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+function Test-TcpPortFree {{ param([int]$Port) return $Port -eq 9000 }}
+$allowed = @(Get-SavannazBusyPorts -Ports @(9000, 5437) -AllowedBusyPorts @(5437))
+$blocked = @(Get-SavannazBusyPorts -Ports @(9000, 5437) -AllowedBusyPorts @())
+if ($allowed.Count -ne 0) {{ exit 41 }}
+if ($blocked.Count -ne 1 -or $blocked[0] -ne 5437) {{ exit 42 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell contract is Windows-specific")
+def test_repair_keeps_the_existing_database_secret_when_no_replacement_is_requested():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$preserved = Select-SavannazSecret -RequestedValue '' -ExistingValue 'existing-secret'
+$replaced = Select-SavannazSecret -RequestedValue 'requested-secret' -ExistingValue 'existing-secret'
+if ($preserved -ne 'existing-secret') {{ exit 51 }}
+if ($replaced -ne 'requested-secret') {{ exit 52 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout

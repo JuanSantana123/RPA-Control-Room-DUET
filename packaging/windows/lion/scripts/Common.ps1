@@ -7,6 +7,27 @@ function Write-SavannazResult {
         ConvertTo-Json -Depth 8 -Compress
 }
 
+function Get-SavannazOptionalProperty {
+    param(
+        [Parameter(Mandatory = $true)][object]$InputObject,
+        [Parameter(Mandatory = $true)][string]$Name,
+        [object]$DefaultValue = $null
+    )
+    $property = $InputObject.PSObject.Properties[$Name]
+    if ($null -eq $property) { return $DefaultValue }
+    return $property.Value
+}
+
+function Select-SavannazSecret {
+    param(
+        [AllowEmptyString()][string]$RequestedValue,
+        [AllowEmptyString()][string]$ExistingValue
+    )
+    if (-not [string]::IsNullOrWhiteSpace($RequestedValue)) { return $RequestedValue }
+    if (-not [string]::IsNullOrWhiteSpace($ExistingValue)) { return $ExistingValue }
+    return ''
+}
+
 function Read-ProtectedInput {
     param([Parameter(Mandatory = $true)][string]$InputFile)
     $path = [IO.Path]::GetFullPath($InputFile)
@@ -70,4 +91,14 @@ function Test-TcpPortFree {
         $listener = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $Port)
         $listener.Start(); return $true
     } catch { return $false } finally { if ($null -ne $listener) { $listener.Stop() } }
+}
+
+function Get-SavannazBusyPorts {
+    param(
+        [Parameter(Mandatory = $true)][int[]]$Ports,
+        [int[]]$AllowedBusyPorts = @()
+    )
+    return @($Ports | Where-Object {
+        (-not (Test-TcpPortFree $_)) -and ($_ -notin $AllowedBusyPorts)
+    })
 }

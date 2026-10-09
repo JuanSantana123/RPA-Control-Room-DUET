@@ -16,7 +16,12 @@ try {
     $existing = if (Test-Path -LiteralPath $settingsPath) {
         Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
     } else { $null }
-    $databasePassword = [string]$input.databasePassword
+    $existingDatabasePassword = if ($null -ne $existing) {
+        [string](Get-SavannazOptionalProperty -InputObject $existing -Name 'databasePassword' -DefaultValue '')
+    } else { '' }
+    $databasePassword = Select-SavannazSecret `
+        -RequestedValue ([string]$input.databasePassword) `
+        -ExistingValue $existingDatabasePassword
     if ($input.databaseMode -eq 'local' -and [string]::IsNullOrWhiteSpace($databasePassword)) {
         $databasePassword = New-SavannazSecret 30
     }

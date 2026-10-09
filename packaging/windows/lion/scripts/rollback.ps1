@@ -3,8 +3,9 @@ param([Parameter(Mandatory = $true)][string]$InputFile)
 try {
     $input = Read-ProtectedInput $InputFile
     Stop-Service -Name SavannazLion -ErrorAction SilentlyContinue
-    if (($null -ne $input.snapshotPath) -and (Test-Path -LiteralPath $input.snapshotPath -PathType Container)) {
-        Get-ChildItem -LiteralPath $input.snapshotPath -Force | Copy-Item -Destination $input.installPath -Recurse -Force
+    $snapshotPath = [string](Get-SavannazOptionalProperty -InputObject $input -Name 'snapshotPath' -DefaultValue '')
+    if (-not [string]::IsNullOrWhiteSpace($snapshotPath) -and (Test-Path -LiteralPath $snapshotPath -PathType Container)) {
+        Get-ChildItem -LiteralPath $snapshotPath -Force | Copy-Item -Destination $input.installPath -Recurse -Force
         Start-Service -Name SavannazLion
         Write-SavannazResult $true 'rollback_complete' 'Versão anterior restaurada.'
     } else {

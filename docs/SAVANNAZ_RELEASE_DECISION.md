@@ -1,6 +1,6 @@
 # Decisão de release SAVANNAZ
 
-Data: 08/10/2026
+Data: 09/10/2026
 Decisão: **NOT READY para distribuição de produção**
 Qualificação interna: **candidato de fonte aprovado com limitações externas documentadas**
 
@@ -15,7 +15,7 @@ A aplicação, o design system e os pipelines de empacotamento passaram nas veri
 | identidade Horizon Circuit e cinco produtos | Aprovado | contrato de marca, assets e inspeção claro/escuro |
 | componentes, rotas, responsividade e estados | Aprovado no ambiente simulado | catálogo 10/10; visual 71/71 reexecutado integralmente no estado final |
 | lint, TypeScript e build | Aprovado | zero avisos; build com 2.197 módulos |
-| contratos backend e packaging | Aprovado | 91 testes, 3 skips protegidos, 8 subtestes |
+| contratos backend e packaging | Aprovado | 97 testes, 3 skips protegidos, 8 subtestes |
 | páginas e workflow autenticados | Aprovado no ambiente sintético dedicado | 66 combinações rota/viewport e 21 checkpoints de fluxo, sem falhas |
 | performance local | Aprovada como proxy | LCP 608/540 ms, CLS 0, interação sintética 9,7/10,1 ms em desktop/mobile |
 | migração PostgreSQL descartável atual | Bloqueado nesta passagem | provisionar banco dedicado e executar upgrade/downgrade/check |
@@ -41,7 +41,7 @@ Não ficou regressão nova conhecida nas verificações executadas. Durante a qu
 
 - Fonte do candidato: branch `codex/savannaz-implementation`; o commit publicado deve ser o mesmo usado para repetir os hashes e a matriz em VM.
 - Runtime Cheetah `python.exe`: `15b41a488c356c0e331facdea6c836a6cec021f12d5fde9844e7ca4a1aa0361a`.
-- Candidato Lion nativo: `e96fc8830cb918f6a0744ebae494a411ab809a1bba11042333a18c601d50db42`.
+- Candidato Lion nativo: `dd5cbeb5aa2d36bc2e1eba5a806705dc562d257846fa61b5914058eba375abbe`.
 - Candidato Cheetah nativo: `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`.
 - Não existe hash de instalador de release: os executáveis locais são deliberadamente não assinados e não são publicáveis como produção.
 

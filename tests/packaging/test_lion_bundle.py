@@ -19,6 +19,7 @@ def test_lion_bundle_is_deterministic_and_excludes_development_files(tmp_path: P
     assert (first / "app" / "main.py").is_file()
     assert (first / "web" / "index.html").is_file()
     assert (first / "scripts" / "preflight.ps1").is_file()
+    assert (first / "scripts" / "prepare-install.ps1").is_file()
     paths = {item["path"] for item in one["files"]}
     assert not any(".git" in path or "node_modules" in path or "tests/" in path for path in paths)
     assert all(len(item["sha256"]) == 64 for item in one["files"])
@@ -52,3 +53,24 @@ def test_release_bundle_rejects_incomplete_offline_payloads(tmp_path: Path):
 
 def test_bundle_accepts_an_explicit_verified_payload_directory():
     assert "payload_dir" in signature(build_lion_bundle).parameters
+
+
+def test_lion_bundle_rejects_size_time_logging_without_a_rotation_pattern(tmp_path: Path):
+    source = _minimal_source(tmp_path)
+    service = source / "packaging/windows/lion/services/lion-api.xml"
+    service.write_text(
+        """<service>
+  <id>SavannazLion</id>
+  <name>SAVANNAZ Lion</name>
+  <executable>cmd.exe</executable>
+  <log mode="roll-by-size-time">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+</service>
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="pattern"):
+        build_lion_bundle("1.0.0", tmp_path / "output", source_root=source)
