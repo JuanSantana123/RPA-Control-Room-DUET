@@ -8,7 +8,8 @@ public sealed record InstallationResult(
     string SafeMessage,
     string DiagnosticReference)
 {
-    public static InstallationResult Success() => new(true, false, "Instalação concluída.", string.Empty);
+    public static InstallationResult Success(string safeMessage = "Instalação concluída.", string diagnosticReference = "") =>
+        new(true, false, safeMessage, diagnosticReference);
 }
 
 public interface IInstallationStep

@@ -20,7 +20,7 @@ public static class LionWorker
     public static string CreateSafeCommandPreview(InstallPlan plan) =>
         "powershell.exe -NoProfile -NonInteractive -File native-install-worker.ps1 -Action install [configuração protegida via stdin]";
 
-    public static async Task<InstallationResult> RunAsync(
+    public static async Task<LionWorkerResult> RunAsync(
         string workerScript,
         string bundleRoot,
         InstallPlan plan,
@@ -37,13 +37,14 @@ public static class LionWorker
         catch (OperationCanceledException)
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
-            return new(false, true, "Instalação cancelada. Execute novamente quando desejar.", CreateReference());
+            return new(
+                new InstallationResult(false, true, "Instalação cancelada. Execute novamente quando desejar.", CreateReference()),
+                "cancelled",
+                null);
         }
         var output = await standardOutput;
         var error = await standardError;
-        if (process.ExitCode == 0) return InstallationResult.Success();
-        var safe = Redactor.Sanitize($"{output}\n{error}", plan.Secrets.Values);
-        return new(false, false, string.IsNullOrWhiteSpace(safe) ? "A instalação falhou e a reversão foi acionada." : safe.Trim(), CreateReference());
+        return LionWorkerResultParser.Parse(output, error, process.ExitCode, plan.Secrets.Values);
     }
 
     private static string CreateReference() => $"LION-{DateTimeOffset.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..26];

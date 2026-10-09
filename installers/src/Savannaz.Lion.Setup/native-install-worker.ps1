@@ -7,8 +7,21 @@ Set-StrictMode -Version 2
 
 function Invoke-CheckedScript {
     param([string]$Path, [string]$InputFile)
-    & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Path -InputFile $InputFile
-    if ($LASTEXITCODE -ne 0) { throw "Etapa operacional falhou com código $LASTEXITCODE." }
+    $lines = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Path -InputFile $InputFile)
+    foreach ($line in $lines) { [Console]::Out.WriteLine([string]$line) }
+    if ($LASTEXITCODE -ne 0) {
+        foreach ($line in ($lines | Select-Object -Last 10)) {
+            try {
+                $result = ([string]$line) | ConvertFrom-Json
+                if (-not [string]::IsNullOrWhiteSpace([string]$result.code)) {
+                    $script:workerFailureCode = [string]$result.code
+                    $script:workerFailureMessage = [string]$result.message
+                    break
+                }
+            } catch { }
+        }
+        throw "Etapa operacional falhou com código $LASTEXITCODE."
+    }
 }
 
 $raw = [Console]::In.ReadToEnd()
@@ -42,6 +55,8 @@ $payload = [ordered]@{
     serviceAccount = [string]$options.serviceAccount
     installPath = $installPath
 }
+$workerFailureCode = 'lion_install_failed'
+$workerFailureMessage = 'A instalação não foi concluída.'
 
 try {
     $payload | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $inputFile -Encoding UTF8
@@ -80,13 +95,38 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Não foi possível provisionar o superadministrador.' }
         Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
     }
-    [Console]::Out.WriteLine('{"success":true,"code":"lion_installed"}')
+    $serviceNames = @('SavannazLion')
+    if ([string]$options.databaseMode -eq 'local') { $serviceNames += 'SavannazPostgreSQL' }
+    $serviceFacts = @($serviceNames | ForEach-Object {
+        $service = Get-CimInstance Win32_Service -Filter "Name='$($_)'"
+        [ordered]@{
+            name = [string]$service.Name
+            displayName = [string]$service.DisplayName
+            startMode = [string]$service.StartMode
+            state = [string]$service.State
+        }
+    })
+    $facts = [ordered]@{
+        installPath = $installPath
+        httpPort = [int]$options.httpPort
+        databaseMode = [string]$options.databaseMode
+        databaseHost = [string]$options.databaseHost
+        databasePort = [int]$options.databasePort
+        databaseName = [string]$options.databaseName
+        databaseUser = [string]$options.databaseUser
+        adminUsername = [string]$options.adminUsername
+        services = $serviceFacts
+        healthCheckPassed = $true
+    }
+    [ordered]@{ success = $true; code = 'lion_installed'; message = 'Instalação concluída.'; facts = $facts } |
+        ConvertTo-Json -Depth 6 -Compress | ForEach-Object { [Console]::Out.WriteLine($_) }
 } catch {
     try {
         $rollback = Join-Path $installPath 'scripts\rollback.ps1'
         if (Test-Path -LiteralPath $rollback) { & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $rollback -InputFile $inputFile | Out-Null }
     } catch { }
-    [Console]::Error.WriteLine('{"success":false,"code":"lion_install_failed"}')
+    [ordered]@{ success = $false; code = $workerFailureCode; message = $workerFailureMessage } |
+        ConvertTo-Json -Compress | ForEach-Object { [Console]::Error.WriteLine($_) }
     exit 1
 } finally {
     Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
