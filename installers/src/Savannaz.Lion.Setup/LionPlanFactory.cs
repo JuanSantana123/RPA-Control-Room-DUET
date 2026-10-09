@@ -11,6 +11,21 @@ namespace Savannaz.Lion.Setup;
 
 public static class LionPlanFactory
 {
+    public static (InstallPlan Plan, LionPortResolution Ports) CreateExpressResolved(Func<int, bool> isPortAvailable)
+    {
+        var result = LionPortAllocator.Resolve(isPortAvailable);
+        if (!result.Succeeded || result.Resolution is null)
+            throw new InvalidOperationException(result.Error);
+
+        var resolution = result.Resolution;
+        var plan = Create(InstallMode.Express, new Dictionary<string, string>
+        {
+            ["httpPort"] = resolution.Http.EffectivePort.ToString(),
+            ["databasePort"] = resolution.Database.EffectivePort.ToString(),
+        });
+        return (plan, resolution);
+    }
+
     public static InstallPlan Create(
         InstallMode mode,
         IReadOnlyDictionary<string, string>? overrides = null,
