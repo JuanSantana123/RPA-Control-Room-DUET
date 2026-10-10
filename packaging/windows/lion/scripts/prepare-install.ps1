@@ -26,10 +26,13 @@ try {
     if ($null -ne $lionService) {
         $wrapper = Join-Path $root 'services\SavannazLion.exe'
         Assert-SavannazOwnedService -Service $lionService -ExpectedExecutable $wrapper
-        Stop-Service -Name SavannazLion -Force -ErrorAction Stop
-        (Get-Service -Name SavannazLion).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-        & $wrapper uninstall | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar o serviço SAVANNAZ Lion para reparo.' }
+        Stop-SavannazServiceIfPresent -Name SavannazLion -TimeoutSeconds 30 | Out-Null
+        if ($null -ne (Get-Service -Name SavannazLion -ErrorAction SilentlyContinue)) {
+            & $wrapper uninstall | Out-Null
+            if ($LASTEXITCODE -ne 0 -and $null -ne (Get-Service -Name SavannazLion -ErrorAction SilentlyContinue)) {
+                throw 'Não foi possível preparar o serviço SAVANNAZ Lion para reparo.'
+            }
+        }
         $prepared += 'SavannazLion'
     }
 
@@ -37,10 +40,13 @@ try {
     if ($null -ne $postgresService) {
         $pgCtl = Join-Path $root 'postgres\bin\pg_ctl.exe'
         Assert-SavannazOwnedService -Service $postgresService -ExpectedExecutable $pgCtl
-        Stop-Service -Name SavannazPostgreSQL -Force -ErrorAction Stop
-        (Get-Service -Name SavannazPostgreSQL).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
-        & $pgCtl unregister -N SavannazPostgreSQL | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'Não foi possível preparar o PostgreSQL SAVANNAZ para reparo.' }
+        Stop-SavannazServiceIfPresent -Name SavannazPostgreSQL -TimeoutSeconds 30 | Out-Null
+        if ($null -ne (Get-Service -Name SavannazPostgreSQL -ErrorAction SilentlyContinue)) {
+            & $pgCtl unregister -N SavannazPostgreSQL | Out-Null
+            if ($LASTEXITCODE -ne 0 -and $null -ne (Get-Service -Name SavannazPostgreSQL -ErrorAction SilentlyContinue)) {
+                throw 'Não foi possível preparar o PostgreSQL SAVANNAZ para reparo.'
+            }
+        }
         $prepared += 'SavannazPostgreSQL'
     }
 

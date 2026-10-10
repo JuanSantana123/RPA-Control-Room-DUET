@@ -42,8 +42,7 @@ try {
             & $pgCtl register -N SavannazPostgreSQL -D $dataRoot -S auto -o "-p $([int]$settings.databasePort)"
             if ($LASTEXITCODE -ne 0) { throw 'Falha ao registrar PostgreSQL local.' }
         }
-        Start-Service -Name SavannazPostgreSQL
-        (Get-Service -Name SavannazPostgreSQL).WaitForStatus('Running', [TimeSpan]::FromSeconds(45))
+        Start-SavannazServiceWhenAvailable -Name SavannazPostgreSQL -TimeoutSeconds 45
         $installedServices += 'SavannazPostgreSQL'
         $env:PGPASSWORD = [string]$settings.databasePassword
         $exists = & $psql --host 127.0.0.1 --port ([string]$settings.databasePort) --username ([string]$settings.databaseUser) --dbname postgres --tuples-only --no-align --command "SELECT 1 FROM pg_database WHERE datname = '$($settings.databaseName)'"
@@ -67,7 +66,7 @@ try {
         & $wrapper install
         if ($LASTEXITCODE -ne 0) { throw 'Falha ao registrar o Control Room.' }
     }
-    Start-Service -Name SavannazLion
+    Start-SavannazServiceWhenAvailable -Name SavannazLion -TimeoutSeconds 45
     Write-SavannazResult $true 'services_installed' 'Serviços instalados e iniciados.' @{ services = $installedServices }
 } catch {
     Remove-Item Env:PGPASSWORD,Env:PGSSLMODE -ErrorAction SilentlyContinue

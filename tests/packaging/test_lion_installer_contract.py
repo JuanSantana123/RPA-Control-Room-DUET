@@ -278,3 +278,72 @@ if ($replaced -ne 'requested-secret') {{ exit 52 }}
     )
 
     assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell service lifecycle is Windows-specific")
+def test_service_stop_is_idempotent_when_the_service_disappears_during_repair():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+$script:serviceExists = $true
+function Get-Service {{
+    param([string]$Name, [object]$ErrorAction)
+    if ($script:serviceExists) {{ return [pscustomobject]@{{ Name = $Name; Status = 'Running' }} }}
+    return $null
+}}
+function Stop-Service {{
+    param([string]$Name, [switch]$Force, [object]$ErrorAction)
+    $script:serviceExists = $false
+    throw [InvalidOperationException]::new("Service disappeared during stop")
+}}
+. '{common_literal}'
+$changed = Stop-SavannazServiceIfPresent -Name 'SavannazPostgreSQL' -TimeoutSeconds 1
+if ($changed -ne $false) {{ exit 61 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell service lifecycle is Windows-specific")
+def test_service_start_waits_until_a_new_registration_is_visible():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+$script:queries = 0
+$script:status = 'Stopped'
+function Get-Service {{
+    param([string]$Name, [object]$ErrorAction)
+    $script:queries++
+    if ($script:queries -lt 3) {{ return $null }}
+    return [pscustomobject]@{{ Name = $Name; Status = $script:status }}
+}}
+function Start-Service {{
+    param([string]$Name, [object]$ErrorAction)
+    $script:status = 'Running'
+}}
+. '{common_literal}'
+Start-SavannazServiceWhenAvailable -Name 'SavannazPostgreSQL' -TimeoutSeconds 2
+if ($script:queries -lt 3 -or $script:status -ne 'Running') {{ exit 62 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout

@@ -102,3 +102,64 @@ function Get-SavannazBusyPorts {
         (-not (Test-TcpPortFree $_)) -and ($_ -notin $AllowedBusyPorts)
     })
 }
+
+function Stop-SavannazServiceIfPresent {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [int]$TimeoutSeconds = 30
+    )
+    $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+    if ($null -eq $service) { return $false }
+
+    try {
+        Stop-Service -Name $Name -Force -ErrorAction Stop | Out-Null
+    } catch {
+        # O SCM remove o registro de forma assíncrona. Se outro estágio
+        # concluiu a remoção entre a consulta e a parada, o objetivo já foi
+        # atingido e a recuperação pode continuar com segurança.
+        if ($null -eq (Get-Service -Name $Name -ErrorAction SilentlyContinue)) { return $false }
+        throw
+    }
+
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    do {
+        $current = Get-Service -Name $Name -ErrorAction SilentlyContinue
+        if ($null -eq $current) { return $false }
+        if ([string]$current.Status -eq 'Stopped') { return $true }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+
+    throw "O serviço $Name não parou dentro do prazo."
+}
+
+function Start-SavannazServiceWhenAvailable {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [int]$TimeoutSeconds = 45
+    )
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    do {
+        $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+        if ($null -eq $service) {
+            Start-Sleep -Milliseconds 200
+            continue
+        }
+        if ([string]$service.Status -eq 'Running') { return }
+
+        try {
+            Start-Service -Name $Name -ErrorAction Stop | Out-Null
+        } catch {
+            # Um registro ainda pendente no SCM pode desaparecer e reaparecer
+            # enquanto o instalador converge para a nova configuração.
+            if ($null -ne (Get-Service -Name $Name -ErrorAction SilentlyContinue)) { throw }
+            Start-Sleep -Milliseconds 200
+            continue
+        }
+
+        $current = Get-Service -Name $Name -ErrorAction SilentlyContinue
+        if ($null -ne $current -and [string]$current.Status -eq 'Running') { return }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+
+    throw "O serviço $Name não ficou disponível dentro do prazo."
+}
