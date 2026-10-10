@@ -2,6 +2,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 
 namespace Savannaz.Lion.Setup;
 
@@ -40,8 +41,8 @@ public static class EmbeddedPayload
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, "native-install-worker.ps1");
         using var source = assembly.GetManifestResourceStream(resource)!;
-        using var target = File.Create(path);
-        source.CopyTo(target);
+        using var reader = new StreamReader(source, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true));
+        File.WriteAllText(path, reader.ReadToEnd(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         return path;
     }
 }

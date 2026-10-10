@@ -4,6 +4,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
+$utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = $utf8WithoutBom
+[Console]::OutputEncoding = $utf8WithoutBom
+$OutputEncoding = $utf8WithoutBom
 
 function Invoke-CheckedScript {
     param([string]$Path, [string]$InputFile)

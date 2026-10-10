@@ -1,6 +1,6 @@
 # Evidência de qualificação SAVANNAZ
 
-Data: 09/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado. Evidências transitórias ficam em `.e2e` e não são versionadas por poderem conter dados do ambiente.
+Data: 10/10/2026. Alvo: branch `codex/savannaz-implementation`, checkout isolado. Evidências transitórias ficam em `.e2e` e não são versionadas por poderem conter dados do ambiente.
 
 ## Fonte e frontend
 
@@ -42,7 +42,7 @@ Na revalidação de 08/10, lint, build, catálogo e matriz visual foram executad
 | assinatura | Bloqueada | Bloqueada |
 | VM limpa/ciclo de vida | Bloqueada | Bloqueada |
 
-Os executáveis nativos são candidatos funcionais locais, `NotSigned`, e não são release. Lion: 260.354.730 bytes, SHA-256 `dd5cbeb5aa2d36bc2e1eba5a806705dc562d257846fa61b5914058eba375abbe`. Cheetah: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`. A matriz dry-run confirmou PE, produto, versão, hash e estado de assinatura; nenhuma instalação ou mutação de serviços foi disparada nesta estação. O bootstrap local do PostgreSQL também foi reproduzido com segredo sintético: `initdb` concluiu com código 0 e o cluster de teste foi removido. O WinSW 2.12 executou o comando `test` com a configuração de logging empacotada e retornou código 0; o builder agora rejeita políticas temporais sem `pattern` antes da publicação. O fluxo de reparo reconhece somente portas vinculadas aos serviços SAVANNAZ da mesma instalação, prepara esses serviços antes da atualização, preserva o cluster existente e mantém a credencial local quando nenhuma substituição é solicitada. O contrato automatizado verifica a concessão temporária ao SID atual e a revogação no bloco `finally`.
+Os executáveis nativos são candidatos funcionais locais, `NotSigned`, e não são release. Lion: 262.730.545 bytes, SHA-256 `442a5e5e94475ab6e4d73f5d805ba92feac6ce8712a471537ac2479816016f18`. Cheetah: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`. A matriz dry-run confirmou PE, produto, versão, hash e estado de assinatura; nenhuma instalação ou mutação de serviços foi disparada nesta estação. O fluxo Expressa foi revalidado para preservar PostgreSQL local gerenciado e impedir que o rótulo visual seja interpretado como modo externo; streams, worker extraído e scripts do bundle também foram qualificados em UTF-8 para Windows PowerShell 5.1. O bootstrap local do PostgreSQL também foi reproduzido com segredo sintético: `initdb` concluiu com código 0 e o cluster de teste foi removido. O WinSW 2.12 executou o comando `test` com a configuração de logging empacotada e retornou código 0; o builder agora rejeita políticas temporais sem `pattern` antes da publicação. O fluxo de reparo reconhece somente portas vinculadas aos serviços SAVANNAZ da mesma instalação, prepara esses serviços antes da atualização, preserva o cluster existente e mantém a credencial local quando nenhuma substituição é solicitada. O contrato automatizado verifica a concessão temporária ao SID atual e a revogação no bloco `finally`.
 
 ## Limites manuais não executados
 

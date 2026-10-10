@@ -58,14 +58,15 @@ O modo padrão apenas inventaria os executáveis e produz resultados `not-run`:
 
 O relatório schema 2 valida cabeçalho PE, nome de produto, versão, tamanho, SHA-256, assinatura e tipo `native-self-contained-win-x64`. `-Execute` é exclusivo do orquestrador de VM com snapshot identificável.
 
-## Evidência local de 09/10/2026
+## Evidência local de 10/10/2026
 
-- 86 testes .NET aprovados: 14 Core, 20 UI, 43 Lion e 9 Cheetah.
-- 32 contratos Python de packaging aprovados.
+- 90 testes .NET aprovados: 14 Core, 20 UI, 47 Lion e 9 Cheetah.
+- 33 contratos Python de packaging aprovados.
 - Parser PowerShell: zero erros nos workers nativos e scripts de ciclo de vida.
 - Build frontend: 2.197 módulos, concluído.
 - Shell WPF renderizado em 1.000 × 700 e inspecionado manualmente; marcas oficiais SAVANNAZ/Lion, campos, escolhas, ações e rodapé permanecem legíveis e visíveis.
-- Lion nativo: 262.730.545 bytes, SHA-256 `47fe2b85971c1e54ce1c8eab03ed0970ac81c22b13aef593f13a6f4784829e98`, `NotSigned`, versão de arquivo `1.0.0.0`.
+- Lion nativo: 262.730.545 bytes, SHA-256 `442a5e5e94475ab6e4d73f5d805ba92feac6ce8712a471537ac2479816016f18`, `NotSigned`, versão de arquivo `1.0.0.0`.
+- Regressão Expressa coberta: o plano força PostgreSQL local gerenciado (`local`, loopback e TLS externo desabilitado), mesmo quando o rótulo amigável é capturado pela interface. Worker, streams e scripts PowerShell preservam UTF-8 no Windows PowerShell 5.1.
 - WinSW 2.12: comando `test` aprovado com a política `roll-by-size`; configurações temporais sem `pattern` são bloqueadas pelo builder.
 - Cheetah nativo: 202.232.508 bytes, SHA-256 `5c60e66e767fe463baa51883e8603370fc7ac4d7cffa69e599f80ce6554f2d13`, `NotSigned`.
 - PDF sintético: uma página, 83.961 bytes, SHA-256 `c1634055f6c926fe5de6767337b0384843abe475a3369dfa832c8674ae39ce80`; reaberto, texto extraído, valores secretos sintéticos ausentes e todas as páginas inspecionadas visualmente.

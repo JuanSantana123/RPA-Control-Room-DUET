@@ -1,5 +1,7 @@
 using System.IO;
 using System.IO.Compression;
+using System.Diagnostics;
+using System.Text;
 using Savannaz.Installer.Core;
 using Savannaz.Installer.UI;
 using Savannaz.Lion.Setup;
@@ -44,6 +46,19 @@ public sealed class LionSetupTests
             "será confirmada novamente",
             automatic.Fields.Single(field => field.Key == "httpPort").Description,
             StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void FromViewModel_ExpressKeepsTheManagedDatabaseContract()
+    {
+        var viewModel = LionPlanFactory.CreateExperience(_ => true);
+        viewModel.SelectMode(InstallMode.Express);
+
+        var plan = LionPlanFactory.FromViewModel(viewModel, clearSecrets: false);
+
+        Assert.Equal("local", plan.Options["databaseMode"]);
+        Assert.Equal("127.0.0.1", plan.Options["databaseHost"]);
+        Assert.Equal("disable", plan.Options["databaseSslMode"]);
     }
 
     [Fact]
@@ -175,6 +190,78 @@ public sealed class LionSetupTests
         Assert.True(start.RedirectStandardInput);
         Assert.DoesNotContain("never-on-command-line", start.Arguments);
         Assert.DoesNotContain("databasePassword", start.Arguments);
+    }
+
+    [Fact]
+    public async Task WorkerProcess_DecodesUtf8PortugueseWithoutMojibake()
+    {
+        var scriptPath = Path.Combine(Path.GetTempPath(), $"savannaz-utf8-{Guid.NewGuid():N}.ps1");
+        await File.WriteAllTextAsync(
+            scriptPath,
+            "param([string]$BundleRoot, [string]$Action)\n" +
+            "$utf8 = New-Object System.Text.UTF8Encoding($false)\n" +
+            "[Console]::OutputEncoding = $utf8\n" +
+            "[Console]::Out.WriteLine('Não foi possível validar a configuração.')\n",
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        try
+        {
+            var plan = LionPlanFactory.Create(InstallMode.Express);
+            using var process = new Process { StartInfo = LionWorker.CreateStartInfo(scriptPath, Path.GetTempPath(), plan) };
+
+            process.Start();
+            process.StandardInput.Close();
+            var output = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+
+            Assert.Equal(0, process.ExitCode);
+            Assert.Contains("Não foi possível validar a configuração.", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("NÃ", output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(scriptPath);
+        }
+    }
+
+    [Fact]
+    public void ExtractedWorker_IsPowerShellFiveCompatibleUtf8()
+    {
+        var path = EmbeddedPayload.ExtractWorker(typeof(LionPlanFactory).Assembly);
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+
+            Assert.True(bytes.Length >= 3);
+            Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ExtractedWorker_ReportsPortugueseDiagnosticsWithoutMojibake()
+    {
+        var path = EmbeddedPayload.ExtractWorker(typeof(LionPlanFactory).Assembly);
+        try
+        {
+            var plan = LionPlanFactory.Create(InstallMode.Express);
+            using var process = new Process { StartInfo = LionWorker.CreateStartInfo(path, Path.GetTempPath(), plan) };
+
+            process.Start();
+            process.StandardInput.Close();
+            var error = await process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+
+            Assert.NotEqual(0, process.ExitCode);
+            Assert.Contains("Configuração protegida ausente.", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("ConfiguraÃ", error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+        }
     }
 
     [Fact]

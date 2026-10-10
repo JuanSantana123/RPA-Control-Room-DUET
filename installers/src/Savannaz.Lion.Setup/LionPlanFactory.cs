@@ -45,7 +45,13 @@ public static class LionPlanFactory
             ["installPath"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Lion"),
         };
         foreach (var pair in overrides ?? new Dictionary<string, string>()) options[pair.Key] = pair.Value;
-        if (options["databaseMode"].Equals("external", StringComparison.OrdinalIgnoreCase) &&
+        if (mode == InstallMode.Express)
+        {
+            options["databaseMode"] = "local";
+            options["databaseHost"] = "127.0.0.1";
+            options["databaseSslMode"] = "disable";
+        }
+        else if (options["databaseMode"].Equals("external", StringComparison.OrdinalIgnoreCase) &&
             (overrides is null || !overrides.ContainsKey("databaseSslMode"))) options["databaseSslMode"] = "require";
 
         var protectedValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

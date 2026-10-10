@@ -99,6 +99,8 @@ def build_lion_bundle(
 
     package_root = root / "packaging" / "windows" / "lion"
     shutil.copytree(package_root / "scripts", bundle / "scripts")
+    for script in sorted((bundle / "scripts").glob("*.ps1")):
+        script.write_text(script.read_text(encoding="utf-8-sig"), encoding="utf-8-sig")
     shutil.copytree(package_root / "services", bundle / "services")
     _validate_service_configs(bundle / "services")
     shutil.copy2(bundle / "services" / "lion-api.xml", bundle / "services" / "SavannazLion.xml")

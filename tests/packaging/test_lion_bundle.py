@@ -25,6 +25,16 @@ def test_lion_bundle_is_deterministic_and_excludes_development_files(tmp_path: P
     assert all(len(item["sha256"]) == 64 for item in one["files"])
 
 
+def test_lion_bundle_scripts_are_utf8_bom_for_windows_powershell(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+
+    bundle = build_lion_bundle("1.0.0", tmp_path / "bundle", source_root=root)
+
+    scripts = sorted((bundle / "scripts").glob("*.ps1"))
+    assert scripts
+    assert all(script.read_bytes().startswith(b"\xef\xbb\xbf") for script in scripts)
+
+
 def _minimal_source(tmp_path: Path) -> Path:
     repository = Path(__file__).resolve().parents[2]
     source = tmp_path / "source"
