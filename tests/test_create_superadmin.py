@@ -1,4 +1,7 @@
 import os
+import io
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,11 +14,13 @@ from sqlalchemy.orm import sessionmaker
 from auth.security import verificar_senha
 from models import Base, Permission, Role, RolePermission, User, UserRole
 from tools.create_superadmin import (
+    build_parser,
     credential_file_is_private,
     provision_superadmin,
     provision_superadmin_with_credential,
     write_private_credentials,
 )
+import tools.create_superadmin as create_superadmin
 
 
 class SuperadminProvisioningTests(unittest.TestCase):
@@ -134,6 +139,27 @@ class SuperadminProvisioningTests(unittest.TestCase):
             sentinel.write_text("do-not-touch", encoding="utf-8")
             write_private_credentials(destination, "superadmin", "Generated-passphrase-42")
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "do-not-touch")
+
+    def test_cli_accepts_a_password_from_standard_input_without_echo(self):
+        args = build_parser().parse_args(["--password-stdin"])
+        reader = getattr(create_superadmin, "password_from_stdin", None)
+
+        self.assertTrue(args.password_stdin)
+        self.assertIsNotNone(reader)
+        self.assertEqual(reader(io.StringIO("Synthetic-passphrase-42\n")), "Synthetic-passphrase-42")
+
+    def test_cli_bootstraps_the_application_path_in_isolated_python(self):
+        script = Path(create_superadmin.__file__).resolve()
+
+        result = subprocess.run(
+            [sys.executable, "-I", str(script), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        self.assertIn("superadministrador", result.stdout)
 
 
 if __name__ == "__main__":

@@ -35,6 +35,34 @@ def test_lion_bundle_scripts_are_utf8_bom_for_windows_powershell(tmp_path: Path)
     assert all(script.read_bytes().startswith(b"\xef\xbb\xbf") for script in scripts)
 
 
+def test_lion_bundle_contains_the_control_room_runtime_surface(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+
+    bundle = build_lion_bundle("1.0.0", tmp_path / "bundle", source_root=root)
+
+    required = (
+        "app/config.json",
+        "app/permissions.py",
+        "app/agent_executions/service.py",
+        "app/agent_heartbeat/service.py",
+        "app/automation_templates/service.py",
+        "app/dashboard/service.py",
+        "app/executions/service.py",
+        "app/installer_tooling/windows/cheetah/build_installer.py",
+        "app/libraries/catalog_service.py",
+        "app/packaging/project_packager.py",
+        "app/releases/service.py",
+        "app/role_vault_permissions/service.py",
+        "app/roles/service.py",
+        "app/scheduler/engine.py",
+        "app/schemas/auth.py",
+        "app/tools/create_superadmin.py",
+        "app/user_roles/service.py",
+    )
+    missing = [relative for relative in required if not (bundle / relative).is_file()]
+    assert missing == []
+
+
 def _minimal_source(tmp_path: Path) -> Path:
     repository = Path(__file__).resolve().parents[2]
     source = tmp_path / "source"

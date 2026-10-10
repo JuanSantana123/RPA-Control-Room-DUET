@@ -13,6 +13,15 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
+
+# O runtime embutido do instalador usa um arquivo ``._pth`` e, por isso, não
+# inclui automaticamente o diretório pai quando este utilitário é executado
+# diretamente a partir de ``app/tools``. Registre explicitamente a raiz da
+# aplicação antes de carregar seus módulos locais.
+APP_ROOT = Path(__file__).resolve().parents[1]
+if str(APP_ROOT) not in sys.path:
+    sys.path.insert(0, str(APP_ROOT))
 
 from sqlalchemy.orm import Session
 
@@ -253,11 +262,20 @@ def _password_from_prompt() -> str:
     return password
 
 
+def password_from_stdin(stream: TextIO) -> str:
+    password = stream.readline().rstrip("\r\n")
+    if not password:
+        raise ValueError("A senha do superadministrador não foi recebida pelo canal protegido.")
+    return password
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Cria ou sincroniza o superadministrador do SAVANNAZ Lion.")
     parser.add_argument("--username", default="superadmin")
     parser.add_argument("--name", default="Superadministrador")
-    parser.add_argument("--generate", action="store_true", help="Gera uma senha forte e a grava em arquivo privado.")
+    password_source = parser.add_mutually_exclusive_group()
+    password_source.add_argument("--generate", action="store_true", help="Gera uma senha forte e a grava em arquivo privado.")
+    password_source.add_argument("--password-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--update-password", action="store_true", help="Substitui explicitamente a senha de uma conta existente.")
     parser.add_argument("--credential-output", type=Path, help="Destino fora do repositório para a credencial gerada.")
     return parser
@@ -265,7 +283,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    password = secrets.token_urlsafe(24) if args.generate else _password_from_prompt()
+    password = (
+        secrets.token_urlsafe(24)
+        if args.generate
+        else password_from_stdin(sys.stdin)
+        if args.password_stdin
+        else _password_from_prompt()
+    )
 
     destination = (args.credential_output or default_credential_path()).resolve() if args.generate else None
     if destination is not None:

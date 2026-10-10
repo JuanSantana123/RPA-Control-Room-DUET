@@ -11,11 +11,21 @@ from installer_tooling.windows.common.hashes import sha256_file
 
 
 APP_DIRECTORIES = (
-    "agents", "api", "auth", "core", "development", "execution_queue", "health",
-    "logs", "migrations", "observability", "permissions", "robots", "schedules",
-    "security", "services", "vault",
+    "agent_executions", "agent_heartbeat", "agents", "api", "auth",
+    "automation_templates", "core", "dashboard", "development", "executions",
+    "installer_tooling", "libraries", "logs", "migrations", "packaging", "releases",
+    "robots", "role_vault_permissions", "roles", "scheduler", "schemas", "security",
+    "tools", "user_roles", "vault",
 )
-APP_FILES = ("main.py", "database.py", "models.py", "alembic.ini", "requirements.txt")
+APP_FILES = (
+    "main.py",
+    "database.py",
+    "models.py",
+    "permissions.py",
+    "config.json",
+    "alembic.ini",
+    "requirements.txt",
+)
 REQUIRED_PAYLOAD_FILES = (
     "runtime/python/python.exe",
     "runtime/python/python312.dll",
