@@ -62,6 +62,18 @@ public sealed class LionSetupTests
     }
 
     [Fact]
+    public void FromViewModel_ExpressProvidesAnEmptyDatabasePasswordForSecureGeneration()
+    {
+        var viewModel = LionPlanFactory.CreateExperience(_ => true);
+        viewModel.SelectMode(InstallMode.Express);
+
+        var plan = LionPlanFactory.FromViewModel(viewModel, clearSecrets: false);
+
+        Assert.True(plan.Secrets.TryGetValue("databasePassword", out var password));
+        Assert.Equal(string.Empty, password);
+    }
+
+    [Fact]
     public void CustomExperience_ExposesDestinationNetworkDatabaseAndIdentity()
     {
         var viewModel = LionPlanFactory.CreateExperience(_ => true);

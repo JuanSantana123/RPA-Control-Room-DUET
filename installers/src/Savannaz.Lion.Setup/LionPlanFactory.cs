@@ -58,6 +58,7 @@ public static class LionPlanFactory
         {
             ["agentTokenKey"] = NewUrlSafeSecret(32),
             ["adminPassword"] = NewUrlSafeSecret(20),
+            ["databasePassword"] = string.Empty,
         };
         foreach (var pair in secrets ?? new Dictionary<string, string>()) protectedValues[pair.Key] = pair.Value;
         return InstallPlan.Create(InstallerProduct.Lion, mode, options, protectedValues);
