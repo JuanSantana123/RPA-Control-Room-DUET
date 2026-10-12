@@ -1,8 +1,11 @@
 from inspect import signature
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -347,3 +350,61 @@ if ($script:queries -lt 3 -or $script:status -ne 'Running') {{ exit 62 }}
     )
 
     assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell health probe is Windows-specific")
+def test_lion_health_probe_uses_the_unauthenticated_readiness_endpoint(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    health_script = root / "packaging/windows/lion/scripts/health.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+
+    requested_paths: list[str] = []
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler contract
+            requested_paths.append(self.path)
+            body = b'{"status":"ready","service":"rpa-control-room"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):  # noqa: A002 - BaseHTTPRequestHandler contract
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), HealthHandler)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+    input_file = tmp_path / "health-input.json"
+    input_file.write_text(
+        json.dumps({"httpPort": server.server_address[1]}),
+        encoding="utf-8",
+    )
+
+    try:
+        result = subprocess.run(
+            [
+                powershell,
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(health_script),
+                "-InputFile",
+                str(input_file),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        server_thread.join(timeout=5)
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    assert requested_paths == ["/health/ready"]
