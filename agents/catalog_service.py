@@ -30,9 +30,11 @@ from agents.repository import (
     atualizar_usuario_execucao_agent,
 
     buscar_agent_por_id,
+    buscar_agent_por_id_para_atualizacao,
     criar_agent,
     desativar_agent,
     listar_agents_ativos,
+    listar_agents_pendentes,
     listar_agents_para_execucao,
 )
 
@@ -41,6 +43,7 @@ from agents.serializers import (
     serializar_agent_criado,
     serializar_agent_execucao,
     serializar_agent_lista,
+    serializar_agent_provisionamento,
 )
 # ============================================================
 # SEGURANÇA DO TOKEN DO AGENT
@@ -61,6 +64,10 @@ from agents.token_security import (
     proteger_agent_token,
 )
 from core.timezone import local_now_naive
+from agents.enrollment_service import (
+    invalidate_enrollment_grants,
+    latest_enrollment_grant,
+)
 
 logger = logging.getLogger("control_room")
 
@@ -79,6 +86,24 @@ def listar_agents_service(db: Session):
             serializar_agent_lista(agent)
             for agent in agents
         ],
+    }
+
+
+def listar_agents_provisioning_service(db: Session):
+    """Lista somente identidades que ainda não enviaram heartbeat."""
+
+    agents = listar_agents_pendentes(db)
+    provisionings = [
+        serializar_agent_provisionamento(
+            agent,
+            latest_enrollment_grant(agent.agent_id, db),
+        )
+        for agent in agents
+    ]
+    return {
+        "status": "success",
+        "total": len(provisionings),
+        "provisionings": provisionings,
     }
 
 
@@ -298,6 +323,7 @@ def excluir_agent_service(
         agent_port = agent.port
 
         desativar_agent(agent)
+        invalidate_enrollment_grants(agent_id, db)
 
         db.commit()
 
@@ -336,6 +362,65 @@ def excluir_agent_service(
         return {
             "status": "error",
             "message": "Não foi possível remover o Agent",
+            "agent_id": agent_id,
+        }
+
+
+def cancelar_provisionamento_agent_service(
+    agent_id: str,
+    db: Session,
+):
+    """Cancela somente uma identidade que ainda não entrou em operação."""
+
+    try:
+        agent = buscar_agent_por_id_para_atualizacao(db, agent_id)
+        if not agent or agent.is_active != 1:
+            db.rollback()
+            return {
+                "status": "error",
+                "error_code": "agent_provisioning_not_found",
+                "message": "Provisionamento não encontrado.",
+                "agent_id": agent_id,
+            }
+
+        # A decisão ocorre depois do SELECT FOR UPDATE. Um heartbeat já
+        # confirmado transforma a identidade em Device operacional e impede
+        # que uma tela desatualizada a cancele como se ainda fosse pendente.
+        if agent.last_heartbeat is not None:
+            db.rollback()
+            return {
+                "status": "error",
+                "error_code": "agent_already_connected",
+                "message": "O dispositivo já está conectado e não pode mais ser cancelado como provisionamento.",
+                "agent_id": agent_id,
+            }
+
+        desativar_agent(agent)
+        invalidate_enrollment_grants(agent_id, db)
+        db.commit()
+        logger.info(
+            "Provisionamento de Agent cancelado",
+            extra={"event": "agent_provisioning_cancelled", "agent_id": agent_id},
+        )
+        return {
+            "status": "success",
+            "message": "Provisionamento cancelado com segurança.",
+            "agent_id": agent_id,
+        }
+    except Exception as error:
+        db.rollback()
+        logger.exception(
+            "Erro ao cancelar provisionamento de Agent",
+            extra={
+                "event": "agent_provisioning_cancel_failed",
+                "agent_id": agent_id,
+                "error_type": type(error).__name__,
+            },
+        )
+        return {
+            "status": "error",
+            "error_code": "agent_provisioning_cancel_failed",
+            "message": "Não foi possível cancelar o provisionamento.",
             "agent_id": agent_id,
         }
 

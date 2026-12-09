@@ -9,6 +9,7 @@
 # ============================================================
 
 from core.agent_health import describe_agent_health
+from core.timezone import local_now_naive
 
 
 def _normalizar_resolucoes(display_supported):
@@ -216,5 +217,32 @@ def serializar_agent_criado(agent):
         "execution_domain": agent.execution_domain,
 
         "status": agent.status,
+    }
+
+
+def serializar_agent_provisionamento(agent, latest_grant=None, *, now=None):
+    """Serializa uma pendência sem expor convite, hash ou token do Device."""
+
+    current_time = now or local_now_naive()
+    expired = bool(
+        latest_grant
+        and latest_grant.consumed_at is None
+        and latest_grant.expires_at <= current_time
+    )
+    return {
+        "agent_id": agent.agent_id,
+        "name": agent.name or agent.agent_id,
+        "environment": agent.environment,
+        "status": "expired" if expired else "waiting",
+        "created_at": (
+            latest_grant.created_at.isoformat()
+            if latest_grant and latest_grant.created_at
+            else None
+        ),
+        "expires_at": (
+            latest_grant.expires_at.isoformat()
+            if latest_grant and latest_grant.expires_at
+            else None
+        ),
     }
 

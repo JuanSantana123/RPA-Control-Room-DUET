@@ -78,7 +78,7 @@ if not CONTROL_ROOM_URL.lower().startswith(
         "control_room_url deve utilizar http:// ou https://."
     )
 
-def _montar_bootstrap(agent):
+def montar_bootstrap_agent(agent):
     """
     Monta a configuração técnica entregue ao Agent.
 
@@ -143,7 +143,7 @@ def obter_installation_config_service(
 
     return {
         "status": "success",
-        "bootstrap": _montar_bootstrap(agent),
+        "bootstrap": montar_bootstrap_agent(agent),
     }
 
 
@@ -180,7 +180,7 @@ def download_agent_bootstrap_service(
             "message": "Agent não está ativo.",
         }
 
-    bootstrap = _montar_bootstrap(agent)
+    bootstrap = montar_bootstrap_agent(agent)
 
     response = JSONResponse(
         content=bootstrap

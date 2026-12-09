@@ -55,6 +55,7 @@ from api.user_roles import router as user_roles_router
 # ============================================================
 
 from api.agents import (
+    enrollment_router as agent_enrollment_router,
     router as agents_router,
 )
 from agents.monitoring_service import (
@@ -182,6 +183,9 @@ app = FastAPI(
 # ============================================================
 
 app.include_router(health_router)
+
+# Troca pública e estritamente limitada de convite temporário por bootstrap.
+app.include_router(agent_enrollment_router)
 
 # Registra todas as APIs relacionadas aos Agents.
 app.include_router(agents_router)
@@ -647,7 +651,7 @@ if __name__ == "__main__":
 
     print()
     print("=" * 60)
-    print("RPA CONTROL ROOM")
+    print("SAVANNAZ Lion")
     print("=" * 60)
     print("Porta: 9000")
     print("=" * 60)

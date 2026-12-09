@@ -81,6 +81,29 @@ public sealed class LionInstallCoordinatorTests
     }
 
     [Fact]
+    public async Task InstallAsync_UpdateNeverChangesInstalledPorts()
+    {
+        var calls = 0;
+        var plan = LionPlanFactory.Create(
+            InstallMode.Express,
+            new Dictionary<string, string>
+            {
+                ["operation"] = "update",
+                ["httpPort"] = "9077",
+                ["databasePort"] = "5499",
+            },
+            new Dictionary<string, string> { ["databasePassword"] = "preserved" });
+        var coordinator = CreateCoordinator(_ => { calls++; return PortConflict(); });
+
+        var outcome = await coordinator.InstallAsync(plan, null, CancellationToken.None);
+
+        Assert.Equal(InstallerRunState.Failed, outcome.State);
+        Assert.Equal(1, calls);
+        Assert.Equal("9077", outcome.EffectivePlan.Options["httpPort"]);
+        Assert.Equal("5499", outcome.EffectivePlan.Options["databasePort"]);
+    }
+
+    [Fact]
     public async Task InstallAsync_PropagatesSafeWorkerFailure()
     {
         var coordinator = CreateCoordinator(_ => new LionWorkerResult(

@@ -12,7 +12,7 @@ import {
 // Importa a instância do Axios utilizada pelo Frontend.
 import api from "../services/api";
 import { AuthContext, type AuthUser } from "./auth-context";
-import type { LoginResult } from "./auth-context";
+import type { AccessResult, AccessStep, LoginResult, MfaSetup } from "./auth-context";
 import { classifyLoginError, invalidCredentialsFailure } from "../utils/loginError";
 
 // ============================================================
@@ -35,6 +35,31 @@ export function AuthProvider({
     // Enquanto verificamos a sessão existente,
     // mantemos loading como true.
     const [loading, setLoading] = useState(true);
+
+    const refreshCurrentUser = async (): Promise<boolean> => {
+        const response = await api.get("/auth/me");
+        if (response.data.status !== "success") return false;
+        setUser(response.data.user);
+        return true;
+    };
+
+    const continuation = (status: unknown): AccessStep | undefined => {
+        const values: AccessStep[] = [
+            "password_change_required",
+            "mfa_enrollment_required",
+            "mfa_required",
+            "recovery_codes_required",
+        ];
+        return values.find((value) => value === status);
+    };
+
+    const accessError = (error: unknown): string => {
+        const candidate = error as { response?: { data?: { detail?: unknown } } };
+        const detail = candidate.response?.data?.detail;
+        return typeof detail === "string"
+            ? detail
+            : "Não foi possível continuar o acesso. Tente novamente.";
+    };
 
     // ========================================================
     // VERIFICAR SESSÃO
@@ -84,6 +109,10 @@ export function AuthProvider({
             );
 
             // Verifica se o Backend confirmou o login.
+            const nextStep = continuation(response.data.status);
+            if (nextStep) {
+                return { ok: true, nextStep };
+            }
             if (response.data.status !== "success") {
                 return { ok: false, failure: invalidCredentialsFailure() };
             }
@@ -91,20 +120,7 @@ export function AuthProvider({
             // Depois que o login foi realizado, consulta
             // novamente o Backend para obter o usuário
             // associado à sessão recém-criada.
-            const usuarioResponse = await api.get(
-                "/auth/me"
-            );
-
-            // Se a sessão foi reconhecida pelo Backend,
-            // atualiza o usuário no AuthContext.
-            if (
-                usuarioResponse.data.status ===
-                "success"
-            ) {
-                setUser(
-                    usuarioResponse.data.user
-                );
-
+            if (await refreshCurrentUser()) {
                 return { ok: true };
             }
 
@@ -114,6 +130,78 @@ export function AuthProvider({
             // Caso o Backend não esteja disponível
             // ou ocorra algum erro durante o login.
             return { ok: false, failure: classifyLoginError(error) };
+        }
+    };
+
+    const finishAccess = async (response: { data: Record<string, unknown> }): Promise<AccessResult> => {
+        if (response.data.status === "success") {
+            if (await refreshCurrentUser()) return { ok: true, authenticated: true };
+            return { ok: false, message: "A sessão foi criada, mas não pôde ser confirmada." };
+        }
+        const nextStep = continuation(response.data.next_step ?? response.data.status);
+        if (!nextStep) return { ok: false, message: "O servidor devolveu uma etapa de acesso desconhecida." };
+        return {
+            ok: true,
+            authenticated: false,
+            nextStep,
+            recoveryCodes: Array.isArray(response.data.recovery_codes)
+                ? response.data.recovery_codes.filter((value): value is string => typeof value === "string")
+                : undefined,
+        };
+    };
+
+    const changeInitialPassword = async (password: string, confirmation: string): Promise<AccessResult> => {
+        try {
+            return await finishAccess(await api.post("/auth/first-access/password", {
+                new_password: password,
+                confirmation,
+            }));
+        } catch (error) {
+            const response = (error as { response?: { status?: number; data?: { detail?: unknown } } })?.response;
+            if (response?.status === 422 && typeof response.data?.detail !== "string") {
+                const issues: unknown[] = Array.isArray(response.data?.detail) ? response.data.detail : [];
+                const types = issues.map((issue) => (issue as { type?: string } | null)?.type);
+                const message = types.includes("string_too_short")
+                    ? "A senha deve possuir pelo menos 12 caracteres."
+                    : types.includes("string_too_long")
+                        ? "A senha deve possuir no máximo 72 bytes."
+                        : "Revise os requisitos da nova senha e a confirmação.";
+                return { ok: false, message };
+            }
+            return { ok: false, message: accessError(error) };
+        }
+    };
+
+    const loadMfaSetup = async (): Promise<MfaSetup> => {
+        const response = await api.post("/auth/mfa/setup");
+        return {
+            secret: String(response.data.secret ?? ""),
+            provisioningUri: String(response.data.provisioning_uri ?? ""),
+            qrSvg: String(response.data.qr_svg ?? ""),
+        };
+    };
+
+    const confirmMfaEnrollment = async (code: string): Promise<AccessResult> => {
+        try {
+            return await finishAccess(await api.post("/auth/mfa/enroll", { code }));
+        } catch (error) {
+            return { ok: false, message: accessError(error) };
+        }
+    };
+
+    const verifyMfa = async (code: string): Promise<AccessResult> => {
+        try {
+            return await finishAccess(await api.post("/auth/mfa/verify", { code }));
+        } catch (error) {
+            return { ok: false, message: accessError(error) };
+        }
+    };
+
+    const acknowledgeRecoveryCodes = async (): Promise<AccessResult> => {
+        try {
+            return await finishAccess(await api.post("/auth/mfa/recovery/acknowledge", { acknowledged: true }));
+        } catch (error) {
+            return { ok: false, message: accessError(error) };
         }
     };
 
@@ -171,6 +259,11 @@ export function AuthProvider({
                 user,
                 loading,
                 login,
+                changeInitialPassword,
+                loadMfaSetup,
+                confirmMfaEnrollment,
+                verifyMfa,
+                acknowledgeRecoveryCodes,
                 logout,
                 can,
             }}

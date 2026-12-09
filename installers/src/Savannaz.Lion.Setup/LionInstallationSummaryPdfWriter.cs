@@ -221,42 +221,11 @@ public sealed class LionInstallationSummaryPdfWriter : ILionInstallationSummaryP
     private static void DrawBrandMark(PdfSharp.Pdf.PdfPage page)
     {
         using var graphics = XGraphics.FromPdfPage(page);
-        graphics.Save();
-        graphics.TranslateTransform(58, 46);
-        graphics.ScaleTransform(0.68);
-
-        var primary = new XGraphicsPath();
-        primary.StartFigure();
-        primary.AddBezier(39, 10, 32, 6, 22, 6, 15, 10);
-        primary.AddBezier(15, 10, 8, 14, 8, 20, 14, 23);
-        primary.AddBezier(14, 23, 19, 26, 28, 22, 35, 26);
-        primary.AddBezier(35, 26, 42, 30, 40, 37, 33, 40);
-        primary.AddBezier(33, 40, 25, 44, 15, 41, 9, 37);
-        var primaryPen = new XPen(XColor.FromArgb(13, 111, 115), 4.2)
-        {
-            LineCap = XLineCap.Round,
-            LineJoin = XLineJoin.Round,
-        };
-        graphics.DrawPath(primaryPen, primary);
-
-        var signal = new XGraphicsPath();
-        signal.StartFigure();
-        signal.AddBezier(9, 11, 16, 17, 24, 18, 33, 14);
-        signal.StartFigure();
-        signal.AddBezier(15, 35, 23, 30, 32, 31, 40, 37);
-        var signalPen = new XPen(XColor.FromArgb(198, 133, 40), 2)
-        {
-            LineCap = XLineCap.Round,
-            LineJoin = XLineJoin.Round,
-        };
-        graphics.DrawPath(signalPen, signal);
-
-        var core = new XGraphicsPath();
-        core.AddPolygon([new XPoint(24, 20), new XPoint(28, 24), new XPoint(24, 28), new XPoint(20, 24)]);
-        graphics.DrawPath(new XSolidBrush(XColor.FromArgb(32, 36, 31)), core);
-        graphics.DrawEllipse(new XSolidBrush(XColor.FromArgb(198, 133, 40)), 36.6, 7.6, 4.8, 4.8);
-        graphics.DrawEllipse(new XSolidBrush(XColor.FromArgb(13, 111, 115)), 6.6, 34.6, 4.8, 4.8);
-        graphics.Restore();
+        using var stream = typeof(LionInstallationSummaryPdfWriter).Assembly.GetManifestResourceStream(
+            "Savannaz.Lion.Setup.BrandAssets.savannaz-mark.png")
+            ?? throw new InvalidOperationException("A marca oficial SAVANNAZ não foi incorporada ao instalador.");
+        using var image = XImage.FromStream(stream);
+        graphics.DrawImage(image, 56, 42, 38, 38);
     }
 
     private static string FormatPort(InstallationPortSummary port) => port.Changed

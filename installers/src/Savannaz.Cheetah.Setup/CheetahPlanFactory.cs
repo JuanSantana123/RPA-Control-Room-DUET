@@ -8,83 +8,146 @@ namespace Savannaz.Cheetah.Setup;
 
 public static class CheetahPlanFactory
 {
-    public static InstallPlan Create(
-        string controlRoomUrl,
-        string runnerName,
-        string enrollmentToken,
-        int port = 8000,
-        IReadOnlyDictionary<string, string>? overrides = null)
+    private static readonly string DefaultInstallPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Cheetah");
+    private static readonly string DefaultRpaDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Savannaz", "Cheetah", "robots");
+
+    public static int FindAvailablePort(Func<int, bool> isPortAvailable, int first = 8000, int last = 8999)
     {
-        var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["controlRoomUrl"] = controlRoomUrl.Trim().TrimEnd('/'),
-            ["runnerName"] = runnerName.Trim(),
-            ["port"] = port.ToString(),
-            ["rpaDirectory"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Savannaz", "Cheetah", "robots"),
-            ["installPath"] = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Cheetah"),
-            ["executionUsername"] = string.Empty,
-            ["executionDomain"] = string.Empty,
-            ["runtimeVersion"] = "3.12.3",
-        };
-        foreach (var pair in overrides ?? new Dictionary<string, string>()) options[pair.Key] = pair.Value;
+        for (var port = first; port <= last; port++)
+            if (isPortAvailable(port)) return port;
+        throw new InvalidOperationException("Nenhuma porta local livre foi encontrada entre 8000 e 8999.");
+    }
+
+    public static bool IsPortOccupied(int port) =>
+        IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint => endpoint.Port == port);
+
+    public static InstallerViewModel CreateExperience(
+        BootstrapDescriptor descriptor,
+        Func<int, bool>? isPortAvailable = null)
+    {
+        var available = isPortAvailable ?? (port => !IsPortOccupied(port));
+        var selectedPort = FindAvailablePort(available);
+
+        var mode = new InstallerStepViewModel(
+            "mode", "Como deseja instalar?", "Escolha rapidez ou personalize somente os diretórios locais.",
+            () => ValidationResult.Success, "Experiência");
+        mode.Fields.Add(Choice("installMode", "Modo de instalação", "Expressa", "Expressa", "Personalizada"));
+
+        var identity = new InstallerStepViewModel(
+            "identity", "Dispositivo reconhecido", "Este instalador já conhece o Control Room e a identidade do Cheetah.",
+            () => ValidationResult.Success, "Vínculo seguro");
+        identity.Fields.Add(ReadOnly("controlRoomUrl", "Control Room", descriptor.ControlRoomUrl));
+        identity.Fields.Add(ReadOnly("agentId", "Identidade do dispositivo", descriptor.AgentId));
+        identity.Fields.Add(ReadOnly("runnerName", "Nome do Cheetah", descriptor.RunnerName));
+        identity.Fields.Add(ReadOnly("port", "Porta local selecionada", selectedPort.ToString(), "Uma porta livre foi reservada automaticamente."));
+
+        var automatic = new InstallerStepViewModel(
+            "automatic", "Configuração automática", "Tudo pronto para instalar sem preenchimento.",
+            () => ValidationResult.Success, "Padrões seguros", InstallerStepScope.Express);
+        automatic.Fields.Add(ReadOnly("installPath", "Local da instalação", DefaultInstallPath));
+        automatic.Fields.Add(ReadOnly("rpaDirectory", "Diretório de automações", DefaultRpaDirectory));
+
+        var destination = new InstallerStepViewModel(
+            "destination", "Onde instalar?", "Personalize os diretórios; identidade e rede continuam automáticas.",
+            () => ValidationResult.Success, "Destino", InstallerStepScope.Custom);
+        destination.Fields.Add(Field("installPath", "Pasta de instalação", DefaultInstallPath, "Pasta dos binários e do runtime isolado.", true, InstallerFieldPresentation.Path));
+        destination.Fields.Add(Field("rpaDirectory", "Pasta das automações", DefaultRpaDirectory, "Projetos e pacotes executados por este Cheetah.", true, InstallerFieldPresentation.Path));
+
+        var review = new InstallerStepViewModel(
+            "review", "Pronto para conectar", "O vínculo será consumido uma única vez antes da instalação.",
+            () => ValidationResult.Success, "Revisão");
+        var progress = new InstallerStepViewModel(
+            "progress", "Conectando o ambiente", "Acompanhe runtime, integração Windows e serviço.",
+            () => ValidationResult.Success, "Instalação");
+        var completion = new InstallerStepViewModel(
+            "completion", "Cheetah preparado", "O Runner já está sincronizado com o Control Room.",
+            () => ValidationResult.Success, "Conclusão");
+
+        var viewModel = new InstallerViewModel(
+            new[] { mode, identity, automatic, destination, review, progress, completion },
+            !SystemParameters.ClientAreaAnimation,
+            "SAVANNAZ Cheetah",
+            "Runner on-premises · automático, resiliente e conectado ao Lion");
+        viewModel.SelectMode(InstallMode.Express);
+        return viewModel;
+    }
+
+    public static InstallPlan FromViewModel(
+        InstallerViewModel viewModel,
+        BootstrapDescriptor descriptor,
+        EnrollmentBootstrap bootstrap,
+        bool clearSecrets = true)
+    {
+        var modeValue = viewModel.Steps.SelectMany(step => step.Fields)
+            .First(field => field.Key == "installMode").Value;
+        var mode = viewModel.SelectedMode ??
+                   (modeValue.Equals("Personalizada", StringComparison.OrdinalIgnoreCase)
+                       ? InstallMode.Custom
+                       : InstallMode.Express);
+        var captured = viewModel.BuildPlan(InstallerProduct.Cheetah, mode, clearSecrets);
+        var options = captured.Options.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        options["controlRoomUrl"] = descriptor.ControlRoomUrl;
+        options["agentId"] = descriptor.AgentId;
+        options["runnerName"] = descriptor.RunnerName;
+        options["port"] = bootstrap.Port.ToString();
+        options["executionUsername"] = bootstrap.ExecutionUsername ?? string.Empty;
+        options["executionDomain"] = bootstrap.ExecutionDomain ?? string.Empty;
+        options["runtimeVersion"] = "3.12.3";
         return InstallPlan.Create(
             InstallerProduct.Cheetah,
-            InstallMode.Custom,
+            mode,
             options,
-            new Dictionary<string, string> { ["enrollmentToken"] = enrollmentToken.Trim() });
+            new Dictionary<string, string> { ["agentToken"] = bootstrap.AgentToken });
+    }
+
+    public static InstallPlan EnsureAvailablePort(InstallPlan plan, Func<int, bool> isPortOccupied)
+    {
+        if (int.TryParse(plan.Options.GetValueOrDefault("port"), out var selected) && !isPortOccupied(selected))
+            return plan;
+        var options = plan.Options.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        options["port"] = FindAvailablePort(port => !isPortOccupied(port)).ToString();
+        return InstallPlan.Create(plan.Product, plan.Mode, options, plan.Secrets);
     }
 
     public static ValidationResult Validate(InstallPlan plan, Func<int, bool> isPortOccupied)
     {
         var url = UrlValidator.ControlRoom(plan.Options.GetValueOrDefault("controlRoomUrl") ?? string.Empty);
         if (!url.IsValid) return url;
-        if (string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("runnerName")))
-            return ValidationResult.Failure("Informe um nome para este Runner.");
+        if (string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("agentId")) ||
+            string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("runnerName")))
+            return ValidationResult.Failure("A identidade personalizada deste Cheetah está incompleta.");
         if (!int.TryParse(plan.Options.GetValueOrDefault("port"), out var port))
-            return ValidationResult.Failure("Informe uma porta local válida.");
+            return ValidationResult.Failure("Não foi possível selecionar uma porta local.");
         var portResult = PortValidator.Validate(new[] { port }, isPortOccupied);
         if (!portResult.IsValid) return portResult;
-        if (!plan.Secrets.TryGetValue("enrollmentToken", out var token) || token.Trim().Length < 16)
-            return ValidationResult.Failure("O token de inscrição está incompleto.");
+        if (!plan.Secrets.TryGetValue("agentToken", out var token) || token.Trim().Length < 16)
+            return ValidationResult.Failure("O Control Room não entregou a credencial definitiva do dispositivo.");
+        if (string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("installPath")) ||
+            string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("rpaDirectory")))
+            return ValidationResult.Failure("Escolha diretórios locais válidos.");
         return ValidationResult.Success;
     }
 
-    public static bool IsPortOccupied(int port) =>
-        IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint => endpoint.Port == port);
+    private static InstallerFieldViewModel Field(
+        string key,
+        string label,
+        string value,
+        string description = "",
+        bool required = false,
+        InstallerFieldPresentation presentation = InstallerFieldPresentation.Text) =>
+        new() { Key = key, Label = label, Value = value, Description = description, IsRequired = required, Presentation = presentation };
 
-    public static InstallerViewModel CreateExperience()
+    private static InstallerFieldViewModel ReadOnly(string key, string label, string value, string description = "") =>
+        Field(key, label, value, description, presentation: InstallerFieldPresentation.ReadOnly);
+
+    private static InstallerFieldViewModel Choice(string key, string label, string value, params string[] choices)
     {
-        var connection = new InstallerStepViewModel("connection", "Conecte o Runner", "Informe o Control Room e como este computador será identificado.", () => ValidationResult.Success, "1 · CONEXÃO");
-        connection.Fields.Add(Field("controlRoomUrl", "URL do SAVANNAZ Lion", "https://", "HTTPS é obrigatório fora do computador local.", true));
-        connection.Fields.Add(Field("runnerName", "Nome do Runner", Environment.MachineName, "Use um nome fácil de reconhecer nas filas e execuções.", true));
-        connection.Fields.Add(Field("port", "Porta local", "8000", "Canal local usado pelo serviço Cheetah.", true));
-
-        var enrollment = new InstallerStepViewModel("enrollment", "Inscrição protegida", "Cole o token emitido no cadastro do dispositivo. Ele não aparece no resumo, logs ou argumentos.", () => ValidationResult.Success, "2 · CONFIANÇA");
-        enrollment.Fields.Add(Field("enrollmentToken", "Token de inscrição", string.Empty, "O valor é limpo da interface assim que o plano é iniciado.", true, true));
-
-        var runtime = new InstallerStepViewModel("runtime", "Runtime e execução", "Confirme o diretório de robôs e, se necessário, a identidade Windows dedicada.", () => ValidationResult.Success, "3 · RUNTIME");
-        runtime.Fields.Add(Field("rpaDirectory", "Diretório de robôs", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Savannaz", "Cheetah", "robots"), required: true));
-        runtime.Fields.Add(Field("executionUsername", "Usuário Windows (opcional)", string.Empty, "Pode ser associado depois no cofre do Control Room."));
-        runtime.Fields.Add(Field("executionDomain", "Domínio (opcional)", string.Empty));
-        runtime.Fields.Add(Field("installPath", "Pasta de instalação", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Savannaz", "Cheetah"), required: true));
-
-        var review = new InstallerStepViewModel("review", "Pronto para conectar", "O instalador validará runtime, Credential Provider, serviço e conectividade, revertendo componentes em caso de falha.", () => ValidationResult.Success, "4 · REVISÃO");
-        return new InstallerViewModel(new[] { connection, enrollment, runtime, review }, !SystemParameters.ClientAreaAnimation, "SAVANNAZ Cheetah", "Runner on-premises · rápido, resiliente e conectado ao Lion");
+        var field = Field(key, label, value, required: true, presentation: InstallerFieldPresentation.Choice);
+        foreach (var choice in choices) field.Choices.Add(choice);
+        return field;
     }
-
-    public static InstallPlan FromViewModel(InstallerViewModel viewModel)
-    {
-        var captured = viewModel.BuildPlan(InstallerProduct.Cheetah, InstallMode.Custom);
-        return Create(
-            captured.Options.GetValueOrDefault("controlRoomUrl") ?? string.Empty,
-            captured.Options.GetValueOrDefault("runnerName") ?? string.Empty,
-            captured.Secrets.GetValueOrDefault("enrollmentToken") ?? string.Empty,
-            int.TryParse(captured.Options.GetValueOrDefault("port"), out var port) ? port : 0,
-            captured.Options);
-    }
-
-    private static InstallerFieldViewModel Field(string key, string label, string value, string description = "", bool required = false, bool secret = false) =>
-        new() { Key = key, Label = label, Value = value, Description = description, IsRequired = required, IsSecret = secret };
 }
 
 public static class CheetahServicePlan

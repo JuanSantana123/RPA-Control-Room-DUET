@@ -65,6 +65,8 @@ from auth.rate_limit import (
     registrar_falha_autenticacao,
     resetar_rate_limit_autenticacao,
 )
+from auth.preauth_service import issue_challenge
+from auth.secure_access_service import create_browser_session
 
 from schemas.auth import UserLogin
 
@@ -547,27 +549,29 @@ def fazer_login_service(
         username=request.username,
         ip_origem=ip_origem,
     )
-    # --------------------------------------------------------
-    # CRIAR SESSÃO
-    # --------------------------------------------------------
+    # Uma senha correta não cria sessão enquanto houver uma etapa obrigatória.
+    if usuario.must_change_password:
+        return {
+            "status": "password_change_required",
+            "message": "Substitua a senha temporária para continuar.",
+            "challenge_token": issue_challenge(db, usuario.id, "password_change"),
+        }
 
-    session_id = secrets.token_urlsafe(32)
+    if usuario.mfa_required and not usuario.mfa_enabled:
+        return {
+            "status": "mfa_enrollment_required",
+            "message": "Configure a autenticação em dois fatores para continuar.",
+            "challenge_token": issue_challenge(db, usuario.id, "mfa_enrollment"),
+        }
 
-    expires_at = (
-        datetime.utcnow()
-        + timedelta(hours=8)
-    )
+    if usuario.mfa_enabled:
+        return {
+            "status": "mfa_required",
+            "message": "Informe o código do seu autenticador.",
+            "challenge_token": issue_challenge(db, usuario.id, "mfa_verify"),
+        }
 
-    nova_sessao = UserSession(
-        session_id=session_id,
-        user_id=usuario.id,
-        expires_at=expires_at,
-        revoked=0,
-    )
-
-    db.add(nova_sessao)
-    db.commit()
-    db.refresh(nova_sessao)
+    session_id = create_browser_session(db, usuario)
 
     # --------------------------------------------------------
     # RETORNO INTERNO
@@ -588,6 +592,9 @@ def fazer_login_service(
             "username": usuario.username,
             "name": usuario.name,
             "is_active": usuario.is_active,
+            "must_change_password": bool(usuario.must_change_password),
+            "mfa_required": bool(usuario.mfa_required),
+            "mfa_enabled": bool(usuario.mfa_enabled),
         },
     }
 
@@ -643,6 +650,9 @@ def usuario_atual_service(
             "name": usuario.name,
             "is_active": usuario.is_active,
             "permissions": permissoes_usuario,
+            "must_change_password": bool(usuario.must_change_password),
+            "mfa_required": bool(usuario.mfa_required),
+            "mfa_enabled": bool(usuario.mfa_enabled),
         },
     }
 

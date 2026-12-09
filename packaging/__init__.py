@@ -1,1 +1,1 @@
-"""Package do RPA Control Room."""
+"""Package do SAVANNAZ Lion."""

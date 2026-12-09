@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Savannaz.Installer.UI\Savannaz.Installer.UI.csproj" />
     <ProjectReference Include="..\Savannaz.Installer.Core\Savannaz.Installer.Core.csproj" />
+    <ProjectReference Include="..\Savannaz.Lion.Uninstall\Savannaz.Lion.Uninstall.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="PDFsharp-MigraDoc-GDI" Version="6.2.4" />
   </ItemGroup>
 
@@ -13,6 +14,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\..\packaging\windows\lion\assets\savannaz-lion.ico</ApplicationIcon>
     <AssemblyName>SAVANNAZ-Lion-Setup</AssemblyName>
     <RootNamespace>Savannaz.Lion.Setup</RootNamespace>
     <PublishSingleFile>true</PublishSingleFile>
@@ -23,7 +25,35 @@
 
   <ItemGroup>
     <EmbeddedResource Include="native-install-worker.ps1" />
+    <EmbeddedResource Include="..\..\..\frontend\public\brand\products\savannaz-mark.png"
+                      Link="BrandAssets\savannaz-mark.png"
+                      LogicalName="Savannaz.Lion.Setup.BrandAssets.savannaz-mark.png" />
     <EmbeddedResource Include="Embedded\Payload.zip" Condition="Exists('Embedded\Payload.zip')" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)lion-uninstaller-publish\SAVANNAZ-Lion-Uninstall.exe"
+                      LogicalName="Savannaz.Lion.Setup.Savannaz.Lion.Uninstall.exe" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+
+  <Target Name="PublishBundledLionUninstaller" BeforeTargets="PrepareResources">
+    <PropertyGroup>
+      <_LionUninstallerPublishDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(IntermediateOutputPath)lion-uninstaller-publish\'))</_LionUninstallerPublishDir>
+    </PropertyGroup>
+    <MSBuild
+      Projects="..\Savannaz.Lion.Uninstall\Savannaz.Lion.Uninstall.csproj"
+      Targets="Publish"
+      Properties="Configuration=$(Configuration);Version=$(Version);RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=true;PublishDir=$(_LionUninstallerPublishDir)" />
+  </Target>
+
+  <Target Name="CopyBundledLionUninstaller" AfterTargets="Publish" DependsOnTargets="PublishBundledLionUninstaller">
+    <Error
+      Condition="!Exists('$(_LionUninstallerPublishDir)SAVANNAZ-Lion-Uninstall.exe')"
+      Text="O desinstalador nativo do SAVANNAZ Lion não foi produzido." />
+    <Copy
+      SourceFiles="$(_LionUninstallerPublishDir)SAVANNAZ-Lion-Uninstall.exe"
+      DestinationFiles="$(PublishDir)SAVANNAZ-Lion-Uninstall.exe"
+      SkipUnchangedFiles="true" />
+  </Target>
 </Project>

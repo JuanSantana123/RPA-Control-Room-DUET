@@ -114,23 +114,6 @@ export interface Agent {
 }
 
 
-// ============================================================
-// NEW AGENT
-// ============================================================
-//
-// Representa os dados informados pela interface durante
-// o cadastro.
-//
-// O ambiente é escolhido pelo usuário antes da criação.
-// ============================================================
-
-export interface NewAgentForm {
-    port: string;
-
-    // Ambiente inicial da nova máquina.
-    environment: AgentEnvironment;
-}
-
 export interface AgentMutationFailure {
     code: string;
     message: string;
@@ -138,10 +121,33 @@ export interface AgentMutationFailure {
     retryable: boolean;
 }
 
+export type AgentProvisioningStage =
+    | "creating"
+    | "building"
+    | "downloaded"
+    | "waiting"
+    | "connected"
+    | "expired"
+    | "failed"
+    | "cancelled";
+
+export interface AgentProvisioning {
+    agent_id: string;
+    name: string;
+    environment: AgentEnvironment;
+    status: "waiting" | "expired";
+    created_at: string | null;
+    expires_at: string | null;
+}
+
+export interface AgentProvisioningListResponse {
+    status: "success";
+    total: number;
+    provisionings: AgentProvisioning[];
+}
+
 export type AgentCreateState =
     | { status: "idle" }
-    | { status: "validating" }
-    | { status: "submitting" }
-    | { status: "accepted"; agentId: string }
-    | { status: "provisioned"; agentId: string }
-    | { status: "failed"; failure: AgentMutationFailure };
+    | { status: "creating" }
+    | { status: "building" | "downloaded" | "waiting" | "connected" | "expired" | "cancelled"; agentId: string }
+    | { status: "failed"; failure: AgentMutationFailure; agentId?: string };

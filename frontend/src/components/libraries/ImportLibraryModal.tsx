@@ -485,7 +485,7 @@ function ImportLibraryModal({
 
                             <input
                                 ref={fileInputRef}
-                                className="library-import-file-input"
+                                className="library-import-file-input sr-only"
                                 type="file"
                                 accept=".zip,application/zip"
                                 disabled={busy}

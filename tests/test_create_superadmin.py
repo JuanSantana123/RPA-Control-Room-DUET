@@ -50,12 +50,21 @@ class SuperadminProvisioningTests(unittest.TestCase):
 
     def test_creates_active_superadmin_with_every_permission(self):
         with self.Session() as session:
-            result = provision_superadmin(session, "superadmin", "Superadministrador", "A-secure-passphrase-42")
+            result = provision_superadmin(
+                session,
+                "superadmin",
+                "Superadministrador",
+                "A-secure-passphrase-42",
+                must_change_password=True,
+            )
 
             user = session.query(User).filter_by(username="superadmin").one()
             role = session.query(Role).filter_by(name="Administrador").one()
             self.assertTrue(result.created)
             self.assertEqual(user.is_active, 1)
+            self.assertEqual(user.must_change_password, 1)
+            self.assertEqual(user.mfa_required, 1)
+            self.assertEqual(user.mfa_enabled, 0)
             self.assertTrue(verificar_senha("A-secure-passphrase-42", user.password_hash))
             self.assertEqual(session.query(UserRole).filter_by(user_id=user.id, role_id=role.id).count(), 1)
             self.assertEqual(session.query(RolePermission).filter_by(role_id=role.id).count(), 3)
@@ -88,6 +97,19 @@ class SuperadminProvisioningTests(unittest.TestCase):
             user = session.query(User).filter_by(username="superadmin").one()
             self.assertTrue(result.password_changed)
             self.assertTrue(verificar_senha("Replacement-passphrase-84", user.password_hash))
+
+    def test_manual_installer_password_does_not_force_renewal(self):
+        with self.Session() as session:
+            provision_superadmin(
+                session,
+                "superadmin",
+                "Superadministrador",
+                "Operator-selected-passphrase-42",
+                must_change_password=False,
+            )
+            user = session.query(User).filter_by(username="superadmin").one()
+            self.assertEqual(user.must_change_password, 0)
+            self.assertEqual(user.mfa_required, 1)
 
     def test_credential_file_is_private_and_contains_only_requested_values(self):
         with tempfile.TemporaryDirectory() as directory:

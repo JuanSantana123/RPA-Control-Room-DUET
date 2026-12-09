@@ -98,15 +98,15 @@
 }
 
 .templates-feedback--error {
-  border-color: #fecaca;
-  background: #fff7f7;
-  color: #991b1b;
+  border-color: color-mix(in srgb, var(--color-danger) 30%, var(--color-border));
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
 }
 
 .templates-feedback--success {
-  border-color: #bbf7d0;
-  background: #f3fff7;
-  color: #166534;
+  border-color: color-mix(in srgb, var(--color-success) 30%, var(--color-border));
+  background: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 /* ============================================================
@@ -226,8 +226,7 @@
   gap: 14px;
 }
 
-.templates-field,
-.templates-file-field {
+.templates-field {
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -238,16 +237,14 @@
   grid-column: 1 / -1;
 }
 
-.templates-field > span,
-.templates-file-field > span {
+.templates-field > span {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 650;
 }
 
 .templates-field input,
-.templates-field textarea,
-.templates-file-field input[type="file"] {
+.templates-field textarea {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid var(--color-border);
@@ -269,23 +266,11 @@
   line-height: 1.5;
 }
 
-.templates-file-field input[type="file"] {
-  min-height: 42px;
-  padding: 8px;
-}
-
 .templates-field input:focus,
-.templates-field textarea:focus,
-.templates-file-field input[type="file"]:focus {
-  outline: 2px solid rgba(37, 99, 235, 0.12);
-  outline-offset: 1px;
-  border-color: #60a5fa;
-}
-
-.templates-file-field small {
-  color: var(--color-text-muted);
-  font-size: 11px;
-  line-height: 1.45;
+.templates-field textarea:focus {
+  outline: 0;
+  border-color: var(--color-border-focus);
+  box-shadow: var(--shadow-focus);
 }
 
 .templates-editor-actions {
@@ -357,8 +342,8 @@
   justify-content: center;
   flex-shrink: 0;
   border-radius: 10px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .template-card__identity > div:last-child {
@@ -508,8 +493,8 @@
 }
 
 .template-version-row--current {
-  border-color: #bfdbfe;
-  background: #f8fbff;
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+  background: var(--color-primary-soft);
 }
 
 .template-version-row__identity,

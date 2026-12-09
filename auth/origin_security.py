@@ -51,8 +51,9 @@ def obter_origins_permitidos() -> list[str]:
         CONTROL_ROOM_ALLOWED_ORIGINS=
         https://savannaz.empresa.com.br,https://admin.empresa.com.br
 
-    Quando a variável não está configurada, utiliza somente
-    o Frontend local de desenvolvimento.
+    Quando a variável não está configurada, utiliza a URL
+    canônica da aplicação. O Frontend local de desenvolvimento
+    permanece como fallback quando APP_URL também não existir.
     """
 
     valor = os.getenv(
@@ -61,6 +62,14 @@ def obter_origins_permitidos() -> list[str]:
     ).strip()
 
     if not valor:
+        app_url = os.getenv(
+            "APP_URL",
+            "",
+        ).strip().rstrip("/")
+
+        if app_url.lower().startswith(("http://", "https://")):
+            return [app_url]
+
         return list(DEFAULT_ALLOWED_ORIGINS)
 
     origins = []

@@ -13,8 +13,19 @@ public sealed class LionInstallationSummaryTests
     {
         var plan = LionPlanFactory.Create(
             InstallMode.Express,
-            new Dictionary<string, string> { ["httpPort"] = "9001", ["databasePort"] = "5434" },
-            new Dictionary<string, string> { ["adminPassword"] = "admin-secret", ["agentTokenKey"] = "token-secret" });
+            new Dictionary<string, string>
+            {
+                ["httpPort"] = "9001",
+                ["databasePort"] = "5434",
+                ["databasePasswordMode"] = "manual",
+            },
+            new Dictionary<string, string>
+            {
+                ["adminPassword"] = "admin-secret",
+                ["agentTokenKey"] = "token-secret",
+                ["databasePassword"] = "database-secret",
+                ["databasePasswordConfirmation"] = "database-secret",
+            });
 
         var summary = CreateSummary(plan);
         var json = JsonSerializer.Serialize(summary);
@@ -25,6 +36,7 @@ public sealed class LionInstallationSummaryTests
             property => Assert.DoesNotContain(prohibitedNames, name => property.Name.Contains(name, StringComparison.OrdinalIgnoreCase)));
         Assert.DoesNotContain("admin-secret", json, StringComparison.Ordinal);
         Assert.DoesNotContain("token-secret", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("database-secret", json, StringComparison.Ordinal);
         Assert.Equal(9001, summary.HttpPort.EffectivePort);
         Assert.Equal(5434, summary.DatabasePort.EffectivePort);
     }

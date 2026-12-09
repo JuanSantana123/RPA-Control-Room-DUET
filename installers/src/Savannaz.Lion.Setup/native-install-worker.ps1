@@ -37,6 +37,7 @@ $installPath = [IO.Path]::GetFullPath([string]$options.installPath)
 $bundle = [IO.Path]::GetFullPath($BundleRoot)
 if (-not (Test-Path -LiteralPath (Join-Path $bundle 'bundle-manifest.json') -PathType Leaf)) { throw 'Payload Lion sem manifesto.' }
 if (-not (Test-Path -LiteralPath (Join-Path $bundle 'scripts\preflight.ps1') -PathType Leaf)) { throw 'Scripts operacionais ausentes.' }
+. (Join-Path $bundle 'scripts\Common.ps1')
 
 $privateRoot = Join-Path $env:ProgramData 'Savannaz\Installer\private'
 [IO.Directory]::CreateDirectory($privateRoot) | Out-Null
@@ -45,6 +46,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Não foi possível proteger o canal local do i
 $inputFile = Join-Path $privateRoot (([Guid]::NewGuid().ToString('N')) + '.json')
 
 $payload = [ordered]@{
+    operation = [string]$options.operation
     httpPort = [int]$options.httpPort
     databaseMode = [string]$options.databaseMode
     databaseHost = [string]$options.databaseHost
@@ -56,14 +58,33 @@ $payload = [ordered]@{
     adminUsername = [string]$options.adminUsername
     adminPassword = [string]$secrets.adminPassword
     agentTokenKey = [string]$secrets.agentTokenKey
+    identityKey = [string]$secrets.identityKey
     serviceAccount = [string]$options.serviceAccount
     installPath = $installPath
 }
+$lionServiceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\SavannazLion'
+if (Test-Path -LiteralPath $lionServiceKey) {
+    $serviceProperties = Get-ItemProperty -LiteralPath $lionServiceKey -ErrorAction SilentlyContinue
+    if ($null -ne $serviceProperties -and $serviceProperties.PSObject.Properties.Name -contains 'Environment') {
+        $preservedIdentityKey = Get-SavannazEnvironmentValue -Environment @($serviceProperties.Environment) -Name 'SAVANNAZ_IDENTITY_KEY'
+        if (-not [string]::IsNullOrWhiteSpace($preservedIdentityKey)) {
+            $payload.identityKey = $preservedIdentityKey
+        }
+    }
+}
 $workerFailureCode = 'lion_install_failed'
 $workerFailureMessage = 'A instalação não foi concluída.'
+$uninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SAVANNAZ Lion'
+$snapshotPath = ''
 
 try {
-    $payload | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $inputFile -Encoding UTF8
+    if ([string]$options.operation -ne 'install' -and (Test-Path -LiteralPath $installPath -PathType Container)) {
+        $snapshotPath = Join-Path $env:ProgramData ('Savannaz\Installer\rollback\' + [Guid]::NewGuid().ToString('N'))
+        [IO.Directory]::CreateDirectory($snapshotPath) | Out-Null
+        Get-ChildItem -LiteralPath $installPath -Force | Copy-Item -Destination $snapshotPath -Recurse -Force
+        $payload['snapshotPath'] = $snapshotPath
+    }
+    Write-SavannazJsonFile -Path $inputFile -Value $payload -Depth 6
     & icacls.exe $inputFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Não foi possível proteger a configuração temporária.' }
 
@@ -77,14 +98,37 @@ try {
     Invoke-CheckedScript (Join-Path $bundle 'scripts\prepare-install.ps1') $inputFile
     [IO.Directory]::CreateDirectory($installPath) | Out-Null
     Get-ChildItem -LiteralPath $bundle -Force | Copy-Item -Destination $installPath -Recurse -Force
-    Invoke-CheckedScript (Join-Path $installPath 'scripts\configure-database.ps1') $inputFile
-    Invoke-CheckedScript (Join-Path $installPath 'scripts\install-services.ps1') $inputFile
-    Invoke-CheckedScript (Join-Path $installPath 'scripts\health.ps1') $inputFile
+
+    # Assim que o payload e o desinstalador existem, o Windows precisa ter uma
+    # rota de recuperação mesmo que uma validação posterior não conclua.
+    $uninstaller = Join-Path $installPath 'SAVANNAZ-Lion-Uninstall.exe'
+    if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) {
+        throw 'Desinstalador nativo ausente no pacote SAVANNAZ Lion.'
+    }
+    $displayVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($uninstaller).ProductVersion
+    if ([string]::IsNullOrWhiteSpace($displayVersion)) { $displayVersion = '1.0.0' }
+    $installedBytes = (Get-ChildItem -LiteralPath $installPath -File -Recurse -Force | Measure-Object Length -Sum).Sum
+    $estimatedSize = [int][Math]::Ceiling(([double]$installedBytes) / 1KB)
+    Register-SavannazInstalledApplication -RegistryPath $uninstallKey -InstallPath $installPath -UninstallerPath $uninstaller -DisplayVersion $displayVersion -EstimatedSize $estimatedSize
 
     $configRoot = Join-Path $env:ProgramData 'Savannaz\Lion\config'
     [IO.Directory]::CreateDirectory($configRoot) | Out-Null
-    @{ installPath = $installPath; removeData = $false } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $configRoot 'uninstall-input.json') -Encoding UTF8
-    @{ httpPort = [int]$options.httpPort } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $configRoot 'health-input.json') -Encoding UTF8
+    Write-SavannazJsonFile -Path (Join-Path $configRoot 'uninstall-input.json') -Value @{ installPath = $installPath; removeData = $false }
+    Write-SavannazJsonFile -Path (Join-Path $configRoot 'health-input.json') -Value @{ httpPort = [int]$options.httpPort }
+
+    # O Cheetah recebe este endereço automaticamente. Gravamos uma identidade
+    # resolvível na rede local, em vez do alias interno usado no desenvolvimento.
+    $controlRoomHost = ([Net.Dns]::GetHostName()).Trim()
+    if ([string]::IsNullOrWhiteSpace($controlRoomHost)) { $controlRoomHost = 'localhost' }
+    $appConfigPath = Join-Path $installPath 'app\config.json'
+    $appConfig = Get-Content -LiteralPath $appConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $appConfig.control_room_url = "http://${controlRoomHost}:$([int]$options.httpPort)"
+    $appConfig.port = [int]$options.httpPort
+    Write-SavannazJsonFile -Path $appConfigPath -Value $appConfig -Depth 8
+
+    Invoke-CheckedScript (Join-Path $installPath 'scripts\configure-database.ps1') $inputFile
+    Invoke-CheckedScript (Join-Path $installPath 'scripts\install-services.ps1') $inputFile
+    Invoke-CheckedScript (Join-Path $installPath 'scripts\health.ps1') $inputFile
 
     $adminPassword = [string]$secrets.adminPassword
     $adminTool = Join-Path $installPath 'app\tools\create_superadmin.py'
@@ -95,7 +139,9 @@ try {
         $password = [Uri]::EscapeDataString([string]$settings.databasePassword)
         $hostName = if ($settings.databaseMode -eq 'local') { '127.0.0.1' } else { [string]$settings.databaseHost }
         $env:DATABASE_URL = "postgresql+psycopg2://${user}:${password}@${hostName}:$([int]$settings.databasePort)/$([string]$settings.databaseName)?sslmode=$([string]$settings.databaseSslMode)"
-        $adminPassword | & $python $adminTool --username ([string]$options.adminUsername) --password-stdin --update-password
+        $adminArguments = @($adminTool, '--username', [string]$options.adminUsername, '--password-stdin', '--update-password')
+        if ([string]$options.mustChangePassword -eq 'true') { $adminArguments += '--must-change-password' }
+        $adminPassword | & $python @adminArguments
         if ($LASTEXITCODE -ne 0) { throw 'Não foi possível provisionar o superadministrador.' }
         Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
     }
@@ -122,13 +168,25 @@ try {
         services = $serviceFacts
         healthCheckPassed = $true
     }
+    if (-not [string]::IsNullOrWhiteSpace($snapshotPath)) {
+        Remove-Item -LiteralPath $snapshotPath -Recurse -Force -ErrorAction SilentlyContinue
+        $snapshotPath = ''
+    }
     [ordered]@{ success = $true; code = 'lion_installed'; message = 'Instalação concluída.'; facts = $facts } |
         ConvertTo-Json -Depth 6 -Compress | ForEach-Object { [Console]::Out.WriteLine($_) }
 } catch {
+    $rollbackCompleted = $false
     try {
         $rollback = Join-Path $installPath 'scripts\rollback.ps1'
-        if (Test-Path -LiteralPath $rollback) { & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $rollback -InputFile $inputFile | Out-Null }
+        if (Test-Path -LiteralPath $rollback) {
+            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $rollback -InputFile $inputFile | Out-Null
+            $rollbackCompleted = $LASTEXITCODE -eq 0
+        }
     } catch { }
+    if ($rollbackCompleted -and -not [string]::IsNullOrWhiteSpace($snapshotPath)) {
+        Remove-Item -LiteralPath $snapshotPath -Recurse -Force -ErrorAction SilentlyContinue
+        $snapshotPath = ''
+    }
     [ordered]@{ success = $false; code = $workerFailureCode; message = $workerFailureMessage } |
         ConvertTo-Json -Compress | ForEach-Object { [Console]::Error.WriteLine($_) }
     exit 1

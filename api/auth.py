@@ -27,7 +27,11 @@ from fastapi import (
     Response,
     Cookie,
     Depends,
+    HTTPException,
 )
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 
 from database import SessionLocal
 
@@ -48,6 +52,11 @@ from schemas.auth import (
     UserPasswordUpdate,
     UserRolesUpdate,
     UserLogin,
+    InitialPasswordChange,
+    FirstAccessPasswordValidationError,
+    MfaCodeVerification,
+    RecoveryCodesAcknowledgement,
+    AuthFlowResponse,
 )
 
 from auth.users_service import (
@@ -76,6 +85,64 @@ from auth.authentication_service import (
     usuario_atual_service,
     fazer_logout_service,
 )
+from auth.preauth_service import ChallengeError
+from auth.mfa_security import IdentitySecurityError
+from auth.secure_access_service import (
+    SecureAccessError,
+    acknowledge_recovery_codes,
+    begin_mfa_enrollment,
+    change_initial_password,
+    confirm_mfa_enrollment,
+    verify_second_factor,
+)
+
+
+PREAUTH_COOKIE = "savannaz_auth_challenge"
+
+
+def _set_preauth_cookie(response: Response, value: str) -> None:
+    response.set_cookie(
+        key=PREAUTH_COOKIE,
+        value=value,
+        max_age=600,
+        httponly=True,
+        samesite="lax",
+        secure=cookie_secure_habilitado(),
+    )
+
+
+def _set_session_cookie(response: Response, value: str) -> None:
+    response.set_cookie(
+        key="session_id",
+        value=value,
+        httponly=True,
+        samesite="lax",
+        secure=cookie_secure_habilitado(),
+    )
+
+
+def _challenge_error(error: Exception) -> HTTPException:
+    return HTTPException(status_code=401, detail=str(error))
+
+
+class _FirstAccessPasswordRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def handle_without_password_echo(request: Request) -> Response:
+            try:
+                return await handle(request)
+            except RequestValidationError as error:
+                error_types = {issue["type"] for issue in error.errors()}
+                if "string_too_short" in error_types:
+                    message = "A senha deve possuir pelo menos 12 caracteres."
+                elif "string_too_long" in error_types:
+                    message = "A senha deve possuir no máximo 72 bytes."
+                else:
+                    message = "Preencha a nova senha e a confirmação."
+                return JSONResponse(status_code=422, content={"detail": message})
+
+        return handle_without_password_echo
 
 
 # ============================================================
@@ -474,6 +541,7 @@ def gerar_token_api(
         "Em caso de sucesso, o Control Room cria uma sessão "
         "e envia o cookie 'session_id' ao navegador."
     ),
+    response_model=AuthFlowResponse,
 )
 def fazer_login(
     request: UserLogin,
@@ -519,8 +587,16 @@ def fazer_login(
         # resultado produzido pelo service.
         # ----------------------------------------------------
 
-        if resultado.get("status") != "success":
+        if resultado.get("status") == "error":
             return resultado
+
+        if resultado.get("status") != "success":
+            challenge_token = resultado.pop("challenge_token")
+            _set_preauth_cookie(response, challenge_token)
+            return {
+                **resultado,
+                "next_step": resultado["status"],
+            }
 
         # O session_id é informação interna necessária apenas
         # para criar o cookie.
@@ -552,13 +628,7 @@ def fazer_login(
         # em produção.
         # ----------------------------------------------------
 
-        response.set_cookie(
-            key="session_id",
-            value=session_id,
-            httponly=True,
-            samesite="lax",
-            secure=cookie_secure_habilitado(),
-        )
+        _set_session_cookie(response, session_id)
 
         return resultado
 
@@ -669,5 +739,130 @@ def fazer_logout(
 
         return resultado
 
+    finally:
+        db.close()
+
+
+_first_access_password_router = APIRouter(route_class=_FirstAccessPasswordRoute)
+
+
+@_first_access_password_router.post(
+    "/first-access/password",
+    response_model=AuthFlowResponse,
+    responses={422: {"model": FirstAccessPasswordValidationError}},
+)
+def trocar_senha_inicial(
+    request: InitialPasswordChange,
+    response: Response,
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O acesso inicial expirou.")
+    db = SessionLocal()
+    try:
+        phase, session_id = change_initial_password(
+            db,
+            challenge_token,
+            request.new_password,
+            request.confirmation,
+        )
+        if session_id:
+            _set_session_cookie(response, session_id)
+            response.delete_cookie(PREAUTH_COOKIE)
+            return {"status": "success", "message": "Senha atualizada com segurança."}
+        status_value = "mfa_enrollment_required" if phase == "mfa_enrollment" else "mfa_required"
+        return {
+            "status": status_value,
+            "next_step": status_value,
+            "message": "Senha atualizada. Continue a proteção da conta.",
+        }
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
+    finally:
+        db.close()
+
+
+router.include_router(_first_access_password_router)
+
+
+@router.post("/mfa/setup", response_model=AuthFlowResponse)
+def iniciar_mfa(
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O acesso inicial expirou.")
+    db = SessionLocal()
+    try:
+        setup = begin_mfa_enrollment(db, challenge_token)
+        return {
+            "status": "mfa_enrollment_required",
+            "next_step": "mfa_enrollment_required",
+            "message": "Escaneie o QR Code e confirme o código do autenticador.",
+            **setup,
+        }
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
+    finally:
+        db.close()
+
+
+@router.post("/mfa/enroll", response_model=AuthFlowResponse)
+def confirmar_mfa(
+    request: MfaCodeVerification,
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O acesso inicial expirou.")
+    db = SessionLocal()
+    try:
+        recovery_codes = confirm_mfa_enrollment(db, challenge_token, request.code)
+        return {
+            "status": "recovery_codes_required",
+            "next_step": "recovery_codes_required",
+            "message": "Autenticador confirmado. Salve os códigos de recuperação.",
+            "recovery_codes": recovery_codes,
+        }
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
+    finally:
+        db.close()
+
+
+@router.post("/mfa/recovery/acknowledge", response_model=AuthFlowResponse)
+def confirmar_codigos_recuperacao(
+    request: RecoveryCodesAcknowledgement,
+    response: Response,
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O acesso inicial expirou.")
+    db = SessionLocal()
+    try:
+        session_id = acknowledge_recovery_codes(db, challenge_token, request.acknowledged)
+        _set_session_cookie(response, session_id)
+        response.delete_cookie(PREAUTH_COOKIE)
+        return {"status": "success", "message": "Conta protegida e acesso concluído."}
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
+    finally:
+        db.close()
+
+
+@router.post("/mfa/verify", response_model=AuthFlowResponse)
+def verificar_mfa(
+    request: MfaCodeVerification,
+    response: Response,
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O desafio de autenticação expirou.")
+    db = SessionLocal()
+    try:
+        session_id = verify_second_factor(db, challenge_token, request.code)
+        _set_session_cookie(response, session_id)
+        response.delete_cookie(PREAUTH_COOKIE)
+        return {"status": "success", "message": "Autenticação concluída com segurança."}
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
     finally:
         db.close()

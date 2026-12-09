@@ -5,7 +5,9 @@ import type { TemplateLibrarySelection } from "../../types/development";
 import { Button, IconButton } from "../ui/Button";
 import { TextAreaField } from "../ui/TextAreaField";
 import { TextField } from "../ui/TextField";
+import { FilePicker } from "../ui/FilePicker";
 import { TemplateLibrariesSelector } from "./TemplateLibrariesSelector";
+import { PRODUCTS } from "../../brand/registry";
 
 interface TemplateEditorDialogProps {
   open: boolean;
@@ -49,7 +51,7 @@ export default function TemplateEditorDialog(props: TemplateEditorDialogProps) {
       >
         <header className="ui-modal-header templates-editor-dialog__header">
           <div>
-            <span className="page-eyebrow">SAVANNAZ WEAVER</span>
+            <span className="page-eyebrow">{PRODUCTS.elephant.name}</span>
             <h2 id="template-editor-title">Novo template</h2>
             <p id="template-editor-description">Publique uma base versionada e reutilizável para novos projetos.</p>
           </div>
@@ -77,18 +79,17 @@ export default function TemplateEditorDialog(props: TemplateEditorDialogProps) {
               containerClassName="templates-field--wide"
               onChange={(event) => props.onDescriptionChange(event.target.value)}
             />
-            <label className="templates-file-field templates-field--wide">
-              <span>Projeto-base (.zip) <small>obrigatório</small></span>
-              <input
-                key={props.fileKey}
-                type="file"
-                accept=".zip,application/zip"
-                disabled={props.busy}
-                required
-                onChange={(event) => props.onFileChange(event.target.files?.[0] ?? null)}
-              />
-              <small>O ZIP deve representar o projeto completo e conter o arquivo de entrada na raiz lógica.</small>
-            </label>
+            <FilePicker
+              key={props.fileKey}
+              label="Projeto-base (.zip)"
+              description="O ZIP deve representar o projeto completo e conter o arquivo de entrada na raiz lógica."
+              file={props.file}
+              accept=".zip,application/zip"
+              disabled={props.busy}
+              required
+              containerClassName="templates-field--wide"
+              onFileChange={props.onFileChange}
+            />
           </div>
 
           <TemplateLibrariesSelector

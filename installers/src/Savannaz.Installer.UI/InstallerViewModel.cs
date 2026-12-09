@@ -95,6 +95,16 @@ public sealed class InstallerViewModel : ObservableObject
     private string _applicationUrl = string.Empty;
     private string _summaryPath = string.Empty;
     private string _installationReference = string.Empty;
+    private string _initialUsername = string.Empty;
+    private string _initialPassword = string.Empty;
+    private bool _initialPasswordGenerated;
+    private bool _initialPasswordVisible;
+    private bool _credentialsAcknowledged;
+    private string _databaseUsername = string.Empty;
+    private string _databasePassword = string.Empty;
+    private bool _databasePasswordGenerated;
+    private bool _databasePasswordVisible;
+    private bool _databaseCredentialsAcknowledged;
 
     public InstallerViewModel(
         IEnumerable<InstallerStepViewModel> steps,
@@ -115,6 +125,8 @@ public sealed class InstallerViewModel : ObservableObject
 
     public string ProductName { get; }
     public string ProductSubtitle { get; }
+    public string CompletionTitle => $"O {ProductName} está pronto para operar.";
+    public string OpenApplicationLabel => $"Abrir {ProductName}";
     public ObservableCollection<InstallerStepViewModel> Steps { get; }
     public ObservableCollection<InstallerStepViewModel> VisibleSteps { get; }
     public InstallerStepViewModel CurrentStep => VisibleSteps[CurrentStepIndex];
@@ -127,7 +139,14 @@ public sealed class InstallerViewModel : ObservableObject
     public bool IsLastStep => CurrentStepIndex == VisibleSteps.Count - 1;
     public bool IsReadyToInstall => CurrentStep.Id.Equals("review", StringComparison.OrdinalIgnoreCase);
     public bool CanNavigate => RunState is InstallerRunState.Configuring or InstallerRunState.Failed;
-    public string NextLabel => IsReadyToInstall ? "Instalar" : "Avançar";
+    public string NextLabel => IsReadyToInstall
+        ? _options.GetValueOrDefault("operation") switch
+        {
+            "update" => "Atualizar",
+            "repair" => "Reparar",
+            _ => "Instalar",
+        }
+        : "Avançar";
 
     public int CurrentStepIndex
     {
@@ -165,6 +184,54 @@ public sealed class InstallerViewModel : ObservableObject
     public string ApplicationUrl { get => _applicationUrl; private set => SetField(ref _applicationUrl, value); }
     public string SummaryPath { get => _summaryPath; private set => SetField(ref _summaryPath, value); }
     public string InstallationReference { get => _installationReference; private set => SetField(ref _installationReference, value); }
+    public string InitialUsername { get => _initialUsername; private set => SetField(ref _initialUsername, value); }
+    public string DisplayedInitialPassword => InitialPasswordVisible
+        ? _initialPassword
+        : new string('•', Math.Clamp(_initialPassword.Length, 8, 18));
+    public bool HasInitialAccess => !string.IsNullOrWhiteSpace(_initialUsername) && !string.IsNullOrEmpty(_initialPassword);
+    public bool InitialPasswordGenerated { get => _initialPasswordGenerated; private set => SetField(ref _initialPasswordGenerated, value); }
+    public bool InitialPasswordVisible
+    {
+        get => _initialPasswordVisible;
+        private set
+        {
+            if (!SetField(ref _initialPasswordVisible, value)) return;
+            OnPropertyChanged(nameof(DisplayedInitialPassword));
+        }
+    }
+    public bool CredentialsAcknowledged
+    {
+        get => _credentialsAcknowledged;
+        set
+        {
+            if (!SetField(ref _credentialsAcknowledged, value)) return;
+            OnPropertyChanged(nameof(CanFinish));
+        }
+    }
+    public string DatabaseUsername { get => _databaseUsername; private set => SetField(ref _databaseUsername, value); }
+    public string DisplayedDatabasePassword => DatabasePasswordVisible
+        ? _databasePassword
+        : new string('•', Math.Clamp(_databasePassword.Length, 8, 18));
+    public bool HasDatabaseAccess => !string.IsNullOrWhiteSpace(_databaseUsername) && !string.IsNullOrEmpty(_databasePassword);
+    public bool DatabasePasswordGenerated { get => _databasePasswordGenerated; private set => SetField(ref _databasePasswordGenerated, value); }
+    public bool DatabasePasswordVisible
+    {
+        get => _databasePasswordVisible;
+        private set
+        {
+            if (!SetField(ref _databasePasswordVisible, value)) return;
+            OnPropertyChanged(nameof(DisplayedDatabasePassword));
+        }
+    }
+    public bool DatabaseCredentialsAcknowledged
+    {
+        get => _databaseCredentialsAcknowledged;
+        set
+        {
+            if (!SetField(ref _databaseCredentialsAcknowledged, value)) return;
+            OnPropertyChanged(nameof(CanFinish));
+        }
+    }
     public InstallMode? SelectedMode => _selectedMode;
     public InstallerRunState RunState
     {
@@ -176,9 +243,69 @@ public sealed class InstallerViewModel : ObservableObject
             OnPropertyChanged(nameof(CanNavigate));
         }
     }
-    public bool CanFinish => RunState == InstallerRunState.Complete;
+    public bool CanFinish => RunState == InstallerRunState.Complete &&
+        (!HasInitialAccess || !InitialPasswordGenerated || CredentialsAcknowledged) &&
+        (!HasDatabaseAccess || !DatabasePasswordGenerated || DatabaseCredentialsAcknowledged);
 
-    public void SetOption(string key, string value) => _options[key] = value;
+    public void SetInitialAccess(string username, string password, bool generated)
+    {
+        _initialPassword = password;
+        InitialUsername = username;
+        InitialPasswordGenerated = generated;
+        InitialPasswordVisible = false;
+        CredentialsAcknowledged = !generated;
+        OnPropertyChanged(nameof(DisplayedInitialPassword));
+        OnPropertyChanged(nameof(HasInitialAccess));
+        OnPropertyChanged(nameof(CanFinish));
+    }
+
+    public void ToggleInitialPasswordVisibility() => InitialPasswordVisible = !InitialPasswordVisible;
+
+    public string CopyInitialPassword() => _initialPassword;
+
+    public void SetDatabaseAccess(string username, string password, bool generated)
+    {
+        _databasePassword = password;
+        DatabaseUsername = username;
+        DatabasePasswordGenerated = generated;
+        DatabasePasswordVisible = false;
+        DatabaseCredentialsAcknowledged = !generated;
+        OnPropertyChanged(nameof(DisplayedDatabasePassword));
+        OnPropertyChanged(nameof(HasDatabaseAccess));
+        OnPropertyChanged(nameof(CanFinish));
+    }
+
+    public void ToggleDatabasePasswordVisibility() => DatabasePasswordVisible = !DatabasePasswordVisible;
+
+    public string CopyDatabasePassword() => _databasePassword;
+
+    public void ClearInitialAccess()
+    {
+        _initialPassword = string.Empty;
+        InitialUsername = string.Empty;
+        InitialPasswordVisible = false;
+        CredentialsAcknowledged = false;
+        OnPropertyChanged(nameof(DisplayedInitialPassword));
+        OnPropertyChanged(nameof(HasInitialAccess));
+        OnPropertyChanged(nameof(CanFinish));
+    }
+
+    public void ClearDatabaseAccess()
+    {
+        _databasePassword = string.Empty;
+        DatabaseUsername = string.Empty;
+        DatabasePasswordVisible = false;
+        DatabaseCredentialsAcknowledged = false;
+        OnPropertyChanged(nameof(DisplayedDatabasePassword));
+        OnPropertyChanged(nameof(HasDatabaseAccess));
+        OnPropertyChanged(nameof(CanFinish));
+    }
+
+    public void SetOption(string key, string value)
+    {
+        _options[key] = value;
+        if (key.Equals("operation", StringComparison.OrdinalIgnoreCase)) OnPropertyChanged(nameof(NextLabel));
+    }
     public void SetSecret(string key, string value) => _secrets[key] = value;
 
     public void SelectMode(InstallMode mode)

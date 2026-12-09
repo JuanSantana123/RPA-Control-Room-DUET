@@ -10,16 +10,37 @@ public partial class App : Application
 {
     private LionInstallCoordinator? _coordinator;
     private LionInstallOutcome? _lastOutcome;
+    private Mutex? _setupMutex;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        var viewModel = LionPlanFactory.CreateExperience();
+        _setupMutex = new Mutex(initiallyOwned: true, @"Global\SAVANNAZ-Lion-Setup", out var ownsMutex);
+        var packageVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+        var installedState = LionInstallationDetector.Detect(packageVersion);
+        var viewModel = LionPlanFactory.CreateExperience(installedState: installedState);
         var shell = new InstallerShell(viewModel);
         shell.InstallRequested += async (_, _) => await InstallAsync(shell, viewModel, e.Args);
         shell.RetrySummaryRequested += async (_, _) => await RetrySummaryAsync(shell, viewModel);
         MainWindow = shell;
         shell.Show();
+        if (!ownsMutex)
+        {
+            InstallerDialog.Show(
+                shell,
+                "Instalador já está em execução",
+                "Finalize a outra janela do SAVANNAZ Lion Setup antes de continuar.",
+                InstallerDialogTone.Warning);
+            shell.Close();
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { _setupMutex?.ReleaseMutex(); }
+        catch (ApplicationException) { }
+        _setupMutex?.Dispose();
+        base.OnExit(e);
     }
 
     private async Task InstallAsync(InstallerShell shell, InstallerViewModel viewModel, string[] arguments)
@@ -43,7 +64,9 @@ public partial class App : Application
             var bundle = explicitBundle is not null
                 ? Path.GetFullPath(explicitBundle)
                 : temporaryPayload = EmbeddedPayload.ExtractFromAssembly(Assembly.GetExecutingAssembly());
-            var worker = EmbeddedPayload.ExtractWorker(Assembly.GetExecutingAssembly());
+            var assembly = Assembly.GetExecutingAssembly();
+            EmbeddedPayload.ExtractUninstaller(assembly, bundle);
+            var worker = EmbeddedPayload.ExtractWorker(assembly);
             temporaryWorkerDirectory = Path.GetDirectoryName(worker);
             var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
             _coordinator = new LionInstallCoordinator(
@@ -60,6 +83,21 @@ public partial class App : Application
             });
             _lastOutcome = await _coordinator.InstallAsync(plan, progress, CancellationToken.None);
             ApplyOutcome(viewModel, _lastOutcome);
+            if (_lastOutcome.State is InstallerRunState.Complete or InstallerRunState.ReportPending)
+            {
+                var adminPassword = plan.Secrets.GetValueOrDefault("adminPassword") ?? string.Empty;
+                if (!string.IsNullOrEmpty(adminPassword))
+                    viewModel.SetInitialAccess(
+                        plan.Options.GetValueOrDefault("adminUsername") ?? "superadmin",
+                        adminPassword,
+                        plan.Options.GetValueOrDefault("adminPasswordGenerated")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true);
+                var databasePassword = plan.Secrets.GetValueOrDefault("databasePassword") ?? string.Empty;
+                if (!string.IsNullOrEmpty(databasePassword))
+                    viewModel.SetDatabaseAccess(
+                        plan.Options.GetValueOrDefault("databaseUser") ?? "savannaz",
+                        databasePassword,
+                        plan.Options.GetValueOrDefault("databasePasswordGenerated")?.Equals("true", StringComparison.OrdinalIgnoreCase) == true);
+            }
             if (_lastOutcome.State == InstallerRunState.Failed)
                 InstallerDialog.Show(
                     shell,

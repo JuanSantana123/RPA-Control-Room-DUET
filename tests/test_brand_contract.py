@@ -7,7 +7,8 @@ TEXT_SUFFIXES = {
     ".py", ".svg", ".toml", ".ts", ".tsx", ".txt", ".xml", ".yaml", ".yml",
 }
 IGNORED_PARTS = {
-    ".artifacts", ".git", ".venv", "node_modules", "dist", "bin", "obj", "__pycache__", ".superpowers",
+    ".artifacts", ".git", ".venv", "node_modules", "dist", "bin", "obj", "output", "tmp",
+    "__pycache__", ".superpowers",
 }
 ALLOWED_COMPATIBILITY_FILES = {
     Path("core/legacy_compat.py"),
@@ -17,7 +18,7 @@ ALLOWED_COMPATIBILITY_FILES = {
     Path("tests/test_legacy_compat.py"),
     Path("tests/test_savannaz_contracts.py"),
 }
-LEGACY_WORD = "".join(("du", "et"))
+FORMER_NAMES = ("".join(("du", "et")), " ".join(("rpa", "control", "room")))
 
 
 def test_legacy_brand_is_confined_to_the_compatibility_boundary() -> None:
@@ -34,12 +35,12 @@ def test_legacy_brand_is_confined_to_the_compatibility_boundary() -> None:
         if relative in ALLOWED_COMPATIBILITY_FILES:
             continue
 
-        if LEGACY_WORD in path.name.lower():
+        if any(name in path.name.lower() for name in FORMER_NAMES):
             residues.append(f"nome: {relative.as_posix()}")
             continue
 
         contents = path.read_text(encoding="utf-8", errors="ignore")
-        if LEGACY_WORD in contents.lower():
+        if any(name in contents.lower() for name in FORMER_NAMES):
             residues.append(f"conteudo: {relative.as_posix()}")
 
     assert residues == [], "Identidade legada fora do adaptador:\n" + "\n".join(residues)

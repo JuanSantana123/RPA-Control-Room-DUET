@@ -3,10 +3,39 @@ param([Parameter(Mandatory = $true)][string]$InputFile)
 try {
     $input = Read-ProtectedInput $InputFile
     $uri = "http://127.0.0.1:$([int]$input.httpPort)/health/ready"
-    $deadline = [DateTime]::UtcNow.AddSeconds(90)
+    $timeoutSeconds = [int](Get-SavannazOptionalProperty -InputObject $input -Name 'healthTimeoutSeconds' -DefaultValue 90)
+    if ($timeoutSeconds -lt 1 -or $timeoutSeconds -gt 300) { $timeoutSeconds = 90 }
+    $deadline = [DateTime]::UtcNow.AddSeconds($timeoutSeconds)
+    $lastResponseBody = ''
+    $lastErrorType = ''
     do {
-        try { $response = Invoke-WebRequest -UseBasicParsing -Uri $uri -TimeoutSec 5; if ($response.StatusCode -eq 200) { Write-SavannazResult $true 'healthy' 'SAVANNAZ Lion está pronto.' @{ endpoint = $uri }; exit 0 } } catch {}
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri $uri -TimeoutSec 5
+            $lastResponseBody = [string]$response.Content
+            if ($response.StatusCode -eq 200) {
+                Write-SavannazResult $true 'healthy' 'SAVANNAZ Lion está pronto.' @{ endpoint = $uri }
+                exit 0
+            }
+        } catch {
+            $lastErrorType = $_.Exception.GetType().Name
+            $errorResponse = $_.Exception.Response
+            if ($null -ne $errorResponse) {
+                try {
+                    $stream = $errorResponse.GetResponseStream()
+                    if ($null -ne $stream) {
+                        $reader = New-Object IO.StreamReader($stream)
+                        try { $lastResponseBody = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                    }
+                } catch { }
+            }
+        }
         Start-Sleep -Seconds 2
     } while ([DateTime]::UtcNow -lt $deadline)
-    Write-SavannazResult $false 'health_timeout' 'O serviço não ficou pronto dentro do prazo.' @{ endpoint = $uri }; exit 50
+    $service = Get-Service -Name SavannazLion -ErrorAction SilentlyContinue
+    $serviceStatus = if ($null -eq $service) { 'Missing' } else { [string]$service.Status }
+    $failure = Get-SavannazReadinessFailure -ResponseBody $lastResponseBody -ServiceStatus $serviceStatus -LastErrorType $lastErrorType
+    $details = [hashtable]$failure.details
+    $details.endpoint = $uri
+    Write-SavannazResult $false 'health_timeout' ([string]$failure.message) $details
+    exit 50
 } catch { Write-SavannazResult $false 'health_failed' $_.Exception.Message; exit 51 }

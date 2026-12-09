@@ -11,7 +11,7 @@
 # Não existe registro de endpoints FastAPI neste arquivo.
 # ============================================================
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ============================================================
@@ -94,3 +94,31 @@ class UserLogin(BaseModel):
 
     username: str
     password: str
+
+
+class InitialPasswordChange(BaseModel):
+    new_password: str = Field(min_length=12, max_length=72)
+    confirmation: str = Field(min_length=12, max_length=72)
+
+
+class FirstAccessPasswordValidationError(BaseModel):
+    detail: str
+
+
+class MfaCodeVerification(BaseModel):
+    code: str = Field(min_length=6, max_length=32)
+
+
+class RecoveryCodesAcknowledgement(BaseModel):
+    acknowledged: bool
+
+
+class AuthFlowResponse(BaseModel):
+    status: str
+    message: str
+    user: dict | None = None
+    next_step: str | None = None
+    secret: str | None = None
+    provisioning_uri: str | None = None
+    qr_svg: str | None = None
+    recovery_codes: list[str] | None = None

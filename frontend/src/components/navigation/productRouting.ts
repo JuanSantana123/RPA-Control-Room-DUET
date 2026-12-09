@@ -8,12 +8,14 @@ export function resolveProductForPath(pathname: string): ProductId {
   if (path === "/vault" || path.startsWith("/vault/")) return "rhino";
   if (
     path === "/templates"
-    || path === "/development"
+    || path === "/automations/catalog/libraries"
+    || path.startsWith("/automations/catalog/libraries/")
+  ) return "elephant";
+  if (
+    path === "/development"
     || path.startsWith("/development/")
     || path === "/automations/build"
     || path.startsWith("/automations/build/")
-    || path === "/automations/catalog/libraries"
-    || path.startsWith("/automations/catalog/libraries/")
   ) return "weaver";
 
   return "lion";

@@ -22,16 +22,24 @@ public sealed class LionSetupTests
     }
 
     [Fact]
-    public void ExpressExperience_ContainsOnlyReadOnlyConfigurationAfterMode()
+    public void ExpressExperience_KeepsInfrastructureReadOnlyAndAllowsOptionalAdminPassword()
     {
         var viewModel = LionPlanFactory.CreateExperience(_ => true);
 
         viewModel.SelectMode(InstallMode.Express);
 
         Assert.Equal(new[] { "mode", "automatic", "review", "progress", "completion" }, viewModel.VisibleSteps.Select(step => step.Id));
+        var automatic = viewModel.VisibleSteps.Single(step => step.Id == "automatic");
         Assert.All(
-            viewModel.VisibleSteps.Where(step => step.Id != "mode").SelectMany(step => step.Fields),
+            automatic.Fields.Where(field => field.Key is not "adminPassword" and not "adminPasswordConfirmation"),
             field => Assert.Equal(InstallerFieldPresentation.ReadOnly, field.Presentation));
+        Assert.All(
+            automatic.Fields.Where(field => field.Key is "adminPassword" or "adminPasswordConfirmation"),
+            field =>
+            {
+                Assert.Equal(InstallerFieldPresentation.Secret, field.Presentation);
+                Assert.False(field.IsRequired);
+            });
     }
 
     [Fact]
@@ -62,7 +70,7 @@ public sealed class LionSetupTests
     }
 
     [Fact]
-    public void FromViewModel_ExpressProvidesAnEmptyDatabasePasswordForSecureGeneration()
+    public void FromViewModel_ExpressGeneratesDatabasePasswordBeforeWorkerExecution()
     {
         var viewModel = LionPlanFactory.CreateExperience(_ => true);
         viewModel.SelectMode(InstallMode.Express);
@@ -70,7 +78,94 @@ public sealed class LionSetupTests
         var plan = LionPlanFactory.FromViewModel(viewModel, clearSecrets: false);
 
         Assert.True(plan.Secrets.TryGetValue("databasePassword", out var password));
-        Assert.Equal(string.Empty, password);
+        Assert.True(password.Length >= 24);
+        Assert.Equal("true", plan.Options["databasePasswordGenerated"]);
+    }
+
+    [Fact]
+    public void CustomPlan_ValidatesDatabasePasswordConfirmationAndExternalRequirement()
+    {
+        var mismatch = LionPlanFactory.Create(
+            InstallMode.Custom,
+            new Dictionary<string, string> { ["databasePasswordMode"] = "manual" },
+            secrets: new Dictionary<string, string>
+            {
+                ["databasePassword"] = "Db!Secure-Password-2026",
+                ["databasePasswordConfirmation"] = "different",
+            });
+        var externalMissing = LionPlanFactory.Create(
+            InstallMode.Custom,
+            new Dictionary<string, string>
+            {
+                ["databaseMode"] = "external",
+                ["databasePasswordMode"] = "manual",
+            });
+
+        Assert.False(LionPlanFactory.Validate(mismatch, _ => false).IsValid);
+        Assert.False(LionPlanFactory.Validate(externalMissing, _ => false).IsValid);
+    }
+
+    [Fact]
+    public void ExistingInstallation_UsesExplicitLifecycleAndPreservedTopology()
+    {
+        var installed = new LionInstalledState(
+            LionLifecycleAction.Update,
+            new Version(1, 0, 14),
+            new Version(1, 0, 15),
+            @"C:\Program Files\Savannaz\Lion",
+            9012,
+            5442,
+            "local",
+            "savannaz",
+            "preserved-database-password",
+            "registry");
+
+        var viewModel = LionPlanFactory.CreateExperience(_ => true, installed);
+        var plan = LionPlanFactory.FromViewModel(viewModel, clearSecrets: false);
+
+        Assert.Equal(new[] { "lifecycle", "automatic", "review", "progress", "completion" }, viewModel.VisibleSteps.Select(step => step.Id));
+        Assert.Equal("update", plan.Options["operation"]);
+        Assert.Equal("9012", plan.Options["httpPort"]);
+        Assert.Equal("5442", plan.Options["databasePort"]);
+        Assert.Equal(@"C:\Program Files\Savannaz\Lion", plan.Options["installPath"]);
+        Assert.Equal("preserved-database-password", plan.Secrets["databasePassword"]);
+        Assert.Equal(string.Empty, plan.Secrets["adminPassword"]);
+    }
+
+    [Theory]
+    [InlineData("1.0.13", "1.0.14", LionLifecycleAction.Update)]
+    [InlineData("1.0.14", "1.0.14", LionLifecycleAction.Repair)]
+    [InlineData("1.0.15", "1.0.14", LionLifecycleAction.DowngradeBlocked)]
+    public void InstalledState_ClassifiesVersionRelationship(string installed, string package, LionLifecycleAction expected)
+    {
+        var evidence = new LionInstallationEvidence(
+            @"C:\Program Files\Savannaz\Lion",
+            installed,
+            9000,
+            5432,
+            "local",
+            "savannaz",
+            "database-secret",
+            "registry");
+
+        var state = LionInstallationDetector.Resolve(new Version(package), new[] { evidence });
+
+        Assert.Equal(expected, state.Action);
+    }
+
+    [Fact]
+    public void InstalledState_BlocksConflictingInstallationRoots()
+    {
+        var evidence = new[]
+        {
+            new LionInstallationEvidence(@"C:\Program Files\Savannaz\Lion", "1.0.14", 9000, 5432, "local", "savannaz", "", "registry"),
+            new LionInstallationEvidence(@"D:\Savannaz\Lion", "1.0.14", 9000, 5432, "local", "savannaz", "", "service"),
+        };
+
+        var state = LionInstallationDetector.Resolve(new Version(1, 0, 15), evidence);
+
+        Assert.Equal(LionLifecycleAction.Conflict, state.Action);
+        Assert.Contains("mais de uma", state.SafeMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -115,11 +210,15 @@ public sealed class LionSetupTests
                 ["databaseMode"] = "external",
                 ["databaseHost"] = "postgres.internal",
             },
-            new Dictionary<string, string> { ["databasePassword"] = "lion-secret" });
+            new Dictionary<string, string>
+            {
+                ["databasePassword"] = "Lion!Database-Secret-2026",
+                ["databasePasswordConfirmation"] = "Lion!Database-Secret-2026",
+            });
 
         Assert.True(LionPlanFactory.Validate(plan, _ => false).IsValid);
-        Assert.DoesNotContain("lion-secret", LionWorker.CreateSafeCommandPreview(plan));
-        Assert.Equal("lion-secret", plan.Secrets["databasePassword"]);
+        Assert.DoesNotContain("Lion!Database-Secret-2026", LionWorker.CreateSafeCommandPreview(plan));
+        Assert.Equal("Lion!Database-Secret-2026", plan.Secrets["databasePassword"]);
     }
 
     [Fact]
@@ -253,6 +352,25 @@ public sealed class LionSetupTests
     }
 
     [Fact]
+    public void EmbeddedUninstaller_ExtractsAsAWindowsExecutable()
+    {
+        var destination = Path.Combine(Path.GetTempPath(), "Savannaz", "LionUninstallerTest", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var path = EmbeddedPayload.ExtractUninstaller(typeof(LionPlanFactory).Assembly, destination);
+            var bytes = File.ReadAllBytes(path);
+
+            Assert.True(bytes.Length > 100_000);
+            Assert.Equal((byte)'M', bytes[0]);
+            Assert.Equal((byte)'Z', bytes[1]);
+        }
+        finally
+        {
+            if (Directory.Exists(destination)) Directory.Delete(destination, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ExtractedWorker_ReportsPortugueseDiagnosticsWithoutMojibake()
     {
         var path = EmbeddedPayload.ExtractWorker(typeof(LionPlanFactory).Assembly);
@@ -282,9 +400,26 @@ public sealed class LionSetupTests
         var source = File.ReadAllText(SourceFile("App.xaml.cs"));
 
         Assert.Contains("LionInstallCoordinator", source);
+        Assert.Contains("LionInstallationDetector.Detect", source);
+        Assert.Contains(@"Global\SAVANNAZ-Lion-Setup", source);
         Assert.Contains("RetrySummaryRequested", source);
         Assert.Contains("ApplyInstallationOutcome", source);
         Assert.DoesNotContain("if (result.Succeeded) shell.Close()", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Worker_RegistersMaterializedInstallationBeforeHealthAndKeepsItRecoverable()
+    {
+        var source = File.ReadAllText(SourceFile("native-install-worker.ps1"));
+
+        Assert.Contains("operation", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(@"Uninstall\SAVANNAZ Lion", source, StringComparison.Ordinal);
+        var registration = source.IndexOf("Register-SavannazInstalledApplication", StringComparison.Ordinal);
+        var readiness = source.IndexOf(@"scripts\health.ps1", StringComparison.Ordinal);
+        Assert.True(registration >= 0);
+        Assert.True(readiness > registration);
+        Assert.DoesNotContain("Remove-Item -LiteralPath $uninstallKey", source, StringComparison.Ordinal);
+        Assert.Contains("$rollbackCompleted", source, StringComparison.Ordinal);
     }
 
     private static MemoryStream ZipWith(params (string Name, string Contents)[] entries)

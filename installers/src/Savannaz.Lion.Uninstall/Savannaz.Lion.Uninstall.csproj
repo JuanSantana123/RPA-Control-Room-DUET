@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SAVANNAZ-Lion-Uninstall</AssemblyName>
+    <RootNamespace>Savannaz.Lion.Uninstall</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\..\packaging\windows\lion\assets\savannaz-lion.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Savannaz.Installer.UI\Savannaz.Installer.UI.csproj" />
+    <EmbeddedResource Include="native-uninstall-worker.ps1" LogicalName="Savannaz.Lion.Uninstall.native-uninstall-worker.ps1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Include="..\Savannaz.Installer.UI\Themes\InstallerTheme.xaml" Link="Themes\InstallerTheme.xaml" />
+  </ItemGroup>
+</Project>

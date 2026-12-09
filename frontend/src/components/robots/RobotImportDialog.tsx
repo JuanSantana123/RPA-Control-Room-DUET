@@ -40,6 +40,7 @@ import {
 
 import FeedbackBanner
     from "../ui/FeedbackBanner";
+import { FilePicker } from "../ui/FilePicker";
 
 import PremiumSelect
     from "../ui/PremiumSelect";
@@ -347,41 +348,15 @@ export default function RobotImportDialog({
 
                     {/* PACOTE */}
 
-                    <div className="form-field">
-
-                        <label
-                            htmlFor="robot-import-file"
-                        >
-                            Pacote ZIP
-                        </label>
-
-                        <input
-                            id="robot-import-file"
-
-                            type="file"
-
-                            accept=".zip,application/zip"
-
-                            disabled={busy}
-
-                            onChange={(event) => {
-
-                                onFileChange(
-                                    event.target.files?.[0]
-                                    ?? null,
-                                );
-                            }}
-                        />
-
-                        {selectedFile && (
-
-                            <small>
-                                Selecionado: {selectedFile.name}
-                            </small>
-
-                        )}
-
-                    </div>
+                    <FilePicker
+                        id="robot-import-file"
+                        label="Pacote ZIP"
+                        description="Selecione o pacote publicado do robô para análise."
+                        file={selectedFile}
+                        accept=".zip,application/zip"
+                        disabled={busy}
+                        onFileChange={onFileChange}
+                    />
 
 
                     {/* RESULTADO DA ANÁLISE */}

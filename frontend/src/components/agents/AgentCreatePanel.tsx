@@ -1,228 +1,101 @@
-// ============================================================
-// SAVANNAZ CORE - AGENTS - CREATE PANEL
-// ============================================================
-//
-// Painel visual responsável pelo formulário de cadastro
-// de um novo Device/Agent.
-//
-// Responsabilidade:
-// - exibir o campo de porta de comunicação;
-// - refletir o estado atual do formulário;
-// - bloquear edição durante o cadastro;
-// - encaminhar alterações da porta;
-// - encaminhar a solicitação de cadastro.
-//
-// Este componente NÃO:
-// - chama POST /agents;
-// - valida regras de cadastro;
-// - define rpa_directory;
-// - cria agent_id ou agent_token;
-// - altera diretamente a lista de Agents.
-//
-// Essas responsabilidades pertencem a useAgentsData.ts.
-// ============================================================
-
-import type {
-    Dispatch,
-    SetStateAction,
-} from "react";
-
 import {
-    Boxes,
     CircleCheck,
+    Fingerprint,
     Network,
     Plus,
+    RadioTower,
     ServerCog,
 } from "lucide-react";
 
-import type {
-    AgentCreateState,
-    NewAgentForm,
-} from "../../types/agents";
-import PremiumSelect from "../ui/PremiumSelect";
+import type { AgentCreateState } from "../../types/agents";
 import { Button } from "../ui/Button";
-import { TextField } from "../ui/TextField";
-
-
-// ============================================================
-// PROPS
-// ============================================================
 
 interface AgentCreatePanelProps {
-    newAgent: NewAgentForm;
-
-    setNewAgent:
-        Dispatch<
-            SetStateAction<NewAgentForm>
-        >;
-
     creatingAgent: boolean;
-
     createState: AgentCreateState;
-
-    onCreate:
-        () => void | Promise<void>;
+    onCreate: () => void | Promise<void>;
 }
 
-
-// ============================================================
-// COMPONENTE
-// ============================================================
-
 function AgentCreatePanel({
-    newAgent,
-    setNewAgent,
     creatingAgent,
     createState,
     onCreate,
 }: AgentCreatePanelProps) {
-    const numericPort = Number(newAgent.port);
-    const portIsValid = Number.isInteger(numericPort) && numericPort >= 1 && numericPort <= 65535;
-    const portError = newAgent.port && !portIsValid
-        ? "Use uma porta inteira entre 1 e 65535."
-        : undefined;
+    const identityReady = !["idle", "creating"].includes(createState.status);
+    const installerReady = ["downloaded", "waiting", "connected"].includes(createState.status);
+    const connected = createState.status === "connected";
 
     return (
         <section className="content-panel agent-create-panel">
-
             <div className="content-panel-header ui-panel-header">
-
                 <div className="ui-panel-header__copy">
-
-                    <h2>
-                        Novo dispositivo
-                    </h2>
-
+                    <h2>Novo dispositivo</h2>
                     <p>
-                        Configure os parâmetros iniciais do device de execução.
+                        Prepare um Cheetah que reconhecerá este Control Room automaticamente.
                     </p>
-
                 </div>
 
-
-                <div className="agent-create-panel__status ui-panel-header__actions" aria-label="Cadastro em duas etapas">
-                    <ServerCog
-                        size={18}
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                    />
-                    <span>Configuração rápida</span>
+                <div className="agent-create-panel__status ui-panel-header__actions">
+                    <ServerCog size={18} strokeWidth={1.8} aria-hidden="true" />
+                    <span>Vínculo automático</span>
                 </div>
-
             </div>
 
-
             <form
-                className="agent-form"
+                className="agent-form agent-form--automatic"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (portIsValid) void onCreate();
+                    void onCreate();
                 }}
             >
-
-                <div className="form-field">
-
-                        <label htmlFor="agent-environment">
-                            <span className="agent-field-step">1</span>
-                            Ambiente de execução
-                        </label>
-
-                        <div className="input-with-icon">
-
-                            <Boxes
-                                size={16}
-                                strokeWidth={1.8}
-                            />
-
-                            <PremiumSelect
-                                id="agent-environment"
-                                value={newAgent.environment}
-                                disabled={creatingAgent}
-                                onChange={(event) => {
-
-                                    setNewAgent({
-                                        ...newAgent,
-
-                                        environment:
-                                            event.target.value as
-                                                "development" |
-                                                "production",
-                                    });
-                                }}
-                            >
-                                <option value="development">
-                                    Desenvolvimento / Homologação
-                                </option>
-
-                                <option value="production">
-                                    Produção
-                                </option>
-                            </PremiumSelect>
-
-                        </div>
-
+                <div className="agent-auto-config" aria-label="Configuração automática do dispositivo">
+                    <div className="agent-auto-config__item">
+                        <Fingerprint size={18} aria-hidden="true" />
+                        <span>
+                            <strong>Identidade exclusiva</strong>
+                            <small>Gerada e reconhecida pelo Control Room.</small>
+                        </span>
+                    </div>
+                    <div className="agent-auto-config__item">
+                        <Network size={18} aria-hidden="true" />
+                        <span>
+                            <strong>Rede sem configuração</strong>
+                            <small>O instalador seleciona uma porta livre.</small>
+                        </span>
+                    </div>
+                    <div className="agent-auto-config__item">
+                        <RadioTower size={18} aria-hidden="true" />
+                        <span>
+                            <strong>Sincronização contínua</strong>
+                            <small>Device e Cheetah se atualizam por heartbeat.</small>
+                        </span>
+                    </div>
                 </div>
-
-                <TextField
-                    id="agent-port"
-                    label={<span className="agent-field-label"><span className="agent-field-step">2</span>Porta de comunicação</span>}
-                    description="Porta local reservada para a comunicação segura com este dispositivo."
-                    error={portError}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={65535}
-                    placeholder="Ex.: 8000"
-                    value={newAgent.port}
-                    disabled={creatingAgent}
-                    leadingIcon={<Network size={16} strokeWidth={1.8} />}
-                    onChange={(event) => {
-                        setNewAgent({
-                            ...newAgent,
-                            port: event.target.value,
-                        });
-                    }}
-                />
-
 
                 <Button
                     variant="primary"
                     className="agent-create-submit"
                     type="submit"
                     busy={creatingAgent}
-                    disabled={!portIsValid}
-                    loadingLabel="Cadastrando dispositivo"
+                    loadingLabel="Preparando dispositivo"
                 >
-
-                    <Plus
-                        size={16}
-                        strokeWidth={2}
-                    />
-
-                    Cadastrar dispositivo
-
+                    <Plus size={16} strokeWidth={2} />
+                    Preparar novo dispositivo
                 </Button>
 
                 <div className="agent-create-panel__assurance">
                     <CircleCheck size={15} aria-hidden="true" />
-                    <span>Você poderá baixar o instalador e o token após o cadastro.</span>
+                    <span>O instalador será personalizado com um vínculo temporário e de uso único.</span>
                 </div>
 
                 <div className="agent-create-panel__progress" role="status" aria-live="polite">
-                    <span className={createState.status !== "idle" ? "is-complete" : ""}>Validar</span>
-                    <span className={["submitting", "accepted", "provisioned"].includes(createState.status) ? "is-complete" : ""}>Registrar</span>
-                    <span className={createState.status === "provisioned" ? "is-complete" : ""}>Disponibilizar</span>
+                    <span className={identityReady ? "is-complete" : ""}>Criar identidade</span>
+                    <span className={installerReady ? "is-complete" : ""}>Baixar instalador</span>
+                    <span className={connected ? "is-complete" : ""}>Conectar Cheetah</span>
                 </div>
-
             </form>
-
         </section>
     );
 }
-
-
-// ============================================================
-// EXPORTAÇÃO
-// ============================================================
 
 export default AgentCreatePanel;

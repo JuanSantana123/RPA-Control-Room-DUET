@@ -489,11 +489,12 @@ function AgentCard({
 
                     <div className="agent-display-field">
 
-                        <label>
+                        <label htmlFor={`agent-resolution-${agent.agent_id}`}>
                             Resolução
                         </label>
 
                         <PremiumSelect
+                            id={`agent-resolution-${agent.agent_id}`}
                             value={selectedResolution}
                             onChange={(event) => {
                                 setSelectedResolution(
@@ -526,11 +527,12 @@ function AgentCard({
 
                     <div className="agent-display-field">
 
-                        <label>
+                        <label htmlFor={`agent-scale-${agent.agent_id}`}>
                             Escala
                         </label>
 
                         <PremiumSelect
+                            id={`agent-scale-${agent.agent_id}`}
                             value={selectedScale}
                             onChange={(event) => {
                                 setSelectedScale(

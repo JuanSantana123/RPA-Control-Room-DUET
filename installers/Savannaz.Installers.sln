@@ -23,6 +23,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Savannaz.Cheetah.Setup", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Savannaz.Cheetah.Setup.Tests", "tests\Savannaz.Cheetah.Setup.Tests\Savannaz.Cheetah.Setup.Tests.csproj", "{881205E4-FE26-4EDF-98DA-9303603CCC8D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Savannaz.Lion.Uninstall", "src\Savannaz.Lion.Uninstall\Savannaz.Lion.Uninstall.csproj", "{9A9D6D76-62E4-47E2-AEDF-8C098F13C2F1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Savannaz.Cheetah.Uninstall", "src\Savannaz.Cheetah.Uninstall\Savannaz.Cheetah.Uninstall.csproj", "{B4C2B758-978D-4E2A-95C3-27F2CF3F2D01}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -64,6 +68,14 @@ Global
 		{881205E4-FE26-4EDF-98DA-9303603CCC8D}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{881205E4-FE26-4EDF-98DA-9303603CCC8D}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{881205E4-FE26-4EDF-98DA-9303603CCC8D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9A9D6D76-62E4-47E2-AEDF-8C098F13C2F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9A9D6D76-62E4-47E2-AEDF-8C098F13C2F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9A9D6D76-62E4-47E2-AEDF-8C098F13C2F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9A9D6D76-62E4-47E2-AEDF-8C098F13C2F1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4C2B758-978D-4E2A-95C3-27F2CF3F2D01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C2B758-978D-4E2A-95C3-27F2CF3F2D01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C2B758-978D-4E2A-95C3-27F2CF3F2D01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C2B758-978D-4E2A-95C3-27F2CF3F2D01}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{F8FDDD58-A5FE-42DA-8AB9-0E7E62F8F175} = {438ECC96-8511-421D-856C-2DFE145C3EF5}
@@ -74,5 +86,7 @@ Global
 		{3743388E-1FD2-4A24-9A3B-A454AEFBB3A0} = {FD1939B0-424E-4E7C-93E0-7579DBA2FC60}
 		{1D15684A-0A9A-4A4E-8944-97D00153F9FC} = {438ECC96-8511-421D-856C-2DFE145C3EF5}
 		{881205E4-FE26-4EDF-98DA-9303603CCC8D} = {FD1939B0-424E-4E7C-93E0-7579DBA2FC60}
+		{9A9D6D76-62E4-47E2-AEDF-8C098F13C2F1} = {438ECC96-8511-421D-856C-2DFE145C3EF5}
+		{B4C2B758-978D-4E2A-95C3-27F2CF3F2D01} = {438ECC96-8511-421D-856C-2DFE145C3EF5}
 	EndGlobalSection
 EndGlobal

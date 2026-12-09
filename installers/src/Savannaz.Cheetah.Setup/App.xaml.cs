@@ -1,6 +1,9 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Threading;
+using Savannaz.Cheetah.Setup;
+using Savannaz.Installer.Core;
 using Savannaz.Installer.UI;
 
 namespace Savannaz.Cheetah.Setup;
@@ -9,28 +12,91 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        var verificationTarget = ReadArgument(e.Args, "--verify-personalization");
+        var verificationResult = PersonalizationVerification.TryHandle(
+            e.Args,
+            () => verificationTarget is null
+                ? BootstrapDescriptor.LoadFromAssembly(Assembly.GetExecutingAssembly())
+                : BootstrapDescriptor.LoadFromExecutable(Path.GetFullPath(verificationTarget)),
+            Console.Out);
+        if (verificationResult.HasValue)
+        {
+            Environment.ExitCode = verificationResult.Value;
+            Shutdown(verificationResult.Value);
+            return;
+        }
+
         base.OnStartup(e);
-        var viewModel = CheetahPlanFactory.CreateExperience();
+        BootstrapDescriptor descriptor;
+        try
+        {
+            descriptor = BootstrapDescriptor.LoadFromAssembly(Assembly.GetExecutingAssembly());
+        }
+        catch (Exception)
+        {
+            ShowDescriptorFailure();
+            return;
+        }
+
+        var viewModel = CheetahPlanFactory.CreateExperience(descriptor);
         var shell = new InstallerShell(viewModel);
-        shell.InstallRequested += async (_, _) => await InstallAsync(shell, viewModel, e.Args);
+        shell.InstallRequested += async (_, _) => await InstallAsync(shell, viewModel, descriptor, e.Args);
         MainWindow = shell;
         shell.Show();
     }
 
-    private static async Task InstallAsync(InstallerShell shell, InstallerViewModel viewModel, string[] arguments)
+    private void ShowDescriptorFailure()
+    {
+        var step = new InstallerStepViewModel(
+            "invalid", "Instalador não personalizado", "Baixe novamente o instalador a partir do Device no SAVANNAZ Lion.",
+            () => ValidationResult.Failure("Vínculo ausente."), "Proteção");
+        var viewModel = new InstallerViewModel(
+            new[] { step },
+            !SystemParameters.ClientAreaAnimation,
+            "SAVANNAZ Cheetah",
+            "Runner on-premises · vínculo seguro obrigatório");
+        var shell = new InstallerShell(viewModel);
+        MainWindow = shell;
+        shell.Show();
+        Dispatcher.BeginInvoke(() =>
+        {
+            InstallerDialog.Show(
+                shell,
+                "Instalador não personalizado",
+                "Este arquivo não contém um vínculo válido. Baixe um novo instalador na página Devices do Control Room.",
+                InstallerDialogTone.Error);
+            shell.Close();
+        }, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static async Task InstallAsync(
+        InstallerShell shell,
+        InstallerViewModel viewModel,
+        BootstrapDescriptor descriptor,
+        string[] arguments)
     {
         if (viewModel.IsBusy) return;
-        var plan = CheetahPlanFactory.FromViewModel(viewModel);
-        var validation = CheetahPlanFactory.Validate(plan, CheetahPlanFactory.IsPortOccupied);
-        if (!validation.IsValid)
+
+        var previewBootstrap = new EnrollmentBootstrap(
+            descriptor.AgentId,
+            "preview-credential-not-persisted",
+            descriptor.ControlRoomUrl,
+            8000,
+            string.Empty,
+            null,
+            null);
+        var preview = CheetahPlanFactory.FromViewModel(viewModel, descriptor, previewBootstrap, clearSecrets: false);
+        preview = CheetahPlanFactory.EnsureAvailablePort(preview, CheetahPlanFactory.IsPortOccupied);
+        var previewValidation = CheetahPlanFactory.Validate(preview, CheetahPlanFactory.IsPortOccupied);
+        if (!previewValidation.IsValid)
         {
-            InstallerDialog.Show(shell, "Revise a configuração", validation.Message, InstallerDialogTone.Warning);
+            InstallerDialog.Show(shell, "Revise a configuração", previewValidation.Message, InstallerDialogTone.Warning);
             return;
         }
+        var selectedPort = int.Parse(preview.Options["port"]);
 
-        viewModel.IsBusy = true;
-        viewModel.Progress = 15;
-        viewModel.ProgressMessage = "Verificando runtime e identidade…";
+        viewModel.BeginInstallation("Validando o pacote personalizado…");
+        viewModel.Progress = 12;
         string? temporaryPayload = null;
         string? temporaryWorkerDirectory = null;
         try
@@ -39,24 +105,50 @@ public partial class App : Application
             var payload = explicitPayload is not null
                 ? Path.GetFullPath(explicitPayload)
                 : temporaryPayload = EmbeddedPayload.ExtractFromAssembly(Assembly.GetExecutingAssembly());
-            var worker = EmbeddedPayload.ExtractWorker(Assembly.GetExecutingAssembly());
+            var assembly = Assembly.GetExecutingAssembly();
+            EmbeddedPayload.ExtractUninstaller(assembly, payload);
+            var worker = EmbeddedPayload.ExtractWorker(assembly);
             temporaryWorkerDirectory = Path.GetDirectoryName(worker);
-            viewModel.Progress = 42;
+
+            viewModel.Progress = 28;
+            viewModel.ProgressMessage = "Conectando este Device ao Control Room…";
+            var bootstrap = await EnrollmentClient.RedeemAsync(descriptor, selectedPort, CancellationToken.None);
+            var plan = CheetahPlanFactory.FromViewModel(viewModel, descriptor, bootstrap);
+            var validation = CheetahPlanFactory.Validate(plan, CheetahPlanFactory.IsPortOccupied);
+            if (!validation.IsValid)
+                throw new InvalidOperationException(validation.Message);
+
+            viewModel.Progress = 46;
             viewModel.ProgressMessage = "Instalando runtime, integração Windows e serviço…";
             var result = await CheetahWorker.RunAsync(worker, payload, plan, CancellationToken.None);
-            viewModel.Progress = result.Succeeded ? 100 : 0;
-            viewModel.ProgressMessage = result.SafeMessage;
+            viewModel.ApplyInstallationOutcome(
+                result.Succeeded ? InstallerRunState.Complete : InstallerRunState.Failed,
+                plan.Options["installPath"],
+                descriptor.ControlRoomUrl,
+                string.Empty,
+                result.DiagnosticReference,
+                result.Succeeded
+                    ? $"Cheetah conectado como {descriptor.RunnerName} na porta {plan.Options["port"]}."
+                    : result.SafeMessage);
             InstallerDialog.Show(
                 shell,
                 result.Succeeded ? "Runner pronto" : "Instalação não concluída",
-                result.Succeeded ? "SAVANNAZ Cheetah instalado e conectado com sucesso." : $"{result.SafeMessage}\n\nReferência: {result.DiagnosticReference}",
+                result.Succeeded
+                    ? $"SAVANNAZ Cheetah conectado como {descriptor.RunnerName} na porta {plan.Options["port"]}."
+                    : $"{result.SafeMessage}\n\nReferência: {result.DiagnosticReference}\nGere um novo instalador antes de tentar novamente.",
                 result.Succeeded ? InstallerDialogTone.Success : InstallerDialogTone.Error);
-            if (result.Succeeded) shell.Close();
+        }
+        catch (InvalidOperationException error)
+        {
+            viewModel.ApplyInstallationOutcome(
+                InstallerRunState.Failed, string.Empty, string.Empty, string.Empty, string.Empty, error.Message);
+            InstallerDialog.Show(shell, "Vínculo não concluído", error.Message, InstallerDialogTone.Error);
         }
         catch (Exception)
         {
-            viewModel.Progress = 0;
-            viewModel.ProgressMessage = "Não foi possível preparar o payload do Runner. O token foi descartado.";
+            var message = "Não foi possível preparar o Runner. Gere um novo instalador no Control Room.";
+            viewModel.ApplyInstallationOutcome(
+                InstallerRunState.Failed, string.Empty, string.Empty, string.Empty, string.Empty, message);
             InstallerDialog.Show(shell, "Falha segura", viewModel.ProgressMessage, InstallerDialogTone.Error);
         }
         finally

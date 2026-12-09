@@ -71,7 +71,7 @@ from security.artifacts import (
 #
 # Este módulo está fisicamente dentro de:
 #
-#     RPA-Control-Room/packaging/project_packager.py
+#     packaging/project_packager.py
 #
 # Portanto:
 #

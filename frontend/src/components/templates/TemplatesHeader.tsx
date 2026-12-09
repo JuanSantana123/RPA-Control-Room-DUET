@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import PageHeader from "../ui/PageHeader";
 import { Button } from "../ui/Button";
+import { PRODUCTS } from "../../brand/registry";
 
 interface TemplatesHeaderProps {
   canCreate: boolean;
@@ -11,7 +12,7 @@ export default function TemplatesHeader({ canCreate, onCreate }: TemplatesHeader
   return (
     <PageHeader
       className="templates-header"
-      eyebrow="SAVANNAZ WEAVER"
+      eyebrow={PRODUCTS.elephant.name}
       title="Templates"
       description="Gerencie projetos-base versionados para iniciar novas automações com uma estrutura pronta."
       actions={canCreate ? (

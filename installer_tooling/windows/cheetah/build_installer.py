@@ -1,12 +1,17 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
+import threading
 import uuid
 import zipfile
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +19,44 @@ from installer_tooling.windows.cheetah.config import CheetahInstallerConfig
 from installer_tooling.windows.common.hashes import sha256_file
 from installer_tooling.windows.common.manifest import BundleManifest, verify_artifact
 from installer_tooling.windows.lion.build_installer import InstallerBuildError, locate_inno_compiler
+
+
+_NATIVE_BUILD_LOCK = threading.Lock()
+_NATIVE_TEMPLATE_NAME = "SAVANNAZ-Cheetah-Setup.exe"
+_BOOTSTRAP_OVERLAY_MAGIC = b"SAVANNAZ-CHEETAH-BOOTSTRAP-V1"
+_MAX_BOOTSTRAP_BYTES = 16 * 1024
+
+
+@contextmanager
+def _native_build_guard(source_root: Path):
+    """Serializa o workspace WPF compartilhado também entre processos."""
+    lock_root = Path(tempfile.gettempdir()) / "Savannaz" / "Cheetah" / "build-locks"
+    lock_root.mkdir(parents=True, exist_ok=True)
+    identity = hashlib.sha256(str(source_root.resolve()).casefold().encode("utf-8")).hexdigest()[:20]
+    lock_path = lock_root / f"{identity}.lock"
+    with _NATIVE_BUILD_LOCK, lock_path.open("a+b") as handle:
+        handle.seek(0)
+        if handle.read(1) == b"":
+            handle.write(b"\0")
+            handle.flush()
+        handle.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,18 +126,64 @@ def build_cheetah_installer(
     engine: str = "native",
 ) -> CheetahInstallerArtifact:
     root = (source_root or Path(__file__).resolve().parents[3]).resolve()
+    native_template = root / "installer_templates" / _NATIVE_TEMPLATE_NAME
+    if engine == "native" and native_template.is_file():
+        return personalize_native_cheetah_template(
+            config,
+            output_dir,
+            template=native_template,
+            version=version,
+        )
     validate_runtime_artifacts(root)
-    if engine == "native" and compiler is None:
+    if engine == "native":
         return build_native_cheetah_installer(
             config,
             output_dir,
             source_root=root,
             version=version,
         )
-    if engine not in {"native", "inno"}:
+    if engine != "inno":
         raise InstallerBuildError("Engine de empacotamento Cheetah desconhecido.")
 
     return build_cheetah_inno_installer(config, output_dir, source_root=root, compiler=compiler)
+
+
+def personalize_native_cheetah_template(
+    config: CheetahInstallerConfig,
+    output_dir: Path,
+    *,
+    template: Path,
+    version: str,
+) -> CheetahInstallerArtifact:
+    """Anexa somente o convite efêmero ao host nativo já compilado."""
+    if not template.is_file():
+        raise InstallerBuildError("Template nativo Cheetah ausente ou inválido.")
+    with template.open("rb") as stream:
+        if stream.read(2) != b"MZ":
+            raise InstallerBuildError("Template nativo Cheetah ausente ou inválido.")
+    descriptor = json.dumps(
+        config.to_installer_descriptor(),
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    if not descriptor or len(descriptor) > _MAX_BOOTSTRAP_BYTES:
+        raise InstallerBuildError("Descritor personalizado Cheetah excede o limite seguro.")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    build_id = uuid.uuid4().hex[:8]
+    safe_agent = _safe_filename(config.agent_id or config.runner_name)
+    artifact = output_dir / f"SAVANNAZ-Cheetah-{safe_agent}-Setup-{version}-{build_id}-win-x64.exe"
+    shutil.copy2(template, artifact)
+    with artifact.open("ab") as stream:
+        stream.write(descriptor)
+        stream.write(struct.pack("<I", len(descriptor)))
+        stream.write(_BOOTSTRAP_OVERLAY_MAGIC)
+    return CheetahInstallerArtifact(
+        artifact,
+        artifact.name,
+        sha256_file(artifact),
+        "development-unsigned",
+    )
 
 
 def build_cheetah_inno_installer(
@@ -122,8 +211,8 @@ def build_cheetah_inno_installer(
         script = render_cheetah_script(
             source_root=root, config_file=config_file, output_dir=output_dir, output_base=output_base
         )
-        if config.enrollment_token in script:
-            raise InstallerBuildError("O token não pode fazer parte do script do instalador.")
+        if config.enrollment_grant in script:
+            raise InstallerBuildError("O convite não pode fazer parte do script legado do instalador.")
         script_file = workspace / "SavannazCheetah.generated.iss"
         script_file.write_text(script, encoding="utf-8")
         result = subprocess.run([str(iscc), str(script_file)], capture_output=True, text=True, check=False)
@@ -176,8 +265,72 @@ def build_native_cheetah_installer(
     version: str,
     dotnet: str = "dotnet",
 ) -> CheetahInstallerArtifact:
+    with _native_build_guard(source_root):
+        return _build_native_cheetah_installer_locked(
+            config,
+            output_dir,
+            source_root=source_root,
+            version=version,
+            dotnet=dotnet,
+        )
+
+
+def build_native_cheetah_template(
+    destination: Path,
+    *,
+    source_root: Path,
+    version: str,
+    dotnet: str = "dotnet",
+) -> Path:
+    """Compila uma vez o host offline que o Lion personaliza sem SDK .NET."""
+    with _native_build_guard(source_root):
+        project = source_root / "installers" / "src" / "Savannaz.Cheetah.Setup" / "Savannaz.Cheetah.Setup.csproj"
+        embedded = project.parent / "Embedded" / "Payload.zip"
+        embedded_bootstrap = project.parent / "Embedded" / "Bootstrap.json"
+        publish_dir = destination.parent / ".cheetah-template-publish"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if publish_dir.exists():
+            shutil.rmtree(publish_dir)
+        try:
+            _write_native_payload(source_root, embedded)
+            embedded_bootstrap.unlink(missing_ok=True)
+            result = subprocess.run(
+                [
+                    dotnet, "publish", str(project), "-c", "Release", "-r", "win-x64",
+                    "--self-contained", "true", "-p:PublishSingleFile=true",
+                    f"-p:Version={version}", "-m:1", "-o", str(publish_dir),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode != 0:
+                raise InstallerBuildError(
+                    f"Falha ao publicar o template nativo Cheetah (código {result.returncode})."
+                )
+            published = publish_dir / _NATIVE_TEMPLATE_NAME
+            if not published.is_file():
+                raise InstallerBuildError("A publicação não produziu o template Cheetah esperado.")
+            shutil.copy2(published, destination)
+            return destination
+        finally:
+            embedded.unlink(missing_ok=True)
+            embedded_bootstrap.unlink(missing_ok=True)
+            if publish_dir.exists():
+                shutil.rmtree(publish_dir)
+
+
+def _build_native_cheetah_installer_locked(
+    config: CheetahInstallerConfig,
+    output_dir: Path,
+    *,
+    source_root: Path,
+    version: str,
+    dotnet: str,
+) -> CheetahInstallerArtifact:
     project = source_root / "installers" / "src" / "Savannaz.Cheetah.Setup" / "Savannaz.Cheetah.Setup.csproj"
     embedded = project.parent / "Embedded" / "Payload.zip"
+    embedded_bootstrap = project.parent / "Embedded" / "Bootstrap.json"
     publish_dir = output_dir / ".cheetah-native-publish"
     output_dir.mkdir(parents=True, exist_ok=True)
     if publish_dir.exists():
@@ -185,11 +338,15 @@ def build_native_cheetah_installer(
 
     try:
         _write_native_payload(source_root, embedded)
+        embedded_bootstrap.write_text(
+            json.dumps(config.to_installer_descriptor(), ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8",
+        )
         result = subprocess.run(
             [
                 dotnet, "publish", str(project), "-c", "Release", "-r", "win-x64",
                 "--self-contained", "true", "-p:PublishSingleFile=true",
-                f"-p:Version={version}", "-o", str(publish_dir),
+                f"-p:Version={version}", "-m:1", "-o", str(publish_dir),
             ],
             capture_output=True,
             text=True,
@@ -200,11 +357,10 @@ def build_native_cheetah_installer(
         published = publish_dir / "SAVANNAZ-Cheetah-Setup.exe"
         if not published.is_file():
             raise InstallerBuildError("A publicação nativa não produziu o executável Cheetah esperado.")
-        artifact = output_dir / f"SAVANNAZ-Cheetah-Setup-{version}-win-x64.exe"
+        build_id = uuid.uuid4().hex[:8]
+        safe_agent = _safe_filename(config.agent_id or config.runner_name)
+        artifact = output_dir / f"SAVANNAZ-Cheetah-{safe_agent}-Setup-{version}-{build_id}-win-x64.exe"
         shutil.copy2(published, artifact)
-        if config.enrollment_token.encode("utf-8") in artifact.read_bytes():
-            artifact.unlink(missing_ok=True)
-            raise InstallerBuildError("O token de inscrição foi encontrado no artefato e a build foi bloqueada.")
         return CheetahInstallerArtifact(
             artifact,
             artifact.name,
@@ -213,5 +369,6 @@ def build_native_cheetah_installer(
         )
     finally:
         embedded.unlink(missing_ok=True)
+        embedded_bootstrap.unlink(missing_ok=True)
         if publish_dir.exists():
             shutil.rmtree(publish_dir)

@@ -47,6 +47,12 @@ import AgentsHeader
 import AgentCreatePanel
     from "../components/agents/AgentCreatePanel";
 
+import AgentProvisioningDialog
+    from "../components/agents/AgentProvisioningDialog";
+
+import AgentProvisioningTray
+    from "../components/agents/AgentProvisioningTray";
+
 import AgentsList
     from "../components/agents/AgentsList";
 
@@ -85,13 +91,12 @@ function Agents() {
 
     const {
         agents,
+        provisionings,
+        selectedProvisioningId,
         loading,
         error,
         errorKind,
         clearError,
-
-        newAgent,
-        setNewAgent,
 
         creatingAgent,
         createState,
@@ -100,16 +105,45 @@ function Agents() {
         lastUpdated,
 
         cadastrarAgent,
+        redownloadProvisioning,
+        selectProvisioning,
+        cancelProvisioning,
         alterarAmbienteAgent,
         alterarDisponibilidadeAgent,
         alterarDisplayAgent,
         excluirAgent,
         baixarAgent,
         carregarAgents,
-    } = useAgentsData();
+    } = useAgentsData({ provisioningEnabled: canCreateAgents && canBootstrapAgents });
 
     const [search, setSearch] = useState("");
     const [availabilityFilter, setAvailabilityFilter] = useState("all");
+    const [provisioningDialogOpen, setProvisioningDialogOpen] = useState(false);
+
+    const selectedProvisioning = provisionings.find(
+        (item) => item.agent_id === selectedProvisioningId,
+    );
+
+    const prepareAgent = async () => {
+        setProvisioningDialogOpen(true);
+        await cadastrarAgent();
+    };
+
+    const openProvisioning = (agentId: string) => {
+        selectProvisioning(agentId);
+        setProvisioningDialogOpen(true);
+    };
+
+    const retryProvisioning = async (agentId?: string) => {
+        setProvisioningDialogOpen(true);
+        if (agentId) await redownloadProvisioning(agentId);
+        else await cadastrarAgent();
+    };
+
+    const cancelPendingProvisioning = async (agentId: string) => {
+        const cancelled = await cancelProvisioning(agentId);
+        if (cancelled) setProvisioningDialogOpen(false);
+    };
 
     const filteredAgents = useMemo(() => {
         const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
@@ -163,8 +197,8 @@ function Agents() {
                             ? "O último estado válido permanece visível enquanto você tenta novamente."
                             : "Verifique a conexão com o Control Room e tente novamente."}
                     action={errorKind === "create" && createState.status === "failed" && createState.failure.retryable ? {
-                        label: "Repetir cadastro",
-                        onClick: cadastrarAgent,
+                        label: createState.agentId ? "Tentar download novamente" : "Repetir cadastro",
+                        onClick: () => retryProvisioning(createState.agentId),
                         busy: creatingAgent,
                     } : errorKind === "catalog" ? {
                         label: "Atualizar catálogo",
@@ -180,21 +214,25 @@ function Agents() {
                 CADASTRO
                 ================================================== */}
 
-            {canCreateAgents && <AgentCreatePanel
-                newAgent={
-                    newAgent
-                }
-                setNewAgent={
-                    setNewAgent
-                }
+            {canCreateAgents && canBootstrapAgents && <AgentCreatePanel
                 creatingAgent={
                     creatingAgent
                 }
                 createState={createState}
                 onCreate={
-                    cadastrarAgent
+                    prepareAgent
                 }
             />}
+
+            {canCreateAgents && canBootstrapAgents && (
+                <AgentProvisioningTray
+                    provisionings={provisionings}
+                    selectedId={selectedProvisioningId}
+                    onOpen={openProvisioning}
+                    onRedownload={retryProvisioning}
+                    onCancel={cancelPendingProvisioning}
+                />
+            )}
 
             <section className="agents-operations" aria-labelledby="agents-operations-title">
                 <div className="agents-operations__summary">
@@ -294,6 +332,18 @@ function Agents() {
                     excluirAgent
                 }
             />
+
+            {canCreateAgents && canBootstrapAgents && (
+                <AgentProvisioningDialog
+                    open={provisioningDialogOpen}
+                    state={createState}
+                    provisioning={selectedProvisioning}
+                    onClose={() => setProvisioningDialogOpen(false)}
+                    onRetry={retryProvisioning}
+                    onCancel={cancelPendingProvisioning}
+                    onComplete={() => setProvisioningDialogOpen(false)}
+                />
+            )}
 
         </div>
     );

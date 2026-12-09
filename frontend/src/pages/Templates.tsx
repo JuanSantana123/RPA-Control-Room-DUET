@@ -31,6 +31,7 @@ import {
 import {
     Button,
 } from "../components/ui/Button";
+import { FilePicker } from "../components/ui/FilePicker";
 import TemplateDetails from "../components/templates/TemplateDetails";
 import TemplateEditorDialog from "../components/templates/TemplateEditorDialog";
 import TemplatesGrid from "../components/templates/TemplatesGrid";
@@ -646,23 +647,16 @@ function Templates() {
                                                 </span>
                                             </div>
 
-                                            <label className="templates-file-field">
-                                                <span>Novo projeto-base (.zip)</span>
-                                                <input
-                                                    key={versionFileKey}
-                                                    type="file"
-                                                    accept=".zip,application/zip"
-                                                    disabled={
-                                                        busyAction ===
-                                                        `publish:${template.id}`
-                                                    }
-                                                    onChange={(event) =>
-                                                        setVersionFile(
-                                                            event.target.files?.[0] || null
-                                                        )
-                                                    }
-                                                />
-                                            </label>
+                                            <FilePicker
+                                                key={versionFileKey}
+                                                label="Novo projeto-base (.zip)"
+                                                description="Selecione o pacote completo desta versão."
+                                                file={versionFile}
+                                                accept=".zip,application/zip"
+                                                disabled={busyAction === `publish:${template.id}`}
+                                                required
+                                                onFileChange={setVersionFile}
+                                            />
 
                                             <TemplateLibrariesSelector
                                                 value={versionLibraries}

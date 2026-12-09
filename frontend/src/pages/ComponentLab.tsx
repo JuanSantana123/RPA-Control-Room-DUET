@@ -14,12 +14,14 @@ import AccessModeBadge from "../components/ui/AccessModeBadge";
 import PageHeader from "../components/ui/PageHeader";
 import PanelHeader from "../components/ui/PanelHeader";
 import { useInteraction } from "../context/useInteraction";
+import { FilePicker } from "../components/ui/FilePicker";
 
 export default function ComponentLab() {
   const { confirm, notify } = useInteraction();
   const [selectValue, setSelectValue] = useState("development");
   const [query, setQuery] = useState("");
   const [comment, setComment] = useState("");
+  const [packageFile, setPackageFile] = useState<File | null>(null);
 
   return (
     <div className="page-container component-lab">
@@ -69,6 +71,13 @@ export default function ComponentLab() {
           <TextField label="Porta de comunicação" value="70000" error="Informe uma porta entre 1 e 65535." readOnly />
           <TextField label="Identificador gerenciado" value="AGENT-8F13AB2C" disabled readOnly />
           <TextAreaField label="Descrição da demanda" description="Registre contexto suficiente para a equipe." placeholder="Descreva o resultado esperado..." rows={3} />
+          <FilePicker
+            label="Pacote da automação"
+            description="Arquivo ZIP com estrutura e manifesto validados."
+            file={packageFile}
+            accept=".zip,application/zip"
+            onFileChange={setPackageFile}
+          />
           <div className="ui-field">
             <label className="ui-field__label" htmlFor="lab-environment">Ambiente</label>
             <PremiumSelect id="lab-environment" value={selectValue} onChange={(event) => setSelectValue(event.target.value)}>

@@ -1,5 +1,5 @@
 {
-  "name": "frontend",
+  "name": "savannaz-lion-web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,6 +10,9 @@
     "test:brand": "node scripts/brand-contract.mjs",
     "test:login": "node --no-warnings --experimental-strip-types scripts/login-contract.mjs",
     "test:login-visual": "node scripts/login-visual-contract.mjs",
+    "test:runtime-api": "node scripts/runtime-api-contract.mjs",
+    "test:agent-provisioning": "node --no-warnings --experimental-strip-types scripts/agent-provisioning-contract.mjs",
+    "test:ui-contract": "node scripts/ui-consistency-contract.mjs",
     "test:legacy-compat": "node --no-warnings --experimental-strip-types scripts/legacy-compat-contract.mjs",
     "preview": "vite preview",
     "test:visual": "node scripts/visual-check.mjs",

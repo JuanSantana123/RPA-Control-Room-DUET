@@ -52,7 +52,12 @@ public static class LionInstallationSummaryFactory
             "SAVANNAZ Lion",
             productVersion,
             installerVersion,
-            plan.Mode == InstallMode.Express ? "Expressa" : "Personalizada",
+            plan.Options.GetValueOrDefault("operation", "install") switch
+            {
+                "update" => "Atualização in-place",
+                "repair" => "Reparo in-place",
+                _ => plan.Mode == InstallMode.Express ? "Expressa" : "Personalizada",
+            },
             startedAt,
             Math.Max(0, (long)duration.TotalSeconds),
             Environment.MachineName,

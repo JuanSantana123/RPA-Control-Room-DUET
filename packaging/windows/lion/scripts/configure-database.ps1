@@ -25,11 +25,26 @@ try {
     if ($input.databaseMode -eq 'local' -and [string]::IsNullOrWhiteSpace($databasePassword)) {
         $databasePassword = New-SavannazSecret 30
     }
-    $tokenKey = if ($null -ne $existing -and -not [string]::IsNullOrWhiteSpace([string]$existing.agentTokenKey)) {
-        [string]$existing.agentTokenKey
+    $existingTokenKey = if ($null -ne $existing) {
+        [string](Get-SavannazOptionalProperty -InputObject $existing -Name 'agentTokenKey' -DefaultValue '')
+    } else { '' }
+    $requestedTokenKey = [string](Get-SavannazOptionalProperty -InputObject $input -Name 'agentTokenKey' -DefaultValue '')
+    $tokenKey = if (-not [string]::IsNullOrWhiteSpace($existingTokenKey)) {
+        $existingTokenKey
+    } elseif (-not [string]::IsNullOrWhiteSpace($requestedTokenKey)) {
+        $requestedTokenKey
+    } else { New-SavannazSecret 32 }
+    $existingIdentityKey = if ($null -ne $existing) {
+        [string](Get-SavannazOptionalProperty -InputObject $existing -Name 'identityKey' -DefaultValue '')
+    } else { '' }
+    $requestedIdentityKey = [string](Get-SavannazOptionalProperty -InputObject $input -Name 'identityKey' -DefaultValue '')
+    $identityKey = if (-not [string]::IsNullOrWhiteSpace($existingIdentityKey)) {
+        $existingIdentityKey
+    } elseif (-not [string]::IsNullOrWhiteSpace($requestedIdentityKey)) {
+        $requestedIdentityKey
     } else { New-SavannazSecret 32 }
     $settings = [ordered]@{
-        schemaVersion = 2
+        schemaVersion = 3
         databaseMode = [string]$input.databaseMode
         databaseHost = [string]$input.databaseHost
         databasePort = [int]$input.databasePort
@@ -39,8 +54,9 @@ try {
         databaseSslMode = if ($input.databaseMode -eq 'local') { 'disable' } else { 'require' }
         httpPort = [int]$input.httpPort
         agentTokenKey = $tokenKey
+        identityKey = $identityKey
     }
-    $settings | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $settingsPath -Encoding UTF8
+    Write-SavannazJsonFile -Path $settingsPath -Value $settings -Depth 4
     & icacls.exe $settingsPath /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao proteger a configuração.' }
     Write-SavannazResult $true 'database_configured' 'Configuração protegida gravada.' @{ mode = $input.databaseMode; port = [int]$input.databasePort }

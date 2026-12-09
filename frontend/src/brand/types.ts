@@ -1,4 +1,4 @@
-export type ProductId = "lion" | "cheetah" | "weaver" | "rhino" | "meerkat";
+export type ProductId = "lion" | "cheetah" | "weaver" | "rhino" | "meerkat" | "elephant";
 
 export interface ProductDefinition {
   id: ProductId;

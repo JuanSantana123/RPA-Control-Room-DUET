@@ -27,6 +27,7 @@ import type {
     DevelopmentProjectImportAnalysis,
 } from "../../../services/developmentProjectImportApi";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
+import { FilePicker } from "../../ui/FilePicker";
 
 
 interface ProjectImportDialogProps {
@@ -257,35 +258,17 @@ function ProjectImportDialog({
                 </div>
 
 
-                <div
-                    className="form-field"
-                    style={{
-                        marginTop: 18,
-                    }}
-                >
-                    <label htmlFor="development-project-import-file">
-                        Pacote ZIP
-                    </label>
-
-                    <input
-                        key={analysis?.import_token || "new-package"}
-                        id="development-project-import-file"
-                        type="file"
-                        accept=".zip,application/zip"
-                        disabled={busy}
-                        onChange={(event) => {
-                            onFileChange(
-                                event.target.files?.[0] || null
-                            );
-                        }}
-                    />
-
-                    {selectedFile && (
-                        <small>
-                            Selecionado: {selectedFile.name}
-                        </small>
-                    )}
-                </div>
+                <FilePicker
+                    key={analysis?.import_token || "new-package"}
+                    id="development-project-import-file"
+                    label="Pacote ZIP"
+                    description="Selecione o projeto completo para analisar seus arquivos Python."
+                    file={selectedFile}
+                    accept=".zip,application/zip"
+                    disabled={busy}
+                    containerClassName="development-project-import__file"
+                    onFileChange={onFileChange}
+                />
 
 
                 {!analysis && (

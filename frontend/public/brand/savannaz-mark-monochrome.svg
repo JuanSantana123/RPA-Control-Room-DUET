@@ -1,1 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="SAVANNAZ" data-brand-geometry="horizon-circuit-v2"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M39 10C32 6 22 6 15 10 8 14 8 20 14 23c5 3 14-1 21 3 7 4 5 11-2 14-8 4-18 1-24-3" stroke-width="4.2"/><path d="M9 11c7 6 15 7 24 3M15 35c8-5 17-4 25 2" stroke-width="2"/></g><path d="m24 20 4 4-4 4-4-4 4-4Z" fill="currentColor"/><circle cx="39" cy="10" r="2.4" fill="currentColor"/><circle cx="9" cy="37" r="2.4" fill="currentColor"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SAVANNAZ" data-brand-family="savannaz-official">
+  <image href="products/savannaz-mark.png" width="1024" height="1024" preserveAspectRatio="xMidYMid meet"/>
+</svg>

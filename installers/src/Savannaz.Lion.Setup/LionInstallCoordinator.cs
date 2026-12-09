@@ -72,6 +72,7 @@ public sealed class LionInstallCoordinator
             }
 
             var canRetryPorts = plan.Mode == InstallMode.Express &&
+                                plan.Options.GetValueOrDefault("operation", "install").Equals("install", StringComparison.OrdinalIgnoreCase) &&
                                 workerResult.ErrorCode.Equals("port_in_use", StringComparison.OrdinalIgnoreCase);
             if (!canRetryPorts)
                 return Failed(effectivePlan, workerResult.SafeMessage, workerResult.DiagnosticReference, reference);

@@ -26,7 +26,11 @@ function resolveApiBaseUrl(): string {
     return `${window.location.protocol}//${window.location.hostname}:${DEFAULT_DEVELOPMENT_API_PORT}`;
   }
 
-  return normalizeHttpUrl("/api") as string;
+  // O Lion empacotado entrega SPA e API no mesmo origin. Os routers FastAPI
+  // permanecem na raiz (/auth, /agents, /robots...) e não sob um prefixo
+  // implícito /api. Instalações com proxy continuam podendo declarar uma URL
+  // diferente por VITE_SAVANNAZ_API_URL ou pelo runtime config compatível.
+  return window.location.origin;
 }
 
 function resolveApiTimeout(): number {

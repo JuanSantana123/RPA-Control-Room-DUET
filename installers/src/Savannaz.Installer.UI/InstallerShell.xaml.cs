@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 
@@ -50,6 +51,24 @@ public partial class InstallerShell : Window
                 InstallerDialogTone.Warning);
             return;
         }
+        if (ViewModel.HasInitialAccess && ViewModel.InitialPasswordGenerated && !ViewModel.CredentialsAcknowledged)
+        {
+            InstallerDialog.Show(
+                this,
+                "Salve a credencial inicial",
+                "Copie a senha gerada e confirme que ela foi salva antes de fechar. Ela não consta no PDF nem nos logs.",
+                InstallerDialogTone.Warning);
+            return;
+        }
+        if (ViewModel.HasDatabaseAccess && ViewModel.DatabasePasswordGenerated && !ViewModel.DatabaseCredentialsAcknowledged)
+        {
+            InstallerDialog.Show(
+                this,
+                "Salve a credencial do PostgreSQL",
+                "Copie a senha do banco e confirme que ela foi salva antes de fechar. Ela não consta no PDF nem nos logs.",
+                InstallerDialogTone.Warning);
+            return;
+        }
 
         Close();
     }
@@ -73,7 +92,7 @@ public partial class InstallerShell : Window
         if (sender is not FrameworkElement { DataContext: InstallerFieldViewModel field }) return;
         var dialog = new OpenFolderDialog
         {
-            Title = "Escolha onde instalar o SAVANNAZ Lion",
+            Title = $"Escolha o destino do {ViewModel.ProductName}",
             InitialDirectory = field.Value,
             Multiselect = false,
         };
@@ -100,10 +119,28 @@ public partial class InstallerShell : Window
             OpenSummaryRequested?.Invoke(this, EventArgs.Empty);
     }
     private void RetrySummary_Click(object sender, RoutedEventArgs e) => RetrySummaryRequested?.Invoke(this, EventArgs.Empty);
+    private void ToggleInitialPassword_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleInitialPasswordVisibility();
+    private void CopyInitialPassword_Click(object sender, RoutedEventArgs e)
+    {
+        var password = ViewModel.CopyInitialPassword();
+        if (string.IsNullOrEmpty(password)) return;
+        Clipboard.SetText(password);
+        if (sender is Button button) button.Content = "Copiada";
+    }
+    private void ToggleDatabasePassword_Click(object sender, RoutedEventArgs e) => ViewModel.ToggleDatabasePasswordVisibility();
+    private void CopyDatabasePassword_Click(object sender, RoutedEventArgs e)
+    {
+        var password = ViewModel.CopyDatabasePassword();
+        if (string.IsNullOrEmpty(password)) return;
+        Clipboard.SetText(password);
+        if (sender is Button button) button.Content = "Copiada";
+    }
     private void Finish_Click(object sender, RoutedEventArgs e)
     {
         if (!ViewModel.CanFinish) return;
         FinishRequested?.Invoke(this, EventArgs.Empty);
+        ViewModel.ClearInitialAccess();
+        ViewModel.ClearDatabaseAccess();
         Close();
     }
 

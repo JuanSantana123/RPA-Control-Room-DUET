@@ -181,6 +181,27 @@ try {
         searchHeightsStable: new Set([...document.querySelectorAll(".ui-search-field .ui-input")]
           .filter(visible)
           .map((element) => Math.round(element.getBoundingClientRect().height))).size === 1,
+        visibleNativeFileInputs: [...document.querySelectorAll('input[type="file"]')].filter((element) => {
+          const style = getComputedStyle(element);
+          const rect = element.getBoundingClientRect();
+          return style.display !== "none"
+            && style.visibility !== "hidden"
+            && style.opacity !== "0"
+            && style.clipPath !== "inset(50%)"
+            && rect.width > 4
+            && rect.height > 4;
+        }).length,
+        filePickerAvailable: Boolean(document.querySelector(".ui-file-picker__surface .ui-button")),
+        stackedButtonContent: [...document.querySelectorAll(".ui-button__label")]
+          .filter((label) => visible(label) && label.querySelector("svg"))
+          .filter((label) => {
+            const style = getComputedStyle(label);
+            const labelRect = label.getBoundingClientRect();
+            const iconRect = label.querySelector("svg").getBoundingClientRect();
+            return style.flexDirection !== "row"
+              || style.flexWrap !== "nowrap"
+              || Math.abs((labelRect.top + labelRect.height / 2) - (iconRect.top + iconRect.height / 2)) > 2;
+          }).map((label) => label.textContent?.trim()),
       };
     });
 
@@ -192,6 +213,6 @@ try {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.horizontalOverflow || result.unnamedButtons || result.unlabelledFields || result.undersizedButtons.length || !result.focusVisible || !result.dialogFocused || !result.focusReturned || !result.modalContractWorks || !result.reducedMotionSafe || !result.semanticThemeComplete || !result.stateColorsDistinct || !result.modalThemeResolved || !result.buttonVariantsComplete || !result.controlHeightsAligned || !result.validationAssociationWorks || !result.warningFeedbackAvailable || !result.loadingButtonWidthStable || !result.searchHeightsStable || result.legacyThemeMigrated === false || result.systemThemeResponds === false || result.consoleErrors.length);
+const failures = results.filter((result) => result.horizontalOverflow || result.unnamedButtons || result.unlabelledFields || result.undersizedButtons.length || !result.focusVisible || !result.dialogFocused || !result.focusReturned || !result.modalContractWorks || !result.reducedMotionSafe || !result.semanticThemeComplete || !result.stateColorsDistinct || !result.modalThemeResolved || !result.buttonVariantsComplete || !result.controlHeightsAligned || !result.validationAssociationWorks || !result.warningFeedbackAvailable || !result.loadingButtonWidthStable || !result.searchHeightsStable || result.visibleNativeFileInputs || !result.filePickerAvailable || result.stackedButtonContent.length || result.legacyThemeMigrated === false || result.systemThemeResponds === false || result.consoleErrors.length);
 console.log(JSON.stringify({ results, failures: failures.length }, null, 2));
 if (failures.length) process.exitCode = 1;

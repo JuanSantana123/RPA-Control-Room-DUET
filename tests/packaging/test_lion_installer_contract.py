@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import uuid
 
 import pytest
 
@@ -108,7 +109,7 @@ def test_lion_service_bootstrap_uses_protected_runtime_configuration():
     assert launcher.is_file()
     launcher_text = launcher.read_text(encoding="utf-8")
     assert "$env:DATABASE_URL" in launcher_text
-    assert "$env:SAVANNAZ_AGENT_TOKEN_KEY" in launcher_text
+    assert "Set-SavannazRuntimeKeys -Settings $settings" in launcher_text
     assert "$env:CONTROL_ROOM_ENABLE_BACKGROUND_WORKERS" in launcher_text
     assert "run-lion.ps1" in service
     assert "pg_ctl.exe" in rollback
@@ -408,3 +409,252 @@ def test_lion_health_probe_uses_the_unauthenticated_readiness_endpoint(tmp_path:
 
     assert result.returncode == 0, result.stderr or result.stdout
     assert requested_paths == ["/health/ready"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell JSON writer is Windows-specific")
+def test_lion_json_writer_emits_bom_free_utf8_consumable_by_python(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    output = tmp_path / "config.json"
+    output_literal = str(output).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+Write-SavannazJsonFile -Path '{output_literal}' -Value ([ordered]@{{
+    control_room_url = 'http://lion.local:9001'
+    port = 9001
+}}) -Depth 4
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    raw = output.read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    assert json.loads(raw.decode("utf-8")) == {
+        "control_room_url": "http://lion.local:9001",
+        "port": 9001,
+    }
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows registry contract is Windows-specific")
+def test_lion_registration_helper_materializes_installed_apps_metadata(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    install_root = tmp_path / "Lion"
+    install_root.mkdir()
+    uninstaller = install_root / "SAVANNAZ-Lion-Uninstall.exe"
+    uninstaller.write_bytes(b"MZ-test")
+    registry_path = rf"HKCU:\Software\SAVANNAZ\InstallerTests\{uuid.uuid4().hex}"
+    install_literal = str(install_root).replace("'", "''")
+    uninstaller_literal = str(uninstaller).replace("'", "''")
+    registry_literal = registry_path.replace("'", "''")
+    script = f"""
+. '{common_literal}'
+try {{
+    Register-SavannazInstalledApplication -RegistryPath '{registry_literal}' -InstallPath '{install_literal}' -UninstallerPath '{uninstaller_literal}' -DisplayVersion '9.8.7' -EstimatedSize 123
+    Get-ItemProperty -LiteralPath '{registry_literal}' |
+        Select-Object DisplayName,DisplayVersion,Publisher,InstallLocation,UninstallString,EstimatedSize,NoModify,NoRepair |
+        ConvertTo-Json -Compress
+}} finally {{
+    Remove-Item -LiteralPath '{registry_literal}' -Recurse -Force -ErrorAction SilentlyContinue
+}}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    metadata = json.loads(result.stdout.strip().splitlines()[-1])
+    assert metadata["DisplayName"] == "SAVANNAZ Lion"
+    assert metadata["DisplayVersion"] == "9.8.7"
+    assert metadata["Publisher"] == "SAVANNAZ"
+    assert Path(metadata["InstallLocation"]) == install_root
+    assert str(uninstaller) in metadata["UninstallString"]
+    assert metadata["EstimatedSize"] == 123
+    assert metadata["NoModify"] == 1
+    assert metadata["NoRepair"] == 1
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell environment parsing is Windows-specific")
+def test_lion_environment_value_helper_preserves_existing_identity_key():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$environment = @('SAFE=value', 'SAVANNAZ_IDENTITY_KEY=preserved-value=with-padding')
+$value = Get-SavannazEnvironmentValue -Environment $environment -Name 'SAVANNAZ_IDENTITY_KEY'
+if ($value -ne 'preserved-value=with-padding') {{ exit 71 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell protected settings are Windows-specific")
+def test_lion_database_configuration_preserves_runtime_keys_without_bom(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    configure = root / "packaging/windows/lion/scripts/configure-database.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    program_data = tmp_path / "ProgramData"
+    input_file = tmp_path / "installer-input.json"
+    payload = {
+        "databaseMode": "local",
+        "databaseHost": "127.0.0.1",
+        "databasePort": 5435,
+        "databaseName": "savannaz",
+        "databaseUser": "savannaz",
+        "databasePassword": "database-test-value",
+        "databaseSslMode": "disable",
+        "httpPort": 9001,
+        "agentTokenKey": "agent-key-first",
+        "identityKey": "identity-key-first",
+    }
+    input_file.write_text(json.dumps(payload), encoding="utf-8")
+    configure_literal = str(configure).replace("'", "''")
+    input_literal = str(input_file).replace("'", "''")
+    program_data_literal = str(program_data).replace("'", "''")
+    script = f"""
+$env:ProgramData = '{program_data_literal}'
+function global:icacls.exe {{ $global:LASTEXITCODE = 0 }}
+try {{
+    & '{configure_literal}' -InputFile '{input_literal}'
+    if ($LASTEXITCODE -ne 0) {{ exit $LASTEXITCODE }}
+}} finally {{ Remove-Item Function:global:icacls.exe -ErrorAction SilentlyContinue }}
+"""
+
+    first = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert first.returncode == 0, first.stderr or first.stdout
+
+    payload["agentTokenKey"] = "agent-key-second"
+    payload["identityKey"] = "identity-key-second"
+    input_file.write_text(json.dumps(payload), encoding="utf-8")
+    second = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert second.returncode == 0, second.stderr or second.stdout
+
+    settings_file = program_data / "Savannaz/Lion/config/settings.json"
+    raw = settings_file.read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    settings = json.loads(raw.decode("utf-8"))
+    assert settings["schemaVersion"] == 3
+    assert settings["agentTokenKey"] == "agent-key-first"
+    assert settings["identityKey"] == "identity-key-first"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell runtime environment is Windows-specific")
+def test_lion_runtime_environment_exposes_identity_and_agent_keys():
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    run_lion = root / "packaging/windows/lion/scripts/run-lion.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$settings = [pscustomobject]@{{
+    agentTokenKey = 'agent-runtime-value'
+    identityKey = 'identity-runtime-value'
+}}
+Set-SavannazRuntimeKeys -Settings $settings
+if ($env:SAVANNAZ_AGENT_TOKEN_KEY -ne 'agent-runtime-value') {{ exit 72 }}
+if ($env:SAVANNAZ_IDENTITY_KEY -ne 'identity-runtime-value') {{ exit 73 }}
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    assert "Set-SavannazRuntimeKeys -Settings $settings" in run_lion.read_text(encoding="utf-8-sig")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell readiness diagnostics are Windows-specific")
+def test_lion_readiness_diagnostic_reports_safe_failed_checks(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    packaged_common = tmp_path / "Common.ps1"
+    packaged_common.write_text(
+        common.read_text(encoding="utf-8-sig"),
+        encoding="utf-8-sig",
+    )
+    common_literal = str(packaged_common).replace("'", "''")
+    script = f"""
+. '{common_literal}'
+$body = '{{"status":"not_ready","checks":{{"database":"ready","schema_revision":"a7c9","background_workers":"running","agent_token_protection":"unavailable"}}}}'
+Get-SavannazReadinessFailure -ResponseBody $body -ServiceStatus 'Running' -LastErrorType 'WebException' |
+    ConvertTo-Json -Depth 5 -Compress
+"""
+
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="strict",
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    diagnostic = json.loads(result.stdout.strip().splitlines()[-1])
+    assert "proteção dos tokens dos Agents" in diagnostic["message"]
+    assert diagnostic["details"] == {
+        "serviceStatus": "Running",
+        "database": "ready",
+        "schemaRevisionAvailable": True,
+        "backgroundWorkers": "running",
+        "agentTokenProtection": "unavailable",
+        "lastErrorType": "WebException",
+    }
+    assert "a7c9" not in result.stdout
+
+
+def test_lion_update_pipeline_registers_materialized_payload_before_readiness():
+    root = Path(__file__).resolve().parents[2]
+    worker = (
+        root / "installers/src/Savannaz.Lion.Setup/native-install-worker.ps1"
+    ).read_text(encoding="utf-8")
+
+    registration = worker.index("Register-SavannazInstalledApplication")
+    readiness = worker.index("scripts\\health.ps1")
+
+    assert registration < readiness
+    assert "Remove-Item -LiteralPath $uninstallKey" not in worker

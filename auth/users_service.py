@@ -484,6 +484,9 @@ def alterar_senha_usuario_service(
     # --------------------------------------------------------
 
     usuario_alvo.password_hash = nova_senha_hash
+    # Uma redefinição administrativa entrega uma credencial temporária. O
+    # próprio titular precisa substituí-la antes de obter uma nova sessão.
+    usuario_alvo.must_change_password = 1
 
     # --------------------------------------------------------
     # REVOGAR SESSÕES E TOKENS EXISTENTES

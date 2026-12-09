@@ -25,6 +25,7 @@ import type {
     LibraryCatalogView,
 } from "../types/libraries";
 import AccessModeBadge from "../../ui/AccessModeBadge";
+import { Button, IconButton } from "../../ui/Button";
 
 interface LibraryCatalogHeaderProps {
     readOnly: boolean;
@@ -98,13 +99,10 @@ function LibraryCatalogHeader({
 
                 <div className="libraries-catalog-header-actions">
                     {readOnly && <AccessModeBadge />}
-                    <button
-                        type="button"
-                        className={`library-button ${
-                            catalogView === "active"
-                                ? "library-button-primary"
-                                : "library-button-secondary"
-                        }`}
+                    <Button
+                        size="sm"
+                        variant={catalogView === "active" ? "primary" : "secondary"}
+                        aria-pressed={catalogView === "active"}
                         onClick={(event) => {
                             event.stopPropagation();
 
@@ -119,15 +117,12 @@ function LibraryCatalogHeader({
                         />
 
                         Ativas
-                    </button>
+                    </Button>
 
-                    <button
-                        type="button"
-                        className={`library-button ${
-                            catalogView === "archived"
-                                ? "library-button-primary"
-                                : "library-button-secondary"
-                        }`}
+                    <Button
+                        size="sm"
+                        variant={catalogView === "archived" ? "primary" : "secondary"}
+                        aria-pressed={catalogView === "archived"}
                         onClick={(event) => {
                             event.stopPropagation();
 
@@ -142,30 +137,26 @@ function LibraryCatalogHeader({
                         />
 
                         Arquivadas
-                    </button>
+                    </Button>
 
-                    <button
-                        type="button"
-                        className="library-toolbar-button"
-                        title="Atualizar catálogo"
-                        aria-label="Atualizar catálogo"
-                        disabled={loading}
+                    <IconButton
+                        size="sm"
+                        variant="secondary"
+                        label="Atualizar catálogo"
+                        tooltip="Atualizar catálogo"
+                        busy={loading}
+                        icon={<RefreshCw size={15} strokeWidth={1.9} />}
                         onClick={(event) => {
                             event.stopPropagation();
                             void onRefresh();
                         }}
-                    >
-                        <RefreshCw
-                            size={15}
-                            strokeWidth={1.9}
-                        />
-                    </button>
+                    />
 
                     {catalogView === "active" && !readOnly && (
                         <>
-                            <button
-                                type="button"
-                                className="library-button library-button-secondary"
+                            <Button
+                                size="sm"
+                                variant="secondary"
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     onCreateFolder();
@@ -176,11 +167,11 @@ function LibraryCatalogHeader({
                                     strokeWidth={1.9}
                                 />
                                 Nova pasta
-                            </button>
+                            </Button>
 
-                            <button
-                                type="button"
-                                className="library-button library-button-secondary"
+                            <Button
+                                size="sm"
+                                variant="secondary"
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     onImportLibrary();
@@ -191,11 +182,11 @@ function LibraryCatalogHeader({
                                     strokeWidth={1.9}
                                 />
                                 Importar biblioteca
-                            </button>
+                            </Button>
 
-                            <button
-                                type="button"
-                                className="library-button library-button-primary"
+                            <Button
+                                size="sm"
+                                variant="primary"
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     onCreateLibrary();
@@ -206,7 +197,7 @@ function LibraryCatalogHeader({
                                     strokeWidth={2}
                                 />
                                 Nova biblioteca
-                            </button>
+                            </Button>
                         </>
                     )}
                 </div>
@@ -218,13 +209,13 @@ function LibraryCatalogHeader({
                         <div className="library-inline-alert library-inline-alert-error">
                             <span>{error}</span>
 
-                            <button
-                                type="button"
+                            <IconButton
+                                size="sm"
+                                variant="ghost"
                                 onClick={onClearError}
-                                aria-label="Fechar mensagem de erro"
-                            >
-                                <X size={15} />
-                            </button>
+                                label="Fechar mensagem de erro"
+                                icon={<X size={15} />}
+                            />
                         </div>
                     )}
 
@@ -232,13 +223,13 @@ function LibraryCatalogHeader({
                         <div className="library-inline-alert library-inline-alert-success">
                             <span>{success}</span>
 
-                            <button
-                                type="button"
+                            <IconButton
+                                size="sm"
+                                variant="ghost"
                                 onClick={onClearSuccess}
-                                aria-label="Fechar mensagem de sucesso"
-                            >
-                                <X size={15} />
-                            </button>
+                                label="Fechar mensagem de sucesso"
+                                icon={<X size={15} />}
+                            />
                         </div>
                     )}
                 </div>

@@ -2,6 +2,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Savannaz.Installer.Core\Savannaz.Installer.Core.csproj" />
+    <Resource Include="..\..\..\frontend\public\brand\products\savannaz-mark.png" Link="Assets\savannaz-mark.png" />
+    <Resource Include="..\..\..\frontend\public\brand\products\lion-mark.png" Link="Assets\lion-mark.png" />
+    <Resource Include="..\..\..\frontend\public\brand\products\cheetah-mark.png" Link="Assets\cheetah-mark.png" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -59,14 +59,14 @@ class AgentCreateRequest(BaseModel):
         ),
     )
     port: int = Field(
-        ...,
+        default=8000,
         ge=1,
         le=65535,
         description="Porta HTTP utilizada pelo Agent na máquina.",
     )
 
     rpa_directory: str = Field(
-        ...,
+        default=r"C:\ProgramData\Savannaz\Cheetah\robots",
         min_length=1,
         description=(
             "Diretório onde os pacotes dos RPAs serão "
@@ -306,6 +306,23 @@ class AgentCreatedItem(BaseModel):
     execution_username: str | None
     execution_domain: str | None
     status: str
+
+
+class AgentProvisioningItem(BaseModel):
+    """Estado público de uma identidade Cheetah ainda não conectada."""
+
+    agent_id: str
+    name: str
+    environment: Literal["development", "production"]
+    status: Literal["waiting", "expired"]
+    created_at: str | None
+    expires_at: str | None
+
+
+class AgentProvisioningListResponse(BaseModel):
+    status: Literal["success"]
+    total: int = Field(..., ge=0)
+    provisionings: list[AgentProvisioningItem]
 
 
 class AgentListResponse(BaseModel):

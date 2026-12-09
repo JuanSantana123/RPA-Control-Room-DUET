@@ -15,11 +15,18 @@ public enum InstallerDialogTone
 public partial class InstallerDialog : Window
 {
     private readonly string _copyText;
+    private readonly Action<string> _writeClipboard;
 
     private InstallerDialog(string title, string message, InstallerDialogTone tone)
+        : this(title, message, tone, Clipboard.SetText)
+    {
+    }
+
+    private InstallerDialog(string title, string message, InstallerDialogTone tone, Action<string> writeClipboard)
     {
         InitializeComponent();
         _copyText = message;
+        _writeClipboard = writeClipboard;
         DialogTitle.Text = title;
         DialogMessage.Text = message;
         CopyDetailsButton.Visibility = tone == InstallerDialogTone.Error
@@ -66,7 +73,7 @@ public partial class InstallerDialog : Window
     {
         try
         {
-            Clipboard.SetText(_copyText);
+            _writeClipboard(_copyText);
             CopyDetailsButton.Content = "Copiado";
         }
         catch

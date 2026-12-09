@@ -470,6 +470,17 @@ def criar_admin_inicial():
         nenhuma conta será criada ou alterada.
     """
 
+    # Instalações atuais provisionam o superadministrador explicitamente pelo
+    # canal protegido do instalador. O bootstrap legado imprimia uma senha no
+    # stdout do serviço e ainda criava uma segunda conta `admin`; isso não é um
+    # contrato aceitável para novas instalações. A chave temporária abaixo
+    # existe somente para uma janela de compatibilidade deliberada.
+    import os
+    if os.getenv("SAVANNAZ_ENABLE_LEGACY_BOOTSTRAP_ADMIN", "").strip().lower() not in {
+        "1", "true", "yes", "on"
+    }:
+        return
+
     db = SessionLocal()
 
     try:
@@ -542,7 +553,10 @@ def criar_admin_inicial():
 
             name="Administrador",
 
-            is_active=1
+            is_active=1,
+            must_change_password=1,
+            mfa_required=1,
+            mfa_enabled=0,
         )
 
         db.add(admin)
@@ -596,7 +610,7 @@ def criar_admin_inicial():
         # texto puro no banco.
         print()
         print("=" * 60)
-        print("RPA CONTROL ROOM - ADMINISTRADOR INICIAL")
+        print("SAVANNAZ Lion | ADMINISTRADOR INICIAL")
         print("=" * 60)
         print("Usuário: admin")
         print(f"Senha inicial: {senha_inicial}")

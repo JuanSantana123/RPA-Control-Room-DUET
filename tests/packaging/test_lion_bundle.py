@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from installer_tooling.windows.lion.build_bundle import build_lion_bundle
+from installer_tooling.windows.lion.build_bundle import REQUIRED_PAYLOAD_FILES, build_lion_bundle
 
 
 def test_lion_bundle_is_deterministic_and_excludes_development_files(tmp_path: Path):
@@ -17,6 +17,7 @@ def test_lion_bundle_is_deterministic_and_excludes_development_files(tmp_path: P
     two = json.loads((second / "bundle-manifest.json").read_text(encoding="utf-8"))
     assert one == two
     assert (first / "app" / "main.py").is_file()
+    assert json.loads((first / "app" / "version.json").read_text(encoding="utf-8"))["version"] == "1.0.0"
     assert (first / "web" / "index.html").is_file()
     assert (first / "scripts" / "preflight.ps1").is_file()
     assert (first / "scripts" / "prepare-install.ps1").is_file()
@@ -91,6 +92,24 @@ def test_release_bundle_rejects_incomplete_offline_payloads(tmp_path: Path):
 
 def test_bundle_accepts_an_explicit_verified_payload_directory():
     assert "payload_dir" in signature(build_lion_bundle).parameters
+
+
+def test_offline_bundle_includes_the_winsw_license(tmp_path: Path):
+    source = _minimal_source(tmp_path)
+    payload = tmp_path / "offline"
+    for relative in REQUIRED_PAYLOAD_FILES:
+        path = payload / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    license_file = Path("services/WinSW-LICENSE.txt")
+    (payload / license_file).write_bytes(b"WinSW MIT license fixture\n")
+
+    bundle = build_lion_bundle("1.0.0", tmp_path / "output", source_root=source, payload_dir=payload)
+
+    assert (bundle / license_file).is_file()
+    assert (bundle / license_file).read_bytes() == b"WinSW MIT license fixture\n"
+    manifest = json.loads((bundle / "bundle-manifest.json").read_text(encoding="utf-8"))
+    assert license_file.as_posix() in {item["path"] for item in manifest["files"]}
 
 
 def test_lion_bundle_rejects_size_time_logging_without_a_rotation_pattern(tmp_path: Path):

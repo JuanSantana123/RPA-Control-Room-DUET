@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
-const productIds = ["lion", "cheetah", "weaver", "rhino", "meerkat"];
+const productIds = ["lion", "cheetah", "weaver", "rhino", "meerkat", "elephant"];
 const read = (relativePath) => readFile(path.join(root, relativePath), "utf8");
 
 const collectTextFiles = async (relativeDirectory) => {
@@ -29,35 +29,36 @@ const [types, registry, savannazMark, productMark, compatibilityMark] = await Pr
   read("src/components/brand/BrandMark.tsx"),
 ]);
 
-assert.match(types, /export type ProductId\s*=\s*"lion"\s*\|\s*"cheetah"\s*\|\s*"weaver"\s*\|\s*"rhino"\s*\|\s*"meerkat"/);
+assert.match(types, /export type ProductId\s*=\s*"lion"\s*\|\s*"cheetah"\s*\|\s*"weaver"\s*\|\s*"rhino"\s*\|\s*"meerkat"\s*\|\s*"elephant"/);
 assert.match(types, /export interface ProductDefinition/);
 assert.match(registry, /Record<ProductId, ProductDefinition>/);
 
 for (const productId of productIds) {
   assert.match(registry, new RegExp(`${productId}:\\s*\\{`), `missing ${productId} registry entry`);
-  assert.match(productMark, new RegExp(`${productId}:\\s*[^,]+`), `missing ${productId} symbol path`);
+  assert.match(productMark, new RegExp(`${productId}:\\s*"/brand/products/${productId}-mark\\.png"`), `missing ${productId} official mark`);
   const asset = await read(`public/brand/${productId}.svg`);
   assert.match(asset, new RegExp(`aria-label="SAVANNAZ ${productId[0].toUpperCase()}${productId.slice(1)}`));
-  assert.match(asset, /<path\b/);
-  assert.match(asset, /data-brand-family="horizon-circuit"/);
-  assert.ok((asset.match(/<path\b/g) ?? []).length >= 2, `${productId} needs primary and signal layers`);
+  assert.match(asset, /data-brand-family="savannaz-official"/);
+  for (const variant of ["mark", "signature"]) {
+    const file = path.join(root, "public", "brand", "products", `${productId}-${variant}.png`);
+    const metadata = await stat(file);
+    assert.ok(metadata.size > 20_000, `${productId} ${variant} must contain the official PNG artwork`);
+    const signature = await readFile(file);
+    assert.deepEqual([...signature.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `${productId} ${variant} must be PNG`);
+  }
 }
-
-const [circuitSection = "", signalSection = ""] = [
-  productMark.match(/const SYMBOL_PATHS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1],
-  productMark.match(/const SIGNAL_PATHS[^=]*=\s*\{([\s\S]*?)\n\};/)?.[1],
-];
-const collectPaths = (section) => [...section.matchAll(/\b(?:lion|cheetah|weaver|rhino|meerkat):\s*"([^"]+)"/g)].map((match) => match[1]);
-const circuitDefinitions = collectPaths(circuitSection);
-const signalDefinitions = collectPaths(signalSection);
-assert.equal(circuitDefinitions.length, productIds.length);
-assert.equal(signalDefinitions.length, productIds.length);
-assert.equal(new Set(circuitDefinitions).size, productIds.length, "product circuits must use unique paths");
-assert.equal(new Set(signalDefinitions).size, productIds.length, "product signals must use unique paths");
+for (const variant of ["mark", "signature"]) {
+  const file = path.join(root, "public", "brand", "products", `savannaz-${variant}.png`);
+  const metadata = await stat(file);
+  assert.ok(metadata.size > 20_000, `savannaz ${variant} must contain the official PNG artwork`);
+  const signature = await readFile(file);
+  assert.deepEqual([...signature.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `savannaz ${variant} must be PNG`);
+}
 assert.match(savannazMark, /aria-label="SAVANNAZ"/);
 assert.match(savannazMark, /compact/);
 assert.match(savannazMark, /tone/);
-assert.match(savannazMark, /data-brand-geometry="horizon-circuit-v2"/);
+assert.match(savannazMark, /savannaz-mark\.png/);
+assert.match(savannazMark, /data-brand-family="savannaz-official"/);
 assert.match(compatibilityMark, /SavannazMark/);
 
 const publicAssets = await Promise.all([
@@ -97,4 +98,13 @@ assert.deepEqual(
 const globalStyles = await read("src/index.css");
 assert.match(globalStyles, /::selection\s*\{[^}]*var\(--selection-text\)[^}]*var\(--selection-background\)/s);
 
-console.log("SAVANNAZ brand contract passed for five products and master mark.");
+const [templatesHeader, templateEditor] = await Promise.all([
+  read("src/components/templates/TemplatesHeader.tsx"),
+  read("src/components/templates/TemplateEditorDialog.tsx"),
+]);
+for (const [name, source] of [["TemplatesHeader", templatesHeader], ["TemplateEditorDialog", templateEditor]]) {
+  assert.match(source, /PRODUCTS\.elephant\.name/, `${name} must consume the Elephant identity from the registry`);
+  assert.doesNotMatch(source, /SAVANNAZ WEAVER/i, `${name} must not advertise Weaver on the Elephant route`);
+}
+
+console.log("SAVANNAZ brand contract passed for six products and the official master mark.");

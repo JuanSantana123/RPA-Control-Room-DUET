@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>SAVANNAZ-Cheetah-Uninstall</AssemblyName>
+    <RootNamespace>Savannaz.Cheetah.Uninstall</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\..\packaging\windows\cheetah\assets\savannaz-cheetah.ico</ApplicationIcon>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Savannaz.Installer.UI\Savannaz.Installer.UI.csproj" />
+    <EmbeddedResource Include="native-uninstall-worker.ps1" LogicalName="Savannaz.Cheetah.Uninstall.native-uninstall-worker.ps1" />
+  </ItemGroup>
+</Project>

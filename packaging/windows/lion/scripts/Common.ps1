@@ -28,6 +28,129 @@ function Select-SavannazSecret {
     return ''
 }
 
+function Write-SavannazJsonFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][object]$Value,
+        [int]$Depth = 8
+    )
+    $resolved = [IO.Path]::GetFullPath($Path)
+    $parent = [IO.Path]::GetDirectoryName($resolved)
+    if (-not [string]::IsNullOrWhiteSpace($parent)) {
+        [IO.Directory]::CreateDirectory($parent) | Out-Null
+    }
+    $json = $Value | ConvertTo-Json -Depth $Depth
+    [IO.File]::WriteAllText($resolved, $json, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Get-SavannazEnvironmentValue {
+    param(
+        [AllowEmptyCollection()][string[]]$Environment = @(),
+        [Parameter(Mandatory = $true)][string]$Name
+    )
+    foreach ($entry in @($Environment)) {
+        if ([string]::IsNullOrWhiteSpace($entry)) { continue }
+        $parts = [string]$entry -split '=', 2
+        if ($parts.Count -eq 2 -and $parts[0].Equals($Name, [StringComparison]::OrdinalIgnoreCase)) {
+            return [string]$parts[1]
+        }
+    }
+    return ''
+}
+
+function Set-SavannazRuntimeKeys {
+    param([Parameter(Mandatory = $true)][object]$Settings)
+    $agentTokenKey = [string](Get-SavannazOptionalProperty -InputObject $Settings -Name 'agentTokenKey' -DefaultValue '')
+    $identityKey = [string](Get-SavannazOptionalProperty -InputObject $Settings -Name 'identityKey' -DefaultValue '')
+    if ([string]::IsNullOrWhiteSpace($agentTokenKey)) {
+        throw 'A chave de proteção dos Agents não está configurada.'
+    }
+    if ([string]::IsNullOrWhiteSpace($identityKey)) {
+        throw 'A chave de proteção de identidade não está configurada.'
+    }
+    $env:SAVANNAZ_AGENT_TOKEN_KEY = $agentTokenKey
+    $env:SAVANNAZ_IDENTITY_KEY = $identityKey
+}
+
+function Get-SavannazReadinessFailure {
+    param(
+        [AllowEmptyString()][string]$ResponseBody = '',
+        [AllowEmptyString()][string]$ServiceStatus = 'Unknown',
+        [AllowEmptyString()][string]$LastErrorType = ''
+    )
+    $database = 'unknown'
+    $schemaRevisionAvailable = $false
+    $backgroundWorkers = 'unknown'
+    $agentTokenProtection = 'unknown'
+    $reasons = New-Object Collections.Generic.List[string]
+
+    if (-not [string]::IsNullOrWhiteSpace($ResponseBody)) {
+        try {
+            $payload = $ResponseBody | ConvertFrom-Json
+            $checks = Get-SavannazOptionalProperty -InputObject $payload -Name 'checks'
+            if ($null -ne $checks) {
+                $databaseValue = [string](Get-SavannazOptionalProperty -InputObject $checks -Name 'database' -DefaultValue 'unknown')
+                if ($databaseValue -in @('ready', 'unavailable')) { $database = $databaseValue }
+                $schemaRevision = [string](Get-SavannazOptionalProperty -InputObject $checks -Name 'schema_revision' -DefaultValue '')
+                $schemaRevisionAvailable = -not [string]::IsNullOrWhiteSpace($schemaRevision)
+                $workersValue = [string](Get-SavannazOptionalProperty -InputObject $checks -Name 'background_workers' -DefaultValue 'unknown')
+                if ($workersValue -in @('running', 'disabled', 'degraded')) { $backgroundWorkers = $workersValue }
+                $tokenValue = [string](Get-SavannazOptionalProperty -InputObject $checks -Name 'agent_token_protection' -DefaultValue 'unknown')
+                if ($tokenValue -in @('ready', 'unavailable')) { $agentTokenProtection = $tokenValue }
+            }
+        } catch { }
+    }
+
+    if ($database -eq 'unavailable') { $reasons.Add('banco de dados indisponível') }
+    if (-not $schemaRevisionAvailable) { $reasons.Add('revisão do banco ausente') }
+    if ($backgroundWorkers -eq 'degraded') { $reasons.Add('processamento em segundo plano degradado') }
+    if ($agentTokenProtection -eq 'unavailable') { $reasons.Add('proteção dos tokens dos Agents indisponível') }
+
+    $message = if ($reasons.Count -gt 0) {
+        'O serviço respondeu, mas ainda não está operacional: ' + ([string]::Join('; ', $reasons)) + '.'
+    } elseif ($ServiceStatus -notin @('Running', 'StartPending')) {
+        "O processo do serviço não permaneceu em execução. Estado: $ServiceStatus."
+    } else {
+        "O serviço não abriu a porta HTTP dentro do prazo. Estado: $ServiceStatus."
+    }
+    return [pscustomobject]@{
+        message = $message
+        details = @{
+            serviceStatus = $ServiceStatus
+            database = $database
+            schemaRevisionAvailable = $schemaRevisionAvailable
+            backgroundWorkers = $backgroundWorkers
+            agentTokenProtection = $agentTokenProtection
+            lastErrorType = $LastErrorType
+        }
+    }
+}
+
+function Register-SavannazInstalledApplication {
+    param(
+        [Parameter(Mandatory = $true)][string]$RegistryPath,
+        [Parameter(Mandatory = $true)][string]$InstallPath,
+        [Parameter(Mandatory = $true)][string]$UninstallerPath,
+        [Parameter(Mandatory = $true)][string]$DisplayVersion,
+        [Parameter(Mandatory = $true)][int]$EstimatedSize
+    )
+    $resolvedInstallPath = [IO.Path]::GetFullPath($InstallPath)
+    $resolvedUninstaller = [IO.Path]::GetFullPath($UninstallerPath)
+    if (-not (Test-Path -LiteralPath $resolvedUninstaller -PathType Leaf)) {
+        throw 'Desinstalador nativo ausente no pacote SAVANNAZ Lion.'
+    }
+    New-Item -Path $RegistryPath -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name DisplayName -Value 'SAVANNAZ Lion' -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name DisplayVersion -Value $DisplayVersion -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name Publisher -Value 'SAVANNAZ' -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name InstallLocation -Value $resolvedInstallPath -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name DisplayIcon -Value ('{0},0' -f $resolvedUninstaller) -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name UninstallString -Value ('"{0}"' -f $resolvedUninstaller) -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name EstimatedSize -Value $EstimatedSize -PropertyType DWord -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty -Path $RegistryPath -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null
+}
+
 function Read-ProtectedInput {
     param([Parameter(Mandatory = $true)][string]$InputFile)
     $path = [IO.Path]::GetFullPath($InputFile)

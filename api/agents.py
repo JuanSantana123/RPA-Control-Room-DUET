@@ -19,7 +19,8 @@
 # schemas/agents.py
 # ============================================================
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from auth.dependencies import get_usuario_atual
@@ -44,6 +45,11 @@ from schemas.agents import (
     AgentExecutionListResponse,
     AgentListResponse,
     AgentMutationResponse,
+    AgentProvisioningListResponse,
+)
+from schemas.agent_enrollment import (
+    AgentEnrollmentRedeemRequest,
+    AgentEnrollmentRedeemResponse,
 )
 
 from agents.bootstrap_service import (
@@ -61,14 +67,21 @@ from agents.catalog_service import (
     alterar_usuario_execucao_agent_service,
 
     consultar_agent_service,
+    cancelar_provisionamento_agent_service,
     criar_agent_service,
     excluir_agent_service,
     listar_agents_disponiveis_execucao_service,
     listar_agents_service,
+    listar_agents_provisioning_service,
 )
 
 from agents.installer_service import (
     gerar_instalador_agent_service,
+)
+from agents.enrollment_service import (
+    AgentEnrollmentError,
+    PUBLIC_ENROLLMENT_ERROR,
+    redeem_enrollment_grant,
 )
 
 from agents.monitoring_service import (
@@ -122,6 +135,39 @@ router = APIRouter(
         Depends(get_usuario_atual),
     ],
 )
+
+# O próprio convite temporário autoriza somente a troca inicial. Este router
+# não herda a sessão do navegador e não expõe nenhuma outra operação de Agent.
+enrollment_router = APIRouter(tags=["Agent enrollment"])
+
+
+@enrollment_router.post(
+    "/agents/enrollment/redeem",
+    response_model=AgentEnrollmentRedeemResponse,
+    summary="Consumir convite de instalação do Cheetah",
+)
+def redeem_agent_enrollment(
+    request: AgentEnrollmentRedeemRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        bootstrap = redeem_enrollment_grant(request.grant, request.port, db)
+        response = JSONResponse({"status": "success", "bootstrap": bootstrap})
+    except AgentEnrollmentError:
+        db.rollback()
+        response = JSONResponse(
+            status_code=401,
+            content={
+                "status": "error",
+                "error_code": "invalid_enrollment_grant",
+                "message": PUBLIC_ENROLLMENT_ERROR,
+            },
+        )
+
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 # ============================================================
@@ -199,6 +245,26 @@ def listar_agents_disponiveis_para_execucao(
 
 
 # ============================================================
+# LISTAR PROVISIONAMENTOS PENDENTES
+# ============================================================
+
+@router.get(
+    "/agents/provisioning",
+    response_model=AgentProvisioningListResponse,
+    operation_id="list_agent_provisionings",
+    summary="Listar provisionamentos Cheetah pendentes",
+    dependencies=[Depends(require_permission("Agents", "create"))],
+)
+def list_agent_provisionings(
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return listar_agents_provisioning_service(db)
+
+
+# ============================================================
 # CONSULTAR AGENT
 # ============================================================
 
@@ -220,6 +286,7 @@ def listar_agents_disponiveis_para_execucao(
 )
 def get_agent(
     agent_id: str,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     """
@@ -229,6 +296,8 @@ def get_agent(
         Agents:view
     """
 
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return consultar_agent_service(
         agent_id,
         db,
@@ -405,15 +474,16 @@ def download_agent_bootstrap(
 # DOWNLOAD DO INSTALADOR
 # ============================================================
 
-@router.get(
+@router.post(
     "/agents/{agent_id}/download",
     summary="Baixar instalador do Agent",
     description=(
         "Gera e disponibiliza o instalador personalizado de um Agent. "
         "O instalador é configurado com as informações necessárias "
         "para que o Agent se conecte ao Control Room. "
-        "O agent_token é utilizado internamente na geração do instalador "
-        "e não é retornado diretamente pela API. "
+        "O instalador recebe somente um convite temporário, de uso único. "
+        "O agent_token permanente é entregue diretamente ao Cheetah durante o vínculo "
+        "e não faz parte do arquivo baixado. "
         "Requer autenticação do usuário e a permissão 'Agents:create'."
     ),
     dependencies=[
@@ -426,6 +496,7 @@ def download_agent_bootstrap(
 )
 def download_agent(
     agent_id: str,
+    request: Request,
     db: Session = Depends(get_db),
 ):
     """
@@ -438,6 +509,7 @@ def download_agent(
     return gerar_instalador_agent_service(
         agent_id,
         db,
+        request_url=str(request.url),
     )
 
 # ============================================================
@@ -634,6 +706,34 @@ def update_agent_execution_credential(
         credential_id=request.credential_id,
         db=db,
     )
+# ============================================================
+# CANCELAR PROVISIONAMENTO PENDENTE
+# ============================================================
+
+@router.delete(
+    "/agents/{agent_id}/provisioning",
+    response_model=AgentDeleteResponse,
+    summary="Cancelar provisionamento Cheetah pendente",
+    dependencies=[
+        Depends(require_permission("Agents", "create")),
+        Depends(require_permission("Agents", "bootstrap")),
+    ],
+)
+def cancel_agent_provisioning(
+    agent_id: str,
+    db: Session = Depends(get_db),
+):
+    result = cancelar_provisionamento_agent_service(agent_id, db)
+    if result.get("status") == "success":
+        return result
+
+    status_code = {
+        "agent_already_connected": 409,
+        "agent_provisioning_not_found": 404,
+    }.get(result.get("error_code"), 500)
+    return JSONResponse(status_code=status_code, content=result)
+
+
 # ============================================================
 # EXCLUIR AGENT
 # ============================================================

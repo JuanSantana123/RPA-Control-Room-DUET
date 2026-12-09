@@ -30,6 +30,7 @@ REQUIRED_PAYLOAD_FILES = (
     "runtime/python/python.exe",
     "runtime/python/python312.dll",
     "runtime/python/Lib/site-packages/fastapi/__init__.py",
+    "runtime/python/Lib/site-packages/qrcode/__init__.py",
     "runtime/python/Lib/site-packages/uvicorn/__init__.py",
     "services/SavannazLion.exe",
     "services/WinSW-LICENSE.txt",
@@ -101,6 +102,10 @@ def build_lion_bundle(
             shutil.copy2(source, bundle / "app" / name)
     for name in APP_DIRECTORIES:
         _copy_python_tree(root / name, bundle / "app" / name)
+    (bundle / "app" / "version.json").write_text(
+        json.dumps({"product": "SAVANNAZ Lion", "version": version}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
     frontend = root / "frontend" / "dist"
     if not (frontend / "index.html").is_file():
@@ -123,10 +128,24 @@ def build_lion_bundle(
         shutil.copytree(offline / "runtime", bundle / "runtime")
         shutil.copytree(offline / "postgres", bundle / "postgres")
         shutil.copy2(offline / "services" / "SavannazLion.exe", bundle / "services" / "SavannazLion.exe")
+        shutil.copy2(offline / "services" / "WinSW-LICENSE.txt", bundle / "services" / "WinSW-LICENSE.txt")
         shutil.copy2(offline / "payload-manifest.json", bundle / "payload-manifest.json")
         offline_ready = True
     elif require_offline_payloads:
         raise FileNotFoundError("Payloads offline de WinSW/PostgreSQL/Python não foram provisionados.")
+
+    if require_offline_payloads:
+        # O Lion instalado não depende do SDK .NET. Ele recebe um host Cheetah
+        # self-contained e apenas anexa o convite efêmero a cada download.
+        from installer_tooling.windows.cheetah.build_installer import (
+            build_native_cheetah_template,
+        )
+
+        build_native_cheetah_template(
+            bundle / "app" / "installer_templates" / "SAVANNAZ-Cheetah-Setup.exe",
+            source_root=root,
+            version=version,
+        )
 
     files = []
     for file in sorted(path for path in bundle.rglob("*") if path.is_file()):

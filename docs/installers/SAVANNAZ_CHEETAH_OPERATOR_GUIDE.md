@@ -10,7 +10,9 @@ O executável é um host .NET 8/WPF self-contained. A janela Horizon Circuit, se
 
 ## Instalação e inscrição
 
-O instalador é individual por Runner. O token é solicitado em campo mascarado somente durante a instalação e gravado diretamente no `config.json` protegido; não entra no workspace de build, nos argumentos, no nome nem no binário do instalador. Transfira o instalador por canal autorizado e nunca compartilhe o `config.json` gerado.
+No Lion, abra **Dispositivos** e selecione **Preparar novo dispositivo**. Abra o instalador baixado no Windows de destino antes que o convite expire. O convite de uso único informa ao instalador a identidade do dispositivo e o endereço do Control Room. O assistente escolhe uma porta local livre.
+
+O Lion entrega o token operacional ao Cheetah durante a inscrição. O serviço o armazena no `config.json` protegido por ACL. Transfira o instalador por canal autorizado e mantenha o arquivo de configuração protegido.
 
 O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `SAVANNAZAgentService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
 

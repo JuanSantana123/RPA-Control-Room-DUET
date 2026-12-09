@@ -12,7 +12,24 @@ def test_lion_payload_provisioner_is_available():
     assert find_spec("installer_tooling.windows.lion.provision_payloads") is not None
 
 
-def _fixture_sources(tmp_path: Path) -> tuple[Path, Path, Path, Path, Path]:
+def test_offline_runtime_lock_matches_production_requirements():
+    repository = Path(__file__).resolve().parents[2]
+    production = (repository / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    offline = (
+        repository / "packaging/windows/lion/runtime_requirements.lock"
+    ).read_text(encoding="utf-8").splitlines()
+
+    def normalized(lines: list[str]) -> list[str]:
+        return [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
+
+    assert normalized(offline) == normalized(production)
+
+
+def _fixture_sources(
+    tmp_path: Path,
+    *,
+    include_qrcode: bool = True,
+) -> tuple[Path, Path, Path, Path, Path]:
     runtime = tmp_path / "runtime"
     runtime.mkdir()
     (runtime / "python.exe").write_bytes(b"python")
@@ -24,6 +41,10 @@ def _fixture_sources(tmp_path: Path) -> tuple[Path, Path, Path, Path, Path]:
         package_dir = site_packages / package
         package_dir.mkdir(parents=True)
         (package_dir / "__init__.py").write_text("", encoding="utf-8")
+    if include_qrcode:
+        qrcode = site_packages / "qrcode"
+        qrcode.mkdir()
+        (qrcode / "__init__.py").write_text("", encoding="utf-8")
 
     postgres = tmp_path / "postgres"
     for relative in (
@@ -79,6 +100,27 @@ def test_provisioner_rejects_unverified_service_wrapper(tmp_path: Path):
             service_wrapper=wrapper,
             service_wrapper_license_file=wrapper_license,
             service_wrapper_sha256="0" * 64,
+            python_version="3.12.3",
+            postgres_version="17",
+            service_wrapper_version="2.12.0",
+        )
+
+
+def test_provisioner_rejects_runtime_without_qrcode(tmp_path: Path):
+    runtime, site_packages, postgres, wrapper, wrapper_license = _fixture_sources(
+        tmp_path,
+        include_qrcode=False,
+    )
+
+    with pytest.raises(FileNotFoundError, match="qrcode"):
+        provision_lion_payloads(
+            tmp_path / "payloads",
+            python_runtime_dir=runtime,
+            site_packages_dir=site_packages,
+            postgres_root=postgres,
+            service_wrapper=wrapper,
+            service_wrapper_license_file=wrapper_license,
+            service_wrapper_sha256=sha256_file(wrapper),
             python_version="3.12.3",
             postgres_version="17",
             service_wrapper_version="2.12.0",

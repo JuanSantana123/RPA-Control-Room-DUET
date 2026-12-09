@@ -105,3 +105,50 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - A área do card no Kanban tornou-se uma linha do tempo de atividade. Cada mudança de etapa registrada em `ProjectStageHistory` informa responsável, instante, origem e destino sem duplicar a fonte de auditoria.
 - Comentários aceitam formatação segura, links, imagens remotas HTTP(S) e até cinco imagens anexadas. Os arquivos são protegidos por autenticação e escopo do projeto, validados por conteúdo, associados atomicamente ao comentário e nunca expõem o caminho de armazenamento.
 - A revisão final aprovou lint, build, 10 cenários do catálogo, 63 testes backend com 3 integrações protegidas omitidas, 8 subtestes e 71 cenários visuais sem overflow, busca não padronizada, ícone decorativo de header, estado contextual desalinhado, alvo composto incompleto, controle sem nome ou erro de console.
+# Horizon Access and shared theme evidence — 2026-10-12
+
+- `/login` now uses the Horizon Access Console in light, dark and system themes.
+- The password control uses semantic `Eye`/`EyeOff` actions and suppresses the
+  redundant visual `obrigatório` suffix while retaining native required
+  semantics.
+- The form is centred within its workspace on 1440 px and ultrawide layouts;
+  the two-column composition transitions at 1180 px before the narrative panel
+  becomes cramped.
+- First-access password renewal, offline TOTP enrollment/verification and
+  recovery-code acknowledgement share the same shell and never expose the
+  application before authentication is complete.
+- Horizon surface and interaction tokens now cascade through every route in
+  both themes; route-specific operational semantics remain unchanged.
+- Evidence completed locally: TypeScript production build, lint and the login
+  visual contract at 320, 1440 and 1920 px. Authenticated route-by-route visual
+  evidence remains part of the full visual matrix.
+
+## Identidade oficial de produto (2026-10-17)
+
+- Os PNGs oficiais fornecidos pelo time substituem a proposta vetorial anterior. Os originais permanecem intactos; assinaturas e recortes compactos vivem em `frontend/public/brand/products/` e são reproduzíveis por `tools/prepare-brand-assets.ps1`.
+- SAVANNAZ, Lion, Cheetah, Weaver, Rhino, Meerkat e Elephant têm marcas próprias. Elephant passa a identificar Bibliotecas e Modelos; Weaver permanece responsável por Construção e Desenvolvimento.
+- Componentes React, favicon, marcas WPF, instaladores, desinstaladores, ícones dos executáveis Lion/Cheetah e resumo PDF do Lion consomem a mesma família oficial.
+- Gates de distribuição continuam separados: assinatura Authenticode e ciclo completo de instalação/desinstalação em VM limpa são obrigatórios antes da publicação de produção.
+
+## Login e contrato da API empacotada (2026-10-18)
+
+- O frontend de produção usa o mesmo `origin` do Lion por padrão. As rotas FastAPI continuam na raiz (`/auth`, `/agents`, `/robots`); somente uma configuração explícita pode introduzir outro host ou prefixo.
+- O teste `npm run test:runtime-api` reproduz o erro anterior e exige que o formulário envie `POST /auth/login`, impedindo o retorno do prefixo implícito `/api` que resultava em HTTP 405 no pacote on-premises.
+- O seletor de tema do login nomeia as três preferências, mantém o estado selecionado acessível e separa aparência do indicador contextual de sessão protegida.
+- O estado desabilitado da ação principal volta a herdar o contrato compartilhado de `Button`, preservando contraste legível nos temas claro e escuro.
+- Evidência local: contrato runtime aprovado no build de produção, contrato visual do login em 320/1440/1920 px, catálogo de componentes sem falhas e matriz visual completa com zero falhas.
+
+## Consistência visual e enrollment automático (2026-10-19)
+
+- O upload de arquivos passou a usar `FilePicker`, um componente compartilhado que preserva o `input` nativo para acessibilidade, mas substitui o chrome dependente do navegador por acionador, nome, ajuda, erro e estado desabilitado do design system. Templates, Robôs, Bibliotecas e importação de Desenvolvimento usam o mesmo contrato.
+- `Button` fixa ícone e texto na mesma linha, sem quebra ou empilhamento em toolbars estreitas. A barra de Bibliotecas deixou de duplicar botões locais e passou a consumir `Button`/`IconButton`.
+- `/templates` usa SAVANNAZ Elephant em cabeçalho, corpo e diálogos. Weaver permanece limitado à construção e ao Studio.
+- `/agents` não solicita ambiente, porta ou diretório. O Control Room cria a identidade e emite um instalador Cheetah personalizado; o instalador seleciona automaticamente uma porta livre e só permite alterar os diretórios no modo personalizado. O download incorpora a origem externa usada pelo administrador; quando o Lion é instalado, seu hostname e porta reais substituem o alias interno de desenvolvimento antes da inicialização do serviço.
+- O executável personalizado recebe apenas um convite de enrollment de curta duração. O banco armazena somente seu hash; o convite é invalidado por substituição, expira, pode ser consumido uma única vez sob bloqueio transacional e então entrega a credencial permanente diretamente ao instalador. A porta livre descoberta localmente é confirmada no Lion dentro dessa mesma transação, impedindo que Device, Control Room e serviço mantenham valores divergentes. Convites inválidos, expirados, reutilizados ou ligados a Device inativo compartilham a mesma resposta pública.
+- O token permanente do Runner nunca entra no binário, linha de comando ou log. No Windows, ele é entregue ao worker por entrada padrão e mantido apenas no mapa de segredos da instalação.
+- A geração personalizada usa `POST`, respostas HTTP de erro e cabeçalhos `no-store`; o navegador só materializa o arquivo quando recebe `application/octet-stream`. Emissões do mesmo Device usam lock transacional e índice único parcial, enquanto o workspace WPF usa mutex entre processos.
+- O Lion offline incorpora um host Cheetah nativo, self-contained e previamente compilado. `/agents` personaliza somente um overlay delimitado com identidade, origem e convite efêmero; não depende de SDK .NET, fontes C# ou compilação na instalação do cliente. O loader valida tamanho e marcador do overlay antes de consumir o vínculo, e `app/version.json` mantém Lion e Cheetah no mesmo release.
+- O Cheetah registra uma regra de firewall limitada ao executável/porta escolhidos, valida a escuta TCP após iniciar o serviço e remove a regra em rollback ou desinstalação. A conclusão permanece na experiência visual, informa a porta automática e usa dinamicamente a identidade do produto.
+- Evidência local: contrato de marca para seis produtos; contrato visual estático em 157 arquivos TSX; lint e build de produção com 2.199 módulos; dez cenários do catálogo de componentes; matriz visual integral com zero falhas; contrato real `POST /auth/login`; 146 testes Python, 3 integrações PostgreSQL omitidas e 8 subtestes; 102 testes .NET; geração personalizada 1.0.15 comprovada a partir da raiz do bundle instalado sem invocar `dotnet`; todos os 17 scripts PowerShell analisados sem erro; `git diff --check` aprovado. O Setup 1.0.15 detecta instalação anterior, diferencia atualização/reparo/downgrade, impede execução concorrente, preserva topologia e mostra a credencial PostgreSQL sem registrá-la em relatórios ou logs.
+- Artefato local: `output/installers/lifecycle-20261019/SAVANNAZ-Lion-Setup-1.0.15-win-x64.exe`, SHA-256 `0ec0b6901786e23fe2d2ddef109410248cd960719e6a79072285988b9e3214f0`, 623.436.727 bytes, `development-unsigned`/`NotSigned`.
+- Limites: as três integrações de migração exigem PostgreSQL descartável; assinatura Authenticode e instalação/remoção completas em VM Windows limpa continuam gates externos obrigatórios. O Cheetah de produção é gerado sob demanda em `/agents`; a compilação local usou somente um descritor descartável de validação.

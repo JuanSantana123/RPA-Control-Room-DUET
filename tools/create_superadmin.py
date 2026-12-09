@@ -59,6 +59,7 @@ def provision_superadmin(
     password: str,
     *,
     update_password: bool = False,
+    must_change_password: bool = False,
 ) -> ProvisioningResult:
     """Garante usuário ativo, papel Administrador e catálogo completo de permissões."""
 
@@ -86,14 +87,19 @@ def provision_superadmin(
                 password_hash=gerar_hash_senha(password),
                 name=display_name,
                 is_active=1,
+                must_change_password=1 if must_change_password else 0,
+                mfa_required=1,
+                mfa_enabled=0,
             )
             session.add(user)
             session.flush()
         else:
             user.name = display_name
             user.is_active = 1
+            user.mfa_required = 1
             if update_password:
                 user.password_hash = gerar_hash_senha(password)
+                user.must_change_password = 1 if must_change_password else 0
 
         user_role = session.query(UserRole).filter(
             UserRole.user_id == user.id,
@@ -172,6 +178,7 @@ def provision_superadmin_with_credential(
     destination: Path,
     *,
     update_password: bool = False,
+    must_change_password: bool = False,
 ) -> ProvisioningResult:
     """Protege a credencial antes de efetivar uma senha que o operador não conhece."""
 
@@ -184,6 +191,7 @@ def provision_superadmin_with_credential(
             display_name,
             password,
             update_password=update_password,
+            must_change_password=must_change_password,
         )
     except Exception:
         destination.unlink(missing_ok=True)
@@ -277,6 +285,11 @@ def build_parser() -> argparse.ArgumentParser:
     password_source.add_argument("--generate", action="store_true", help="Gera uma senha forte e a grava em arquivo privado.")
     password_source.add_argument("--password-stdin", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--update-password", action="store_true", help="Substitui explicitamente a senha de uma conta existente.")
+    parser.add_argument(
+        "--must-change-password",
+        action="store_true",
+        help="Exige que a senha temporária seja substituída no primeiro acesso.",
+    )
     parser.add_argument("--credential-output", type=Path, help="Destino fora do repositório para a credencial gerada.")
     return parser
 
@@ -284,7 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     password = (
-        secrets.token_urlsafe(24)
+        "Sv!9-" + secrets.token_urlsafe(24)
         if args.generate
         else password_from_stdin(sys.stdin)
         if args.password_stdin
@@ -308,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
                 password,
                 destination,
                 update_password=args.update_password,
+                must_change_password=args.must_change_password,
             )
         else:
             result = provision_superadmin(
@@ -316,6 +330,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.name,
                 password,
                 update_password=args.update_password,
+                must_change_password=args.must_change_password,
             )
 
     if destination is not None and result.password_changed:

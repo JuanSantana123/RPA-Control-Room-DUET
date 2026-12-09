@@ -11,7 +11,7 @@ Esta matriz separa contrato de fonte, publicação nativa, inspeção local e ci
 - A Expressa prefere Lion `9000` e PostgreSQL `5432`, procura alternativas determinísticas em `9000–9099` e `5432–5531` e limita conflitos tardios a três tentativas.
 - A Personalizada valida volume local fixo, escrita e 2 GB livres; portas escolhidas pelo operador nunca são trocadas automaticamente.
 - Conclusão exige manifesto protegido e `SAVANNAZ-Lion-Installation-Summary.pdf` válido. Uma falha isolada de relatório entra em recuperação sem reverter serviços saudáveis.
-- Cheetah solicita URL, identidade, porta, runtime e token em campo protegido.
+- Cheetah usa o convite de uso único do Lion para descobrir o endereço e a identidade do dispositivo, seleciona uma porta local livre e usa o runtime embarcado.
 - Segredos seguem por `stdin`; não entram no comando, no workspace do builder nem no executável gerado. O token operacional do Cheetah é persistido somente no `config.json` final protegido por ACL, pois o serviço precisa dele para se autenticar.
 - Templates Inno permanecem apenas como caminho transitório de compatibilidade e não definem a interface nativa.
 

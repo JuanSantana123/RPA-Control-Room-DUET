@@ -43,6 +43,12 @@ _SENSITIVE_KEYS = (
     "session_id",
     "agent_token",
     "master_key",
+    "mfa_secret",
+    "totp_secret",
+    "identity_key",
+    "recovery_codes",
+    "recovery_code",
+    "challenge_token",
     "private_key",
 )
 

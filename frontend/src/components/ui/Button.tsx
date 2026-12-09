@@ -61,7 +61,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || busy}
       data-loading={busy || undefined}
     >
-      <span className="ui-button__content" aria-hidden={busy || undefined}>{children}</span>
+      <span className="ui-button__content" aria-hidden={busy || undefined}>
+        <span className="ui-button__label">{children}</span>
+      </span>
       {busy && (
         <>
           <span className="ui-button__spinner" aria-hidden="true" />
@@ -117,7 +119,9 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       disabled={disabled || busy}
       data-loading={busy || undefined}
     >
-      <span className="ui-button__content" aria-hidden="true">{icon}</span>
+      <span className="ui-button__content" aria-hidden="true">
+        <span className="ui-button__label">{icon}</span>
+      </span>
       {busy && <span className="ui-button__spinner" aria-hidden="true" />}
     </button>
   );

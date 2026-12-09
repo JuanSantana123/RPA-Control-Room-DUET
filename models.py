@@ -10,8 +10,10 @@ from sqlalchemy import (
     Numeric,
     Text,
     Boolean,
+    Index,
     UniqueConstraint,
     CheckConstraint,
+    text,
 )
 # JSONB é utilizado para armazenar estruturas dinâmicas
 # específicas do PostgreSQL, como as resoluções suportadas
@@ -324,6 +326,34 @@ class Agent(Base):
         Integer,
         nullable=False,
         default=1
+    )
+
+
+class AgentEnrollmentGrant(Base):
+    """Convite temporário, de uso único, para vincular um Cheetah."""
+
+    __tablename__ = "agent_enrollment_grants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    grant_hash = Column(String(length=64), nullable=False, unique=True, index=True)
+    agent_id = Column(
+        String,
+        ForeignKey("agents.agent_id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    expires_at = Column(DateTime, nullable=False, index=True)
+    consumed_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index(
+            "uq_agent_enrollment_grants_active_agent",
+            "agent_id",
+            unique=True,
+            postgresql_where=text("consumed_at IS NULL"),
+            sqlite_where=text("consumed_at IS NULL"),
+        ),
     )
 
 
@@ -3258,6 +3288,16 @@ class User(Base):
         default=1
     )
 
+    # Controles de primeiro acesso e autenticação em dois fatores. Instalações
+    # existentes são preservadas pela migração; novos usuários exigem MFA.
+    must_change_password = Column(Integer, nullable=False, default=0)
+    mfa_required = Column(Integer, nullable=False, default=1)
+    mfa_enabled = Column(Integer, nullable=False, default=0)
+    mfa_secret_encrypted = Column(Text, nullable=True)
+    mfa_recovery_codes_hashes = Column(Text, nullable=True)
+    mfa_enrolled_at = Column(DateTime, nullable=True)
+    password_changed_at = Column(DateTime, nullable=True)
+
     # Guarda automaticamente a data e hora
     # em que o usuário foi criado.
     created_at = Column(
@@ -3265,6 +3305,22 @@ class User(Base):
         nullable=False,
         default=datetime.utcnow
     )
+
+
+class UserAuthChallenge(Base):
+    """Desafio de curta duração usado antes de uma sessão completa existir."""
+
+    __tablename__ = "user_auth_challenges"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(length=64), nullable=False, unique=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    phase = Column(String(length=32), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    consumed_at = Column(DateTime, nullable=True)
+    pending_secret_encrypted = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 # ============================================================

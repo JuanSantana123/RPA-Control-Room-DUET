@@ -500,7 +500,7 @@ function DevelopmentLibraryImportModal({
                         }
                         type="file"
                         accept=".zip,application/zip"
-                        className="development-library-import-file-input"
+                        className="development-library-import-file-input sr-only"
                         disabled={
                             busy
                         }

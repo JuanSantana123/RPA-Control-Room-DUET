@@ -5,6 +5,7 @@
 
 .theme-switcher {
   display: inline-flex;
+  flex: 0 0 auto;
   width: auto;
   height: 38px;
   gap: 2px;
@@ -15,15 +16,32 @@
 }
 
 .theme-switcher__option {
-  display: inline-grid;
+  display: inline-flex;
+  flex: 0 0 34px;
   width: 34px;
   height: 34px;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   padding: 0;
   border: 0;
   border-radius: 7px;
   color: var(--color-text-muted);
   background: transparent;
+}
+
+.theme-switcher__label { display: none; }
+.theme-switcher--labeled .theme-switcher__option {
+  width: auto;
+  min-width: 0;
+  flex-basis: auto;
+  padding-inline: 11px;
+}
+.theme-switcher--labeled .theme-switcher__label {
+  display: inline;
+  font-size: .7rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1;
 }
 
 .theme-switcher__option:hover { color: var(--color-text-primary); background: var(--color-surface-subtle); }

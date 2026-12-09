@@ -10,7 +10,7 @@ Uma liberação de produção deve ter assinatura Authenticode confiável e hash
 
 ## Instalação Expressa
 
-A experiência Expressa não solicita configuração: escolha **Expressa**, revise os valores informados e avance. O instalador:
+Escolha **Expressa**, revise os valores e decida se quer informar ou gerar as senhas iniciais do superadministrador e do PostgreSQL local. O instalador:
 
 - usa `C:\Program Files\Savannaz\Lion`;
 - cria e gerencia um PostgreSQL local;
@@ -35,6 +35,8 @@ Uma instalação saudável produz dois registros sanitizados:
 
 O PDF contém versão, modo, diretório, URL, portas preferenciais e efetivas, banco, usuários criados, serviços, saúde, ambiente, duração, referência e hash SHA-256 do manifesto. Senhas, tokens, chaves, connection strings e arquivos de segredo não fazem parte do modelo, manifesto, PDF ou diagnóstico.
 
+Guarde as credenciais iniciais exibidas na tela final em um local seguro. Com senha de superadministrador gerada pelo instalador, o primeiro acesso exige a troca da senha e a configuração do 2FA.
+
 Na tela final, **Abrir SAVANNAZ Lion** aceita somente a URL local efetiva; **Abrir pasta** aceita somente o diretório efetivo; e **Abrir resumo** aceita somente um PDF existente dentro desse diretório.
 
 Se o Lion e o banco estiverem saudáveis, mas o PDF falhar, a instalação não é revertida. O estado muda para **resumo pendente**, **Finalizar** permanece desabilitado e **Gerar resumo novamente** recria o documento a partir do manifesto protegido.
@@ -53,4 +55,4 @@ Após instalar, confirme `/health/live`, `/health/ready`, login e versão da int
 
 Faça backup antes de upgrade. Preserve configuração, repositório, anexos e banco, e mantenha o snapshot binário/configuracional até a nova versão passar readiness.
 
-O padrão de desinstalação remove serviços e binários, mas preserva dados. Remover `%ProgramData%\Savannaz\Lion` exige escolha explícita e backup verificado. Consulte `SAVANNAZ_TROUBLESHOOTING.md` antes de apagar dados manualmente.
+A opção padrão de desinstalação remove serviços e binários e preserva dados. Remover todo o diretório `%ProgramData%\Savannaz` exige escolha explícita e backup verificado. Consulte `SAVANNAZ_TROUBLESHOOTING.md` antes de apagar dados manualmente.

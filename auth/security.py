@@ -154,7 +154,8 @@ def validar_politica_senha(senha: str) -> tuple[bool, str | None]:
     Regras atuais do Control Room:
 
         - a senha não pode ser vazia;
-        - deve possuir pelo menos 8 caracteres;
+        - deve possuir pelo menos 12 caracteres;
+        - deve combinar letra maiúscula, minúscula, número e símbolo;
         - deve possuir no máximo 72 bytes em UTF-8.
 
     O limite de 72 bytes é importante porque o algoritmo
@@ -185,11 +186,20 @@ def validar_politica_senha(senha: str) -> tuple[bool, str | None]:
     # VALIDAR TAMANHO MÍNIMO
     # --------------------------------------------------------
 
-    if len(senha) < 8:
+    if len(senha) < 12:
         return (
             False,
-            "A senha deve possuir pelo menos 8 caracteres.",
+            "A senha deve possuir pelo menos 12 caracteres.",
         )
+
+    if not any(character.isupper() for character in senha):
+        return False, "A senha deve possuir ao menos uma letra maiúscula."
+    if not any(character.islower() for character in senha):
+        return False, "A senha deve possuir ao menos uma letra minúscula."
+    if not any(character.isdigit() for character in senha):
+        return False, "A senha deve possuir ao menos um número."
+    if not any(not character.isalnum() for character in senha):
+        return False, "A senha deve possuir ao menos um símbolo."
 
     # --------------------------------------------------------
     # VALIDAR LIMITE DO BCRYPT

@@ -20,7 +20,7 @@ function Header({ onMenuOpen }: { onMenuOpen: () => void }) {
         onClick={onMenuOpen}
       />
       <div className="header-product-context" data-product-context data-product-id={productId}>
-        <ProductMark product={productId} size={30} />
+        <ProductMark product={productId} size={38} />
         <div className="header-product-copy">
           <span className="header-product-name">{product.name}</span>
           <span className="header-product-subtitle">{product.role}</span>

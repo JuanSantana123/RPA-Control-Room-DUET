@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Savannaz.Installer.UI\Savannaz.Installer.UI.csproj" />
     <ProjectReference Include="..\Savannaz.Installer.Core\Savannaz.Installer.Core.csproj" />
+    <ProjectReference Include="..\Savannaz.Cheetah.Uninstall\Savannaz.Cheetah.Uninstall.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -12,6 +13,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\..\packaging\windows\cheetah\assets\savannaz-cheetah.ico</ApplicationIcon>
     <AssemblyName>SAVANNAZ-Cheetah-Setup</AssemblyName>
     <RootNamespace>Savannaz.Cheetah.Setup</RootNamespace>
     <PublishSingleFile>true</PublishSingleFile>
@@ -23,6 +25,27 @@
   <ItemGroup>
     <EmbeddedResource Include="native-install-worker.ps1" />
     <EmbeddedResource Include="Embedded\Payload.zip" Condition="Exists('Embedded\Payload.zip')" />
+    <EmbeddedResource Include="Embedded\Bootstrap.json" Condition="Exists('Embedded\Bootstrap.json')" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)cheetah-uninstaller-publish\SAVANNAZ-Cheetah-Uninstall.exe"
+                      LogicalName="Savannaz.Cheetah.Setup.Savannaz.Cheetah.Uninstall.exe" />
   </ItemGroup>
+
+  <Target Name="PublishBundledCheetahUninstaller" BeforeTargets="PrepareResources">
+    <PropertyGroup>
+      <_CheetahUninstallerPublishDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(IntermediateOutputPath)cheetah-uninstaller-publish\'))</_CheetahUninstallerPublishDir>
+    </PropertyGroup>
+    <MSBuild
+      Projects="..\Savannaz.Cheetah.Uninstall\Savannaz.Cheetah.Uninstall.csproj"
+      Targets="Publish"
+      Properties="Configuration=$(Configuration);Version=$(Version);RuntimeIdentifier=win-x64;SelfContained=true;PublishSingleFile=true;PublishDir=$(_CheetahUninstallerPublishDir)" />
+  </Target>
+
+  <Target Name="CopyBundledCheetahUninstaller" AfterTargets="Publish" DependsOnTargets="PublishBundledCheetahUninstaller">
+    <Error Condition="!Exists('$(_CheetahUninstallerPublishDir)SAVANNAZ-Cheetah-Uninstall.exe')"
+           Text="O desinstalador nativo do SAVANNAZ Cheetah não foi produzido." />
+    <Copy SourceFiles="$(_CheetahUninstallerPublishDir)SAVANNAZ-Cheetah-Uninstall.exe"
+          DestinationFiles="$(PublishDir)SAVANNAZ-Cheetah-Uninstall.exe"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

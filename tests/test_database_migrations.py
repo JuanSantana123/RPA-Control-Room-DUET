@@ -40,6 +40,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 column["name"]
                 for column in inspector.get_columns("automation_projects")
             }
+            user_columns = {column["name"] for column in inspector.get_columns("users")}
             agent_constraints = {
                 constraint["name"]
                 for constraint in inspector.get_check_constraints("agents")
@@ -64,7 +65,16 @@ class DatabaseMigrationTests(unittest.TestCase):
             "base_template_version_id",
             "base_template_version",
         }.issubset(project_columns))
-        self.assertEqual(revision, "e2f6a1c8d4b3")
+        self.assertIn("user_auth_challenges", tables)
+        self.assertIn("agent_enrollment_grants", tables)
+        self.assertTrue({
+            "must_change_password",
+            "mfa_required",
+            "mfa_enabled",
+            "mfa_secret_encrypted",
+            "mfa_recovery_codes_hashes",
+        }.issubset(user_columns))
+        self.assertEqual(revision, "f4b1c8d9e762")
 
     def test_equivalent_legacy_schema_is_stamped(self):
         Base.metadata.create_all(bind=engine)
@@ -76,7 +86,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-        self.assertEqual(revision, "e2f6a1c8d4b3")
+        self.assertEqual(revision, "f4b1c8d9e762")
 
     def test_drifted_legacy_schema_is_rejected_without_stamp(self):
         Base.metadata.create_all(bind=engine)

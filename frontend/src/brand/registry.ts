@@ -23,7 +23,7 @@ export const PRODUCTS: Record<ProductId, ProductDefinition> = {
     role: "Construir e evoluir",
     description: "Transforma demandas em automações por meio de projetos, código e componentes reutilizáveis.",
     accent: "horizon-teal",
-    routes: ["/automations/build", "/automations/catalog/libraries", "/templates", "/development"],
+    routes: ["/automations/build", "/development"],
   },
   rhino: {
     id: "rhino",
@@ -40,6 +40,14 @@ export const PRODUCTS: Record<ProductId, ProductDefinition> = {
     description: "Reúne execuções, histórico, saúde e diagnóstico para resposta operacional rápida.",
     accent: "teal",
     routes: ["/executions", "/history", "/logs"],
+  },
+  elephant: {
+    id: "elephant",
+    name: "SAVANNAZ Elephant",
+    role: "Organizar conhecimento",
+    description: "Estrutura bibliotecas, modelos e conhecimento reutilizável para toda a operação.",
+    accent: "amethyst",
+    routes: ["/automations/catalog/libraries", "/templates"],
   },
 };
 

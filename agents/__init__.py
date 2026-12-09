@@ -1,5 +1,5 @@
 """
-Domínio de Agents do RPA Control Room.
+Domínio de Agents do SAVANNAZ Lion.
 
 Responsabilidades deste pacote:
 

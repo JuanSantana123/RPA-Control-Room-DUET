@@ -23,6 +23,10 @@ const allCases = [
   { name: "agents-health-attention-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-health-attention" },
   { name: "agents-readonly-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, readOnlyDomain: "Agents", interaction: "capability-readonly" },
   { name: "agents-create-error-persistent-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, interaction: "agent-create-error" },
+  { name: "agents-provisioning-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
+  { name: "agents-provisioning-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
+  { name: "agents-display-editor-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-display-editor" },
+  { name: "agents-display-editor-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-display-editor" },
   { name: "automations-overview-390-light", route: "/automations/overview", width: 390, height: 844, colorScheme: "light", authenticated: true, automationData: true },
   { name: "automations-overview-1440-dark", route: "/automations/overview", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, automationData: true },
   { name: "robots-390-light", route: "/automations/catalog/robots", width: 390, height: 844, colorScheme: "light", authenticated: true },
@@ -88,7 +92,8 @@ function expectedProductForRoute(route) {
   if (route.startsWith("/agents")) return "cheetah";
   if (route.startsWith("/executions") || route.startsWith("/history") || route.startsWith("/logs")) return "meerkat";
   if (route.startsWith("/vault")) return "rhino";
-  if (route.startsWith("/automations/build") || route.startsWith("/automations/catalog/libraries") || route.startsWith("/templates") || route.startsWith("/development")) return "weaver";
+  if (route.startsWith("/automations/catalog/libraries") || route.startsWith("/templates")) return "elephant";
+  if (route.startsWith("/automations/build") || route.startsWith("/development")) return "weaver";
   return "lion";
 }
 
@@ -161,6 +166,8 @@ try {
             ? { total_agents: 12, agents_online: 9, total_robots: 48 }
           : pathname === "/agents" && method === "POST" && testCase.interaction === "agent-create-error"
             ? { status: "error", error_code: "agent_token_key_unavailable", message: "O dispositivo não pôde ser criado porque a chave de proteção dos tokens dos Agents não está configurada no Control Room." }
+          : pathname === "/agents/provisioning"
+            ? { status: "success", total: testCase.provisioningData ? 1 : 0, provisionings: testCase.provisioningData ? [{ agent_id: "AGENT-PENDING-01", name: "Dispositivo pendente", environment: "development", status: "waiting", created_at: "2026-10-21T10:00:00Z", expires_at: "2026-10-21T10:30:00Z" }] : [] }
           : pathname === "/agents"
             ? { status: "success", total: testCase.agentData ? 3 : 0, agents: testCase.agentData ? [
                 { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: "2026-09-26T10:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "savannaz.rpa", execution_username: "savannaz.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
@@ -279,7 +286,7 @@ try {
     await page.goto(`${baseUrl}${testCase.route}`, { waitUntil: "networkidle" });
     const readySelector = testCase.authenticated
       ? testCase.studio ? ".robot-studio" : "#main-content"
-      : "#login-title";
+      : "#access-title";
     try {
       await page.locator(readySelector).waitFor({ timeout: 8000 });
     } catch {
@@ -349,13 +356,27 @@ try {
     }
     let agentCreateErrorPersists = null;
     if (testCase.interaction === "agent-create-error") {
-      await page.getByRole("spinbutton", { name: "Porta de comunicação" }).fill("8000");
-      await page.getByRole("button", { name: "Cadastrar dispositivo" }).click();
+      await page.getByRole("button", { name: "Preparar novo dispositivo" }).click();
+      const failureDialog = page.getByRole("dialog", { name: "Não foi possível continuar" });
+      await failureDialog.getByText(/chave de proteção/).first().waitFor();
+      await failureDialog.getByRole("button", { name: "Continuar em segundo plano" }).click();
       const errorBanner = page.getByRole("alert").filter({ hasText: "chave de proteção" });
       await errorBanner.waitFor();
       await page.waitForTimeout(2_500);
       agentCreateErrorPersists = await errorBanner.isVisible()
         && await page.getByRole("button", { name: "Repetir cadastro" }).isVisible();
+    }
+    let agentProvisioningWorks = null;
+    if (testCase.interaction === "agent-provisioning") {
+      const tray = page.getByRole("region", { name: "Provisionamentos pendentes" });
+      await tray.waitFor();
+      await tray.getByRole("button", { name: /Abrir acompanhamento/ }).first().click();
+      const dialog = page.getByRole("dialog", { name: "Aguardando o Cheetah" });
+      await dialog.waitFor();
+      agentProvisioningWorks = await dialog.getByRole("button", { name: "Continuar em segundo plano" }).isVisible()
+        && await dialog.getByRole("button", { name: "Baixar novamente" }).isVisible()
+        && await dialog.getByText("Não é preciso informar ambiente, endereço ou porta.").isVisible();
+      await page.waitForTimeout(180);
     }
     let robotFolderCreateWorks = null;
     if (testCase.interaction === "robot-folder-create") {
@@ -543,6 +564,20 @@ try {
         && await card.getByText("Há 3 min").isVisible();
       await page.waitForTimeout(180);
     }
+    let agentDisplayEditorWorks = null;
+    if (testCase.interaction === "agent-display-editor") {
+      const card = page.locator(".agent-card").filter({ hasText: "Financeiro 01" });
+      await card.getByRole("button", { name: "Alterar display" }).click();
+      const editor = card.locator(".agent-display-editor");
+      await editor.waitFor();
+      agentDisplayEditorWorks = await editor.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return Number.parseFloat(style.paddingLeft) >= 16
+          && Number.parseFloat(style.paddingRight) >= 16
+          && element.scrollWidth <= element.clientWidth;
+      });
+      await page.waitForTimeout(180);
+    }
     let historyFilterWorks = null;
     if (testCase.interaction === "history-filter") {
       await page.getByText("Conciliação financeira", { exact: true }).waitFor();
@@ -608,7 +643,7 @@ try {
         capabilityReadOnlyWorks = await page.getByText("Somente leitura", { exact: true }).count() === 1
           && await page.getByRole("switch").count() === 0
           && await page.locator(".agent-availability-readonly").count() === 3
-          && await page.getByRole("button", { name: /Cadastrar dispositivo|Alterar ambiente|Alterar display|Baixar|Excluir/ }).count() === 0;
+          && await page.getByRole("button", { name: /Preparar novo dispositivo|Alterar ambiente|Alterar display|Baixar|Excluir/ }).count() === 0;
       }
       if (testCase.readOnlyDomain === "Robots") {
         await page.getByText("Conciliação financeira", { exact: true }).waitFor();
@@ -785,6 +820,26 @@ try {
           .filter((element) => visible(element) && !(element.labels?.length || element.getAttribute("aria-label") || element.getAttribute("aria-labelledby"))).length,
         unnamedButtons: [...document.querySelectorAll("button")]
           .filter((element) => visible(element) && !(element.textContent?.trim() || element.getAttribute("aria-label") || element.getAttribute("aria-labelledby"))).length,
+        visibleNativeFileInputs: [...document.querySelectorAll('input[type="file"]')].filter((element) => {
+          const style = getComputedStyle(element);
+          const rect = element.getBoundingClientRect();
+          return style.display !== "none"
+            && style.visibility !== "hidden"
+            && style.opacity !== "0"
+            && style.clipPath !== "inset(50%)"
+            && rect.width > 4
+            && rect.height > 4;
+        }).length,
+        stackedButtonContent: [...document.querySelectorAll(".ui-button__label")]
+          .filter((label) => visible(label) && label.querySelector("svg"))
+          .filter((label) => {
+            const style = getComputedStyle(label);
+            const labelRect = label.getBoundingClientRect();
+            const iconRect = label.querySelector("svg").getBoundingClientRect();
+            return style.flexDirection !== "row"
+              || style.flexWrap !== "nowrap"
+              || Math.abs((labelRect.top + labelRect.height / 2) - (iconRect.top + iconRect.height / 2)) > 2;
+          }).map((label) => label.textContent?.trim()),
         undersizedTargets: [...document.querySelectorAll("button")]
           .filter((element) => {
             if (!visible(element)) return false;
@@ -886,14 +941,14 @@ try {
       : null;
 
     await page.screenshot({ path: path.join(outputDir, `${testCase.name}.png`), fullPage: true });
-    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, historyFilterWorks, consoleErrors, pageErrors, unavailableApiRequests });
+    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, historyFilterWorks, consoleErrors, pageErrors, unavailableApiRequests });
     await context.close();
   }
 } finally {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.historyFilterWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.historyFilterWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

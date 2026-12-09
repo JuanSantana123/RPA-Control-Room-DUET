@@ -1,9 +1,9 @@
 using System.IO;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Savannaz.Installer.Core;
@@ -154,18 +154,82 @@ public sealed class InstallerViewModelTests
     }
 
     [Fact]
+    public void GeneratedInitialCredential_MustBeAcknowledgedAndCanBeCleared()
+    {
+        var viewModel = new InstallerViewModel(
+            new[] { ValidStep("completion") },
+            reducedMotion: true);
+
+        viewModel.ApplyInstallationOutcome(
+            InstallerRunState.Complete,
+            @"C:\Savannaz\Lion",
+            "http://localhost:9000",
+            @"C:\Savannaz\Lion\summary.pdf",
+            "LION-REFERENCE",
+            "Concluído.");
+        viewModel.SetInitialAccess("superadmin", "Generated-passphrase-42", generated: true);
+
+        Assert.True(viewModel.HasInitialAccess);
+        Assert.False(viewModel.CanFinish);
+        Assert.DoesNotContain("Generated-passphrase-42", viewModel.DisplayedInitialPassword);
+
+        viewModel.ToggleInitialPasswordVisibility();
+        Assert.Equal("Generated-passphrase-42", viewModel.DisplayedInitialPassword);
+        Assert.Equal("Generated-passphrase-42", viewModel.CopyInitialPassword());
+
+        viewModel.CredentialsAcknowledged = true;
+        Assert.True(viewModel.CanFinish);
+        viewModel.ClearInitialAccess();
+        Assert.False(viewModel.HasInitialAccess);
+        Assert.Empty(viewModel.CopyInitialPassword());
+    }
+
+    [Fact]
+    public void GeneratedDatabaseCredential_HasIndependentRevealCopyAndAcknowledgement()
+    {
+        var viewModel = new InstallerViewModel(
+            new[] { ValidStep("completion") },
+            reducedMotion: true);
+        viewModel.ApplyInstallationOutcome(
+            InstallerRunState.Complete,
+            @"C:\Savannaz\Lion",
+            "http://localhost:9000",
+            @"C:\Savannaz\Lion\summary.pdf",
+            "LION-REFERENCE",
+            "Concluído.");
+
+        viewModel.SetDatabaseAccess("savannaz", "Db!Generated-Password-2026", generated: true);
+
+        Assert.True(viewModel.HasDatabaseAccess);
+        Assert.False(viewModel.CanFinish);
+        Assert.DoesNotContain("Db!Generated-Password-2026", viewModel.DisplayedDatabasePassword);
+        viewModel.ToggleDatabasePasswordVisibility();
+        Assert.Equal("Db!Generated-Password-2026", viewModel.DisplayedDatabasePassword);
+        Assert.Equal("Db!Generated-Password-2026", viewModel.CopyDatabasePassword());
+        viewModel.DatabaseCredentialsAcknowledged = true;
+        Assert.True(viewModel.CanFinish);
+        viewModel.ClearDatabaseAccess();
+        Assert.False(viewModel.HasDatabaseAccess);
+        Assert.Empty(viewModel.CopyDatabasePassword());
+    }
+
+    [Fact]
     public void ShellXaml_KeepsActionsReachableAndUsesOnlyCustomChrome()
     {
         var xaml = File.ReadAllText(SourceFile("InstallerShell.xaml"));
 
         Assert.Contains("WindowStyle=\"None\"", xaml);
         Assert.Contains("ResizeMode=\"NoResize\"", xaml);
+        Assert.Contains("AllowsTransparency=\"True\"", xaml);
         Assert.Contains("<ScrollViewer", xaml);
+        Assert.Contains("Style=\"{StaticResource InstallerScrollViewer}\"", xaml);
         Assert.Contains("Grid.Row=\"2\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"{Binding NextLabel}\"", xaml);
         Assert.Contains("InstallerPrimaryButton", xaml);
         Assert.Contains("MinWidth=\"820\"", xaml);
         Assert.Contains("MinHeight=\"580\"", xaml);
+        Assert.DoesNotContain("DropShadowEffect", xaml);
+        Assert.Contains("Style=\"{StaticResource InstallerCheckBox}\"", xaml);
     }
 
     [Fact]
@@ -179,7 +243,7 @@ public sealed class InstallerViewModelTests
         Assert.Contains("Value=\"ReadOnly\"", xaml);
         Assert.Contains("x:Name=\"PathValue\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"Escolher pasta de instalação\"", xaml);
-        Assert.Contains("AutomationProperties.Name=\"Abrir SAVANNAZ Lion\"", xaml);
+        Assert.Contains("AutomationProperties.Name=\"{Binding OpenApplicationLabel}\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"Abrir pasta instalada\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"Abrir resumo da instalação\"", xaml);
         Assert.Contains("AutomationProperties.Name=\"Tentar gerar o resumo novamente\"", xaml);
@@ -193,6 +257,8 @@ public sealed class InstallerViewModelTests
         Assert.Contains("Uri.TryCreate", codeBehind);
         Assert.Contains("Path.GetFullPath", codeBehind);
         Assert.Contains("ViewModel.RunState == InstallerRunState.ReportPending", codeBehind);
+        Assert.Contains("DisplayedDatabasePassword", xaml);
+        Assert.Contains("CopyDatabasePassword_Click", codeBehind);
     }
 
     [Fact]
@@ -283,12 +349,13 @@ public sealed class InstallerViewModelTests
             {
                 _ = Application.Current ?? new Application();
                 const string details = "Falha sintética segura · referência LION-TEST";
-                var dialog = CreateDialog("Instalação não concluída", details, InstallerDialogTone.Error);
+                string? copied = null;
+                var dialog = CreateDialog("Instalação não concluída", details, InstallerDialogTone.Error, value => copied = value);
                 var copyButton = Assert.IsType<Button>(dialog.FindName("CopyDetailsButton"));
 
                 Assert.Equal(Visibility.Visible, copyButton.Visibility);
                 copyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.Equal(details, Clipboard.GetText());
+                Assert.Equal(details, copied);
                 Assert.Equal("Copiado", copyButton.Content);
             }
             catch (Exception error) { failure = error; }
@@ -395,20 +462,19 @@ public sealed class InstallerViewModelTests
     }
 
     [Fact]
-    public void InstallerMarksUseTheOfficialSavannazGeometry()
+    public void InstallerMarksUseTheOfficialSavannazArtwork()
     {
         var repository = FindInstallersDirectory().Parent!.FullName;
-        var masterPaths = SvgPaths(Path.Combine(repository, "frontend", "public", "brand", "savannaz-mark.svg"));
-        var lionPaths = SvgPaths(Path.Combine(repository, "frontend", "public", "brand", "lion.svg"));
-        var cheetahPaths = SvgPaths(Path.Combine(repository, "frontend", "public", "brand", "cheetah.svg"));
+        foreach (var asset in new[] { "savannaz", "lion", "cheetah" })
+        {
+            var source = Path.Combine(repository, "frontend", "public", "brand", "products", $"{asset}-mark.png");
+            Assert.True(File.Exists(source), $"A marca oficial {asset} deve existir.");
+            Assert.True(new FileInfo(source).Length > 20_000, $"A marca oficial {asset} não pode ser um placeholder.");
+        }
 
-        Assert.Equal(HorizonBrandGeometry.MasterPrimaryPath, masterPaths[0]);
-        Assert.Equal(HorizonBrandGeometry.MasterSignalPath, masterPaths[1]);
-        Assert.Equal(HorizonBrandGeometry.MasterCorePath, masterPaths[2]);
-        Assert.Equal(HorizonBrandGeometry.LionPrimaryPath, lionPaths[0]);
-        Assert.Equal(HorizonBrandGeometry.LionSignalPath, lionPaths[1]);
-        Assert.Equal(HorizonBrandGeometry.CheetahPrimaryPath, cheetahPaths[0]);
-        Assert.Equal(HorizonBrandGeometry.CheetahSignalPath, cheetahPaths[1]);
+        Assert.Equal("Assets/savannaz-mark.png", SavannazBrandAssets.Master);
+        Assert.Equal("Assets/lion-mark.png", SavannazBrandAssets.Lion);
+        Assert.Equal("Assets/cheetah-mark.png", SavannazBrandAssets.Cheetah);
     }
 
     [Fact]
@@ -475,6 +541,35 @@ public sealed class InstallerViewModelTests
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(15)), "A renderização do Lion excedeu o tempo limite.");
+        Assert.Null(failure);
+    }
+
+    [Fact]
+    public void ReadOnlySummaryValuesKeepAccessibleContrastInTheDarkTheme()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                _ = Application.Current ?? new Application();
+                var resources = new ResourceDictionary
+                {
+                    Source = new Uri(
+                        "/Savannaz.Installer.UI;component/Themes/InstallerTheme.xaml",
+                        UriKind.Relative),
+                };
+                var style = Assert.IsType<Style>(resources["InstallerSummaryCard"]);
+                var foreground = Assert.IsType<SolidColorBrush>(FindStyleValue(style, TextElement.ForegroundProperty));
+                var background = Assert.IsType<SolidColorBrush>(FindStyleValue(style, Border.BackgroundProperty));
+                Assert.True(ContrastRatio(foreground.Color, background.Color) >= 4.5,
+                    "Os valores somente leitura precisam manter contraste AA no tema escuro.");
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(15)), "A validação de contraste excedeu o tempo limite.");
         Assert.Null(failure);
     }
 
@@ -599,11 +694,6 @@ public sealed class InstallerViewModelTests
         return (light + .05) / (dark + .05);
     }
 
-    private static string[] SvgPaths(string path) => Regex
-        .Matches(File.ReadAllText(path), "<path d=\"([^\"]+)\"")
-        .Select(match => match.Groups[1].Value)
-        .ToArray();
-
     private static IEnumerable<T> VisualChildren<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
@@ -614,15 +704,25 @@ public sealed class InstallerViewModelTests
         }
     }
 
-    private static InstallerDialog CreateDialog(string title, string message, InstallerDialogTone tone)
+    private static InstallerDialog CreateDialog(
+        string title,
+        string message,
+        InstallerDialogTone tone,
+        Action<string>? clipboardWriter = null)
     {
+        var parameterTypes = clipboardWriter is null
+            ? new[] { typeof(string), typeof(string), typeof(InstallerDialogTone) }
+            : new[] { typeof(string), typeof(string), typeof(InstallerDialogTone), typeof(Action<string>) };
         var constructor = typeof(InstallerDialog).GetConstructor(
             BindingFlags.Instance | BindingFlags.NonPublic,
             binder: null,
-            new[] { typeof(string), typeof(string), typeof(InstallerDialogTone) },
+            parameterTypes,
             modifiers: null);
         Assert.NotNull(constructor);
-        return Assert.IsType<InstallerDialog>(constructor.Invoke(new object[] { title, message, tone }));
+        var arguments = clipboardWriter is null
+            ? new object[] { title, message, tone }
+            : new object[] { title, message, tone, clipboardWriter };
+        return Assert.IsType<InstallerDialog>(constructor.Invoke(arguments));
     }
 
     private static string SourceFile(string relative)

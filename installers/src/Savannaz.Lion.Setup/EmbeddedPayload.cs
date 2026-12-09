@@ -45,4 +45,19 @@ public static class EmbeddedPayload
         File.WriteAllText(path, reader.ReadToEnd(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         return path;
     }
+
+    public static string ExtractUninstaller(Assembly assembly, string destination)
+    {
+        var resource = assembly.GetManifestResourceNames().SingleOrDefault(
+            name => name.EndsWith("Savannaz.Lion.Uninstall.exe", StringComparison.Ordinal));
+        if (resource is null)
+            throw new InvalidOperationException("Este instalador não contém o desinstalador nativo do Lion.");
+        Directory.CreateDirectory(destination);
+        var path = Path.Combine(destination, "SAVANNAZ-Lion-Uninstall.exe");
+        using var source = assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException("Desinstalador nativo do Lion indisponível.");
+        using var target = File.Create(path);
+        source.CopyTo(target);
+        return path;
+    }
 }

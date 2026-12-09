@@ -17,11 +17,8 @@
     </ResourceDictionary>
   </Window.Resources>
 
-  <Border Margin="12" CornerRadius="20" Background="{StaticResource InstallerCanvas}"
+  <Border Margin="4" CornerRadius="20" Background="{StaticResource InstallerCanvas}"
           BorderBrush="{StaticResource InstallerBorder}" BorderThickness="1">
-    <Border.Effect>
-      <DropShadowEffect Color="#000000" BlurRadius="36" ShadowDepth="10" Opacity=".52" />
-    </Border.Effect>
     <Grid ClipToBounds="True">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="304" />
@@ -172,8 +169,7 @@
           </Grid>
         </Border>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled" Padding="38,30,38,26">
+        <ScrollViewer Grid.Row="1" Style="{StaticResource InstallerScrollViewer}" Padding="38,30,30,26">
           <StackPanel MaxWidth="650" HorizontalAlignment="Stretch">
             <TextBlock Text="{Binding CurrentStep.Eyebrow}" Foreground="{StaticResource InstallerAccent}"
                        FontWeight="Bold" FontSize="10" />
@@ -342,7 +338,8 @@
                 <TextBlock FontSize="22" FontWeight="SemiBold" Margin="0,8,0,5">
                   <TextBlock.Style>
                     <Style TargetType="TextBlock">
-                      <Setter Property="Text" Value="O SAVANNAZ Lion está pronto para operar." />
+                      <Setter Property="Text" Value="{Binding CompletionTitle}" />
+                      <Setter Property="Foreground" Value="{StaticResource InstallerText}" />
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding RunState}" Value="ReportPending">
                           <Setter Property="Text" Value="Falta apenas gerar o resumo técnico." />
@@ -353,10 +350,92 @@
                 </TextBlock>
                 <TextBlock Text="{Binding ProgressMessage}" Foreground="{StaticResource InstallerMuted}"
                            TextWrapping="Wrap" />
+                <Border Margin="0,18,0,2" Padding="16" CornerRadius="12"
+                        Background="#0A1B17" BorderBrush="#285047" BorderThickness="1"
+                        Visibility="{Binding HasInitialAccess, Converter={StaticResource BooleanVisibility}}">
+                  <StackPanel>
+                    <TextBlock Text="ACESSO INICIAL" Foreground="{StaticResource InstallerAccent}"
+                               FontSize="10" FontWeight="SemiBold" />
+                    <TextBlock Text="Credencial do superadministrador" FontSize="16" FontWeight="SemiBold"
+                               Margin="0,5,0,3" />
+                    <TextBlock Text="A senha não consta no PDF nem nos logs. No primeiro acesso, senhas geradas devem ser substituídas e o autenticador será configurado."
+                               Foreground="{StaticResource InstallerMuted}" TextWrapping="Wrap" FontSize="11" />
+                    <Grid Margin="0,13,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel>
+                        <TextBlock Text="USUÁRIO" Foreground="{StaticResource InstallerSubtle}" FontSize="9" />
+                        <TextBlock Text="{Binding InitialUsername}" FontWeight="SemiBold" Margin="0,3,0,0" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="SENHA" Foreground="{StaticResource InstallerSubtle}" FontSize="9" />
+                        <TextBlock Text="{Binding DisplayedInitialPassword}" FontFamily="Consolas" FontWeight="SemiBold"
+                                   Margin="0,3,8,0" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Style="{StaticResource InstallerButton}" Content="Mostrar"
+                              Click="ToggleInitialPassword_Click" Margin="0,0,8,0"
+                              AutomationProperties.Name="Mostrar ou ocultar senha inicial" />
+                      <Button Grid.Column="3" Style="{StaticResource InstallerButton}" Content="Copiar senha"
+                              Click="CopyInitialPassword_Click"
+                              AutomationProperties.Name="Copiar senha inicial" />
+                    </Grid>
+                    <CheckBox Style="{StaticResource InstallerCheckBox}"
+                              Content="Confirmo que salvei esta senha em um local seguro."
+                              IsChecked="{Binding CredentialsAcknowledged, Mode=TwoWay}"
+                              Foreground="{StaticResource InstallerText}" Margin="0,14,0,0"
+                              Visibility="{Binding InitialPasswordGenerated, Converter={StaticResource BooleanVisibility}}"
+                              AutomationProperties.Name="Confirmar que a senha inicial foi salva" />
+                  </StackPanel>
+                </Border>
+                <Border Margin="0,12,0,2" Padding="16" CornerRadius="12"
+                        Background="#0A1B17" BorderBrush="#285047" BorderThickness="1"
+                        Visibility="{Binding HasDatabaseAccess, Converter={StaticResource BooleanVisibility}}">
+                  <StackPanel>
+                    <TextBlock Text="BANCO DE DADOS" Foreground="{StaticResource InstallerAccent}"
+                               FontSize="10" FontWeight="SemiBold" />
+                    <TextBlock Text="Credencial do PostgreSQL" FontSize="16" FontWeight="SemiBold"
+                               Margin="0,5,0,3" />
+                    <TextBlock Text="Guarde esta credencial em um cofre seguro. Ela não consta no PDF, nos logs nem nos argumentos do processo."
+                               Foreground="{StaticResource InstallerMuted}" TextWrapping="Wrap" FontSize="11" />
+                    <Grid Margin="0,13,0,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <StackPanel>
+                        <TextBlock Text="USUÁRIO" Foreground="{StaticResource InstallerSubtle}" FontSize="9" />
+                        <TextBlock Text="{Binding DatabaseUsername}" FontWeight="SemiBold" Margin="0,3,0,0" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1">
+                        <TextBlock Text="SENHA" Foreground="{StaticResource InstallerSubtle}" FontSize="9" />
+                        <TextBlock Text="{Binding DisplayedDatabasePassword}" FontFamily="Consolas" FontWeight="SemiBold"
+                                   Margin="0,3,8,0" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <Button Grid.Column="2" Style="{StaticResource InstallerButton}" Content="Mostrar"
+                              Click="ToggleDatabasePassword_Click" Margin="0,0,8,0"
+                              AutomationProperties.Name="Mostrar ou ocultar senha do PostgreSQL" />
+                      <Button Grid.Column="3" Style="{StaticResource InstallerButton}" Content="Copiar senha"
+                              Click="CopyDatabasePassword_Click"
+                              AutomationProperties.Name="Copiar senha do PostgreSQL" />
+                    </Grid>
+                    <CheckBox Style="{StaticResource InstallerCheckBox}"
+                              Content="Confirmo que salvei a credencial do PostgreSQL em um local seguro."
+                              IsChecked="{Binding DatabaseCredentialsAcknowledged, Mode=TwoWay}"
+                              Foreground="{StaticResource InstallerText}" Margin="0,14,0,0"
+                              Visibility="{Binding DatabasePasswordGenerated, Converter={StaticResource BooleanVisibility}}"
+                              AutomationProperties.Name="Confirmar que a senha do PostgreSQL foi salva" />
+                  </StackPanel>
+                </Border>
                 <WrapPanel Margin="0,20,0,0">
-                  <Button Style="{StaticResource InstallerPrimaryButton}" Content="Abrir SAVANNAZ Lion"
+                  <Button Style="{StaticResource InstallerPrimaryButton}" Content="{Binding OpenApplicationLabel}"
                           Click="OpenApplication_Click" Margin="0,0,9,9"
-                          AutomationProperties.Name="Abrir SAVANNAZ Lion" />
+                          AutomationProperties.Name="{Binding OpenApplicationLabel}" />
                   <Button Style="{StaticResource InstallerButton}" Content="Abrir pasta"
                           Click="OpenInstallFolder_Click" Margin="0,0,9,9"
                           AutomationProperties.Name="Abrir pasta instalada" />
@@ -395,7 +474,7 @@
         </ScrollViewer>
 
         <Border Grid.Row="2" BorderBrush="{StaticResource InstallerBorder}" BorderThickness="0,1,0,0"
-                Background="#0B1513">
+                Background="#0B1513" CornerRadius="0,0,19,0">
           <Grid Margin="38,0">
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="CONFIGURAÇÃO PRESERVADA" Foreground="{StaticResource InstallerSubtle}"

@@ -23,7 +23,24 @@ def listar_agents_ativos(db: Session):
 
     return (
         db.query(Agent)
-        .filter(Agent.is_active == 1)
+        .filter(
+            Agent.is_active == 1,
+            Agent.last_heartbeat.isnot(None),
+        )
+        .all()
+    )
+
+
+def listar_agents_pendentes(db: Session):
+    """Retorna identidades ativas que ainda não enviaram heartbeat."""
+
+    return (
+        db.query(Agent)
+        .filter(
+            Agent.is_active == 1,
+            Agent.last_heartbeat.is_(None),
+        )
+        .order_by(Agent.agent_id.asc())
         .all()
     )
 
@@ -35,6 +52,7 @@ def listar_agents_para_execucao(db: Session):
         db.query(Agent)
         .filter(
             Agent.is_active == 1,
+            Agent.last_heartbeat.isnot(None),
             Agent.status == "online",
             Agent.accepting_work.is_(True),
         )
@@ -56,6 +74,22 @@ def buscar_agent_por_id(
     return (
         db.query(Agent)
         .filter(Agent.agent_id == agent_id)
+        .first()
+    )
+
+
+def buscar_agent_por_id_para_atualizacao(
+    db: Session,
+    agent_id: str,
+    *,
+    nowait: bool = False,
+):
+    """Trava a identidade do Device durante mutações concorrentes."""
+
+    return (
+        db.query(Agent)
+        .filter(Agent.agent_id == agent_id)
+        .with_for_update(nowait=nowait)
         .first()
     )
 

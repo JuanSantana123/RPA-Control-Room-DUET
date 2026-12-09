@@ -39,19 +39,42 @@ import api from "../../services/api";
 import type {
     Agent,
     AgentCreateState,
-    AgentMutationFailure,
-    NewAgentForm,
+    AgentProvisioning,
+    AgentProvisioningListResponse,
 } from "../../types/agents";
 import { getApiErrorDetails, getApiErrorMessage } from "../../utils/apiErrors";
 import { useInteraction } from "../../context/useInteraction";
 import { usePollingTask } from "../async/usePollingTask";
+import {
+    downloadProvisioningInstaller,
+    PROVISIONING_POLL_INTERVAL_MS,
+    ProvisioningRejectedError,
+    startAgentProvisioning,
+    type ProvisioningHttpClient,
+} from "../../utils/agentProvisioning";
+import { deliverInstallerDownload } from "../../utils/installerDownload";
+
+
+const provisioningClient: ProvisioningHttpClient = {
+    post: async (url, data, config) => {
+        const response = await api.post(url, data, config);
+        return {
+            data: response.data,
+            headers: response.headers as unknown as Record<string, unknown>,
+        };
+    },
+};
 
 
 // ============================================================
 // HOOK
 // ============================================================
 
-export function useAgentsData() {
+interface UseAgentsDataOptions {
+    provisioningEnabled?: boolean;
+}
+
+export function useAgentsData({ provisioningEnabled = true }: UseAgentsDataOptions = {}) {
 
     const { confirm, notify } = useInteraction();
 
@@ -63,6 +86,13 @@ export function useAgentsData() {
         agents,
         setAgents,
     ] = useState<Agent[]>([]);
+
+    const [provisionings, setProvisionings] = useState<AgentProvisioning[]>([]);
+    const [selectedProvisioningId, setSelectedProvisioningId] = useState<string | null>(null);
+    const [provisioningTrackingEnabled, setProvisioningTrackingEnabled] = useState(true);
+    const trackedProvisioningId = useRef<string | null>(null);
+    const provisioningListInFlight = useRef(false);
+    const provisioningDownloadsInFlight = useRef(new Set<string>());
 
 
     // ========================================================
@@ -116,26 +146,6 @@ export function useAgentsData() {
     const [refreshing, setRefreshing] = useState(false);
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
     const requestSequence = useRef(0);
-
-
-    // ========================================================
-    // NOVO AGENT
-    // ========================================================
-    //
-    // A porta continua sendo o único parâmetro informado
-    // pelo usuário através da interface.
-    // ========================================================
-
-    const [
-    newAgent,
-    setNewAgent,
-] = useState<NewAgentForm>({
-    port: "",
-
-    // Novos Devices começam classificados como
-    // Desenvolvimento / Homologação.
-    environment: "development",
-});
 
 
     const [
@@ -193,6 +203,62 @@ export function useAgentsData() {
 
     const carregarAgents = async () => { await carregarAgentsComSinal(true); };
 
+    const reloadProvisioning = async (signal?: AbortSignal) => {
+        if (!provisioningEnabled) return [];
+        if (provisioningListInFlight.current) return null;
+        provisioningListInFlight.current = true;
+        try {
+            const response = await api.get<AgentProvisioningListResponse>(
+                "/agents/provisioning",
+                { signal },
+            );
+            const pending = response.data.provisionings ?? [];
+            setProvisionings(pending);
+
+            const trackedId = trackedProvisioningId.current;
+            if (!trackedId) {
+                setProvisioningTrackingEnabled(pending.length > 0);
+                return pending;
+            }
+            const tracked = pending.find((item) => item.agent_id === trackedId);
+            if (tracked) {
+                setProvisioningTrackingEnabled(true);
+                setCreateState((current) => {
+                    if (current.status === "building" || current.status === "downloaded") return current;
+                    return {
+                        status: tracked.status === "expired" ? "expired" : "waiting",
+                        agentId: trackedId,
+                    };
+                });
+                return pending;
+            }
+
+            const detail = await api.get(`/agents/${trackedId}`, { signal });
+            if (detail.data.status === "success" && detail.data.agent?.last_heartbeat) {
+                setCreateState({ status: "connected", agentId: trackedId });
+                setProvisioningTrackingEnabled(false);
+                await carregarAgentsComSinal(true, signal);
+            } else {
+                setProvisioningTrackingEnabled(true);
+            }
+            return pending;
+        } catch (err) {
+            if (signal?.aborted) return null;
+            console.error("Erro ao acompanhar provisionamento:", err);
+            return null;
+        } finally {
+            provisioningListInFlight.current = false;
+        }
+    };
+
+    usePollingTask(
+        async (signal) => { await reloadProvisioning(signal); },
+        {
+            enabled: provisioningEnabled && provisioningTrackingEnabled,
+            intervalMs: PROVISIONING_POLL_INTERVAL_MS,
+        },
+    );
+
 
     // ========================================================
     // CADASTRAR AGENT
@@ -202,52 +268,13 @@ export function useAgentsData() {
         async () => {
 
             if (createRequestInFlight.current) return;
-            setCreateState({ status: "validating" });
-
-            // ====================================================
-            // VALIDAÇÃO
-            // ====================================================
-            //
-            // A porta continua sendo o único campo obrigatório
-            // informado pelo usuário.
-            // ====================================================
-
-            const port = Number(newAgent.port);
-
-            if (!newAgent.port.trim()) {
-
-                reportOperationError(
-                    "Preencha a porta de comunicação.",
-                    "create",
-                );
-                setCreateState({
-                    status: "failed",
-                    failure: { code: "invalid_port", message: "Preencha a porta de comunicação.", retryable: false },
-                });
-
-
-                return;
-            }
-
-            if (!Number.isInteger(port) || port < 1 || port > 65535) {
-                reportOperationError(
-                    "Informe uma porta inteira entre 1 e 65535. Exemplo: 8000.",
-                    "create",
-                );
-                setCreateState({
-                    status: "failed",
-                    failure: { code: "invalid_port", message: "Informe uma porta inteira entre 1 e 65535. Exemplo: 8000.", retryable: false },
-                });
-
-                return;
-            }
-
+            let createdAgentId = "";
+            setCreateState({ status: "creating" });
+            setProvisioningTrackingEnabled(true);
 
             try {
 
                 createRequestInFlight.current = true;
-                setCreateState({ status: "submitting" });
-
                 setCreatingAgent(
                     true
                 );
@@ -256,119 +283,48 @@ export function useAgentsData() {
                 clearOperationError();
 
 
-                // =================================================
-                // CRIAR AGENT
-                // =================================================
-                //
-                // O backend continua responsável por gerar:
-                // - agent_id;
-                // - agent_token.
-                //
-                // O diretório-base permanece fixo em C:\RPA-Agent.
-                // =================================================
-
-                const response =
-                    await api.post(
-                        "/agents",
-                        {
-                            port,
-                                environment:
-                                    newAgent.environment,
-
-                            rpa_directory:
-                                "C:\\RPA-Agent",
+                createdAgentId = await startAgentProvisioning({
+                    client: provisioningClient,
+                    deliver: deliverInstallerDownload,
+                    onStage: (status, agentId) => {
+                        if (agentId) {
+                            createdAgentId = agentId;
+                            if (status === "building") provisioningDownloadsInFlight.current.add(agentId);
+                            if (status === "downloaded") provisioningDownloadsInFlight.current.delete(agentId);
+                            trackedProvisioningId.current = agentId;
+                            setSelectedProvisioningId(agentId);
+                            setCreateState({ status, agentId } as AgentCreateState);
+                            return;
                         }
-                    );
-
-
-                // =================================================
-                // VALIDAR RESPOSTA
-                // =================================================
-
-                if (
-                    response.data.status !==
-                    "success"
-                ) {
-
-                    const backendMessage =
-                        typeof response.data.message === "string"
-                            ? response.data.message.trim()
-                            : "";
-
-                    const message = response.data.error_code === "agent_token_key_unavailable"
-                        ? backendMessage
-                        : backendMessage === "Não foi possível criar o Agent."
-                            ? "O Control Room recusou o cadastro sem detalhar a causa. Confirme se SAVANNAZ_AGENT_TOKEN_KEY está configurada e reinicie o serviço; se ela já estiver configurada, consulte o evento agent_creation_failed nos logs."
-                            : backendMessage || "Não foi possível cadastrar o dispositivo. O Control Room não retornou um motivo; consulte os logs do sistema e tente novamente.";
-
-                    reportOperationError(
-                        message,
-                        "create",
-                    );
-
-                    const failure: AgentMutationFailure = {
-                        code: response.data.error_code || "agent_creation_rejected",
-                        message,
-                        requestId: response.data.request_id,
-                        // A configuração pode ser corrigida por um administrador sem
-                        // perder o formulário; o retry continua explícito e nunca automático.
-                        retryable: true,
-                    };
-                    setCreateState({ status: "failed", failure });
-
-
-                    return;
-                }
-
-                const createdAgentId = String(response.data.agent?.agent_id || "");
-                setCreateState({ status: "accepted", agentId: createdAgentId });
-
-
-                // =================================================
-                // ATUALIZAR LISTA LOCAL
-                // =================================================
-
-                const refreshedAgents = await carregarAgentsComSinal(true);
-                setCreateState(
-                    refreshedAgents?.some((agent) => agent.agent_id === createdAgentId)
-                        ? { status: "provisioned", agentId: createdAgentId }
-                        : { status: "accepted", agentId: createdAgentId },
-                );
-
-
-                // =================================================
-                // LIMPAR FORMULÁRIO
-                // =================================================
-
-                setNewAgent({
-                    port: "",
-                    environment: "development",
+                        setCreateState({ status: "creating" });
+                    },
                 });
+                await reloadProvisioning();
+
 
             } catch (err) {
 
-                console.error(
-                    "Erro ao cadastrar Agent:",
-                    err
-                );
-
-
+                const rejection = err instanceof ProvisioningRejectedError ? err : undefined;
                 const details = getApiErrorDetails(
                         err,
                         "O dispositivo não pôde ser cadastrado. Verifique a configuração do Control Room e tente novamente.",
                     );
-                reportOperationError(details.message, "create");
+                const message = rejection?.message ?? details.message;
+                reportOperationError(message, "create");
                 setCreateState({
                     status: "failed",
+                    agentId: createdAgentId || undefined,
                     failure: {
-                        code: details.status ? `http_${details.status}` : "control_room_unreachable",
-                        message: details.message,
+                        code: rejection?.code ?? (details.status ? `http_${details.status}` : "agent_provisioning_failed"),
+                        message,
                         requestId: details.requestId,
                         retryable: details.retryable,
                     },
                 });
 
             } finally {
+
+                if (createdAgentId) provisioningDownloadsInFlight.current.delete(createdAgentId);
 
                 createRequestInFlight.current = false;
 
@@ -377,6 +333,85 @@ export function useAgentsData() {
                 );
             }
         };
+
+    const redownloadProvisioning = async (agentId: string) => {
+        if (provisioningDownloadsInFlight.current.has(agentId)) return false;
+        provisioningDownloadsInFlight.current.add(agentId);
+        try {
+            trackedProvisioningId.current = agentId;
+            setProvisioningTrackingEnabled(true);
+            setSelectedProvisioningId(agentId);
+            setCreateState({ status: "building", agentId });
+            await downloadProvisioningInstaller({
+                client: provisioningClient,
+                agentId,
+                deliver: deliverInstallerDownload,
+            });
+            setCreateState({ status: "downloaded", agentId });
+            setCreateState({ status: "waiting", agentId });
+            await reloadProvisioning();
+            return true;
+        } catch (err) {
+            const details = getApiErrorDetails(
+                err,
+                "Não foi possível gerar novamente o instalador deste dispositivo.",
+            );
+            setCreateState({
+                status: "failed",
+                agentId,
+                failure: {
+                    code: details.status ? `http_${details.status}` : "installer_download_failed",
+                    message: details.message,
+                    requestId: details.requestId,
+                    retryable: details.retryable,
+                },
+            });
+            reportOperationError(details.message, "create");
+            return false;
+        } finally {
+            provisioningDownloadsInFlight.current.delete(agentId);
+        }
+    };
+
+    const selectProvisioning = (agentId: string) => {
+        trackedProvisioningId.current = agentId;
+            setProvisioningTrackingEnabled(true);
+        setSelectedProvisioningId(agentId);
+        const selected = provisionings.find((item) => item.agent_id === agentId);
+        setCreateState({
+            status: selected?.status === "expired" ? "expired" : "waiting",
+            agentId,
+        });
+    };
+
+    const cancelProvisioning = async (agentId: string) => {
+        const confirmed = await confirm({
+            title: "Cancelar este provisionamento?",
+            description: "O instalador já baixado deixará de ser válido e a identidade pendente será removida.",
+            confirmLabel: "Cancelar provisionamento",
+            tone: "danger",
+        });
+        if (!confirmed) return false;
+        try {
+            const response = await api.delete(`/agents/${agentId}/provisioning`);
+            if (response.data.status !== "success") {
+                throw new Error(response.data.message || "Não foi possível cancelar o provisionamento.");
+            }
+            setProvisionings((current) => current.filter((item) => item.agent_id !== agentId));
+            if (trackedProvisioningId.current === agentId) {
+                setCreateState({ status: "cancelled", agentId });
+                trackedProvisioningId.current = null;
+                setProvisioningTrackingEnabled(provisionings.some((item) => item.agent_id !== agentId));
+            }
+            return true;
+        } catch (err) {
+            reportOperationError(getApiErrorMessage(
+                err,
+                "Não foi possível cancelar o provisionamento.",
+            ));
+            return false;
+        }
+    };
 
     
 
@@ -671,81 +706,11 @@ export function useAgentsData() {
         ) => {
 
             try {
-
-                // =================================================
-                // SOLICITAR PACOTE
-                // =================================================
-
-                const response =
-                    await api.get(
-                        `/agents/${agentId}/download`,
-                        {
-                            responseType:
-                                "blob",
-                        }
-                    );
-
-
-                // =================================================
-                // CRIAR BLOB
-                // =================================================
-
-                const blob =
-                    new Blob(
-                        [
-                            response.data,
-                        ],
-                        {
-                            type:
-                                "application/zip",
-                        }
-                    );
-
-
-                const url =
-                    window.URL.createObjectURL(
-                        blob
-                    );
-
-
-                // =================================================
-                // DISPARAR DOWNLOAD
-                // =================================================
-
-                const link =
-                    document.createElement(
-                        "a"
-                    );
-
-
-                link.href =
-                    url;
-
-
-                // Mantém exatamente o nome atualmente utilizado
-                // pela página original.
-                link.download =
-                    `RPA-Agent-${agentId}.exe`;
-
-
-                document.body.appendChild(
-                    link
-                );
-
-
-                link.click();
-
-
-                // =================================================
-                // LIMPEZA
-                // =================================================
-
-                link.remove();
-
-
-                window.URL.revokeObjectURL(
-                    url
-                );
+                await downloadProvisioningInstaller({
+                    client: provisioningClient,
+                    agentId,
+                    deliver: deliverInstallerDownload,
+                });
 
             } catch (err) {
 
@@ -769,13 +734,12 @@ export function useAgentsData() {
 
     return {
         agents,
+        provisionings,
+        selectedProvisioningId,
         loading,
         error,
         errorKind,
         clearError,
-
-        newAgent,
-        setNewAgent,
 
         creatingAgent,
         createState,
@@ -783,10 +747,14 @@ export function useAgentsData() {
         refreshing,
         lastUpdated,
         carregarAgents,
+        reloadProvisioning,
         alterarAmbienteAgent,
         alterarDisponibilidadeAgent,
         alterarDisplayAgent,
         cadastrarAgent,
+        redownloadProvisioning,
+        selectProvisioning,
+        cancelProvisioning,
         excluirAgent,
         baixarAgent,
     };
