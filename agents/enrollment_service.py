@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from agents.bootstrap_service import montar_bootstrap_agent
-from agents.repository import buscar_agent_por_id
+from agents.repository import buscar_agent_por_id_para_atualizacao
 from core.timezone import local_now_naive
 from models import AgentEnrollmentGrant
 
@@ -93,19 +93,22 @@ def redeem_enrollment_grant(grant: str, port: int, db: Session) -> dict[str, obj
     if isinstance(port, bool) or not isinstance(port, int) or not 1024 <= port <= 65535:
         raise AgentEnrollmentError(PUBLIC_ENROLLMENT_ERROR)
 
-    now = local_now_naive()
     grant_hash = _hash_grant(grant)
-    record = (
-        db.query(AgentEnrollmentGrant)
-        .filter(AgentEnrollmentGrant.grant_hash == grant_hash)
-        .with_for_update()
-        .one_or_none()
+    grant_query = db.query(AgentEnrollmentGrant).filter(
+        AgentEnrollmentGrant.grant_hash == grant_hash,
     )
-    if record is None or record.consumed_at is not None or record.expires_at <= now:
+    agent_id = grant_query.with_entities(AgentEnrollmentGrant.agent_id).scalar()
+    if agent_id is None:
         raise AgentEnrollmentError(PUBLIC_ENROLLMENT_ERROR)
 
-    agent = buscar_agent_por_id(db, record.agent_id)
+    # Emissão e cancelamento travam o dispositivo antes de alterar o convite.
+    agent = buscar_agent_por_id_para_atualizacao(db, agent_id)
     if agent is None or agent.is_active != 1:
+        raise AgentEnrollmentError(PUBLIC_ENROLLMENT_ERROR)
+
+    record = grant_query.populate_existing().with_for_update().one_or_none()
+    now = local_now_naive()
+    if record is None or record.consumed_at is not None or record.expires_at <= now:
         raise AgentEnrollmentError(PUBLIC_ENROLLMENT_ERROR)
 
     # A porta local é descoberta pelo próprio instalador. Persisti-la na mesma

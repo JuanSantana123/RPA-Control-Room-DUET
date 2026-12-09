@@ -51,7 +51,7 @@ class AgentEnrollmentTests(unittest.TestCase):
 
             active_agent = self._active_agent()
             with patch(
-                "agents.enrollment_service.buscar_agent_por_id",
+                "agents.enrollment_service.buscar_agent_por_id_para_atualizacao",
                 return_value=active_agent,
             ), patch(
                 "agents.enrollment_service.montar_bootstrap_agent",
@@ -134,13 +134,16 @@ class AgentEnrollmentTests(unittest.TestCase):
             record.expires_at = self.now - timedelta(seconds=1)
             session.commit()
 
-            with self.assertRaisesRegex(AgentEnrollmentError, "inválido ou expirado"):
+            with patch(
+                "agents.enrollment_service.buscar_agent_por_id_para_atualizacao",
+                return_value=self._active_agent(),
+            ), self.assertRaisesRegex(AgentEnrollmentError, "inválido ou expirado"):
                 redeem_enrollment_grant(expired, 8123, session)
 
             current = issue_enrollment_grant("AGENT-ONE", session)
             session.commit()
             with patch(
-                "agents.enrollment_service.buscar_agent_por_id",
+                "agents.enrollment_service.buscar_agent_por_id_para_atualizacao",
                 return_value=SimpleNamespace(agent_id="AGENT-ONE", is_active=0),
             ):
                 with self.assertRaisesRegex(AgentEnrollmentError, "inválido ou expirado"):
