@@ -37,7 +37,13 @@ class SecureAccessError(RuntimeError):
 
 
 def _user_for_challenge(db: Session, challenge: UserAuthChallenge) -> User:
-    user = db.query(User).filter(User.id == challenge.user_id, User.is_active == 1).one_or_none()
+    user = (
+        db.query(User)
+        .filter(User.id == challenge.user_id, User.is_active == 1)
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
     if user is None:
         consume_challenge(db, challenge)
         raise SecureAccessError("Não foi possível continuar o acesso.")

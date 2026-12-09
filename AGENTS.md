@@ -1,4 +1,4 @@
-# SAVANNAZ CORE frontend
+# SAVANNAZ
 
 - Preserve FastAPI endpoints, payloads, RBAC and operational semantics. Backend changes require a documented, minimal, backward-compatible justification.
 - The product is self-hosted. Do not add mandatory cloud services, analytics, CDNs or multitenancy assumptions.

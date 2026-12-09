@@ -19,7 +19,7 @@ class ChallengeError(RuntimeError):
 
 
 def _token_hash(token: str) -> str:
-    if not isinstance(token, str) or len(token) < 32:
+    if not isinstance(token, str) or len(token) < 32 or not token.isascii():
         raise ChallengeError("Desafio de acesso inválido.")
     return hashlib.sha256(token.encode("ascii")).hexdigest()
 
@@ -57,9 +57,13 @@ def resolve_challenge(
     *,
     expected_phases: set[str] | None = None,
 ) -> UserAuthChallenge:
-    challenge = db.query(UserAuthChallenge).filter(
-        UserAuthChallenge.token_hash == _token_hash(token)
-    ).one_or_none()
+    challenge = (
+        db.query(UserAuthChallenge)
+        .filter(UserAuthChallenge.token_hash == _token_hash(token))
+        .populate_existing()
+        .with_for_update()
+        .one_or_none()
+    )
     if challenge is None or challenge.consumed_at is not None:
         raise ChallengeError("Desafio de acesso inválido ou já utilizado.")
     if challenge.expires_at <= datetime.utcnow():

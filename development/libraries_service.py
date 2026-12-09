@@ -647,7 +647,7 @@ def criar_biblioteca_projeto_service(
         ).write_text(
             (
                 "# ============================================================\n"
-                "# SAVANNAZ CORE - BIBLIOTECA\n"
+                "# SAVANNAZ Lion - BIBLIOTECA\n"
                 "# ============================================================\n"
                 "\n"
             ),

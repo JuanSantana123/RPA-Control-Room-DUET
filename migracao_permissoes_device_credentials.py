@@ -65,7 +65,7 @@ def cadastrar_permissoes() -> None:
 
         print()
         print("=" * 72)
-        print("SAVANNAZ CORE - PERMISSÕES DE CREDENCIAIS DE DISPOSITIVO")
+        print("SAVANNAZ Lion - PERMISSÕES DE CREDENCIAIS DE DISPOSITIVO")
         print("=" * 72)
         print()
 

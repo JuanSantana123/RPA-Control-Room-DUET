@@ -42,6 +42,11 @@ jobs:
       - name: Verificar contrato visual SAVANNAZ
         run: npm run test:brand
 
+      - name: Verificar primeiro acesso e provisionamento
+        run: |
+          npm run test:login
+          npm run test:agent-provisioning
+
       - name: Verificar tipos e build
         run: npm run build
 
@@ -119,8 +124,10 @@ jobs:
       - name: Instalar dependências do backend
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
-      - name: Testar ciclo de vida dos workers
-        run: python -m unittest discover -s tests -v
+      - name: Testar backend e contratos
+        run: |
+          python -m pip install --disable-pip-version-check pytest==9.1.1
+          python -m pytest -q --ignore=tests/packaging
 
       - name: Validar baseline e drift do schema
         run: |

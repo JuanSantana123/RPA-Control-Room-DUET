@@ -18,8 +18,6 @@ O assistente instala Runner, serviço, broker, provider de credenciais, SDK e ru
 
 ## Operação
 
-- “Reparar Cheetah” repõe binários sem trocar identidade.
-- “Reinscrever Runner” só deve ser usado após rotação/revogação controlada do token.
 - Diagnósticos não devem conter token, credencial Windows, segredo do Vault ou caminho interno sensível.
 - Manutenção impede novas reservas, mas não deve ser usada para encerrar trabalho já em execução.
 

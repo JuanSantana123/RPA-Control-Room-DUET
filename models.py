@@ -344,7 +344,7 @@ class AgentEnrollmentGrant(Base):
     )
     expires_at = Column(DateTime, nullable=False, index=True)
     consumed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=text("CURRENT_TIMESTAMP"))
 
     __table_args__ = (
         Index(
@@ -3290,9 +3290,9 @@ class User(Base):
 
     # Controles de primeiro acesso e autenticação em dois fatores. Instalações
     # existentes são preservadas pela migração; novos usuários exigem MFA.
-    must_change_password = Column(Integer, nullable=False, default=0)
-    mfa_required = Column(Integer, nullable=False, default=1)
-    mfa_enabled = Column(Integer, nullable=False, default=0)
+    must_change_password = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    mfa_required = Column(Integer, nullable=False, default=1, server_default=text("1"))
+    mfa_enabled = Column(Integer, nullable=False, default=0, server_default=text("0"))
     mfa_secret_encrypted = Column(Text, nullable=True)
     mfa_recovery_codes_hashes = Column(Text, nullable=True)
     mfa_enrolled_at = Column(DateTime, nullable=True)
@@ -3317,10 +3317,10 @@ class UserAuthChallenge(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     phase = Column(String(length=32), nullable=False, index=True)
     expires_at = Column(DateTime, nullable=False, index=True)
-    attempts = Column(Integer, nullable=False, default=0)
+    attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
     consumed_at = Column(DateTime, nullable=True)
     pending_secret_encrypted = Column(Text, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=text("CURRENT_TIMESTAMP"))
 
 
 # ============================================================

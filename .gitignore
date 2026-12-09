@@ -95,6 +95,7 @@ installers/**/bin/
 installers/**/obj/
 installers/artifacts/
 installers/src/*/Embedded/Payload.zip
+installers/src/Savannaz.Cheetah.Setup/Embedded/Bootstrap.json
 
 # Artefatos locais do visual companion (brainstorming)
 .superpowers/

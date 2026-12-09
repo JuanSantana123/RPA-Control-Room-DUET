@@ -8,6 +8,11 @@ if RUN_DATABASE_TESTS:
     import models  # noqa: F401
     from database import Base, criar_banco, engine
     from sqlalchemy import inspect, text
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import Session
+
+    from auth.preauth_service import ChallengeError, consume_challenge, issue_challenge, resolve_challenge
+    from models import User
 
 
 @unittest.skipUnless(
@@ -74,7 +79,26 @@ class DatabaseMigrationTests(unittest.TestCase):
             "mfa_secret_encrypted",
             "mfa_recovery_codes_hashes",
         }.issubset(user_columns))
-        self.assertEqual(revision, "f4b1c8d9e762")
+        self.assertEqual(revision, "6b4f27a19c53")
+
+    def test_postgresql_challenge_serializes_consumption(self):
+        criar_banco()
+        with Session(engine) as owner, Session(engine) as contender:
+            user = User(username="test-operator", name="Operator", password_hash="test-only")
+            owner.add(user)
+            owner.flush()
+            token = issue_challenge(owner, user.id, "mfa_verify")
+            challenge = resolve_challenge(owner, token, expected_phases={"mfa_verify"})
+
+            contender.execute(text("SET LOCAL lock_timeout = '200ms'"))
+            with self.assertRaises(OperationalError) as locked:
+                resolve_challenge(contender, token, expected_phases={"mfa_verify"})
+            self.assertEqual(locked.exception.orig.pgcode, "55P03")
+            contender.rollback()
+
+            consume_challenge(owner, challenge)
+            with self.assertRaises(ChallengeError):
+                resolve_challenge(contender, token, expected_phases={"mfa_verify"})
 
     def test_equivalent_legacy_schema_is_stamped(self):
         Base.metadata.create_all(bind=engine)
@@ -86,7 +110,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-        self.assertEqual(revision, "f4b1c8d9e762")
+        self.assertEqual(revision, "6b4f27a19c53")
 
     def test_drifted_legacy_schema_is_rejected_without_stamp(self):
         Base.metadata.create_all(bind=engine)

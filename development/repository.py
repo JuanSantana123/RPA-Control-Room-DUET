@@ -583,12 +583,12 @@ def garantir_workspace(
         main_file.write_text(
             (
                 "# ============================================================\n"
-                "# SAVANNAZ CORE - ROBÔ\n"
+                "# SAVANNAZ Lion - ROBÔ\n"
                 "# ============================================================\n"
                 "\n"
                 "\n"
                 "def main():\n"
-                "    print(\"SAVANNAZ CORE - robô iniciado\")\n"
+                "    print(\"SAVANNAZ Lion - robô iniciado\")\n"
                 "\n"
                 "\n"
                 "if __name__ == \"__main__\":\n"

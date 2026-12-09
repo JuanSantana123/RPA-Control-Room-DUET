@@ -1,6 +1,15 @@
 # SAVANNAZ
 
-SAVANNAZ é uma plataforma de automação on-premises. O **SAVANNAZ Lion** centraliza a operação no Control Room, o **SAVANNAZ Cheetah** executa automações nos dispositivos e o **SAVANNAZ Weaver** reúne o Studio e os templates.
+SAVANNAZ é uma plataforma de automação on-premises.
+
+| Produto | Função |
+| --- | --- |
+| SAVANNAZ Lion | Orquestração no Control Room |
+| SAVANNAZ Cheetah | Execução de automações nos dispositivos |
+| SAVANNAZ Weaver | Desenvolvimento de automações no Studio |
+| SAVANNAZ Rhino | Cofre de credenciais |
+| SAVANNAZ Meerkat | Observabilidade de execuções |
+| SAVANNAZ Elephant | Bibliotecas e templates |
 
 ## Instalação e operação
 

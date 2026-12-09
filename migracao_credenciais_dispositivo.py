@@ -850,7 +850,7 @@ def executar_migracao() -> None:
     )
 
     print(
-        "SAVANNAZ CORE - MIGRAÇÃO DE CREDENCIAIS DE DISPOSITIVO"
+        "SAVANNAZ Lion - MIGRAÇÃO DE CREDENCIAIS DE DISPOSITIVO"
     )
 
     print(

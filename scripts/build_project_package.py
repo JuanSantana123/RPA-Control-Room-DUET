@@ -74,7 +74,7 @@ def main() -> None:
 
         print()
         print("=" * 60)
-        print("SAVANNAZ CORE - PROJECT PACKAGE BUILD")
+        print("SAVANNAZ Lion - PROJECT PACKAGE BUILD")
         print("=" * 60)
         print(f"Project ID : {project_id}")
         print()
