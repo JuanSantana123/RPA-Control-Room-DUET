@@ -13,14 +13,13 @@ from installer_tooling.windows.common.hashes import sha256_file
 APP_DIRECTORIES = (
     "agent_executions", "agent_heartbeat", "agents", "api", "auth",
     "automation_templates", "core", "dashboard", "development", "executions",
-    "installer_tooling", "libraries", "logs", "migrations", "packaging", "releases",
+    "installer_tooling", "libraries", "logs", "migrations", "models", "packaging", "releases",
     "robots", "role_vault_permissions", "roles", "scheduler", "schemas", "security",
     "tools", "user_roles", "vault",
 )
 APP_FILES = (
     "main.py",
     "database.py",
-    "models.py",
     "permissions.py",
     "config.json",
     "alembic.ini",
