@@ -34,7 +34,9 @@
 # esta modularização.
 # ============================================================
 
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 from datetime import datetime
 
 import requests
@@ -219,6 +221,56 @@ def _executar_robot(
     # Dessa forma evitamos passar um objeto Depends para
     # dentro da lógica do Worker.
     # ========================================================
+
+    contexto = _ContextoDespacho(
+        agent_id=agent_id,
+        request=request,
+    )
+
+    for fase in (
+        _carregar_contexto_execucao,
+        _validar_artefato_execucao,
+        _validar_device_execucao,
+        _reservar_device_execucao,
+        _enviar_pacote_device,
+    ):
+        resultado = fase(contexto)
+
+        if resultado is not None:
+            return resultado
+
+    return _iniciar_execucao_device(contexto)
+
+
+@dataclass
+class _ContextoDespacho:
+    """Dados que uma fase do despacho entrega às fases seguintes."""
+
+    agent_id: str
+    request: ExecutionRequest
+    agent: Any = None
+    execution_credential_id: Any = None
+    source_type: Any = None
+    robot_id: Any = None
+    project_id: Any = None
+    robot_version: Any = None
+    robot_name: Any = None
+    robot_filename: Any = None
+    robot_file_path: Any = None
+    execution_id: Any = None
+    robot_path: Any = None
+    # Fora do repr: o token do Device nunca deve aparecer em log.
+    agent_token: Any = field(default=None, repr=False)
+    deploy_response: Any = None
+
+
+def _carregar_contexto_execucao(contexto: _ContextoDespacho):
+    """Fase 1: carrega Agent, origem (Robot ou Desenvolvimento) e,
+    na fila, faz o claim atômico da Execution."""
+
+    agent_id = contexto.agent_id
+    request = contexto.request
+
         # ========================================================
     # 1. ABRE BANCO
     # ========================================================
@@ -717,6 +769,32 @@ def _executar_robot(
     finally:
 
         db.close()
+
+    contexto.agent = agent
+    contexto.execution_credential_id = execution_credential_id
+    contexto.source_type = source_type
+    contexto.robot_id = robot_id
+    contexto.project_id = project_id
+    contexto.robot_version = robot_version
+    contexto.robot_name = robot_name
+    contexto.robot_filename = robot_filename
+    contexto.robot_file_path = robot_file_path
+    contexto.execution_id = execution_id
+
+    return None
+
+
+def _validar_artefato_execucao(contexto: _ContextoDespacho):
+    """Fase 2: confirma que o pacote existe no Lion e é .zip."""
+
+    agent_id = contexto.agent_id
+    request = contexto.request
+    robot_id = contexto.robot_id
+    robot_name = contexto.robot_name
+    robot_filename = contexto.robot_filename
+    robot_file_path = contexto.robot_file_path
+    execution_id = contexto.execution_id
+
     # ========================================================
     # 4. VALIDA ARQUIVO DO ROBÔ
     # ========================================================
@@ -777,6 +855,27 @@ def _executar_robot(
             "extensao": extensao_robot,
             "formato_permitido": ".zip"
         }
+
+    contexto.robot_path = robot_path
+
+    return None
+
+
+def _validar_device_execucao(contexto: _ContextoDespacho):
+    """Fase 3: valida /health, sessão Windows e /execution/status do
+    Device. Device ocupado mantém a solicitação na fila."""
+
+    agent_id = contexto.agent_id
+    request = contexto.request
+    agent = contexto.agent
+    execution_credential_id = contexto.execution_credential_id
+    source_type = contexto.source_type
+    robot_id = contexto.robot_id
+    project_id = contexto.project_id
+    robot_version = contexto.robot_version
+    robot_name = contexto.robot_name
+    robot_filename = contexto.robot_filename
+    execution_id = contexto.execution_id
 
     # ========================================================
     # 5. VALIDA CONEXÃO REAL COM O AGENT
@@ -1276,6 +1375,24 @@ def _executar_robot(
             "execution_status": execution_status
         }
 
+    contexto.execution_id = execution_id
+    contexto.agent_token = agent_token
+
+    return None
+
+
+def _reservar_device_execucao(contexto: _ContextoDespacho):
+    """Fase 4: reserva atômica do Device para execução direta."""
+
+    agent_id = contexto.agent_id
+    request = contexto.request
+    source_type = contexto.source_type
+    robot_id = contexto.robot_id
+    project_id = contexto.project_id
+    robot_version = contexto.robot_version
+    robot_name = contexto.robot_name
+    robot_filename = contexto.robot_filename
+    execution_id = contexto.execution_id
 
     # ========================================================
     # RESERVA ATÔMICA DA EXECUÇÃO DIRETA
@@ -1365,6 +1482,25 @@ def _executar_robot(
             }
 
         execution_id = reserva["execution_id"]
+
+    contexto.execution_id = execution_id
+
+    return None
+
+
+def _enviar_pacote_device(contexto: _ContextoDespacho):
+    """Fase 5: envia o pacote ao Device e valida o deploy."""
+
+    agent_id = contexto.agent_id
+    request = contexto.request
+    agent = contexto.agent
+    robot_id = contexto.robot_id
+    robot_version = contexto.robot_version
+    robot_name = contexto.robot_name
+    robot_filename = contexto.robot_filename
+    execution_id = contexto.execution_id
+    robot_path = contexto.robot_path
+    agent_token = contexto.agent_token
 
     # ========================================================
     # 9. DEPLOY DO ROBÔ NO AGENT
@@ -1548,6 +1684,27 @@ def _executar_robot(
             "agent_id": agent_id,
             "robot_id": robot_id
         }
+
+    contexto.deploy_response = deploy_response
+
+    return None
+
+
+def _iniciar_execucao_device(contexto: _ContextoDespacho):
+    """Fase 6: inicia a execução no Device e confirma o PID."""
+
+    agent_id = contexto.agent_id
+    request = contexto.request
+    agent = contexto.agent
+    source_type = contexto.source_type
+    robot_id = contexto.robot_id
+    project_id = contexto.project_id
+    robot_version = contexto.robot_version
+    robot_name = contexto.robot_name
+    robot_filename = contexto.robot_filename
+    execution_id = contexto.execution_id
+    agent_token = contexto.agent_token
+    deploy_response = contexto.deploy_response
 
     execution_url = (
         f"https://{agent.host}:{agent.port}"
