@@ -400,3 +400,59 @@ def _claim_execucao_queued(
     finally:
 
         db.close()
+
+
+# ============================================================
+# DEVOLUÇÃO À FILA DE EXECUÇÃO QUE NÃO CHEGOU AO DEVICE
+# ============================================================
+
+def _devolver_execucao_para_fila(
+    *,
+    execution_id: int,
+    agent_id: str,
+) -> bool:
+    """
+    Desfaz o claim de uma Execution da fila quando o Device
+    ficou ocupado antes do deploy.
+
+    A Execution volta de running para queued sem PID e sem
+    started_at. queued_at e priority são preservados, mantendo
+    a posição original na fila.
+
+    Retorna True quando a Execution foi devolvida. Retorna False
+    quando ela já mudou de estado por outro caminho.
+    """
+
+    db = SessionLocal()
+
+    try:
+        linhas = (
+            db.query(Execution)
+            .filter(
+                Execution.id == execution_id,
+                Execution.agent_id == agent_id,
+                Execution.status == "running",
+                Execution.pid.is_(None),
+            )
+            .update(
+                {
+                    Execution.status: "queued",
+                    Execution.started_at: None,
+                },
+                synchronize_session=False,
+            )
+        )
+
+        if linhas == 1:
+            db.commit()
+        else:
+            db.rollback()
+
+        return linhas == 1
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()

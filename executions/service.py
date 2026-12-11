@@ -144,6 +144,7 @@ from executions.reservation import (  # noqa: E402,F401
     _reservar_execucao_direta,
     _finalizar_reserva_execucao,
     _claim_execucao_queued,
+    _devolver_execucao_para_fila,
 )
 from executions.version_resolution import (  # noqa: E402,F401
     _resolver_robot_version_execucao,
@@ -1153,7 +1154,38 @@ def _executar_robot(
 
     if execution_status != "idle":
 
-              # ====================================================
+        # ====================================================
+        # EXECUÇÃO DA FILA JÁ REIVINDICADA
+        # ====================================================
+        #
+        # Com execution_id, esta Execution já saiu de queued
+        # pelo claim. Criar outra Execution duplicaria a
+        # solicitação e deixaria esta presa em running sem PID.
+        #
+        # A própria Execution volta para a fila, preservando
+        # queued_at, e o Worker aguarda o Device liberar.
+        # ====================================================
+
+        if execution_id is not None:
+            _devolver_execucao_para_fila(
+                execution_id=execution_id,
+                agent_id=agent_id,
+            )
+
+            return {
+                "status": "queued",
+                "message": (
+                    "Agent está ocupado. "
+                    "Execução mantida na fila."
+                ),
+                "execution_id": execution_id,
+                "agent_id": agent_id,
+                "robot_id": robot_id,
+                "agent_busy": True,
+                "execution_status": execution_status,
+            }
+
+        # ====================================================
         # CRIA NOVA EXECUÇÃO NA FILA
         # ====================================================
         #

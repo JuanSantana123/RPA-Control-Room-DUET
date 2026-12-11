@@ -137,6 +137,7 @@ class Despacho:
         self.reservar = MagicMock(return_value={"status": "reserved", "execution_id": RESERVED_ID})
         self.claim = MagicMock(return_value={"status": "claimed"})
         self.finalizar = MagicMock(return_value=True)
+        self.devolver = MagicMock(return_value=True)
         self.build = MagicMock(return_value=SimpleNamespace(package_path=self.artefato))
         self.registros = {}
 
@@ -185,6 +186,7 @@ def despacho(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "_reservar_execucao_direta", d.reservar)
     monkeypatch.setattr(service, "_claim_execucao_queued", d.claim)
     monkeypatch.setattr(service, "_finalizar_reserva_execucao", d.finalizar)
+    monkeypatch.setattr(service, "_devolver_execucao_para_fila", d.devolver)
     monkeypatch.setattr(service, "build_project_package", d.build)
     monkeypatch.setattr(service.uuid, "uuid4", lambda: SimpleNamespace(hex="abc123"))
 
@@ -679,22 +681,41 @@ def test_busy_device_queue_insert_failure_is_logged_and_raised(despacho):
     assert despacho.logs() == {"registrar_falha_criacao_fila_execucao"}
 
 
-def test_current_behavior_busy_device_after_claim_adds_second_queued_execution(despacho):
-    """Comportamento atual, não desejado: o item já reivindicado da fila
-    permanece e uma nova Execution queued é criada."""
+def test_busy_device_after_claim_returns_same_execution_to_queue(despacho):
+    """O item reivindicado volta para a fila; nenhuma Execution nova é
+    criada e o Worker recebe agent_busy para aguardar."""
+    despacho.execucao.id = QUEUED_ID
     despacho.respostas[STATUS] = Resposta(payload={"execution_status": "running"})
 
     resultado = despacho.executar(execution_id=QUEUED_ID)
 
+    assert resultado == {
+        "status": "queued",
+        "message": "Agent está ocupado. Execução mantida na fila.",
+        "execution_id": QUEUED_ID,
+        "agent_id": AGENT_ID,
+        "robot_id": ROBOT_ID,
+        "agent_busy": True,
+        "execution_status": "running",
+    }
     despacho.claim.assert_called_once()
-    assert resultado["status"] == "queued"
-    assert resultado["execution_id"] == NEW_QUEUED_ID
-    assert len(despacho.adicionados) == 1
+    despacho.devolver.assert_called_once_with(execution_id=QUEUED_ID, agent_id=AGENT_ID)
+    assert despacho.adicionados == []
+    despacho.reservar.assert_not_called()
+    assert despacho.urls() == [HEALTH, STATUS]
 
 
-def test_current_behavior_health_failure_after_claim_does_not_finalize(despacho):
-    """Comportamento atual, não desejado: após o claim, uma falha no
-    /health retorna erro sem finalizar a Execution reivindicada."""
+def test_direct_busy_device_does_not_touch_queue_claim(despacho):
+    despacho.respostas[STATUS] = Resposta(payload={"execution_status": "running"})
+
+    despacho.executar()
+
+    despacho.devolver.assert_not_called()
+
+
+def test_health_failure_after_claim_leaves_finalization_to_worker(despacho):
+    """O despacho só responde erro; o Worker da fila (executions.queue)
+    é quem muda a Execution reivindicada de running para error."""
     despacho.respostas[HEALTH] = requests.ConnectionError("sem rota")
 
     resultado = despacho.executar(execution_id=QUEUED_ID)
