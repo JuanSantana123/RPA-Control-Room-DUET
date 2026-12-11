@@ -17,11 +17,19 @@ public static class CheetahWorker
         CreateNoWindow = true,
     };
 
-    public static async Task<InstallationResult> RunAsync(string workerScript, string payloadRoot, InstallPlan plan, CancellationToken cancellationToken)
+    public static string BuildRequest(InstallPlan plan, CheetahTlsMaterial tls) => JsonSerializer.Serialize(new
+    {
+        options = plan.Options,
+        secrets = plan.Secrets,
+        // A chave privada viaja somente pela entrada padrão do worker.
+        tls = new { certificatePem = tls.CertificatePem, privateKeyPem = tls.PrivateKeyPem, source = tls.Source, sha256 = tls.Sha256 },
+    });
+
+    public static async Task<InstallationResult> RunAsync(string workerScript, string payloadRoot, InstallPlan plan, CheetahTlsMaterial tls, CancellationToken cancellationToken)
     {
         using var process = new Process { StartInfo = CreateStartInfo(workerScript, payloadRoot, plan) };
         process.Start();
-        await process.StandardInput.WriteAsync(JsonSerializer.Serialize(new { options = plan.Options, secrets = plan.Secrets }).AsMemory(), cancellationToken);
+        await process.StandardInput.WriteAsync(BuildRequest(plan, tls).AsMemory(), cancellationToken);
         process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
@@ -32,7 +40,7 @@ public static class CheetahWorker
             return new(false, true, "Instalação cancelada sem persistir a configuração recebida.", Reference());
         }
         if (process.ExitCode == 0) return InstallationResult.Success();
-        var safe = Redactor.Sanitize($"{await stdout}\n{await stderr}", plan.Secrets.Values);
+        var safe = Redactor.Sanitize($"{await stdout}\n{await stderr}", plan.Secrets.Values.Append(tls.PrivateKeyPem));
         return new(false, false, string.IsNullOrWhiteSpace(safe) ? "O Cheetah não pôde ser instalado; a reversão foi acionada." : safe.Trim(), Reference());
     }
 

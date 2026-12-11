@@ -20,3 +20,38 @@ def test_frontend_dist_rejects_incomplete_directory(tmp_path: Path, monkeypatch)
 def test_spa_is_registered_after_api_routes():
     source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
     assert source.rindex("mount_packaged_frontend(app)") > source.rindex("app.include_router(")
+
+
+def test_browser_reload_on_route_shared_with_api_serves_the_page(tmp_path: Path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from core.frontend_assets import mount_packaged_frontend
+
+    dist = tmp_path / "web"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<main>SAVANNAZ</main>", encoding="utf-8")
+    monkeypatch.setenv("SAVANNAZ_FRONTEND_DIST", str(dist))
+
+    app = FastAPI()
+
+    @app.get("/robots")
+    def listar_robots():
+        return {"status": "success", "robots": []}
+
+    @app.get("/robots/{robot_id}/download")
+    def baixar(robot_id: int):
+        return {"status": "success"}
+
+    mount_packaged_frontend(app)
+    client = TestClient(app)
+    navegador = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+    for rota in ("/robots", "/executions", "/automations/catalog/robots", "/development/7/studio"):
+        resposta = client.get(rota, headers=navegador)
+        assert "SAVANNAZ" in resposta.text, rota
+
+    api = client.get("/robots", headers={"Accept": "application/json, text/plain, */*"})
+    assert api.json() == {"status": "success", "robots": []}
+    assert client.get("/robots", headers={"Accept": "*/*"}).json()["status"] == "success"
+    assert client.get("/robots/3/download", headers=navegador).json()["status"] == "success"

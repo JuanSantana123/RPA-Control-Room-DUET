@@ -31,9 +31,9 @@ SetupLogging=yes
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Files]
-Source: "{#SourceRoot}\agent\RPA-Agent.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "{#SourceRoot}\agent\RPA-Agent-Service.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
-Source: "{#SourceRoot}\agent\RPA-Agent-Session-Broker.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "{#SourceRoot}\agent\SAVANNAZ-Cheetah.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "{#SourceRoot}\agent\SAVANNAZ-Cheetah-Service.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
+Source: "{#SourceRoot}\agent\SAVANNAZ-Cheetah-Session-Broker.exe"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "{#SourceRoot}\agent\runtime\python\*"; DestDir: "{app}\runtime\python"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceRoot}\agent\sdk\*"; DestDir: "{app}\sdk"; Excludes: "__pycache__\*;*.pyc"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceRoot}\agent\native\credential_provider\*"; DestDir: "{app}\native\credential_provider"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -48,18 +48,18 @@ Name: "{commonappdata}\Savannaz\Cheetah\diagnostics"; Permissions: admins-full s
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\tools\runtime_bootstrap.ps1"" -AgentRoot ""{app}"" -PythonVersion 3.12.3"; StatusMsg: "Validando runtime Python isolado..."; Flags: runhidden waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\native\credential_provider\register_savannaz_credential_provider.ps1"""; StatusMsg: "Integrando sessão Windows..."; Flags: runhidden waituntilterminated
-Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "--startup auto install"; StatusMsg: "Registrando o serviço Cheetah..."; Flags: runhidden waituntilterminated; Check: not ServiceExists
-Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "--startup auto update"; StatusMsg: "Atualizando o serviço Cheetah..."; Flags: runhidden waituntilterminated; Check: ServiceExists
-Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "start --wait 30"; StatusMsg: "Conectando ao Control Room..."; Flags: runhidden waituntilterminated
+Filename: "{app}\SAVANNAZ-Cheetah-Service.exe"; Parameters: "--startup auto install"; StatusMsg: "Registrando o serviço Cheetah..."; Flags: runhidden waituntilterminated; Check: not ServiceExists
+Filename: "{app}\SAVANNAZ-Cheetah-Service.exe"; Parameters: "--startup auto update"; StatusMsg: "Atualizando o serviço Cheetah..."; Flags: runhidden waituntilterminated; Check: ServiceExists
+Filename: "{app}\SAVANNAZ-Cheetah-Service.exe"; Parameters: "--wait 30 start"; StatusMsg: "Conectando ao Control Room..."; Flags: runhidden waituntilterminated
 
 [Icons]
 Name: "{group}\Diagnóstico do Cheetah"; Filename: "explorer.exe"; Parameters: """{commonappdata}\Savannaz\Cheetah\diagnostics"""
 Name: "{group}\Reparar Cheetah"; Filename: "{uninstallexe}"; Parameters: "/REPAIR"
-Name: "{group}\Reinscrever Runner"; Filename: "{app}\RPA-Agent.exe"; Parameters: "--reenroll"
+Name: "{group}\Reinscrever Runner"; Filename: "{app}\SAVANNAZ-Cheetah.exe"; Parameters: "--reenroll"
 
 [UninstallRun]
-Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "stop --wait 30"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopCheetahService"
-Filename: "{app}\RPA-Agent-Service.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveCheetahService"
+Filename: "{app}\SAVANNAZ-Cheetah-Service.exe"; Parameters: "--wait 30 stop"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopCheetahService"
+Filename: "{app}\SAVANNAZ-Cheetah-Service.exe"; Parameters: "remove"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveCheetahService"
 Filename: "powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\native\credential_provider\rollback_savannaz_credential_provider.ps1"""; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "RemoveCheetahProvider"
 
 [Code]

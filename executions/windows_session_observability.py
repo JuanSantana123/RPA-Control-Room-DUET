@@ -51,7 +51,7 @@ def registrar_falha_preparacao_sessao_windows(
     """
 
     logger.exception(
-        "Falha inesperada ao preparar sessão Windows do Agent",
+        "Falha inesperada ao preparar sessão Windows do Device",
         extra={
             **contexto_log,
 

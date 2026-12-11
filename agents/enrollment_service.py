@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from agents.bootstrap_service import montar_bootstrap_agent
 from agents.repository import buscar_agent_por_id_para_atualizacao
 from core.timezone import local_now_naive
+from core.tls_pinning import TlsPinningError, normalizar_fingerprint
 from models import AgentEnrollmentGrant
 
 
@@ -88,10 +89,22 @@ def issue_enrollment_grant(agent_id: str, db: Session) -> str:
     return plaintext
 
 
-def redeem_enrollment_grant(grant: str, port: int, db: Session) -> dict[str, object]:
+def redeem_enrollment_grant(
+    grant: str,
+    port: int,
+    db: Session,
+    *,
+    tls_cert_sha256: str | None = None,
+) -> dict[str, object]:
     """Consome atomicamente um convite e entrega o bootstrap uma única vez."""
     if isinstance(port, bool) or not isinstance(port, int) or not 1024 <= port <= 65535:
         raise AgentEnrollmentError(PUBLIC_ENROLLMENT_ERROR)
+    certificado_device = None
+    if tls_cert_sha256 is not None:
+        try:
+            certificado_device = normalizar_fingerprint(tls_cert_sha256)
+        except TlsPinningError as error:
+            raise AgentEnrollmentError(PUBLIC_ENROLLMENT_ERROR) from error
 
     grant_hash = _hash_grant(grant)
     grant_query = db.query(AgentEnrollmentGrant).filter(
@@ -114,6 +127,8 @@ def redeem_enrollment_grant(grant: str, port: int, db: Session) -> dict[str, obj
     # A porta local é descoberta pelo próprio instalador. Persisti-la na mesma
     # transação que consome o convite impede divergência entre Lion e Cheetah.
     agent.port = port
+    # Cada instalação gera um certificado novo; o anterior deixa de valer.
+    agent.tls_cert_sha256 = certificado_device
     record.consumed_at = now
     bootstrap = montar_bootstrap_agent(agent)
     db.commit()

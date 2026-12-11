@@ -63,6 +63,7 @@ from agent_executions.callback_observability import (
     registrar_conflito_resultado_terminal,
     registrar_transicao_resultado_invalida,
     registrar_conflito_atomico_resultado,
+    registrar_resultado_execucao_aplicado,
 )
 
 from agent_executions.processing_observability import (
@@ -515,6 +516,14 @@ def receber_resultado_execucao_service(
         # ====================================================
 
         db.refresh(execucao)
+
+        registrar_resultado_execucao_aplicado(
+            execution_id=execution_id,
+            agent_id=request.agent_id,
+            robot_id=execucao.robot_id,
+            robot_name=execucao.robot_name,
+            final_status=execucao.status,
+        )
         # ====================================================
         # RESULTADO FINAL PERSISTIDO
         # ====================================================
@@ -522,9 +531,10 @@ def receber_resultado_execucao_service(
         # O estado final da automação pertence ao Histórico de
         # Executions.
         #
-        # Falhas funcionais do Robot, incluindo erros de código,
-        # Selenium ou regra de negócio, não são duplicadas nos
-        # Logs do Sistema.
+        # Os Logs do Sistema recebem apenas a transição de estado
+        # (evento execution.result.applied acima). O detalhe de
+        # falhas funcionais do Robot, incluindo erros de código,
+        # Selenium ou regra de negócio, não é duplicado neles.
         #
         # ====================================================
 

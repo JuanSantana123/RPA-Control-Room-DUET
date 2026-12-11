@@ -370,7 +370,7 @@ function Robots({ embedded = false }: RobotsProps) {
             {success && (
                 <FeedbackBanner
                     tone="success"
-                    title="Operação concluída"
+                    title="Solicitação aceita"
                     message={success}
                     onDismiss={() => setSuccess("")}
                 />

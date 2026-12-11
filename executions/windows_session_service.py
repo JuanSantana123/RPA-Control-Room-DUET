@@ -23,6 +23,8 @@
 
 import requests
 
+
+from core.agent_transport import agent_get, agent_post
 from database import SessionLocal
 
 from vault.device_credentials_runtime import (
@@ -95,13 +97,20 @@ def _sessao_corresponde_identidade(
         expected_domain
     )
 
-    return (
-        session_username
-        == expected_username_normalized
-        and
-        session_domain
-        == expected_domain_normalized
-    )
+    if (
+        not session_username
+        or session_username != expected_username_normalized
+    ):
+        return False
+
+    # Conta local: domínio vazio na credencial. O Windows
+    # informa o nome do computador como domínio da sessão (WTS),
+    # então validamos somente o usuário — mesma regra aplicada
+    # pelo próprio Cheetah em session_authenticator.
+    if not expected_domain_normalized:
+        return True
+
+    return session_domain == expected_domain_normalized
 
 
 # ============================================================
@@ -112,6 +121,7 @@ def _consultar_sessao_agent(
     *,
     agent_host: str,
     agent_port: int,
+    agent_tls_cert_sha256: str | None,
     agent_token: str,
 ) -> dict:
     """
@@ -120,11 +130,12 @@ def _consultar_sessao_agent(
     Nenhum dado secreto é enviado nesta operação.
     """
 
-    response = requests.get(
+    response = agent_get(
         (
-            f"http://{agent_host}:{agent_port}"
+            f"https://{agent_host}:{agent_port}"
             "/session/status"
         ),
+        fingerprint=agent_tls_cert_sha256,
         headers={
             "Authorization": (
                 f"Bearer {agent_token}"
@@ -147,6 +158,7 @@ def garantir_sessao_windows_agent(
     agent_host: str,
     agent_port: int,
     agent_token: str,
+    agent_tls_cert_sha256: str | None = None,
     execution_credential_id: int | None,
     execution_id: int | None = None,
 ) -> dict:
@@ -220,6 +232,7 @@ def garantir_sessao_windows_agent(
         session_data = _consultar_sessao_agent(
             agent_host=agent_host,
             agent_port=agent_port,
+            agent_tls_cert_sha256=agent_tls_cert_sha256,
             agent_token=agent_token,
         )
 
@@ -305,14 +318,15 @@ def garantir_sessao_windows_agent(
     # ========================================================
 
     authenticate_url = (
-        f"http://{agent_host}:{agent_port}"
+        f"https://{agent_host}:{agent_port}"
         "/session/authenticate"
     )
 
     try:
 
-        authenticate_response = requests.post(
+        authenticate_response = agent_post(
             authenticate_url,
+            fingerprint=agent_tls_cert_sha256,
             headers={
                 "Authorization": (
                     f"Bearer {agent_token}"
@@ -401,6 +415,7 @@ def garantir_sessao_windows_agent(
         session_data = _consultar_sessao_agent(
             agent_host=agent_host,
             agent_port=agent_port,
+            agent_tls_cert_sha256=agent_tls_cert_sha256,
             agent_token=agent_token,
         )
 

@@ -37,4 +37,19 @@ def test_lion_worker_persists_a_reachable_control_room_identity_before_starting_
 
     assert hostname_update < service_install
     assert public_url_update < service_install
-    assert "http://${controlRoomHost}:$([int]$options.httpPort)" in worker
+    assert "https://${controlRoomHost}:$([int]$options.httpPort)" in worker
+    # O certificado HTTPS precisa existir antes de o serviço subir.
+    assert worker.index("Install-SavannazLionTls") < service_install
+
+
+def test_lion_launcher_serves_https_and_trusts_only_its_own_origins():
+    launcher = (ROOT / "packaging" / "windows" / "lion" / "scripts" / "run-lion.ps1").read_text(encoding="utf-8")
+
+    assert "--ssl-certfile $tlsCertificate --ssl-keyfile $tlsPrivateKey" in launcher
+    assert "--port ([string]$settings.httpPort)" in launcher
+    # As origens confiáveis usam a mesma porta servida pelo uvicorn.
+    assert "$lionPort = [int]$settings.httpPort" in launcher
+    assert "CONTROL_ROOM_COOKIE_SECURE = 'true'" in launcher
+    # Uma configuração explícita do operador nunca é sobrescrita.
+    assert "if ([string]::IsNullOrWhiteSpace($env:CONTROL_ROOM_ALLOWED_ORIGINS))" in launcher
+    assert "http://" not in launcher

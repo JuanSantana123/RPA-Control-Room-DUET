@@ -95,6 +95,14 @@ class Agent(Base):
         nullable=False
     )
 
+    # Impressão digital SHA-256 do certificado HTTPS do Cheetah, recebida
+    # no vínculo do instalador. O Lion só conversa com o Device que
+    # apresentar exatamente este certificado.
+    tls_cert_sha256 = Column(
+        String(64),
+        nullable=True,
+    )
+
     rpa_directory = Column(
         String,
         nullable=False

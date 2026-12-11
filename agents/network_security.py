@@ -86,9 +86,9 @@ def obter_agent_scheme() -> str:
     scheme = (
         read_compatible_env(
             AGENT_SCHEME_ENV,
-            default="http",
+            default="https",
         ).value
-        or "http"
+        or "https"
     ).lower()
 
     if scheme not in {

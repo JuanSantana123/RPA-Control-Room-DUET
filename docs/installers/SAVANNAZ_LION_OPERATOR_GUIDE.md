@@ -2,7 +2,7 @@
 
 ## Antes de instalar
 
-Use Windows x64, uma conta com privilégios administrativos e pelo menos 2 GB livres além dos dados esperados. O bundle é offline e precisa conter Python, wheels, WinSW e PostgreSQL homologados; o instalador recusa um payload incompleto antes de alterar a máquina.
+Use Windows x64, uma conta com privilégios administrativos e pelo menos 2 GB livres além dos dados esperados. Com PostgreSQL local, instale antes o Microsoft Visual C++ Redistributable 2015-2022 x64 (`winget install Microsoft.VCRedist.2015+.x64`); sem ele, a instalação para em `Falha ao inicializar PostgreSQL local.` O bundle é offline e precisa conter Python, wheels, WinSW e PostgreSQL homologados; o instalador recusa um payload incompleto antes de alterar a máquina.
 
 O executável é um host .NET 8/WPF self-contained com interface Horizon Circuit escura. Campos, progresso, validações e diálogos seguem o design system SAVANNAZ; o UAC é o único prompt nativo esperado.
 

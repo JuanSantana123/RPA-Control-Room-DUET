@@ -152,7 +152,7 @@ public partial class App : Application
         viewModel.ApplyInstallationOutcome(
             outcome.State,
             path,
-            port > 0 ? $"http://localhost:{port}" : string.Empty,
+            port > 0 ? $"https://localhost:{port}" : string.Empty,
             outcome.SummaryPath,
             outcome.Reference,
             outcome.SafeMessage);

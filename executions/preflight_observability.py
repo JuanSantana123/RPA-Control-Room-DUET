@@ -95,7 +95,7 @@ def registrar_artefato_execucao_nao_encontrado(
     """
 
     logger.error(
-        "Arquivo do Robot não encontrado no Control Room",
+        "Arquivo do robô não encontrado no Lion",
         extra={
             **contexto_log,
 
@@ -133,7 +133,7 @@ def registrar_falha_health_agent(
     """
 
     logger.error(
-        "Agent indisponível durante validação de health",
+        "Device indisponível durante validação de health",
         extra={
             **contexto_log,
 
@@ -176,7 +176,7 @@ def registrar_erro_http_health_agent(
     """
 
     logger.error(
-        "Agent respondeu com erro na validação de health",
+        "Device respondeu com erro na validação de health",
         extra={
             **contexto_log,
 
@@ -217,7 +217,7 @@ def registrar_json_invalido_health_agent(
     """
 
     logger.error(
-        "Agent retornou JSON inválido na validação de health",
+        "Device retornou JSON inválido na validação de health",
         extra={
             **contexto_log,
 
@@ -258,7 +258,7 @@ def registrar_agent_nao_online_execucao(
     """
 
     logger.error(
-        "Agent não está online para execução",
+        "Device não está online para execução",
         extra={
             **contexto_log,
 
@@ -298,7 +298,7 @@ def registrar_falha_consulta_status_agent(
     """
 
     logger.error(
-        "Falha ao consultar status de execução do Agent",
+        "Falha ao consultar status de execução do Device",
         extra={
             **contexto_log,
 
@@ -342,7 +342,7 @@ def registrar_erro_http_status_agent(
     """
 
     logger.error(
-        "Agent respondeu com erro ao consultar status de execução",
+        "Device respondeu com erro ao consultar status de execução",
         extra={
             **contexto_log,
 
@@ -383,7 +383,7 @@ def registrar_json_invalido_status_agent(
     """
 
     logger.error(
-        "Agent retornou JSON inválido ao consultar status de execução",
+        "Device retornou JSON inválido ao consultar status de execução",
         extra={
             **contexto_log,
 

@@ -41,6 +41,7 @@
 # ============================================================
 
 from fastapi import (
+    HTTPException,
     APIRouter,
     Depends,
     File,
@@ -57,6 +58,10 @@ from schemas.vault_credentials import (
 )
 
 from vault.agent_auth import validar_agent_token
+from vault.observability import (
+    registrar_leitura_credencial_agent,
+    registrar_leitura_credencial_agent_recusada,
+)
 
 from vault.agent_service import (
     resolver_credencial_agent_service,
@@ -225,7 +230,7 @@ async def importar_master_key_vault(
 
 @agent_router.get(
     "/credentials/{credential_path:path}",
-    summary="Resolver Credencial para Agent",
+    summary="Resolver Credencial para Device",
     description=(
         "Permite que um Agent obtenha uma credencial do Vault "
         "utilizando o caminho completo da credencial. "
@@ -245,11 +250,35 @@ def resolver_credencial_agent(
     tecnicamente pelo Agent.
     """
 
-    return resolver_credencial_agent_service(
+    agent_id = getattr(agent, "agent_id", None)
+
+    try:
+        resultado = resolver_credencial_agent_service(
+            credential_path=credential_path,
+            execution_id=execution_id,
+            agent=agent,
+        )
+    except HTTPException as error:
+        # O detail é sempre um texto controlado pelo próprio service.
+        registrar_leitura_credencial_agent_recusada(
+            credential_path=credential_path,
+            execution_id=execution_id,
+            agent_id=agent_id,
+            http_status=error.status_code,
+            motivo=str(error.detail),
+        )
+        raise
+
+    usuario_execucao = resultado.get("user") or {}
+    registrar_leitura_credencial_agent(
         credential_path=credential_path,
         execution_id=execution_id,
-        agent=agent,
+        agent_id=agent_id,
+        executor_user_id=usuario_execucao.get("id"),
+        executor_username=usuario_execucao.get("username"),
+        campos=list((resultado.get("credential") or {}).get("fields") or {}),
     )
+    return resultado
 
 
 # ============================================================

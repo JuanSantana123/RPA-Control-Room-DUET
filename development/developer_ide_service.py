@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from auth.permissions import usuario_tem_permissao
+from core.tls_pinning import fingerprint_certificado_lion
 from development.checkout_service import (
     exigir_checkout_workspace,
 )
@@ -171,6 +172,10 @@ def criar_abertura_ide_service(
         },
         "launch_code": launch_code,
         "launch_expires_at": sessao.launch_expires_at.isoformat(),
+        # Impressão digital do certificado HTTPS do Lion. O Developer Bridge
+        # usa este valor para confiar somente neste servidor, inclusive
+        # quando o certificado é autoassinado ou emitido pela AC da empresa.
+        "control_room_tls_sha256": fingerprint_certificado_lion(),
     }
 
 

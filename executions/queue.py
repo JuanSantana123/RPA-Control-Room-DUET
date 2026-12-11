@@ -28,6 +28,8 @@
 import threading
 
 import requests
+
+from core.agent_transport import agent_get
 from sqlalchemy import case
 
 from database import SessionLocal
@@ -301,6 +303,7 @@ def _processar_execucao_queued(
         # Copiamos os dados necessários antes de fechar sessão.
         agent_host = agent.host
         agent_port = agent.port
+        agent_tls_cert_sha256 = agent.tls_cert_sha256
         agent_status = agent.status
         agent_accepting_work = agent.accepting_work
 
@@ -347,11 +350,12 @@ def _processar_execucao_queued(
             )
         )
 
-        response = requests.get(
+        response = agent_get(
             (
-                f"http://{agent_host}:"
+                f"https://{agent_host}:"
                 f"{agent_port}/execution/status"
             ),
+            fingerprint=agent_tls_cert_sha256,
             headers={
                 "Authorization":
                     f"Bearer {agent_token}"

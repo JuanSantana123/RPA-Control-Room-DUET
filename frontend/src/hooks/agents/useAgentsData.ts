@@ -30,6 +30,8 @@
 // ============================================================
 
 import {
+    useCallback,
+    useEffect,
     useRef,
     useState,
 } from "react";
@@ -53,6 +55,28 @@ import {
     type ProvisioningHttpClient,
 } from "../../utils/agentProvisioning";
 import { deliverInstallerDownload } from "../../utils/installerDownload";
+import { listarDeviceCredentials } from "../../services/deviceCredentialsApi";
+import type { DeviceCredential } from "../../types/deviceCredentials";
+
+/**
+ * Opção segura para associar uma Credencial de Dispositivo ao Device.
+ * Contém somente metadados: nenhum campo secreto é mantido no estado.
+ */
+export interface ExecutionCredentialOption {
+    id: number;
+    name: string;
+    identity: string;
+}
+
+const toExecutionCredentialOption = (
+    credential: DeviceCredential,
+): ExecutionCredentialOption => ({
+    id: credential.id,
+    name: credential.name,
+    identity: credential.domain
+        ? `${credential.domain}\\${credential.username}`
+        : credential.username,
+});
 
 
 const provisioningClient: ProvisioningHttpClient = {
@@ -72,9 +96,15 @@ const provisioningClient: ProvisioningHttpClient = {
 
 interface UseAgentsDataOptions {
     provisioningEnabled?: boolean;
+    // Habilita a leitura das Credenciais de Dispositivo usadas no seletor
+    // de credencial de execução. Exige Agents:edit e DeviceCredentials:view.
+    executionCredentialsEnabled?: boolean;
 }
 
-export function useAgentsData({ provisioningEnabled = true }: UseAgentsDataOptions = {}) {
+export function useAgentsData({
+    provisioningEnabled = true,
+    executionCredentialsEnabled = false,
+}: UseAgentsDataOptions = {}) {
 
     const { confirm, notify } = useInteraction();
 
@@ -143,6 +173,63 @@ export function useAgentsData({ provisioningEnabled = true }: UseAgentsDataOptio
         setCreateState((current) => current.status === "failed" ? { status: "idle" } : current);
     };
     const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
+    const [updatingCredential, setUpdatingCredential] = useState<string | null>(null);
+
+    // ========================================================
+    // CREDENCIAIS DE DISPOSITIVO (OPÇÕES DO SELETOR)
+    // ========================================================
+    //
+    // GET /vault/device-credentials
+    //
+    // O erro desta leitura é mantido separado do catálogo e das
+    // mutações: uma falha aqui não esconde os Devices.
+    // ========================================================
+
+    const [executionCredentials, setExecutionCredentials] = useState<ExecutionCredentialOption[]>([]);
+    const [executionCredentialsLoading, setExecutionCredentialsLoading] = useState(executionCredentialsEnabled);
+    const [executionCredentialsError, setExecutionCredentialsError] = useState("");
+
+    // Leitura sem setState síncrono: o estado de carregamento é ligado por
+    // quem inicia a leitura (estado inicial ou ação explícita do usuário).
+    const buscarCredenciaisExecucao = useCallback(async () => {
+        if (!executionCredentialsEnabled) return;
+        try {
+            const data = await listarDeviceCredentials();
+            if (data.status !== "success" || !Array.isArray(data.credentials)) {
+                throw new Error(data.message || "Não foi possível carregar as Credenciais de Dispositivo.");
+            }
+            setExecutionCredentials(
+                data.credentials
+                    .map(toExecutionCredentialOption)
+                    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
+            );
+            setExecutionCredentialsError("");
+        } catch (err) {
+            // Mantém a última lista válida e expõe o erro para nova tentativa.
+            setExecutionCredentialsError(getApiErrorMessage(
+                err,
+                "Não foi possível carregar as Credenciais de Dispositivo.",
+            ));
+        } finally {
+            setExecutionCredentialsLoading(false);
+        }
+    }, [executionCredentialsEnabled]);
+
+    useEffect(() => {
+        if (!executionCredentialsEnabled) return undefined;
+        // Mesmo padrão de useDeviceCredentials: a leitura inicial ocorre
+        // fora do ciclo síncrono do effect.
+        const initialLoad = window.setTimeout(() => {
+            void buscarCredenciaisExecucao();
+        }, 0);
+        return () => window.clearTimeout(initialLoad);
+    }, [buscarCredenciaisExecucao, executionCredentialsEnabled]);
+
+    const carregarCredenciaisExecucao = async () => {
+        if (!executionCredentialsEnabled) return;
+        setExecutionCredentialsLoading(true);
+        await buscarCredenciaisExecucao();
+    };
     const [refreshing, setRefreshing] = useState(false);
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
     const requestSequence = useRef(0);
@@ -600,8 +687,19 @@ export function useAgentsData({ provisioningEnabled = true }: UseAgentsDataOptio
             }
 
             const updatedAgent = response.data.agent as Agent;
+            // A resposta de disponibilidade usa o serializer de consulta,
+            // que não traz a referência da credencial de execução. Mantém
+            // o valor já conhecido para o card não exibir "Não configurada".
             setAgents((current) => current.map((agent) => (
-                agent.agent_id === agentId ? updatedAgent : agent
+                agent.agent_id === agentId
+                    ? {
+                        ...updatedAgent,
+                        execution_credential_id:
+                            updatedAgent.execution_credential_id
+                            ?? agent.execution_credential_id
+                            ?? null,
+                    }
+                    : agent
             )));
             notify({
                 tone: "success",
@@ -619,6 +717,59 @@ export function useAgentsData({ provisioningEnabled = true }: UseAgentsDataOptio
             setUpdatingAvailability(null);
         }
     };
+    // ========================================================
+    // ASSOCIAR CREDENCIAL WINDOWS DE EXECUÇÃO
+    // ========================================================
+    //
+    // PATCH /agents/{agent_id}/execution-credential
+    //
+    // Envia somente o ID da Credencial de Dispositivo. O Control Room
+    // valida escopo "device" e tipo "windows"; nenhuma senha trafega.
+    // ========================================================
+
+    const alterarCredencialExecucaoAgent = async (
+        agentId: string,
+        credentialId: number,
+    ) => {
+        try {
+            clearOperationError();
+            setUpdatingCredential(agentId);
+            const response = await api.patch(`/agents/${agentId}/execution-credential`, {
+                credential_id: credentialId,
+            });
+
+            if (response.data?.status !== "success") {
+                reportOperationError(
+                    response.data?.message || "Não foi possível associar a credencial Windows ao Device.",
+                );
+                return false;
+            }
+
+            const associatedId = typeof response.data.execution_credential_id === "number"
+                ? response.data.execution_credential_id
+                : credentialId;
+            setAgents((current) => current.map((agent) => (
+                agent.agent_id === agentId
+                    ? { ...agent, execution_credential_id: associatedId }
+                    : agent
+            )));
+            notify({
+                tone: "success",
+                title: "Credencial associada",
+                message: response.data.message,
+            });
+            return true;
+        } catch (err) {
+            reportOperationError(getApiErrorMessage(
+                err,
+                "Não foi possível associar a credencial Windows ao Device.",
+            ));
+            return false;
+        } finally {
+            setUpdatingCredential(null);
+        }
+    };
+
     // ========================================================
     // EXCLUIR AGENT
     // ========================================================
@@ -744,6 +895,12 @@ export function useAgentsData({ provisioningEnabled = true }: UseAgentsDataOptio
         creatingAgent,
         createState,
         updatingAvailability,
+        updatingCredential,
+        executionCredentials,
+        executionCredentialsLoading,
+        executionCredentialsError,
+        carregarCredenciaisExecucao,
+        alterarCredencialExecucaoAgent,
         refreshing,
         lastUpdated,
         carregarAgents,

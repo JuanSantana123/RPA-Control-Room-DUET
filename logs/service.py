@@ -160,6 +160,84 @@ def _serializar_log(log_data: dict) -> dict:
     }
 
 
+def _arquivos_de_log() -> list[Path]:
+    """Arquivo ativo seguido dos rotacionados, do mais novo ao mais antigo."""
+
+    rotacionados = sorted(
+        (
+            caminho
+            for caminho in LOG_FILE.parent.glob(f"{LOG_FILE.name}.*")
+            if caminho.is_file()
+        ),
+        key=lambda caminho: caminho.name,
+        reverse=True,
+    )
+    return [LOG_FILE, *rotacionados]
+
+
+def _ler_arquivo_de_log(
+    caminho: Path,
+    *,
+    level: str | None,
+    limite: int,
+) -> tuple[deque, int]:
+    """
+    Lê um arquivo em streaming e devolve os ``limite`` registros
+    visíveis mais recentes, em ordem cronológica, e quantos registros
+    visíveis existem no arquivo.
+    """
+
+    logs = deque(maxlen=limite)
+    total = 0
+
+    try:
+        arquivo = open(caminho, "r", encoding="utf-8")
+    except FileNotFoundError:
+        # O arquivo pode ter sido rotacionado entre a listagem e a leitura.
+        return logs, 0
+
+    with arquivo:
+
+        # O arquivo é percorrido em streaming: a memória permanece
+        # limitada à página solicitada mesmo quando o log cresce.
+        for linha in arquivo:
+
+            linha = linha.strip()
+
+            if not linha:
+                continue
+
+            try:
+
+                log_data = json.loads(linha)
+
+            except (json.JSONDecodeError, TypeError):
+                continue
+
+            if not isinstance(log_data, dict):
+                continue
+            # Alguns eventos permanecem no arquivo técnico
+            # para observabilidade externa, mas não devem
+            # aparecer na página "Logs do sistema".
+            if log_data.get("ui_visible") is False:
+                continue
+
+            nivel = _texto_seguro(
+                log_data.get("level"),
+                padrao="INFO",
+                limite=20,
+            ).upper()
+
+            if level and nivel != level.upper():
+                continue
+
+            log_data["level"] = nivel
+            total += 1
+            logs.append(_serializar_log(log_data))
+
+    return logs, total
+
+
 # ============================================================
 # LISTAR LOGS
 # ============================================================
@@ -174,8 +252,10 @@ def listar_logs_service(
     Parâmetros
     ----------
     limit:
-        Quantidade máxima de linhas mais recentes do arquivo
-        que serão consideradas.
+        Quantidade máxima de registros visíveis mais recentes
+        devolvidos. Os filtros são aplicados antes do limite e,
+        quando o arquivo do dia não basta, os arquivos rotacionados
+        dos dias anteriores também são lidos.
 
     level:
         Filtro opcional pelo nível do log, por exemplo:
@@ -209,56 +289,38 @@ def listar_logs_service(
     try:
 
         # ====================================================
-        # LEITURA DO ARQUIVO
+        # LEITURA DOS ARQUIVOS
+        # ====================================================
+        #
+        # O arquivo ativo é rotacionado à meia-noite (UTC). Quando
+        # ele não tem registros suficientes para a página, os dias
+        # anteriores são lidos do mais recente para o mais antigo,
+        # até completar o limite solicitado.
         # ====================================================
 
-        logs = deque(maxlen=limit)
+        registros: list[dict] = []
         total = 0
+        arquivos = _arquivos_de_log()
 
-        with open(
-            LOG_FILE,
-            "r",
-            encoding="utf-8",
-        ) as arquivo:
+        for indice, caminho in enumerate(arquivos):
 
-            # O arquivo é percorrido em streaming: a memória permanece
-            # limitada à página solicitada mesmo quando o log cresce.
-            for linha in arquivo:
+            restante = limit - len(registros)
+            if restante <= 0:
+                # Ainda existem arquivos mais antigos não lidos.
+                return {
+                    "status": "success",
+                    "logs": registros,
+                    "total": total,
+                    "truncated": True,
+                }
 
-                linha = linha.strip()
-
-                if not linha:
-                    continue
-
-                try:
-
-                    log_data = json.loads(linha)
-
-                except (json.JSONDecodeError, TypeError):
-                    continue
-
-                if not isinstance(log_data, dict):
-                    continue
-                # Alguns eventos permanecem no arquivo técnico
-                # para observabilidade externa, mas não devem
-                # aparecer na página "Logs do sistema".
-                if log_data.get("ui_visible") is False:
-                    continue
-
-                nivel = _texto_seguro(
-                    log_data.get("level"),
-                    padrao="INFO",
-                    limite=20,
-                ).upper()
-
-                if level and nivel != level.upper():
-                    continue
-
-                log_data["level"] = nivel
-                total += 1
-                logs.append(_serializar_log(log_data))
-
-        registros = list(reversed(logs))
+            logs_arquivo, total_arquivo = _ler_arquivo_de_log(
+                caminho,
+                level=level,
+                limite=restante,
+            )
+            total += total_arquivo
+            registros.extend(reversed(logs_arquivo))
 
         return {
             "status": "success",

@@ -49,8 +49,33 @@ function getStatusLabel(status?: string | null): string | undefined {
         case "warning":
             return "Atenção";
 
+        case "stopped":
+        case "cancelled":
+        case "canceled":
+            return "Interrompida";
+
+        case "running":
+            return "Em execução";
+
+        case "queued":
+            return "Na fila";
+
+        case "reconciled":
+            return "Reconciliada";
+
         case "ready":
             return "Pronto";
+
+        // Auditoria de ações: "aceita" indica que o servidor aceitou
+        // a solicitação, não que uma execução terminou.
+        case "accepted":
+            return "Aceita";
+
+        case "denied":
+            return "Negada";
+
+        case "rejected":
+            return "Recusada";
 
         default:
             return status;

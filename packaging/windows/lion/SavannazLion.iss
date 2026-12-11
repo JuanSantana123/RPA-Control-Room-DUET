@@ -38,7 +38,7 @@ Source: "{#BundleDir}\scripts\Common.ps1"; Flags: dontcopy
 Source: "{#BundleDir}\scripts\preflight.ps1"; Flags: dontcopy
 
 [Icons]
-Name: "{group}\Abrir SAVANNAZ Lion"; Filename: "http://localhost:{code:GetHttpPort}"
+Name: "{group}\Abrir SAVANNAZ Lion"; Filename: "https://localhost:{code:GetHttpPort}"
 Name: "{group}\Diagnóstico"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\scripts\health.ps1"" -InputFile ""{commonappdata}\Savannaz\Lion\config\health-input.json"""
 
 [UninstallRun]

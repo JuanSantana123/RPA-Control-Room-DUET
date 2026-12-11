@@ -222,7 +222,7 @@ def criar_agent_service(
         db.refresh(agent)
 
         logger.info(
-            "Agent criado no Control Room",
+            "Device criado no Lion",
             extra={
                 "event": "agent_created",
                 "agent_id": agent.agent_id,
@@ -241,7 +241,7 @@ def criar_agent_service(
         db.rollback()
 
         logger.exception(
-            "Configuração de segurança impediu a criação do Agent",
+            "Configuração de segurança impediu a criação do Device",
             extra={
                 "event": "agent_creation_security_configuration_missing",
                 "agent_port": request.port,
@@ -266,7 +266,7 @@ def criar_agent_service(
         db.rollback()
 
         logger.exception(
-            "Erro ao criar Agent no Control Room",
+            "Erro ao criar Device no Lion",
             extra={
                 "event": "agent_creation_failed",
                 "agent_port": request.port,
@@ -305,7 +305,7 @@ def excluir_agent_service(
         if not agent:
 
             logger.warning(
-                "Tentativa de excluir Agent inexistente",
+                "Tentativa de excluir Device inexistente",
                 extra={
                     "event": "agent_delete_not_found",
                     "agent_id": agent_id,
@@ -328,7 +328,7 @@ def excluir_agent_service(
         db.commit()
 
         logger.info(
-            "Agent removido do Control Room",
+            "Device removido do Lion",
             extra={
                 "event": "agent_deleted",
                 "agent_id": agent_id,
@@ -349,7 +349,7 @@ def excluir_agent_service(
         db.rollback()
 
         logger.exception(
-            "Erro ao excluir Agent do Control Room",
+            "Erro ao excluir Device do Lion",
             extra={
                 "event": "agent_delete_failed",
                 "agent_id": agent_id,
@@ -399,7 +399,7 @@ def cancelar_provisionamento_agent_service(
         invalidate_enrollment_grants(agent_id, db)
         db.commit()
         logger.info(
-            "Provisionamento de Agent cancelado",
+            "Provisionamento de Device cancelado",
             extra={"event": "agent_provisioning_cancelled", "agent_id": agent_id},
         )
         return {
@@ -410,7 +410,7 @@ def cancelar_provisionamento_agent_service(
     except Exception as error:
         db.rollback()
         logger.exception(
-            "Erro ao cancelar provisionamento de Agent",
+            "Erro ao cancelar provisionamento de Device",
             extra={
                 "event": "agent_provisioning_cancel_failed",
                 "agent_id": agent_id,
@@ -471,7 +471,7 @@ def alterar_ambiente_agent_service(
         db.refresh(agent)
 
         logger.info(
-            "Ambiente do Agent alterado",
+            "Ambiente do Device alterado",
             extra={
                 "event": "agent_environment_updated",
                 "agent_id": agent.agent_id,
@@ -490,7 +490,7 @@ def alterar_ambiente_agent_service(
         db.rollback()
 
         logger.exception(
-            "Erro ao alterar ambiente do Agent",
+            "Erro ao alterar ambiente do Device",
             extra={
                 "event": "agent_environment_update_failed",
                 "agent_id": agent_id,
@@ -551,7 +551,7 @@ def alterar_display_agent_service(
         db.refresh(agent)
 
         logger.info(
-            "Configuração de display do Agent alterada",
+            "Configuração de display do Device alterada",
             extra={
                 "event": "agent_display_updated",
                 "agent_id": agent.agent_id,
@@ -575,7 +575,7 @@ def alterar_display_agent_service(
         db.rollback()
 
         logger.exception(
-            "Erro ao alterar configuração de display do Agent",
+            "Erro ao alterar configuração de display do Device",
             extra={
                 "event": "agent_display_update_failed",
                 "agent_id": agent_id,
@@ -699,7 +699,7 @@ def alterar_usuario_execucao_agent_service(
         db.refresh(agent)
 
         logger.info(
-            "Usuário Windows de execução do Agent alterado",
+            "Usuário Windows de execução do Device alterado",
             extra={
                 "event": "agent_execution_user_updated",
                 "agent_id": agent.agent_id,
@@ -722,7 +722,7 @@ def alterar_usuario_execucao_agent_service(
         db.rollback()
 
         logger.exception(
-            "Erro ao alterar usuário Windows de execução do Agent",
+            "Erro ao alterar usuário Windows de execução do Device",
             extra={
                 "event": "agent_execution_user_update_failed",
                 "agent_id": agent_id,
@@ -775,7 +775,7 @@ def alterar_disponibilidade_agent_service(
         db.refresh(agent)
 
         logger.info(
-            "Disponibilidade operacional do Agent alterada",
+            "Disponibilidade operacional do Device alterada",
             extra={
                 "event": "agent_operational_availability_updated",
                 "agent_id": agent.agent_id,
@@ -797,7 +797,7 @@ def alterar_disponibilidade_agent_service(
     except Exception as error:
         db.rollback()
         logger.exception(
-            "Erro ao alterar disponibilidade operacional do Agent",
+            "Erro ao alterar disponibilidade operacional do Device",
             extra={
                 "event": "agent_operational_availability_update_failed",
                 "agent_id": agent_id,

@@ -352,6 +352,28 @@ export function useExecutionsData() {
                 //
                 // Caso contrário, o polling automático continuará
                 // acompanhando até a conclusão.
+                if (data.reconciled === true) {
+
+                    // O Agent não acompanhava mais a execução: o Control
+                    // Room já consolidou o estado final e não há parada
+                    // pendente para acompanhar.
+                    stoppingExecutionRef.current = null;
+
+                    setParandoExecucao(
+                        null
+                    );
+
+                    await carregarExecucoes();
+
+                    notify({
+                        tone: "warning",
+                        title: "Execução encerrada sem confirmação do Robot",
+                        message: data.message,
+                    });
+
+                    return;
+                }
+
                 await carregarExecucoes();
 
                 notify({

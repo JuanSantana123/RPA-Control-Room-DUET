@@ -30,9 +30,48 @@ public static class LionWorker
         InstallPlan plan,
         CancellationToken cancellationToken)
     {
+        LionTlsMaterial tls;
+        try
+        {
+            tls = LionTlsMaterial.Prepare(
+                plan.Options.GetValueOrDefault("tlsCertificateMode"),
+                plan.Options.GetValueOrDefault("tlsPfxPath"),
+                plan.Secrets.GetValueOrDefault("tlsPfxPassword"));
+        }
+        catch (LionTlsException tlsError)
+        {
+            return new(new InstallationResult(false, false, tlsError.Message, CreateReference()), "lion_tls_invalid", null);
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return new(
+                new InstallationResult(false, false, "Não foi possível preparar o certificado HTTPS do SAVANNAZ Lion.", CreateReference()),
+                "lion_tls_invalid",
+                null);
+        }
+
+        // A senha do .pfx fica somente neste processo; o worker recebe o
+        // certificado e a chave já convertidos, pelo stdin protegido.
+        var workerSecrets = plan.Secrets
+            .Where(pair => !pair.Key.Equals("tlsPfxPassword", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        var redacted = plan.Secrets.Values.Append(tls.PrivateKeyPem).ToArray();
+
         using var process = new Process { StartInfo = CreateStartInfo(workerScript, bundleRoot, plan) };
         process.Start();
-        var payload = JsonSerializer.Serialize(new { options = plan.Options, secrets = plan.Secrets });
+        var payload = JsonSerializer.Serialize(new
+        {
+            options = plan.Options,
+            secrets = workerSecrets,
+            tls = new
+            {
+                certificatePem = tls.CertificatePem,
+                privateKeyPem = tls.PrivateKeyPem,
+                source = tls.Source,
+                sha256 = tls.Sha256,
+                trustLocally = tls.SelfSigned,
+            },
+        });
         await process.StandardInput.WriteAsync(payload.AsMemory(), cancellationToken);
         process.StandardInput.Close();
         var standardOutput = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -48,7 +87,7 @@ public static class LionWorker
         }
         var output = await standardOutput;
         var error = await standardError;
-        return LionWorkerResultParser.Parse(output, error, process.ExitCode, plan.Secrets.Values);
+        return LionWorkerResultParser.Parse(output, error, process.ExitCode, redacted);
     }
 
     private static string CreateReference() => $"LION-{DateTimeOffset.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..26];

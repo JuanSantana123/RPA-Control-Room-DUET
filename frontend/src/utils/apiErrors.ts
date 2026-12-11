@@ -135,6 +135,13 @@ export const getApiErrorMessage = (
     }
 
     if (typeof errorRecord?.message === "string" && errorRecord.message.trim()) {
+        // Somente uma falha de transporte do Axios (sem resposta) significa
+        // que o Control Room não respondeu. Um Error comum lançado pela tela
+        // carrega a mensagem real devolvida pelo backend (ex.: envelope
+        // `status: "error"` com HTTP 200) e não pode ser mascarado.
+        if (status === undefined && errorRecord.isAxiosError !== true && errorRecord.name === "Error") {
+            return errorRecord.message;
+        }
         return status === undefined
             ? "O Control Room não respondeu. Verifique a conexão e tente novamente."
             : errorRecord.message;

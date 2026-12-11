@@ -27,8 +27,11 @@ function Assert-OwnedInstallRoot([string]$Path) {
         (Get-Canonical $env:SystemDrive)
     )
     if ($forbidden -contains $canonical) { throw 'O destino protegido não pode ser removido.' }
-    $serviceHost = Join-Path $canonical 'RPA-Agent-Service.exe'
-    $configPath = Join-Path $canonical 'config.json'
+    $serviceHost = Join-Path $canonical 'SAVANNAZ-Cheetah-Service.exe'
+    # A configuração fica em ProgramData; instalações anteriores a gravavam
+    # na pasta de instalação.
+    $configPath = Join-Path $env:ProgramData 'Savannaz\Cheetah\config.json'
+    if (-not (Test-Path -LiteralPath $configPath -PathType Leaf)) { $configPath = Join-Path $canonical 'config.json' }
     if (-not (Test-Path -LiteralPath $serviceHost -PathType Leaf) -or -not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
         throw 'A identidade da instalação SAVANNAZ Cheetah não foi encontrada.'
     }
@@ -87,18 +90,30 @@ $stage = 'validar a instalação'
 try {
     $install = Assert-OwnedInstallRoot $InstallRoot
     $stage = 'remover o serviço do Runner'
-    $serviceHost = Join-Path $install 'RPA-Agent-Service.exe'
+    $serviceHost = Join-Path $install 'SAVANNAZ-Cheetah-Service.exe'
     if (Test-Path -LiteralPath $serviceHost) {
-        Invoke-OptionalNative { & $serviceHost stop --wait 30 }
-        Invoke-OptionalNative { & $serviceHost uninstall }
+        Invoke-OptionalNative { & $serviceHost --wait 30 stop }
+        Invoke-OptionalNative { & $serviceHost remove }
     }
-    Invoke-OptionalNative { & sc.exe delete 'SAVANNAZAgentService' }
+    Invoke-OptionalNative { & sc.exe delete 'SAVANNAZCheetahService' }
     Invoke-OptionalNative { Remove-NetFirewallRule -DisplayName 'SAVANNAZ Cheetah Runner' -ErrorAction SilentlyContinue }
     $rollback = Join-Path $install 'native\credential_provider\rollback_savannaz_credential_provider.ps1'
     if (Test-Path -LiteralPath $rollback -PathType Leaf) {
         & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $rollback | Out-Null
     }
     Stop-OwnedProcesses $install
+    $stage = 'remover a configuração de compatibilidade do Runner'
+    # Cópia gravada pelo instalador para o Runner compilado atual. Ela guarda
+    # o Agent Token e só é removida quando pertence ao SAVANNAZ Cheetah.
+    $legacyRunnerRoot = 'C:\RPA-Agent'
+    $legacyConfigPath = Join-Path $legacyRunnerRoot 'config.json'
+    if (Test-Path -LiteralPath $legacyConfigPath -PathType Leaf) {
+        $legacyConfig = $null
+        try { $legacyConfig = Get-Content -LiteralPath $legacyConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
+        if ($null -ne $legacyConfig -and $legacyConfig.PSObject.Properties['product'] -and [string]$legacyConfig.product -eq 'SAVANNAZ Cheetah') {
+            Remove-Item -LiteralPath $legacyConfigPath -Force
+        }
+    }
     $stage = 'remover o registro do aplicativo'
     foreach ($uninstallKey in @('SavannazCheetah', 'SAVANNAZ Cheetah')) {
         Remove-Item -LiteralPath ("HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKey") -Recurse -Force -ErrorAction SilentlyContinue

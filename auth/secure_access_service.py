@@ -21,6 +21,15 @@ from auth.mfa_security import (
     provisioning_uri,
     verify_totp,
 )
+from auth.authentication_audit import (
+    registrar_codigo_mfa_recusado,
+    registrar_codigo_recuperacao_usado,
+    registrar_mfa_configuracao_iniciada,
+    registrar_mfa_configurado,
+    registrar_mfa_indisponivel,
+    registrar_senha_inicial_trocada,
+    registrar_sessao_criada,
+)
 from auth.preauth_service import (
     ChallengeError,
     advance_challenge,
@@ -61,7 +70,29 @@ def create_browser_session(db: Session, user: User) -> str:
         )
     )
     db.commit()
+    registrar_sessao_criada(user_id=user.id, username=user.username)
     return session_id
+
+
+MAXIMUM_CHALLENGE_ATTEMPTS = 5
+
+
+def _registrar_falha_codigo(
+    db: Session,
+    challenge: UserAuthChallenge,
+    user: User,
+) -> bool:
+    exhausted = record_failed_attempt(
+        db, challenge, maximum_attempts=MAXIMUM_CHALLENGE_ATTEMPTS
+    )
+    registrar_codigo_mfa_recusado(
+        user_id=user.id,
+        username=user.username,
+        tentativa=int(challenge.attempts),
+        maximo=MAXIMUM_CHALLENGE_ATTEMPTS,
+        etapa=challenge.phase,
+    )
+    return exhausted
 
 
 def change_initial_password(
@@ -87,6 +118,7 @@ def change_initial_password(
         UserSession.user_id == user.id,
         UserSession.revoked == 0,
     ).update({UserSession.revoked: 1}, synchronize_session=False)
+    registrar_senha_inicial_trocada(user_id=user.id, username=user.username)
 
     next_phase = "mfa_enrollment" if user.mfa_required and not user.mfa_enabled else "mfa_verify" if user.mfa_enabled else "complete"
     if next_phase == "complete":
@@ -107,12 +139,16 @@ def _qr_svg(uri: str) -> str:
 def begin_mfa_enrollment(db: Session, challenge_token: str) -> dict[str, str]:
     challenge = resolve_challenge(db, challenge_token, expected_phases={"mfa_enrollment"})
     user = _user_for_challenge(db, challenge)
-    if challenge.pending_secret_encrypted:
+    novo_segredo = not challenge.pending_secret_encrypted
+    if not novo_segredo:
         secret = decrypt_identity_secret(challenge.pending_secret_encrypted)
     else:
         secret = generate_totp_secret()
         challenge.pending_secret_encrypted = encrypt_identity_secret(secret)
         db.commit()
+    registrar_mfa_configuracao_iniciada(
+        user_id=user.id, username=user.username, novo_segredo=novo_segredo
+    )
     uri = provisioning_uri(secret, user.username)
     return {"secret": secret, "provisioning_uri": uri, "qr_svg": _qr_svg(uri)}
 
@@ -128,7 +164,7 @@ def confirm_mfa_enrollment(
         raise SecureAccessError("Inicie novamente a configuração do autenticador.")
     secret = decrypt_identity_secret(challenge.pending_secret_encrypted)
     if not verify_totp(secret, code):
-        exhausted = record_failed_attempt(db, challenge)
+        exhausted = _registrar_falha_codigo(db, challenge, user)
         if exhausted:
             raise SecureAccessError("Muitas tentativas. Entre novamente para continuar.")
         raise SecureAccessError("O código informado é inválido ou expirou.")
@@ -143,6 +179,7 @@ def confirm_mfa_enrollment(
     user.mfa_enrolled_at = datetime.utcnow()
     challenge.pending_secret_encrypted = None
     advance_challenge(db, challenge, "recovery_ack")
+    registrar_mfa_configurado(user_id=user.id, username=user.username)
     return recovery_codes
 
 
@@ -168,6 +205,7 @@ def verify_second_factor(
     user = _user_for_challenge(db, challenge)
     if not user.mfa_enabled or not user.mfa_secret_encrypted:
         consume_challenge(db, challenge)
+        registrar_mfa_indisponivel(user_id=user.id, username=user.username)
         raise SecureAccessError("A autenticação em dois fatores precisa ser configurada novamente.")
 
     secret = decrypt_identity_secret(user.mfa_secret_encrypted)
@@ -178,8 +216,11 @@ def verify_second_factor(
         if remaining is not None:
             user.mfa_recovery_codes_hashes = json.dumps(remaining, separators=(",", ":"))
             accepted = True
+            registrar_codigo_recuperacao_usado(
+                user_id=user.id, username=user.username, restantes=len(remaining)
+            )
     if not accepted:
-        exhausted = record_failed_attempt(db, challenge)
+        exhausted = _registrar_falha_codigo(db, challenge, user)
         if exhausted:
             raise SecureAccessError("Muitas tentativas. Entre novamente para continuar.")
         raise SecureAccessError("O código informado é inválido ou expirou.")

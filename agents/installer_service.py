@@ -19,6 +19,7 @@ from starlette.background import BackgroundTask
 from agents.bootstrap_service import CONTROL_ROOM_URL
 from agents.enrollment_service import issue_enrollment_grant
 from agents.repository import buscar_agent_por_id_para_atualizacao
+from core.tls_pinning import fingerprint_certificado_lion
 from installer_tooling.windows.cheetah.build_installer import build_cheetah_installer
 from installer_tooling.windows.cheetah.config import CheetahInstallerConfig
 from installer_tooling.windows.cheetah.config import is_trusted_private_endpoint
@@ -183,6 +184,7 @@ def gerar_instalador_agent_service(
         enrollment_grant = issue_enrollment_grant(agent.agent_id, db)
         config = CheetahInstallerConfig(
             control_room_url=resolver_control_room_url(request_url),
+            control_room_tls_sha256=fingerprint_certificado_lion() or "",
             enrollment_grant=enrollment_grant,
             runner_name=agent.name or agent.agent_id,
             agent_id=agent.agent_id,

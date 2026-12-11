@@ -120,7 +120,7 @@ def verificar_agents_offline():
         db.rollback()
 
         logger.exception(
-            "Erro durante monitoramento de Agents",
+            "Erro durante monitoramento de Devices",
             extra={
                 "event": "agent_monitor_error",
                 "error_type": type(error).__name__,
@@ -146,7 +146,7 @@ def monitorar_agents():
         agent_monitor_stop_event.wait(AGENT_MONITOR_POLL_SECONDS)
 
     logger.info(
-        "Monitoramento de Agents finalizado",
+        "Monitoramento de Devices finalizado",
         extra={"event": "agent_monitor_stopped", "status": "stopped"},
     )
 
@@ -184,7 +184,7 @@ def parar_monitor_agents(timeout_seconds=10):
 
     if current_thread.is_alive():
         logger.warning(
-            "Monitor de Agents não finalizou dentro do prazo",
+            "Monitor de Devices não finalizou dentro do prazo",
             extra={"event": "agent_monitor_stop_timeout", "status": "warning"},
         )
         return

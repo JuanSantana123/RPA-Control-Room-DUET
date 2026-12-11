@@ -181,6 +181,20 @@ export function useRobotExecution({ setError, setSuccess }: UseRobotExecutionPar
             );
 
 
+            // A aceitação do pedido não é o estado final da execução.
+            // Somente estados de aceite conhecidos viram confirmação;
+            // qualquer outro envelope (ex.: status "error" com HTTP 200)
+            // é tratado como falha e nunca como "Operação concluída".
+            const status = response.data?.status;
+            if (status !== "queued" && status !== "running" && status !== "success") {
+                setError(
+                    typeof response.data?.message === "string" && response.data.message.trim()
+                        ? response.data.message
+                        : `Não foi possível enviar "${robot.name}" para execução.`
+                );
+                return;
+            }
+
             setSuccess(
                 response.data.message ||
                 "Robô enviado para execução."

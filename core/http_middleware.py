@@ -1,7 +1,14 @@
 import logging
 import time
 
-from core.request_context import normalize_request_id, request_id_context
+from core.request_audit import JsonErrorSniffer, emit_request_audit
+from core.request_context import (
+    RequestAudit,
+    client_ip_context,
+    normalize_request_id,
+    request_audit_context,
+    request_id_context,
+)
 
 
 logger = logging.getLogger("control_room")
@@ -24,6 +31,13 @@ class RequestContextMiddleware:
         }
         request_id = normalize_request_id(headers.get("x-client-request-id"))
         token = request_id_context.set(request_id)
+        client = scope.get("client")
+        client_ip_token = client_ip_context.set(
+            str(client[0])[:64] if client else None
+        )
+        audit = RequestAudit()
+        audit_token = request_audit_context.set(audit)
+        sniffer = JsonErrorSniffer()
         started_at = time.perf_counter()
         status_code = 500
 
@@ -39,6 +53,9 @@ class RequestContextMiddleware:
                     (b"referrer-policy", b"no-referrer"),
                 ])
                 message["headers"] = response_headers
+                sniffer.start(response_headers)
+            elif message["type"] == "http.response.body":
+                sniffer.feed(message.get("body", b""))
             await send(message)
 
         try:
@@ -74,4 +91,14 @@ class RequestContextMiddleware:
                     "request_id": request_id,
                 },
             )
+            try:
+                emit_request_audit(scope, audit, status_code, sniffer)
+            except Exception:
+                # A auditoria nunca pode derrubar a resposta já enviada.
+                logger.exception(
+                    "Falha ao registrar auditoria da requisição",
+                    extra={"event": "http_request_audit_failed", "ui_visible": False},
+                )
+            request_audit_context.reset(audit_token)
+            client_ip_context.reset(client_ip_token)
             request_id_context.reset(token)

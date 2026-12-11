@@ -28,6 +28,7 @@ import {
 
 import AgentCard
     from "./AgentCard";
+import type { ExecutionCredentialOption } from "../../hooks/agents/useAgentsData";
 
 import { CardGridSkeleton }
     from "../ui/Skeletons";
@@ -53,6 +54,17 @@ interface AgentsListProps {
     canEdit: boolean;
     canDelete: boolean;
     canBootstrap: boolean;
+    canAssignCredential: boolean;
+    canViewCredentials: boolean;
+    executionCredentials: ExecutionCredentialOption[];
+    executionCredentialsLoading: boolean;
+    executionCredentialsError: string;
+    onReloadExecutionCredentials: () => void | Promise<void>;
+    updatingCredential: string | null;
+    onExecutionCredentialChange: (
+        agentId: string,
+        credentialId: number,
+    ) => Promise<boolean>;
     onEnvironmentChange:
         (
             agentId: string,
@@ -102,6 +114,14 @@ function AgentsList({
     canEdit,
     canDelete,
     canBootstrap,
+    canAssignCredential,
+    canViewCredentials,
+    executionCredentials,
+    executionCredentialsLoading,
+    executionCredentialsError,
+    onReloadExecutionCredentials,
+    updatingCredential,
+    onExecutionCredentialChange,
     onEnvironmentChange,
     onDisplayChange,
     updatingAvailability,
@@ -184,6 +204,14 @@ function AgentsList({
                                     canEdit={canEdit}
                                     canDelete={canDelete}
                                     canBootstrap={canBootstrap}
+                                    canAssignCredential={canAssignCredential}
+                                    canViewCredentials={canViewCredentials}
+                                    executionCredentials={executionCredentials}
+                                    executionCredentialsLoading={executionCredentialsLoading}
+                                    executionCredentialsError={executionCredentialsError}
+                                    onReloadExecutionCredentials={onReloadExecutionCredentials}
+                                    credentialBusy={updatingCredential === agent.agent_id}
+                                    onExecutionCredentialChange={onExecutionCredentialChange}
 
                                     onEnvironmentChange={
                                         onEnvironmentChange

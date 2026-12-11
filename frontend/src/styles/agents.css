@@ -884,6 +884,84 @@
 }
 
 /* =========================================================
+   CREDENCIAL WINDOWS DE EXECUÇÃO
+   ========================================================= */
+
+.agent-credential {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.agent-credential > svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+}
+
+.agent-credential--missing {
+  background: color-mix(in srgb, var(--color-warning-soft) 40%, var(--color-surface));
+}
+
+.agent-credential--missing > svg,
+.agent-credential--missing .agent-credential__text strong {
+  color: var(--color-warning);
+}
+
+.agent-credential__text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.agent-credential__text span {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.agent-credential__text strong {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-credential__text small {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.agent-credential-editor {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border-light);
+}
+
+.agent-credential-editor__error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+}
+
+.agent-credential-editor__empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* =========================================================
    DETALHES DO AGENT
    ========================================================= */
 
@@ -1148,6 +1226,11 @@
 
   .agent-availability { align-items: flex-start; flex-direction: column; }
   .agent-maintenance-editor__actions { flex-direction: column-reverse; }
+  .agent-credential { flex-wrap: wrap; }
+  .agent-credential .ui-button { width: 100%; }
+  .agent-credential-editor .agent-display-editor-actions { flex-direction: column-reverse; }
+  .agent-credential-editor .agent-display-editor-actions .ui-button { width: 100%; }
+  .agent-credential-editor__error { align-items: flex-start; flex-direction: column; }
   .agent-maintenance-editor__actions .ui-button { width: 100%; }
 
   .agent-provisioning-backdrop {

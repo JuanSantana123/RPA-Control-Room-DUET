@@ -19,6 +19,8 @@ from pathlib import Path
 from datetime import datetime
 
 import requests
+
+from core.agent_transport import agent_get, agent_post
 import uuid
 from fastapi import APIRouter, Depends
 from database import SessionLocal
@@ -74,6 +76,7 @@ from core.queue_policy import get_queue_warning_seconds, queue_sort_key
 
 from executions.service import (
     _executar_robot,
+    encerrar_execucao_nao_rastreada,
 )
 
 from executions.agent_control_observability import (
@@ -123,7 +126,7 @@ router = APIRouter(
 # ============================================================
 
 @router.post("/agents/{agent_id}/execution/run",
-    summary="Executar robô no Agent",
+    summary="Executar robô no Device",
     description=(
         "Inicia a execução de um robô em um Agent específico. "
         "O Control Room localiza o Agent e o robô, verifica a "
@@ -309,7 +312,7 @@ def get_execution_status(
     # ========================================================
 
     agent_url = (
-        f"http://{agent.host}:{agent.port}"
+        f"https://{agent.host}:{agent.port}"
         "/execution/status"
     )
 
@@ -328,8 +331,9 @@ def get_execution_status(
         #
         # Este endpoint NÃO realiza STOP e, portanto,
         # não envia execution_id no corpo da requisição.
-        response = requests.get(
+        response = agent_get(
             agent_url,
+            fingerprint=agent.tls_cert_sha256,
             headers={
                 "Authorization": f"Bearer {agent_token}"
             },
@@ -456,7 +460,7 @@ def get_execution_status(
 
 @router.post(
     "/agents/{agent_id}/execution/stop",
-    summary="Parar execução do Agent",
+    summary="Parar execução do Device",
     description=(
         "Solicita ao Agent a interrupção de uma execução específica. "
         "O Agent e a Execution são validados antes do envio do comando."
@@ -566,6 +570,7 @@ def stop_agent_execution(
 
         agent_host = agent.host
         agent_port = agent.port
+        agent_tls_cert_sha256 = agent.tls_cert_sha256
         agent_token_encrypted = agent.agent_token_encrypted
 
     finally:
@@ -578,7 +583,7 @@ def stop_agent_execution(
     # ========================================================
 
     stop_url = (
-        f"http://{agent_host}:{agent_port}"
+        f"https://{agent_host}:{agent_port}"
         "/execution/stop"
     )
 
@@ -595,8 +600,9 @@ def stop_agent_execution(
             agent_token_encrypted
         )
 
-        response = requests.post(
+        response = agent_post(
             stop_url,
+            fingerprint=agent_tls_cert_sha256,
 
             # O Agent valida este ID contra a execução
             # realmente ativa antes de encerrar o processo.
@@ -684,6 +690,72 @@ def stop_agent_execution(
     # ========================================================
     # 9. VALIDA RESULTADO
     # ========================================================
+
+    agent_nao_rastreia_execucao = (
+        isinstance(resultado, dict)
+        and resultado.get("status") != "success"
+        and "current_execution_id" in resultado
+        and str(resultado.get("current_execution_id")) != str(execution_id)
+    )
+
+    if agent_nao_rastreia_execucao:
+
+        # O Agent não acompanha mais esta Execution (por exemplo,
+        # depois de reiniciar o serviço). Procuramos o processo pelo
+        # PID e, se ele não existir mais, a Execution vira "unknown"
+        # em vez de permanecer "running" indefinidamente.
+        reconciliacao = encerrar_execucao_nao_rastreada(execution_id)
+
+        if reconciliacao.get("status") in {"reconciled", "ignored"}:
+
+            status_final = reconciliacao.get("execution_status")
+
+            return {
+                "status": "success",
+                "message": (
+                    "O Agent não acompanhava mais esta execução e o "
+                    "processo do Robot não existe mais. A execução foi "
+                    "marcada como desconhecida."
+                    if status_final == "unknown"
+                    else "A execução já estava finalizada no Agent."
+                ),
+                "agent_id": agent_id,
+                "execution_id": execution_id,
+                "execution_status": status_final,
+                "reconciled": True,
+            }
+
+        if reconciliacao.get("reason") == "different_agent_execution_process_exists":
+
+            mensagem_recusa = (
+                "O Agent não acompanha mais esta execução, mas o processo "
+                "do Robot ainda existe na máquina. Encerre o python.exe "
+                "do Robot no Gerenciador de Tarefas do Device e tente "
+                "novamente."
+            )
+
+        else:
+
+            mensagem_recusa = (
+                "O Agent não acompanha mais esta execução e não confirmou "
+                "se o processo do Robot terminou. Verifique se o Cheetah "
+                "está atualizado e acessível e tente novamente."
+            )
+
+        registrar_stop_recusado_agent(
+            execution_id=execution_id,
+            agent_id=agent_id,
+            user_id=usuario.id,
+            agent_message=mensagem_recusa,
+        )
+
+        return {
+            "status": "error",
+            "message": mensagem_recusa,
+            "agent_id": agent_id,
+            "execution_id": execution_id,
+            "reconciliation_reason": reconciliacao.get("reason"),
+        }
 
     if resultado.get("status") != "success":
 

@@ -70,7 +70,7 @@ router = APIRouter(
 
 @router.post(
     "/agents/heartbeat",
-    summary="Atualizar heartbeat do Agent",
+    summary="Atualizar heartbeat do Device",
     description=(
         "Recebe o heartbeat enviado por um Agent para informar ao "
         "Control Room que o Agent está ativo e disponível. "

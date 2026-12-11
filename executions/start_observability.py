@@ -53,7 +53,7 @@ def registrar_timeout_inicio_execucao(
     """
 
     logger.warning(
-        "Timeout ao aguardar confirmação de início do Agent",
+        "Timeout ao aguardar confirmação de início do Device",
         extra={
             **contexto_log,
 
@@ -139,7 +139,7 @@ def registrar_comando_execucao_recusado(
     """
 
     logger.error(
-        "Agent recusou o comando de execução",
+        "Device recusou o comando de execução",
         extra={
             **contexto_log,
 
@@ -179,7 +179,7 @@ def registrar_json_invalido_inicio_execucao(
     """
 
     logger.error(
-        "Agent retornou JSON inválido ao iniciar execução",
+        "Device retornou JSON inválido ao iniciar execução",
         extra={
             **contexto_log,
 
@@ -219,7 +219,7 @@ def registrar_execucao_iniciada_sem_pid(
     """
 
     logger.error(
-        "Agent informou execução iniciada sem PID",
+        "Device informou execução iniciada sem PID",
         extra={
             **contexto_log,
 
@@ -261,7 +261,7 @@ def registrar_falha_inicio_execucao(
     """
 
     logger.error(
-        "Agent não conseguiu iniciar o Robot",
+        "Device não conseguiu iniciar o robô",
         extra={
             **contexto_log,
 

@@ -77,6 +77,10 @@ function Agents() {
     const canEditAgents = can("Agents:edit");
     const canDeleteAgents = can("Agents:delete");
     const canBootstrapAgents = can("Agents:bootstrap");
+    // Associar a credencial Windows exige editar o Device e consultar as
+    // Credenciais de Dispositivo; o backend continua sendo a autoridade.
+    const canViewDeviceCredentials = can("DeviceCredentials:view");
+    const canAssignExecutionCredential = canEditAgents && canViewDeviceCredentials;
 
     // ========================================================
     // DADOS / OPERAÇÕES
@@ -114,7 +118,16 @@ function Agents() {
         excluirAgent,
         baixarAgent,
         carregarAgents,
-    } = useAgentsData({ provisioningEnabled: canCreateAgents && canBootstrapAgents });
+        updatingCredential,
+        executionCredentials,
+        executionCredentialsLoading,
+        executionCredentialsError,
+        carregarCredenciaisExecucao,
+        alterarCredencialExecucaoAgent,
+    } = useAgentsData({
+        provisioningEnabled: canCreateAgents && canBootstrapAgents,
+        executionCredentialsEnabled: canViewDeviceCredentials,
+    });
 
     const [search, setSearch] = useState("");
     const [availabilityFilter, setAvailabilityFilter] = useState("all");
@@ -315,6 +328,14 @@ function Agents() {
                 canEdit={canEditAgents}
                 canDelete={canDeleteAgents}
                 canBootstrap={canBootstrapAgents}
+                canAssignCredential={canAssignExecutionCredential}
+                canViewCredentials={canViewDeviceCredentials}
+                executionCredentials={executionCredentials}
+                executionCredentialsLoading={executionCredentialsLoading}
+                executionCredentialsError={executionCredentialsError}
+                onReloadExecutionCredentials={carregarCredenciaisExecucao}
+                updatingCredential={updatingCredential}
+                onExecutionCredentialChange={alterarCredencialExecucaoAgent}
                 onEnvironmentChange={
                     alterarAmbienteAgent
                 }

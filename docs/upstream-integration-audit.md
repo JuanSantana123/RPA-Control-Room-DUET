@@ -27,8 +27,8 @@ rich-comment, RBAC, scheduling, queue, Vault, and accessibility contracts.
 | `security/npm-audit.json` | Generated security evidence | Removed | Snapshot becomes stale; the release plan regenerates machine-readable evidence. |
 | `security/python-environment-freeze.txt` | Generated environment snapshot | Removed | Records one workstation rather than the supported dependency contract. |
 | `security/reports/*` | Generated raw scanner output | Removed | Large/stale output belongs in ignored release evidence, not product source. |
-| `agent/RPA-Agent.exe` | Required internal binary | Retained, blocked for release provenance | Used by the existing installer; checksum recorded in `security/binary-artifacts.json`. Rebuild/version provenance is still required before production release. |
-| `agent/RPA-Agent-Service.exe` | Required internal binary | Retained, blocked for release provenance | Used by the existing Windows service installer; checksum recorded. Rebuild/version provenance is still required. |
+| `agent/SAVANNAZ-Cheetah.exe` (formerly `agent/RPA-Agent.exe`) | Required internal binary | Retained, blocked for release provenance | Rebuilt from the Runner source with PyInstaller and used by the Cheetah installer; checksum recorded in `security/binary-artifacts.json`. Rebuild/version provenance is still required before production release. |
+| `agent/SAVANNAZ-Cheetah-Service.exe` (formerly `agent/RPA-Agent-Service.exe`) | Required internal binary | Retained, blocked for release provenance | Rebuilt from the Runner source with PyInstaller and registered as `SAVANNAZCheetahService`; checksum recorded. Rebuild/version provenance is still required. |
 | `agent/tools/uv.exe` | Third-party runtime tool | Retained, blocked for version provenance | Required by `runtime_bootstrap.ps1`; checksum recorded. Exact upstream version/license bundle must be pinned before packaging. |
 | `agent/runtime_bootstrap.ps1` | Runtime source | Retained | Auditable PowerShell source used to build the controlled Runner runtime. |
 | `agent/python_versions.json` | Runtime configuration | Retained | Declares the supported Python choices consumed by the Runner flow. |

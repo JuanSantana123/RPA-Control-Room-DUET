@@ -12,6 +12,18 @@
 // ============================================================
 
 import api from "./api";
+import { runtimeConfig } from "../config/runtime";
+
+// O envio de pacotes grandes pode levar vários minutos. O tempo de
+// espera cresce com o tamanho do arquivo, assumindo uma taxa
+// conservadora de 1 MB/s, e nunca fica abaixo do padrão da API.
+const UPLOAD_BYTES_PER_SECOND = 1024 * 1024;
+const UPLOAD_BASE_TIMEOUT_MS = 120_000;
+
+function packageUploadTimeout(file: File): number {
+    const transferMs = Math.ceil(file.size / UPLOAD_BYTES_PER_SECOND) * 1000;
+    return Math.max(runtimeConfig.apiTimeoutMs, UPLOAD_BASE_TIMEOUT_MS + transferMs);
+}
 
 import type {
     RobotReleaseVersion,
@@ -115,6 +127,7 @@ export async function analyzeRobotPackage(
         await api.post<RobotImportAnalysis>(
             "/robots/import/analyze",
             formData,
+            { timeout: packageUploadTimeout(file) },
         );
 
     return response.data;
@@ -181,6 +194,7 @@ export async function importRobotPackage(
         await api.post<RobotImportResponse>(
             "/robots/import",
             formData,
+            { timeout: packageUploadTimeout(file) },
         );
 
     return response.data;

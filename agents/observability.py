@@ -49,7 +49,7 @@ def registrar_agent_offline(
     """
 
     logger.warning(
-        "Agent ficou offline por ausência de heartbeat",
+        "Device ficou offline por ausência de heartbeat",
         extra={
             "event": "agent.offline",
             "category": "SYSTEM",
@@ -94,7 +94,7 @@ def registrar_agent_online(
     """
 
     logger.info(
-        "Agent voltou a ficar online",
+        "Device voltou a ficar online",
         extra={
             "event": "agent.online",
             "category": "SYSTEM",
@@ -137,7 +137,7 @@ def registrar_falha_autenticacao_agent(
     """
 
     logger.warning(
-        "Falha na autenticação técnica do Agent",
+        "Falha na autenticação técnica do Device",
         extra={
             "event": "agent.authentication.failed",
             "category": "SECURITY",
@@ -208,7 +208,7 @@ def registrar_falha_heartbeat_agent(
     # o traceback completo para diagnóstico.
     if error is not None:
         logger.exception(
-            "Erro ao processar heartbeat do Agent",
+            "Erro ao processar heartbeat do Device",
             extra=extra,
         )
         return
@@ -216,7 +216,7 @@ def registrar_falha_heartbeat_agent(
     # Falhas técnicas detectadas de forma controlada não devem
     # fabricar traceback ou exceção inexistente.
     logger.warning(
-        "Falha ao processar heartbeat do Agent",
+        "Falha ao processar heartbeat do Device",
         extra=extra,
     )
 # ============================================================
@@ -240,7 +240,7 @@ def registrar_falha_registro_agent(
     """
 
     logger.warning(
-        "Falha ao registrar Agent",
+        "Falha ao registrar Device",
         extra={
             "event": "agent.registration.failed",
             "category": "INTEGRATION",

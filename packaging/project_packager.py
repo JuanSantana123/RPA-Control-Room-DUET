@@ -32,6 +32,7 @@
 
 import json
 import hashlib
+from core.legacy_compat import LEGACY_RUNTIME_MANIFEST
 from development.workspace_core import (
     DRAFT_DIRECTORY,
     use_library,
@@ -294,24 +295,30 @@ def gravar_runtime_manifest(
 ) -> None:
     """Grava no build o entrypoint congelado desta execução."""
 
-    manifest_path = staging_path / RUNTIME_MANIFEST
-
-    if manifest_path.exists():
-        raise RuntimeError(
-            f"{RUNTIME_MANIFEST} é reservado ao runtime do SAVANNAZ."
-        )
-
-    manifest_path.write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "entrypoint_path": entrypoint_path,
-            },
-            indent=2,
-            ensure_ascii=False,
-        ),
-        encoding="utf-8",
+    conteudo = json.dumps(
+        {
+            "schema_version": 1,
+            "entrypoint_path": entrypoint_path,
+        },
+        indent=2,
+        ensure_ascii=False,
     )
+
+    # O Cheetah em produção lê o nome legado do manifesto. Gravamos
+    # os dois nomes com o mesmo conteúdo; sem o legado o Cheetah
+    # ignora o entrypoint escolhido e executa main.py.
+    for nome_manifesto in (RUNTIME_MANIFEST, LEGACY_RUNTIME_MANIFEST):
+        manifest_path = staging_path / nome_manifesto
+
+        if manifest_path.exists():
+            raise RuntimeError(
+                f"{nome_manifesto} é reservado ao runtime do SAVANNAZ."
+            )
+
+        manifest_path.write_text(
+            conteudo,
+            encoding="utf-8",
+        )
 
 # ============================================================
 # RESOLVER ARTEFATO DA BIBLIOTECA

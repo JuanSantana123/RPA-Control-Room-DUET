@@ -68,6 +68,11 @@ export interface Agent {
     // Usuário atualmente conectado na sessão Windows.
     username: string | null;
 
+    // ID da Credencial de Dispositivo Windows associada para autenticar a
+    // sessão de execução. null quando nenhuma credencial foi associada.
+    // Opcional para tolerar Control Rooms anteriores a este campo.
+    execution_credential_id?: number | null;
+
 
     // ========================================================
     // DISPLAY DESEJADO

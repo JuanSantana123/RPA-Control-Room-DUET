@@ -6,6 +6,7 @@
 # Workspace para manter Checkout, Libraries e proteções existentes.
 # ============================================================
 
+from core.request_context import register_request_actor
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -61,10 +62,14 @@ def get_developer_ide_context(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(401, "Sessão da IDE não informada.")
 
-    return autenticar_sessao_ide_service(
+    contexto = autenticar_sessao_ide_service(
         access_token=credentials.credentials,
         db=db,
     )
+    # Alterações feitas pela IDE externa aparecem na auditoria com o
+    # usuário dono da sessão da IDE.
+    register_request_actor(contexto.usuario)
+    return contexto
 
 
 @router.post("/projects/{project_id}/launch")

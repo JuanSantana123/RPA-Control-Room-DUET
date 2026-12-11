@@ -14,7 +14,19 @@ No Lion, abra **Dispositivos** e selecione **Preparar novo dispositivo**. Abra o
 
 O Lion entrega o token operacional ao Cheetah durante a inscrição. O serviço o armazena no `config.json` protegido por ACL. Transfira o instalador por canal autorizado e mantenha o arquivo de configuração protegido.
 
-O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `SAVANNAZAgentService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
+O assistente instala Runner, serviço, broker, provider de credenciais, SDK e runtime; protege a configuração; registra/atualiza `SAVANNAZCheetahService`; inicia e aguarda a conexão. Confirme no Lion a identidade, ambiente, heartbeat, disponibilidade e versão antes de habilitar trabalho.
+
+| Item | Local |
+|---|---|
+| Binários (`SAVANNAZ-Cheetah.exe`, `SAVANNAZ-Cheetah-Service.exe`, `SAVANNAZ-Cheetah-Session-Broker.exe`), SDK, runtime e `uv.exe` | `C:\Program Files\Savannaz\Cheetah` |
+| Configuração com o token (`config.json`), logs, robôs, ambientes Python e área de trabalho | `C:\ProgramData\Savannaz\Cheetah` |
+| Serviço Windows | `SAVANNAZCheetahService` (exibição "SAVANNAZ Cheetah") |
+
+A pasta de dados fica com ACL para SYSTEM e Administradores; usuários comuns só leem. Apenas `work` e `temp` aceitam escrita da sessão interativa que executa o robô. O Cheetah não depende de arquivos do Lion na mesma máquina.
+
+### Migração de Runner anterior
+
+Ao instalar, o assistente para e remove o serviço do Runner anterior: qualquer serviço que execute `RPA-Agent-Service.exe`, ou o serviço `SAVANNAZAgentService`. Ele apaga a cópia antiga do token em `C:\RPA-Agent\config.json` somente quando o arquivo pertence a um Cheetah. O restante de `C:\RPA-Agent` não é usado nem apagado; remova a pasta manualmente depois de conferir que nada nela é necessário. A remoção do serviço anterior não é desfeita se a instalação nova falhar: nesse caso, rode o instalador novamente.
 
 ## Operação
 
@@ -23,4 +35,4 @@ O assistente instala Runner, serviço, broker, provider de credenciais, SDK e ru
 
 ## Upgrade e remoção
 
-Pare/atualize/inicie o serviço de forma atômica e preserve `robots`, logs e diagnóstico. A desinstalação remove serviço e provider, mas dados operacionais permanecem por padrão. Revogue o Runner no Lion se a máquina sair de operação.
+Pare/atualize/inicie o serviço de forma atômica e preserve `robots`, logs e diagnóstico. A desinstalação remove serviço e provider, mas dados operacionais permanecem por padrão, incluindo `C:\ProgramData\Savannaz\Cheetah\config.json`, que contém o token. Apagar a pasta de dados exige a escolha explícita de remoção de dados. Revogue o Runner no Lion se a máquina sair de operação.

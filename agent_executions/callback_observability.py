@@ -56,7 +56,7 @@ def registrar_execution_id_inconsistente(
 
     logger.warning(
         "execution_id da URL não corresponde ao execution_id "
-        "informado pelo Agent",
+        "informado pelo Device",
         extra={
             "event": "execution.result.id_mismatch",
             "category": "INTEGRATION",
@@ -128,7 +128,7 @@ def registrar_agent_autenticado_incompativel(
     """
 
     logger.warning(
-        "Agent autenticado não corresponde ao Agent informado "
+        "Device autenticado não corresponde ao Device informado "
         "no resultado",
         extra={
             "event": "execution.result.agent_auth_mismatch",
@@ -166,7 +166,7 @@ def registrar_agent_execucao_incompativel(
     """
 
     logger.warning(
-        "Agent não corresponde à execução ao enviar resultado",
+        "Device não corresponde à execução ao enviar resultado",
         extra={
             "event": "execution.result.agent_mismatch",
             "category": "SECURITY",
@@ -204,7 +204,7 @@ def registrar_status_final_invalido(
     """
 
     logger.warning(
-        "Agent tentou informar status final inválido",
+        "Device tentou informar status final inválido",
         extra={
             "event": "execution.result.invalid_status",
             "category": "INTEGRATION",
@@ -346,5 +346,61 @@ def registrar_conflito_atomico_resultado(
 
             "resource_type": "execution",
             "resource_id": execution_id,
+        },
+    )
+
+# ============================================================
+# RESULTADO FINAL APLICADO
+# ============================================================
+
+_RESULTADO_TEXTO = {
+    "success": ("concluída com sucesso", logging.INFO, "success"),
+    "error": ("terminou com erro", logging.WARNING, "failed"),
+    "stopped": ("foi interrompida", logging.WARNING, "stopped"),
+}
+
+
+def registrar_resultado_execucao_aplicado(
+    *,
+    execution_id: int,
+    agent_id: str,
+    robot_id: int | None,
+    robot_name: str | None,
+    final_status: str,
+) -> None:
+    """
+    Registra o estado final de uma Execution informado pelo Cheetah.
+
+    É emitido somente na transição real running -> final; callbacks
+    duplicados não chegam aqui. A mensagem de erro do robô não é
+    copiada: ela pertence ao histórico da execução e pode conter dados
+    do processo automatizado.
+    """
+
+    texto, nivel, status = _RESULTADO_TEXTO.get(
+        final_status,
+        (f"finalizada com status {final_status}", logging.WARNING, final_status),
+    )
+    nome = robot_name or (f"robô {robot_id}" if robot_id is not None else "robô")
+
+    logger.log(
+        nivel,
+        f"Execução #{execution_id} ({nome}) {texto}",
+        extra={
+            "event": "execution.result.applied",
+            "category": "SYSTEM",
+            "component": "execution",
+            "ui_visible": True,
+            "status": status,
+            "action": "receive_result",
+            "status_before": "running",
+            "status_after": final_status,
+            "execution_id": execution_id,
+            "agent_id": agent_id,
+            "robot_id": robot_id,
+            "robot_name": robot_name,
+            "resource_type": "execution",
+            "resource_id": execution_id,
+            "resource_name": nome,
         },
     )

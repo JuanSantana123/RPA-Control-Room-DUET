@@ -86,7 +86,7 @@ entrega temporária ao Agent
     ↓
 session_authenticator.py
     ↓
-RPA-Agent-Session-Broker.exe
+SAVANNAZ-Cheetah-Session-Broker.exe
     ↓
 SavannazCredentialProvider.dll
     ↓

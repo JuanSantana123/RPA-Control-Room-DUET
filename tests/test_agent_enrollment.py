@@ -63,6 +63,34 @@ class AgentEnrollmentTests(unittest.TestCase):
                 with self.assertRaises(AgentEnrollmentError):
                     redeem_enrollment_grant(plaintext, 8123, session)
 
+    def test_redemption_stores_device_certificate_pin_and_rejects_malformed_pin(self):
+        with self.Session() as session, patch(
+            "agents.enrollment_service.local_now_naive",
+            return_value=self.now,
+        ):
+            malformed = issue_enrollment_grant("AGENT-ONE", session)
+            session.commit()
+            agent = self._active_agent()
+            with patch(
+                "agents.enrollment_service.buscar_agent_por_id_para_atualizacao",
+                return_value=agent,
+            ), patch(
+                "agents.enrollment_service.montar_bootstrap_agent",
+                return_value={"agent_id": "AGENT-ONE"},
+            ):
+                with self.assertRaisesRegex(AgentEnrollmentError, "inválido ou expirado"):
+                    redeem_enrollment_grant(
+                        malformed, 8123, session, tls_cert_sha256="nao-e-sha256"
+                    )
+                self.assertFalse(hasattr(agent, "tls_cert_sha256"))
+
+                valid = issue_enrollment_grant("AGENT-ONE", session)
+                session.commit()
+                redeem_enrollment_grant(
+                    valid, 8123, session, tls_cert_sha256=":".join(["AB"] * 32)
+                )
+                self.assertEqual(agent.tls_cert_sha256, "ab" * 32)
+
     def test_new_grant_supersedes_previous_one(self):
         with self.Session() as session, patch(
             "agents.enrollment_service.local_now_naive",
@@ -220,7 +248,7 @@ class AgentEnrollmentTests(unittest.TestCase):
             response = redeem_agent_enrollment(request, session)
             self.assertEqual(response.headers["cache-control"], "no-store")
             self.assertEqual(response.status_code, 200)
-            redeem.assert_called_once_with(request.grant, request.port, session)
+            redeem.assert_called_once_with(request.grant, request.port, session, tls_cert_sha256=None)
 
         with self.Session() as session, patch(
             "api.agents.redeem_enrollment_grant",

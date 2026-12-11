@@ -197,6 +197,7 @@ def _refresh_existing_bridge_workspace(
     launch_code: str,
     workspace: Path,
     project_id: int,
+    tls_sha256: str | None = None,
 ) -> None:
     """
     Atualiza a cópia local antes de reabrir a IDE quando já existe
@@ -219,7 +220,8 @@ def _refresh_existing_bridge_workspace(
     """
 
     refresh_api = SavannazApiClient(
-        server
+        server,
+        tls_sha256,
     )
 
     try:
@@ -381,6 +383,9 @@ def run(
 
             project_id=
                 request.project_id,
+
+            tls_sha256=
+                request.tls_sha256,
         )
 
 
@@ -415,7 +420,8 @@ def run(
     # ========================================================
 
     api = SavannazApiClient(
-        request.server
+        request.server,
+        request.tls_sha256,
     )
 
 

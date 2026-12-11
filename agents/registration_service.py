@@ -21,6 +21,8 @@
 # ============================================================
 
 import requests
+
+from core.agent_transport import agent_get, agent_put
 from sqlalchemy.orm import Session
 
 from agents.repository import (
@@ -215,8 +217,9 @@ def registrar_agent_service(
 
     try:
 
-        response = requests.get(
+        response = agent_get(
             health_url,
+            fingerprint=agent_existente.tls_cert_sha256,
             headers={
                 "Authorization": f"Bearer {agent_token}",
             },
@@ -363,8 +366,9 @@ def registrar_agent_service(
 
     try:
 
-        response = requests.get(
+        response = agent_get(
             config_url,
+            fingerprint=agent_existente.tls_cert_sha256,
             headers={
                 "Authorization": f"Bearer {agent_token}",
             },
@@ -507,8 +511,9 @@ def registrar_agent_service(
 
     try:
 
-        response = requests.put(
+        response = agent_put(
             status_url,
+            fingerprint=agent_existente.tls_cert_sha256,
             json={
                 "status": "online",
             },

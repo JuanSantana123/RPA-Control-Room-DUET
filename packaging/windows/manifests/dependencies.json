@@ -20,27 +20,27 @@
     },
     {
       "name": "savannaz-cheetah-runner",
-      "version": "1.0.0",
-      "source": "repository://agent/RPA-Agent.exe",
+      "version": "1.0.7",
+      "source": "repository://agent/SAVANNAZ-Cheetah.exe",
       "license": "Proprietary",
-      "sha256": "9cb891c1a87f1a3d7b60bd912e7166aa4f0853aef37db6e51213aec3889ddf02",
-      "path": "agent/RPA-Agent.exe"
+      "sha256": "b477955bab1d6c83b87528c0dc19c481957ef9d2ab396a235bf1257f1411b199",
+      "path": "agent/SAVANNAZ-Cheetah.exe"
     },
     {
       "name": "savannaz-cheetah-service",
-      "version": "1.0.0",
-      "source": "repository://agent/RPA-Agent-Service.exe",
+      "version": "1.0.7",
+      "source": "repository://agent/SAVANNAZ-Cheetah-Service.exe",
       "license": "Proprietary",
-      "sha256": "c5dd9989c6239b9db6dcc1d8cb5ca3e688e6b1c7cf077fe3ffcce3145b6e86a7",
-      "path": "agent/RPA-Agent-Service.exe"
+      "sha256": "dfd6ba32802fdabbe2e5bb403cd5602977e038044fc5c8a6e21c605bde0f8774",
+      "path": "agent/SAVANNAZ-Cheetah-Service.exe"
     },
     {
       "name": "savannaz-cheetah-session-broker",
-      "version": "1.0.0",
-      "source": "repository://agent/RPA-Agent-Session-Broker.exe",
+      "version": "1.0.3",
+      "source": "repository://agent/SAVANNAZ-Cheetah-Session-Broker.exe",
       "license": "Proprietary",
       "sha256": "1f6127b7ae13e741c5c68253cd957abee68e11c537fb8bab09a94f45f8044973",
-      "path": "agent/RPA-Agent-Session-Broker.exe"
+      "path": "agent/SAVANNAZ-Cheetah-Session-Broker.exe"
     },
     {
       "name": "savannaz-credential-provider",

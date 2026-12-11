@@ -48,7 +48,7 @@ def registrar_falha_consulta_status_agent(
     """
 
     logger.error(
-        "Falha ao consultar status do Agent",
+        "Falha ao consultar status do Device",
         extra={
             "event":
                 "execution.control.status.communication.failed",
@@ -90,7 +90,7 @@ def registrar_erro_http_consulta_status_agent(
     """
 
     logger.error(
-        "Agent respondeu com erro ao consultar status",
+        "Device respondeu com erro ao consultar status",
         extra={
             "event": "execution.control.status.http_error",
 
@@ -128,7 +128,7 @@ def registrar_resposta_invalida_consulta_status_agent(
     """
 
     logger.error(
-        "Agent retornou JSON inválido ao consultar status",
+        "Device retornou JSON inválido ao consultar status",
         extra={
             "event":
                 "execution.control.status.invalid_response",
@@ -168,7 +168,7 @@ def registrar_falha_envio_stop_agent(
     """
 
     logger.error(
-        "Falha ao enviar comando de parada ao Agent",
+        "Falha ao enviar comando de parada ao Device",
         extra={
             "event":
                 "execution.control.stop.communication.failed",
@@ -210,7 +210,7 @@ def registrar_erro_http_stop_agent(
     """
 
     logger.error(
-        "Agent respondeu com erro ao parar execução",
+        "Device respondeu com erro ao parar execução",
         extra={
             "event": "execution.control.stop.http_error",
 
@@ -250,7 +250,7 @@ def registrar_resposta_invalida_stop_agent(
     """
 
     logger.error(
-        "Agent retornou JSON inválido ao parar execução",
+        "Device retornou JSON inválido ao parar execução",
         extra={
             "event":
                 "execution.control.stop.invalid_response",
@@ -290,7 +290,7 @@ def registrar_stop_recusado_agent(
     """
 
     logger.warning(
-        "Agent recusou o comando de parada",
+        "Device recusou o comando de parada",
         extra={
             "event": "execution.control.stop.rejected",
 

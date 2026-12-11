@@ -228,10 +228,35 @@ if (Test-Path -LiteralPath $DestinationDll -PathType Leaf)
 }
 
 
-Write-Host ""
-Write-Host "[COPIANDO] Credential Provider para System32..."
+# Uma DLL idêntica já carregada pelo LogonUI fica bloqueada para escrita;
+# como o conteúdo é o mesmo, a cópia é desnecessária e falharia.
+$DestinationAlreadyCurrent = (Test-Path -LiteralPath $DestinationDll -PathType Leaf) -and
+    ((Get-FileHash -LiteralPath $DestinationDll -Algorithm SHA256).Hash -eq $SourceHash)
 
-Copy-Item -LiteralPath $SourceDll -Destination $DestinationDll -Force
+# Cópias antigas renomeadas em instalações anteriores são removidas quando
+# nenhum processo as mantém carregadas; as que ainda estão em uso ficam
+# para a próxima instalação.
+Get-ChildItem -LiteralPath (Split-Path -Parent $DestinationDll) -Filter "$(Split-Path -Leaf $DestinationDll).old-*" -File -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+
+if (-not $DestinationAlreadyCurrent)
+{
+    Write-Host ""
+    Write-Host "[COPIANDO] Credential Provider para System32..."
+
+    if (Test-Path -LiteralPath $DestinationDll -PathType Leaf)
+    {
+        # O LogonUI mantém a DLL carregada e bloqueia a escrita, mas o
+        # Windows permite renomear um arquivo em uso. A versão anterior
+        # sai do caminho e a nova é gravada no nome registrado.
+        $RetiredDll = "$DestinationDll.old-$(Get-Date -Format 'yyyyMMddHHmmssfff')"
+        Rename-Item -LiteralPath $DestinationDll -NewName (Split-Path -Leaf $RetiredDll) -Force -ErrorAction Stop
+        Write-Host "[INFO] DLL anterior renomeada para:"
+        Write-Host "       $RetiredDll"
+    }
+
+    Copy-Item -LiteralPath $SourceDll -Destination $DestinationDll -Force -ErrorAction Stop
+}
 
 
 if (-not (Test-Path -LiteralPath $DestinationDll -PathType Leaf))

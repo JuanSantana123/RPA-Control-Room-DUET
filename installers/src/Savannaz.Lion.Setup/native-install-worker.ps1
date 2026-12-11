@@ -75,6 +75,7 @@ if (Test-Path -LiteralPath $lionServiceKey) {
 $workerFailureCode = 'lion_install_failed'
 $workerFailureMessage = 'A instalação não foi concluída.'
 $uninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SAVANNAZ Lion'
+$tlsFacts = $null
 $snapshotPath = ''
 
 try {
@@ -116,13 +117,16 @@ try {
     Write-SavannazJsonFile -Path (Join-Path $configRoot 'uninstall-input.json') -Value @{ installPath = $installPath; removeData = $false }
     Write-SavannazJsonFile -Path (Join-Path $configRoot 'health-input.json') -Value @{ httpPort = [int]$options.httpPort }
 
+    # HTTPS obrigatório: o serviço só sobe com certificado e chave protegidos.
+    $tlsFacts = Install-SavannazLionTls -Tls $request.tls
+
     # O Cheetah recebe este endereço automaticamente. Gravamos uma identidade
     # resolvível na rede local, em vez do alias interno usado no desenvolvimento.
     $controlRoomHost = ([Net.Dns]::GetHostName()).Trim()
     if ([string]::IsNullOrWhiteSpace($controlRoomHost)) { $controlRoomHost = 'localhost' }
     $appConfigPath = Join-Path $installPath 'app\config.json'
     $appConfig = Get-Content -LiteralPath $appConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    $appConfig.control_room_url = "http://${controlRoomHost}:$([int]$options.httpPort)"
+    $appConfig.control_room_url = "https://${controlRoomHost}:$([int]$options.httpPort)"
     $appConfig.port = [int]$options.httpPort
     Write-SavannazJsonFile -Path $appConfigPath -Value $appConfig -Depth 8
 
@@ -167,6 +171,7 @@ try {
         adminUsername = [string]$options.adminUsername
         services = $serviceFacts
         healthCheckPassed = $true
+        tlsCertificateSha256 = [string]$tlsFacts.sha256
     }
     if (-not [string]::IsNullOrWhiteSpace($snapshotPath)) {
         Remove-Item -LiteralPath $snapshotPath -Recurse -Force -ErrorAction SilentlyContinue
@@ -193,5 +198,5 @@ try {
 } finally {
     Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $inputFile -Force -ErrorAction SilentlyContinue
-    $raw = $null; $request = $null; $payload = $null; $secrets = $null
+    $raw = $null; $request = $null; $payload = $null; $secrets = $null; $tlsFacts = $null
 }

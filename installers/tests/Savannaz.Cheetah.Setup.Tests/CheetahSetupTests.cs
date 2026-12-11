@@ -1,5 +1,8 @@
 using System.IO;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Text.Json;
 using Savannaz.Installer.Core;
 using Savannaz.Installer.UI;
 using Savannaz.Cheetah.Setup;
@@ -19,7 +22,7 @@ public sealed class CheetahSetupTests
             {
                 loaderCalled = true;
                 return BootstrapDescriptor.Parse("""
-                    {"control_room_url":"http://Hudson:9000","agent_id":"AGENT-VERIFY","runner_name":"Runner Verify","enrollment_grant":"ceg_verification-grant-with-enough-entropy"}
+                    {"control_room_url":"https://Hudson:9000","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"AGENT-VERIFY","runner_name":"Runner Verify","enrollment_grant":"ceg_verification-grant-with-enough-entropy"}
                     """);
             },
             output);
@@ -96,7 +99,7 @@ public sealed class CheetahSetupTests
     public void Descriptor_ParsesPersonalizedOneTimeGrantWithoutPermanentToken()
     {
         var descriptor = BootstrapDescriptor.Parse("""
-            {"control_room_url":"https://lion.example.local","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
+            {"control_room_url":"https://lion.example.local","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
             """);
 
         Assert.Equal("AGENT-ONE", descriptor.AgentId);
@@ -110,7 +113,7 @@ public sealed class CheetahSetupTests
         try
         {
             var json = Encoding.UTF8.GetBytes("""
-                {"control_room_url":"https://lion.example.local","agent_id":"AGENT-OVERLAY","runner_name":"Runner Overlay","enrollment_grant":"ceg_overlay-grant-with-enough-entropy"}
+                {"control_room_url":"https://lion.example.local","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"AGENT-OVERLAY","runner_name":"Runner Overlay","enrollment_grant":"ceg_overlay-grant-with-enough-entropy"}
                 """);
             using (var stream = File.Create(executable))
             using (var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: false))
@@ -136,7 +139,7 @@ public sealed class CheetahSetupTests
     public void Experience_HasExpressDefaultAndOnlyPathsAreEditableInCustomMode()
     {
         var descriptor = BootstrapDescriptor.Parse("""
-            {"control_room_url":"https://lion.example.local","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
+            {"control_room_url":"https://lion.example.local","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
             """);
         var viewModel = CheetahPlanFactory.CreateExperience(descriptor, _ => true);
 
@@ -155,6 +158,100 @@ public sealed class CheetahSetupTests
             field.Key is "enrollmentToken" or "agentToken");
     }
 
+    [Theory]
+    [InlineData("""{"control_room_url":"http://Hudson:9000","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"A","runner_name":"R","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}""")]
+    [InlineData("""{"control_room_url":"https://Hudson:9000","agent_id":"A","runner_name":"R","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}""")]
+    [InlineData("""{"control_room_url":"https://Hudson:9000","control_room_tls_sha256":"zz","agent_id":"A","runner_name":"R","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}""")]
+    public void Descriptor_RequiresHttpsAndTheControlRoomCertificatePin(string json)
+    {
+        var error = Assert.Throws<InvalidDataException>(() => BootstrapDescriptor.Parse(json));
+        Assert.DoesNotContain("ceg_", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Descriptor_NormalizesColonSeparatedPin()
+    {
+        var colon = string.Join(":", Enumerable.Repeat("AB", 32));
+        var descriptor = BootstrapDescriptor.Parse($$"""
+            {"control_room_url":"https://Hudson:9000","control_room_tls_sha256":"{{colon}}","agent_id":"A","runner_name":"R","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
+            """);
+        Assert.Equal(string.Concat(Enumerable.Repeat("ab", 32)), descriptor.ControlRoomTlsSha256);
+    }
+
+    [Fact]
+    public void EnrollmentPin_AcceptsOnlyTheExactCertificateAndMatchesThePythonFingerprint()
+    {
+        var expected = CheetahTlsMaterial.GenerateSelfSigned("pin-test", DateTimeOffset.UtcNow);
+        var other = CheetahTlsMaterial.GenerateSelfSigned("pin-test", DateTimeOffset.UtcNow);
+        using var certificate = X509Certificate2.CreateFromPem(expected.CertificatePem);
+        using var impostor = X509Certificate2.CreateFromPem(other.CertificatePem);
+
+        // Mesma regra de core/tls_pinning.py: SHA-256 do DER do primeiro
+        // bloco PEM, hexadecimal minúsculo, sem separadores.
+        var pem = expected.CertificatePem;
+        var body = pem[(pem.IndexOf("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal) + 27)..pem.IndexOf("-----END CERTIFICATE-----", StringComparison.Ordinal)];
+        var python = Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(body.Replace("\n", string.Empty).Replace("\r", string.Empty)))).ToLowerInvariant();
+
+        Assert.Equal(python, expected.Sha256);
+        Assert.True(EnrollmentClient.MatchesPin(certificate, expected.Sha256));
+        Assert.False(EnrollmentClient.MatchesPin(impostor, expected.Sha256));
+        Assert.False(EnrollmentClient.MatchesPin(null, expected.Sha256));
+        using var handler = EnrollmentClient.CreatePinnedHandler(expected.Sha256);
+        Assert.False(handler.AllowAutoRedirect);
+        Assert.False(handler.UseProxy);
+    }
+
+    [Fact]
+    public void DeviceCertificate_IsGeneratedOnceAndPreservedOnRepair()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Savannaz", "CheetahTlsTest", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var first = CheetahTlsMaterial.Prepare(directory);
+            Assert.Equal("generated", first.Source);
+            using (var certificate = X509Certificate2.CreateFromPem(first.CertificatePem, first.PrivateKeyPem))
+            {
+                Assert.True(certificate.HasPrivateKey);
+                Assert.Contains(certificate.Extensions.OfType<X509BasicConstraintsExtension>(), item => !item.CertificateAuthority);
+            }
+            Assert.DoesNotContain("PRIVATE KEY", first.ToString(), StringComparison.Ordinal);
+
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, CheetahTlsMaterial.CertificateFileName), first.CertificatePem);
+            File.WriteAllText(Path.Combine(directory, CheetahTlsMaterial.PrivateKeyFileName), first.PrivateKeyPem);
+            var repaired = CheetahTlsMaterial.Prepare(directory);
+
+            Assert.Equal("preserved", repaired.Source);
+            Assert.Equal(first.Sha256, repaired.Sha256);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WorkerRequest_CarriesDevicePinAndKeyOnlyOnStandardInput()
+    {
+        var descriptor = BootstrapDescriptor.Parse("""
+            {"control_room_url":"https://lion.example.local","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
+            """);
+        var viewModel = CheetahPlanFactory.CreateExperience(descriptor, _ => true);
+        var bootstrap = new EnrollmentBootstrap(
+            "AGENT-ONE", "permanent-token-with-enough-entropy", "https://lion.example.local", 8001, "C:\\RPA", null, null);
+        var plan = CheetahPlanFactory.FromViewModel(viewModel, descriptor, bootstrap);
+        var tls = CheetahTlsMaterial.GenerateSelfSigned("worker-test", DateTimeOffset.UtcNow);
+
+        using var request = JsonDocument.Parse(CheetahWorker.BuildRequest(plan, tls));
+        var startInfo = CheetahWorker.CreateStartInfo("worker.ps1", "payload", plan);
+
+        Assert.Equal(string.Concat(Enumerable.Repeat("ab", 32)), request.RootElement.GetProperty("options").GetProperty("controlRoomTlsSha256").GetString());
+        Assert.Equal(tls.Sha256, request.RootElement.GetProperty("tls").GetProperty("sha256").GetString());
+        Assert.Contains("PRIVATE KEY", request.RootElement.GetProperty("tls").GetProperty("privateKeyPem").GetString());
+        Assert.DoesNotContain("PRIVATE", startInfo.Arguments, StringComparison.Ordinal);
+        Assert.True(CheetahPlanFactory.Validate(plan, _ => false).IsValid);
+    }
+
     [Fact]
     public void PortAllocator_SelectsTheFirstAvailablePort()
     {
@@ -165,7 +262,7 @@ public sealed class CheetahSetupTests
     public void RedeemedBootstrapPort_IsTheSingleSourceOfTruthForTheInstallPlan()
     {
         var descriptor = BootstrapDescriptor.Parse("""
-            {"control_room_url":"https://lion.example.local","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
+            {"control_room_url":"https://lion.example.local","control_room_tls_sha256":"abababababababababababababababababababababababababababababababab","agent_id":"AGENT-ONE","runner_name":"Runner Financeiro","enrollment_grant":"ceg_one-time-grant-with-enough-entropy"}
             """);
         var viewModel = CheetahPlanFactory.CreateExperience(descriptor, _ => true);
         var bootstrap = new EnrollmentBootstrap(

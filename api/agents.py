@@ -151,7 +151,12 @@ def redeem_agent_enrollment(
     db: Session = Depends(get_db),
 ):
     try:
-        bootstrap = redeem_enrollment_grant(request.grant, request.port, db)
+        bootstrap = redeem_enrollment_grant(
+            request.grant,
+            request.port,
+            db,
+            tls_cert_sha256=request.tls_cert_sha256,
+        )
         response = JSONResponse({"status": "success", "bootstrap": bootstrap})
     except AgentEnrollmentError:
         db.rollback()
@@ -177,7 +182,7 @@ def redeem_agent_enrollment(
 @router.get(
     "/agents",
     response_model=AgentListResponse,
-    summary="Listar Agents",
+    summary="Listar Devices",
     description=(
         "Retorna todos os Agents cadastrados no Control Room. "
         "A resposta contém informações de identificação, conexão, "
@@ -210,7 +215,7 @@ def list_agents(
 @router.get(
     "/agents/execution/available-agents",
     response_model=AgentExecutionListResponse,
-    summary="Listar Agents disponíveis para execução",
+    summary="Listar Devices disponíveis para execução",
     description=(
         "Retorna os Agents cadastrados no Control Room que podem "
         "ser selecionados para uma execução manual de um robô. "
@@ -271,7 +276,7 @@ def list_agent_provisionings(
 @router.get(
     "/agents/{agent_id}",
     response_model=AgentDetailResponse,
-    summary="Consultar Agent",
+    summary="Consultar Device",
     description=(
         "Retorna os dados de um Agent específico cadastrado no "
         "Control Room. O Agent é localizado pelo seu identificador "
@@ -310,7 +315,7 @@ def get_agent(
 
 @router.post(
     "/agents/register",
-    summary="Registrar Agent",
+    summary="Registrar Device",
     description=(
         "Registra um Agent existente no Control Room. "
         "O endpoint valida a comunicação com o Agent informado, "
@@ -348,7 +353,7 @@ def register_agent(
 @router.post(
     "/agents",
     response_model=AgentCreateResponse,
-    summary="Criar Agent",
+    summary="Criar Device",
     description=(
         "Cria um novo Agent no Control Room. "
         "O Agent é criado inicialmente com status 'pending' "
@@ -386,7 +391,7 @@ def create_agent(
 
 @router.get(
     "/agents/{agent_id}/installation-config",
-    summary="Obter configuração de instalação do Agent",
+    summary="Obter configuração de instalação do Device",
     description=(
         "Retorna a configuração necessária para instalar e configurar "
         "um Agent específico. A resposta contém dados de bootstrap, "
@@ -433,7 +438,7 @@ def get_installation_config(
 
 @router.get(
     "/agents/{agent_id}/bootstrap",
-    summary="Baixar bootstrap do Agent",
+    summary="Baixar bootstrap do Device",
     description=(
         "Gera e retorna o arquivo de bootstrap necessário para "
         "configurar um Agent específico. O arquivo contém as "
@@ -476,7 +481,7 @@ def download_agent_bootstrap(
 
 @router.post(
     "/agents/{agent_id}/download",
-    summary="Baixar instalador do Agent",
+    summary="Baixar instalador do Device",
     description=(
         "Gera e disponibiliza o instalador personalizado de um Agent. "
         "O instalador é configurado com as informações necessárias "
@@ -519,7 +524,7 @@ def download_agent(
 @router.patch(
     "/agents/{agent_id}/environment",
     response_model=AgentMutationResponse,
-    summary="Alterar ambiente do Agent",
+    summary="Alterar ambiente do Device",
     description=(
         "Altera administrativamente o ambiente operacional "
         "de um Agent entre Desenvolvimento/Homologação e Produção. "
@@ -559,7 +564,7 @@ def update_agent_environment(
 @router.patch(
     "/agents/{agent_id}/display",
     response_model=AgentMutationResponse,
-    summary="Alterar configuração de display do Agent",
+    summary="Alterar configuração de display do Device",
     description=(
         "Altera a resolução e a escala desejadas para a "
         "sessão Windows do Agent. "
@@ -606,7 +611,7 @@ def update_agent_display(
 @router.patch(
     "/agents/{agent_id}/execution-user",
     response_model=AgentMutationResponse,
-    summary="Alterar usuário Windows de execução do Agent",
+    summary="Alterar usuário Windows de execução do Device",
     description=(
         "Configura a identidade Windows que deverá executar "
         "automações Desktop neste Agent. "
@@ -662,7 +667,7 @@ def update_agent_execution_user(
 
 @router.patch(
     "/agents/{agent_id}/execution-credential",
-    summary="Associar credencial Windows de execução ao Agent",
+    summary="Associar credencial Windows de execução ao Device",
     description=(
         "Associa uma Credencial de Dispositivo Windows existente "
         "no Vault ao Agent. "
@@ -741,7 +746,7 @@ def cancel_agent_provisioning(
 @router.delete(
     "/agents/{agent_id}",
     response_model=AgentDeleteResponse,
-    summary="Excluir Agent",
+    summary="Excluir Device",
     description=(
         "Remove logicamente um Agent cadastrado no Control Room. "
         "O registro permanece no banco para preservar o histórico "
@@ -774,7 +779,7 @@ def delete_agent(
 @router.patch(
     "/agents/{agent_id}/availability",
     response_model=AgentMutationResponse,
-    summary="Alterar disponibilidade operacional do Agent",
+    summary="Alterar disponibilidade operacional do Device",
     description=(
         "Pausa ou retoma novas reservas sem interromper uma execução em andamento. "
         "Requer a permissão 'Agents:edit'."

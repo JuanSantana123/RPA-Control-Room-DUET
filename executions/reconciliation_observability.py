@@ -74,6 +74,18 @@ def registrar_reconciliacao_unknown(
 # ESTADO TERMINAL RECUPERADO DO AGENT
 # ============================================================
 
+# Texto do estado terminal para a mensagem visível em Logs do sistema.
+_RESULTADO_RECONCILIADO = {
+    "success": "concluída com sucesso",
+    "completed": "concluída com sucesso",
+    "error": "terminou com erro",
+    "failed": "terminou com erro",
+    "stopped": "foi interrompida",
+    "cancelled": "foi interrompida",
+    "canceled": "foi interrompida",
+}
+
+
 def registrar_reconciliacao_estado_agent(
     *,
     execution_id: int,
@@ -85,8 +97,13 @@ def registrar_reconciliacao_estado_agent(
     terminal que não havia sido persistido pelo callback normal.
     """
 
+    resultado = _RESULTADO_RECONCILIADO.get(
+        str(status_after or "").lower(),
+        f"ficou com status {status_after}",
+    )
     logger.warning(
-        "Execution reconciliada a partir do estado do Agent",
+        f"Execução #{execution_id} {resultado} (estado recuperado do Device, "
+        "sem o retorno normal da execução)",
         extra={
             "event": "execution.reconciliation.completed",
             "category": "SYSTEM",

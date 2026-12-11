@@ -19,6 +19,7 @@ from auth.session import obter_usuario_da_sessao
 from auth.origin_security import validar_origin_cookie
 from database import SessionLocal
 from models import UserSession, User
+from core.request_context import register_request_actor
 
 from datetime import datetime
 
@@ -176,9 +177,11 @@ def get_usuario_atual(
         #
         # Um Bearer inválido não deve cair silenciosamente para
         # uma sessão válida existente no cookie.
-        return validar_usuario_bearer(
+        usuario_bearer = validar_usuario_bearer(
             access_token=credentials.credentials,
         )
+        register_request_actor(usuario_bearer)
+        return usuario_bearer
 
     # ========================================================
     # AUTENTICAÇÃO VIA COOKIE
@@ -204,6 +207,7 @@ def get_usuario_atual(
             detail="Usuário não autenticado."
         )
 
+    register_request_actor(usuario)
     return usuario
 
 
@@ -249,6 +253,8 @@ def get_usuario_bearer(
     # ela apenas delega a validação do token.
     # ============================================================
 
-    return validar_usuario_bearer(
+    usuario = validar_usuario_bearer(
         access_token=credentials.credentials,
     )
+    register_request_actor(usuario)
+    return usuario

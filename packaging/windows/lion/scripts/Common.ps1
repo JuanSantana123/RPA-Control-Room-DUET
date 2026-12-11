@@ -72,6 +72,27 @@ function Set-SavannazRuntimeKeys {
     $env:SAVANNAZ_IDENTITY_KEY = $identityKey
 }
 
+function Set-SavannazPackageLimits {
+    # Converte settings.json -> robotPackageLimits nas variáveis lidas pelo
+    # Lion. Valores ausentes mantêm o padrão do produto; o Lion valida e
+    # limita cada valor ao teto do Cheetah.
+    param([Parameter(Mandatory = $true)][object]$Settings)
+    $limits = Get-SavannazOptionalProperty -InputObject $Settings -Name 'robotPackageLimits'
+    if ($null -eq $limits) { return }
+    $mapping = [ordered]@{
+        maxUploadMb = 'SAVANNAZ_ROBOT_PACKAGE_MAX_UPLOAD_MB'
+        maxFileMb = 'SAVANNAZ_ROBOT_PACKAGE_MAX_FILE_MB'
+        maxExtractedMb = 'SAVANNAZ_ROBOT_PACKAGE_MAX_EXTRACTED_MB'
+        maxFiles = 'SAVANNAZ_ROBOT_PACKAGE_MAX_FILES'
+    }
+    foreach ($key in $mapping.Keys) {
+        $value = Get-SavannazOptionalProperty -InputObject $limits -Name $key
+        if ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string]$value)) {
+            [Environment]::SetEnvironmentVariable($mapping[$key], ([string]$value).Trim(), 'Process')
+        }
+    }
+}
+
 function Get-SavannazReadinessFailure {
     param(
         [AllowEmptyString()][string]$ResponseBody = '',
@@ -285,4 +306,114 @@ function Start-SavannazServiceWhenAvailable {
     } while ([DateTime]::UtcNow -lt $deadline)
 
     throw "O serviço $Name não ficou disponível dentro do prazo."
+}
+
+# ============================================================
+# HTTPS DO SAVANNAZ LION
+# ============================================================
+# O certificado e a chave chegam pelo stdin protegido do instalador. A chave
+# fica somente em %ProgramData%\Savannaz\Lion\config\tls, legível apenas por
+# SYSTEM e Administradores (a conta do serviço Lion é LocalSystem).
+
+function Get-SavannazLionTlsDirectory {
+    return (Join-Path $env:ProgramData 'Savannaz\Lion\config\tls')
+}
+
+function Write-SavannazProtectedText {
+    param([Parameter(Mandatory = $true)][string]$Path, [Parameter(Mandatory = $true)][string]$Value)
+    $utf8WithoutBom = New-Object Text.UTF8Encoding($false)
+    $temporary = "$Path.$([Guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [IO.File]::WriteAllText($temporary, '', $utf8WithoutBom)
+        & icacls.exe $temporary /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Não foi possível proteger o certificado HTTPS.' }
+        [IO.File]::WriteAllText($temporary, $Value, $utf8WithoutBom)
+        Move-Item -LiteralPath $temporary -Destination $Path -Force
+    } finally {
+        Remove-Item -LiteralPath $temporary -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Remove-SavannazLionTrustedRoot {
+    $marker = Join-Path (Get-SavannazLionTlsDirectory) 'trusted-root.txt'
+    if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { return }
+    $thumbprint = ([string](Get-Content -LiteralPath $marker -Raw -Encoding ASCII)).Trim()
+    if ($thumbprint -match '^[0-9A-Fa-f]{40}$') {
+        $store = New-Object Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+        $store.Open('ReadWrite')
+        try {
+            foreach ($item in @($store.Certificates.Find('FindByThumbprint', $thumbprint, $false))) {
+                # Remove somente o certificado criado pelo próprio SAVANNAZ.
+                if ($item.Subject -like 'CN=SAVANNAZ Lion*') { $store.Remove($item) }
+            }
+        } finally { $store.Close() }
+    }
+    Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+}
+
+function Install-SavannazLionTls {
+    param([Parameter(Mandatory = $true)]$Tls)
+    $certificatePem = [string]$Tls.certificatePem
+    $privateKeyPem = [string]$Tls.privateKeyPem
+    if ($certificatePem -notmatch '-----BEGIN CERTIFICATE-----' -or $privateKeyPem -notmatch '-----BEGIN PRIVATE KEY-----') {
+        throw 'Certificado HTTPS ausente.'
+    }
+    $directory = Protect-SavannazPath (Get-SavannazLionTlsDirectory)
+    Write-SavannazProtectedText -Path (Join-Path $directory 'lion.crt') -Value $certificatePem
+    Write-SavannazProtectedText -Path (Join-Path $directory 'lion.key') -Value $privateKeyPem
+
+    $start = $certificatePem.IndexOf('-----BEGIN CERTIFICATE-----')
+    $endMarker = '-----END CERTIFICATE-----'
+    $end = $certificatePem.IndexOf($endMarker, $start) + $endMarker.Length
+    $leafBase64 = ($certificatePem.Substring($start, $end - $start) -replace '-----(BEGIN|END) CERTIFICATE-----', '' -replace '\s', '')
+    $leaf = New-Object Security.Cryptography.X509Certificates.X509Certificate2(,[Convert]::FromBase64String($leafBase64))
+
+    # Um certificado anterior do SAVANNAZ deixa de ser confiável antes do novo.
+    $marker = Join-Path $directory 'trusted-root.txt'
+    $previous = if (Test-Path -LiteralPath $marker) { ([string](Get-Content -LiteralPath $marker -Raw -Encoding ASCII)).Trim() } else { '' }
+    if ($previous -and $previous -ne $leaf.Thumbprint) { Remove-SavannazLionTrustedRoot }
+
+    if ([bool]$Tls.trustLocally) {
+        # Certificado folha autoassinado (CA:FALSE): confiável neste servidor
+        # sem criar uma autoridade capaz de emitir outros certificados.
+        $store = New-Object Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+        $store.Open('ReadWrite')
+        try { $store.Add($leaf) } finally { $store.Close() }
+        Write-SavannazProtectedText -Path $marker -Value $leaf.Thumbprint
+    }
+    return [ordered]@{
+        certificateFile = (Join-Path $directory 'lion.crt')
+        privateKeyFile = (Join-Path $directory 'lion.key')
+        sha256 = [string]$Tls.sha256
+    }
+}
+
+function Enable-SavannazLionCertificatePin {
+    param([string]$Directory = (Get-SavannazLionTlsDirectory))
+    $certificateFile = Join-Path $Directory 'lion.crt'
+    if (-not (Test-Path -LiteralPath $certificateFile -PathType Leaf)) { throw 'Certificado HTTPS do SAVANNAZ Lion ausente.' }
+    $pem = [string](Get-Content -LiteralPath $certificateFile -Raw -Encoding ASCII)
+    $start = $pem.IndexOf('-----BEGIN CERTIFICATE-----')
+    $endMarker = '-----END CERTIFICATE-----'
+    $end = $pem.IndexOf($endMarker, $start) + $endMarker.Length
+    $base64 = ($pem.Substring($start, $end - $start) -replace '-----(BEGIN|END) CERTIFICATE-----', '' -replace '\s', '')
+    $expected = [Convert]::FromBase64String($base64)
+    if (-not ('Savannaz.LionCertificatePin' -as [type])) {
+        Add-Type -TypeDefinition @'
+namespace Savannaz {
+    public static class LionCertificatePin {
+        public static byte[] Expected;
+        public static bool Validate(object sender, System.Security.Cryptography.X509Certificates.X509Certificate certificate, System.Security.Cryptography.X509Certificates.X509Chain chain, System.Net.Security.SslPolicyErrors errors) {
+            if (certificate == null || Expected == null) return false;
+            byte[] actual = certificate.GetRawCertData();
+            if (actual.Length != Expected.Length) return false;
+            for (int index = 0; index < actual.Length; index++) { if (actual[index] != Expected[index]) return false; }
+            return true;
+        }
+    }
+}
+'@
+    }
+    [Savannaz.LionCertificatePin]::Expected = $expected
+    [Net.ServicePointManager]::ServerCertificateValidationCallback = [Net.Security.RemoteCertificateValidationCallback][Savannaz.LionCertificatePin].GetMethod('Validate').CreateDelegate([Net.Security.RemoteCertificateValidationCallback])
 }

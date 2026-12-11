@@ -85,6 +85,9 @@ def serializar_agent_lista(agent):
         # para executar automações Desktop neste Agent.
         "execution_username": agent.execution_username,
         "execution_domain": agent.execution_domain,
+        # Referência da Credencial de Dispositivo Windows associada.
+        # Somente o ID: nenhum campo do Vault é carregado aqui.
+        "execution_credential_id": agent.execution_credential_id,
         # Configuração desejada de display.
         "display_width": agent.display_width,
         "display_height": agent.display_height,

@@ -32,6 +32,7 @@ from models import (
 # utilizados durante o processo de publicação de Releases.
 from packaging import project_packager as packager
 from security.artifacts import (
+    MAX_UNCOMPRESSED_SIZE,
     ArtifactSecurityError,
     normalizar_membro_zip,
     validar_zip,
@@ -92,13 +93,14 @@ def read_package(
     try:
 
         # Releases historicamente aceitam até 1 GB
-        # descompactado. Não reduzimos esse contrato para o
-        # limite padrão de 500 MB usado por outros artefatos.
+        # descompactado. Nunca ficam abaixo desse contrato,
+        # mesmo quando o limite configurado é menor.
         validar_zip(
             path,
             max_zip_size=None,
-            max_uncompressed_size=(
-                1024 * 1024 * 1024
+            max_uncompressed_size=max(
+                1024 * 1024 * 1024,
+                MAX_UNCOMPRESSED_SIZE,
             ),
         )
 
@@ -304,8 +306,9 @@ def collect_snapshot(db, project):
         # O runtime manifest pertence apenas ao build de Development.
         contents.pop(packager.RUNTIME_MANIFEST, None)
         contents.pop(LEGACY_RUNTIME_MANIFEST, None)
-    if MANIFEST in contents:
-        raise HTTPException(409, f"{MANIFEST} é reservado ao Release; remova esse arquivo do workspace.")
+    for reservado in (MANIFEST, LEGACY_RELEASE_MANIFEST):
+        if reservado in contents:
+            raise HTTPException(409, f"{reservado} é reservado ao Release; remova esse arquivo do workspace.")
     return result.dependencies, contents
 
 

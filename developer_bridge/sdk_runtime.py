@@ -104,7 +104,8 @@ def _candidate_sdk_roots() -> list[Path]:
     1. configuração explícita;
     2. SDK empacotado com Developer Tools;
     3. RPA-Agent irmão durante desenvolvimento;
-    4. Agent instalado em C:\\RPA-Agent.
+    4. SAVANNAZ Cheetah instalado em Program Files;
+    5. instalação legada em C:\\RPA-Agent.
     """
 
     candidates: list[Path] = []
@@ -174,6 +175,16 @@ def _candidate_sdk_roots() -> list[Path]:
     # Não será a dependência principal do produto final.
     # --------------------------------------------------------
 
+    program_files = os.environ.get("ProgramFiles") or r"C:\Program Files"
+
+    candidates.append(
+        Path(program_files)
+        / "Savannaz"
+        / "Cheetah"
+        / "sdk"
+    )
+
+    # Instalações anteriores ao SAVANNAZ Cheetah.
     candidates.append(
         Path(
             r"C:\RPA-Agent\sdk"

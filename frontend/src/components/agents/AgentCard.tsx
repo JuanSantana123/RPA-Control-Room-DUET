@@ -8,6 +8,7 @@
 // - apresentar identidade e status do Agent;
 // - apresentar host, porta, usuário e diretório;
 // - apresentar status da sessão Windows;
+// - apresentar e permitir associar a Credencial Windows de execução;
 // - disponibilizar ações de download e exclusão.
 //
 // As operações são recebidas através de callbacks.
@@ -32,6 +33,7 @@ import {
     Clock3,
     Download,
     FolderOpen,
+    KeyRound,
     Monitor,
     Network,
     Settings2,
@@ -49,6 +51,7 @@ import { Button } from "../ui/Button";
 import { useInteraction } from "../../context/useInteraction";
 import { Switch } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
+import type { ExecutionCredentialOption } from "../../hooks/agents/useAgentsData";
 
 
 // ============================================================
@@ -60,6 +63,19 @@ interface AgentCardProps {
     canEdit: boolean;
     canDelete: boolean;
     canBootstrap: boolean;
+    // Agents:edit + DeviceCredentials:view.
+    canAssignCredential: boolean;
+    // DeviceCredentials:view: permite mostrar o nome da credencial.
+    canViewCredentials: boolean;
+    executionCredentials: ExecutionCredentialOption[];
+    executionCredentialsLoading: boolean;
+    executionCredentialsError: string;
+    onReloadExecutionCredentials: () => void | Promise<void>;
+    credentialBusy: boolean;
+    onExecutionCredentialChange: (
+        agentId: string,
+        credentialId: number,
+    ) => Promise<boolean>;
     onEnvironmentChange:
         (
             agentId: string,
@@ -116,6 +132,14 @@ function AgentCard({
     canEdit,
     canDelete,
     canBootstrap,
+    canAssignCredential,
+    canViewCredentials,
+    executionCredentials,
+    executionCredentialsLoading,
+    executionCredentialsError,
+    onReloadExecutionCredentials,
+    credentialBusy,
+    onExecutionCredentialChange,
     onEnvironmentChange,
     onDisplayChange,
     availabilityBusy,
@@ -127,6 +151,44 @@ function AgentCard({
     const { confirm } = useInteraction();
 
     const [editingAvailability, setEditingAvailability] = useState(false);
+    const [editingCredential, setEditingCredential] = useState(false);
+    const [selectedCredentialId, setSelectedCredentialId] = useState("");
+
+    // ========================================================
+    // CREDENCIAL WINDOWS DE EXECUÇÃO
+    // ========================================================
+    //
+    // Sem credencial associada o Control Room não consegue abrir a
+    // sessão Windows e recusa execuções Desktop neste Device.
+    // ========================================================
+
+    const associatedCredentialId = agent.execution_credential_id ?? null;
+    const associatedCredential = associatedCredentialId === null
+        ? undefined
+        : executionCredentials.find((credential) => credential.id === associatedCredentialId);
+    const credentialConfigured = associatedCredentialId !== null;
+    const credentialLabel = !credentialConfigured
+        ? "Não configurada"
+        : associatedCredential
+            ? associatedCredential.name
+            : canViewCredentials && !executionCredentialsLoading && !executionCredentialsError
+                ? "Credencial associada não encontrada"
+                : "Configurada";
+    const credentialHint = !credentialConfigured
+        ? "Associe uma Credencial de Dispositivo Windows para executar robôs neste Device."
+        : associatedCredential
+            ? associatedCredential.identity
+            : canViewCredentials && !executionCredentialsLoading && !executionCredentialsError
+                ? "A credencial pode ter sido excluída. Associe outra credencial."
+                : "Usada para abrir a sessão Windows das execuções.";
+
+    const openCredentialEditor = () => {
+        setSelectedCredentialId(
+            associatedCredentialId !== null ? String(associatedCredentialId) : "",
+        );
+        setEditingCredential(true);
+        void onReloadExecutionCredentials();
+    };
     const [maintenanceReason, setMaintenanceReason] = useState("");
     // Nome amigável apresentado ao usuário.
     const environmentLabel =
@@ -317,6 +379,105 @@ function AgentCard({
                             }}
                         >
                             <Wrench size={14} aria-hidden="true" /> Pausar novas execuções
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+
+            {/* ==================================================
+                CREDENCIAL WINDOWS DE EXECUÇÃO
+                ================================================== */}
+
+            <div
+                className={`agent-credential${credentialConfigured ? "" : " agent-credential--missing"}`}
+            >
+                <KeyRound size={15} strokeWidth={1.8} aria-hidden="true" />
+                <div className="agent-credential__text">
+                    <span>Credencial Windows de execução</span>
+                    <strong>{credentialLabel}</strong>
+                    <small>{credentialHint}</small>
+                </div>
+                {canAssignCredential && !editingCredential && (
+                    <Button size="sm" onClick={openCredentialEditor}>
+                        {credentialConfigured ? "Alterar" : "Associar"}
+                    </Button>
+                )}
+            </div>
+
+            {canAssignCredential && editingCredential && (
+                <div className="agent-credential-editor">
+                    {executionCredentialsError && (
+                        <div className="agent-credential-editor__error" role="alert">
+                            <span>{executionCredentialsError}</span>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                busy={executionCredentialsLoading}
+                                loadingLabel="Carregando"
+                                onClick={() => { void onReloadExecutionCredentials(); }}
+                            >
+                                Tentar novamente
+                            </Button>
+                        </div>
+                    )}
+
+                    {!executionCredentialsLoading && !executionCredentialsError && executionCredentials.length === 0 ? (
+                        <p className="agent-credential-editor__empty">
+                            Nenhuma Credencial de Dispositivo cadastrada. Cadastre uma em
+                            {" "}<strong>Credenciais &gt; Credenciais de Dispositivo</strong>{" "}
+                            com o usuário e a senha do Windows deste Device.
+                        </p>
+                    ) : (
+                        <div className="agent-display-field">
+                            <label htmlFor={`agent-credential-${agent.agent_id}`}>
+                                Credencial de Dispositivo
+                            </label>
+                            <PremiumSelect
+                                id={`agent-credential-${agent.agent_id}`}
+                                value={selectedCredentialId}
+                                placeholder={executionCredentialsLoading ? "Carregando credenciais" : "Selecione a credencial"}
+                                disabled={executionCredentialsLoading || credentialBusy}
+                                onChange={(event) => setSelectedCredentialId(event.target.value)}
+                            >
+                                {executionCredentials.map((credential) => (
+                                    <option key={credential.id} value={String(credential.id)}>
+                                        {`${credential.name} (${credential.identity})`}
+                                    </option>
+                                ))}
+                            </PremiumSelect>
+                        </div>
+                    )}
+
+                    <div className="agent-display-editor-actions">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingCredential(false)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            busy={credentialBusy}
+                            loadingLabel="Associando credencial"
+                            disabled={
+                                !selectedCredentialId
+                                || selectedCredentialId === String(associatedCredentialId ?? "")
+                                || executionCredentialsLoading
+                            }
+                            onClick={async () => {
+                                const credentialId = Number(selectedCredentialId);
+                                if (!Number.isInteger(credentialId) || credentialId <= 0) return;
+                                const updated = await onExecutionCredentialChange(
+                                    agent.agent_id,
+                                    credentialId,
+                                );
+                                if (updated) setEditingCredential(false);
+                            }}
+                        >
+                            Salvar credencial
                         </Button>
                     </div>
                 </div>

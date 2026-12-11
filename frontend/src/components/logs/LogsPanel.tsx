@@ -167,6 +167,7 @@ export default function LogsPanel({
                                         || log.actor_username
                                         || log.resource_name
                                         || log.status
+                                        || log.client_ip
                                     ) && (
                                         <div
                                             className="logs-entry__metadata"
@@ -216,6 +217,12 @@ export default function LogsPanel({
                                             {log.service && (
                                                 <code>
                                                     serviço: {log.service}
+                                                </code>
+                                            )}
+
+                                            {log.client_ip && (
+                                                <code>
+                                                    origem: {log.client_ip}
                                                 </code>
                                             )}
 

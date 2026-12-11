@@ -25,8 +25,13 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from auth.authentication_audit import (
+    registrar_login_bloqueado,
     registrar_login_conta_inativa,
     registrar_login_falho,
+    registrar_logout,
+    registrar_senha_validada,
+    registrar_token_api_emitido,
+    registrar_token_api_negado,
 )
 from models import (
     User,
@@ -119,6 +124,11 @@ def gerar_token_api_service(
 
         retry_after = calcular_retry_after_segundos(
             bloqueado_ate=bloqueado_ate,
+        )
+
+        registrar_login_bloqueado(
+            username=request.username,
+            retry_after=retry_after,
         )
 
         raise HTTPException(
@@ -288,6 +298,10 @@ def gerar_token_api_service(
     )
 
     if not possui_acesso_api:
+        registrar_token_api_negado(
+            user_id=usuario.id,
+            username=usuario.username,
+        )
         raise HTTPException(
             status_code=403,
             detail=(
@@ -357,6 +371,11 @@ def gerar_token_api_service(
     # pertencem à mesma transação.
     db.commit()
 
+    registrar_token_api_emitido(
+        user_id=usuario.id,
+        username=usuario.username,
+    )
+
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -404,6 +423,11 @@ def fazer_login_service(
 
         retry_after = calcular_retry_after_segundos(
             bloqueado_ate=bloqueado_ate,
+        )
+
+        registrar_login_bloqueado(
+            username=request.username,
+            retry_after=retry_after,
         )
 
         raise HTTPException(
@@ -550,6 +574,19 @@ def fazer_login_service(
         ip_origem=ip_origem,
     )
     # Uma senha correta não cria sessão enquanto houver uma etapa obrigatória.
+    proxima_etapa = (
+        "password_change" if usuario.must_change_password
+        else "mfa_enrollment" if usuario.mfa_required and not usuario.mfa_enabled
+        else "mfa_verify" if usuario.mfa_enabled
+        else None
+    )
+    if proxima_etapa:
+        registrar_senha_validada(
+            user_id=usuario.id,
+            username=usuario.username,
+            proxima_etapa=proxima_etapa,
+        )
+
     if usuario.must_change_password:
         return {
             "status": "password_change_required",
@@ -693,6 +730,8 @@ def fazer_logout_service(
     # REVOGAR SESSÃO DO FRONTEND
     # --------------------------------------------------------
 
+    sessoes_revogadas = 0
+
     if session_id:
 
         sessao_cookie = (
@@ -709,6 +748,7 @@ def fazer_logout_service(
 
         if sessao_cookie:
             sessao_cookie.revoked = 1
+            sessoes_revogadas += 1
 
     # --------------------------------------------------------
     # REVOGAR BEARER TOKEN
@@ -730,12 +770,19 @@ def fazer_logout_service(
 
         if sessao_token:
             sessao_token.revoked = 1
+            sessoes_revogadas += 1
 
     # --------------------------------------------------------
     # PERSISTIR REVOGAÇÕES
     # --------------------------------------------------------
 
     db.commit()
+
+    registrar_logout(
+        user_id=usuario.id,
+        username=usuario.username,
+        sessoes_revogadas=sessoes_revogadas,
+    )
 
     return {
         "status": "success",

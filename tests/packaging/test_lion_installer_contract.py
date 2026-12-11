@@ -1,6 +1,8 @@
 from inspect import signature
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import ssl
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import shutil
 import subprocess
@@ -353,6 +355,88 @@ if ($script:queries -lt 3 -or $script:status -ne 'Running') {{ exit 62 }}
     assert result.returncode == 0, result.stderr or result.stdout
 
 
+def _write_self_signed_certificate(directory: Path, common_name: str = "SAVANNAZ Lion (teste)") -> None:
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
+    now = datetime.now(timezone.utc)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("outro-nome.invalid")]), critical=False)
+        .sign(key, hashes.SHA256())
+    )
+    (directory / "lion.crt").write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    (directory / "lion.key").write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell health probe is Windows-specific")
+def test_lion_health_probe_rejects_a_certificate_that_is_not_the_installed_one(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    health_script = root / "packaging/windows/lion/scripts/health.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    served = tmp_path / "served"
+    expected = tmp_path / "expected"
+    served.mkdir()
+    expected.mkdir()
+    _write_self_signed_certificate(served)
+    _write_self_signed_certificate(expected)
+    requested_paths: list[str] = []
+
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler contract
+            requested_paths.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, format, *args):  # noqa: A002 - BaseHTTPRequestHandler contract
+            return
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), HealthHandler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(served / "lion.crt", served / "lion.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+    input_file = tmp_path / "health-input.json"
+    input_file.write_text(
+        json.dumps({"httpPort": server.server_address[1], "tlsDirectory": str(expected), "healthTimeoutSeconds": 3}),
+        encoding="utf-8",
+    )
+    try:
+        result = subprocess.run(
+            [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+             "-File", str(health_script), "-InputFile", str(input_file)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        server_thread.join(timeout=5)
+
+    assert result.returncode != 0
+    assert requested_paths == []
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="PowerShell health probe is Windows-specific")
 def test_lion_health_probe_uses_the_unauthenticated_readiness_endpoint(tmp_path: Path):
     root = Path(__file__).resolve().parents[2]
@@ -375,12 +459,18 @@ def test_lion_health_probe_uses_the_unauthenticated_readiness_endpoint(tmp_path:
         def log_message(self, format, *args):  # noqa: A002 - BaseHTTPRequestHandler contract
             return
 
+    tls_directory = tmp_path / "tls"
+    tls_directory.mkdir()
+    _write_self_signed_certificate(tls_directory)
     server = ThreadingHTTPServer(("127.0.0.1", 0), HealthHandler)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(tls_directory / "lion.crt", tls_directory / "lion.key")
+    server.socket = context.wrap_socket(server.socket, server_side=True)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
     input_file = tmp_path / "health-input.json"
     input_file.write_text(
-        json.dumps({"httpPort": server.server_address[1]}),
+        json.dumps({"httpPort": server.server_address[1], "tlsDirectory": str(tls_directory)}),
         encoding="utf-8",
     )
 

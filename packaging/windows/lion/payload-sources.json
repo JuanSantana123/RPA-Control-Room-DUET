@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "product": "SAVANNAZ Lion offline payload sources",
+  "acceptance": "pending",
+  "acceptanceNote": "Hashes fixados no primeiro download a partir das URLs oficiais. O executável python.exe do zip confere com o SHA-256 já fixado em packaging/windows/manifests/dependencies.json. Release de produção exige aceite formal de proveniência e licença.",
+  "python": {
+    "name": "Python embedded x64",
+    "version": "3.12.3",
+    "url": "https://www.python.org/ftp/python/3.12.3/python-3.12.3-embeddable-amd64.zip",
+    "license": "PSF-2.0",
+    "sha256": "6261a1b2a44e26e7a354c6fde772e629fe2105d749c9fbcd400e1227d97a30da"
+  },
+  "winsw": {
+    "name": "WinSW x64",
+    "version": "2.12.0",
+    "url": "https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe",
+    "license": "MIT",
+    "sha256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da",
+    "licenseUrl": "https://raw.githubusercontent.com/winsw/winsw/v2.12.0/LICENSE.txt",
+    "licenseSha256": "1cdf703c10a70e5973bf3acf2a5eeabe7746237155b92db2034aeae26fdf7802"
+  }
+}

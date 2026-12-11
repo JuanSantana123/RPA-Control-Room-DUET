@@ -235,7 +235,7 @@ def associar_credencial_execucao_agent_service(
         # ====================================================
 
         logger.info(
-            "Credencial Windows de execução associada ao Agent",
+            "Credencial Windows de execução associada ao Device",
             extra={
                 "event": (
                     "agent_execution_credential_updated"
@@ -291,7 +291,7 @@ def associar_credencial_execucao_agent_service(
         # ====================================================
 
         logger.exception(
-            "Erro ao associar credencial Windows ao Agent",
+            "Erro ao associar credencial Windows ao Device",
             extra={
                 "event": (
                     "agent_execution_credential_update_failed"

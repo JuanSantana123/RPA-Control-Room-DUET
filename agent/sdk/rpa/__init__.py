@@ -1,5 +1,5 @@
 """
-SDK oficial do SAVANNAZ RPA.
+SDK oficial do SAVANNAZ Cheetah.
 
 Este pacote expõe funcionalidades da plataforma SAVANNAZ para
 as automações executadas pelo RPA Agent.

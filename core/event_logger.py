@@ -49,6 +49,9 @@ def log_event(
     status_after: str | None = None,
     ui_visible: bool = True,
     level: int = logging.INFO,
+    http_method: str | None = None,
+    endpoint: str | None = None,
+    http_status: int | None = None,
 ) -> None:
     """
     Emite um evento estruturado utilizando o logger central
@@ -123,6 +126,11 @@ def log_event(
         "client_ip": client_ip,
         "status_before": status_before,
         "status_after": status_after,
+
+        # Contexto HTTP opcional (rota sem query string).
+        "http_method": http_method,
+        "endpoint": endpoint,
+        "http_status": http_status,
     }
 
     # Evita inserir propriedades sem informação no LogRecord.

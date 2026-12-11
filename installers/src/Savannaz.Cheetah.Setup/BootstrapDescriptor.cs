@@ -11,7 +11,8 @@ public sealed record BootstrapDescriptor(
     [property: JsonPropertyName("control_room_url")] string ControlRoomUrl,
     [property: JsonPropertyName("agent_id")] string AgentId,
     [property: JsonPropertyName("runner_name")] string RunnerName,
-    [property: JsonPropertyName("enrollment_grant")] string EnrollmentGrant)
+    [property: JsonPropertyName("enrollment_grant")] string EnrollmentGrant,
+    [property: JsonPropertyName("control_room_tls_sha256")] string? ControlRoomTlsSha256 = null)
 {
     public const string OverlayMagic = "SAVANNAZ-CHEETAH-BOOTSTRAP-V1";
     private const int MaximumDescriptorBytes = 16 * 1024;
@@ -37,13 +38,29 @@ public sealed record BootstrapDescriptor(
             throw new InvalidDataException("O vínculo personalizado do instalador é inválido.");
         }
 
+        // O Lion só atende HTTPS. O instalador conversa apenas com o
+        // certificado cuja impressão digital veio no próprio vínculo.
+        var pin = NormalizeFingerprint(descriptor.ControlRoomTlsSha256);
+        if (!descriptor.ControlRoomUrl.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase) || pin is null)
+        {
+            throw new InvalidDataException("Este instalador foi gerado por um Control Room sem HTTPS. Gere um novo instalador no Control Room atualizado.");
+        }
+
         return descriptor with
         {
+            ControlRoomTlsSha256 = pin,
             ControlRoomUrl = descriptor.ControlRoomUrl.Trim().TrimEnd('/'),
             AgentId = descriptor.AgentId.Trim(),
             RunnerName = descriptor.RunnerName.Trim(),
             EnrollmentGrant = descriptor.EnrollmentGrant.Trim(),
         };
+    }
+
+    public static string? NormalizeFingerprint(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var normalized = value.Replace(":", string.Empty).Trim().ToLowerInvariant();
+        return normalized.Length == 64 && normalized.All(Uri.IsHexDigit) ? normalized : null;
     }
 
     public static BootstrapDescriptor LoadFromAssembly(Assembly assembly)
@@ -100,7 +117,7 @@ public sealed record BootstrapDescriptor(
     }
 
     public override string ToString() =>
-        $"BootstrapDescriptor(ControlRoomUrl={ControlRoomUrl}, AgentId={AgentId}, RunnerName={RunnerName}, EnrollmentGrant=<redacted>)";
+        $"BootstrapDescriptor(ControlRoomUrl={ControlRoomUrl}, AgentId={AgentId}, RunnerName={RunnerName}, ControlRoomTlsSha256={ControlRoomTlsSha256}, EnrollmentGrant=<redacted>)";
 }
 
 public static class PersonalizationVerification

@@ -6,6 +6,8 @@ import threading
 
 import requests
 
+from core.tls_pinning import sessao_fixada
+
 
 class SavannazApiError(RuntimeError):
     """Erro HTTP normalizado do Control Room."""
@@ -40,9 +42,18 @@ def _response_message(response: requests.Response) -> str:
 class SavannazApiClient:
     """Cliente HTTP exclusivo do Developer Bridge."""
 
-    def __init__(self, server: str):
+    def __init__(self, server: str, tls_sha256: str | None = None):
         self.server = server.rstrip("/")
-        self.http = requests.Session()
+
+        # Com o certificado fixado, o Bridge conversa somente com o Lion
+        # que gerou o link, sem depender da lista de confiança do Python
+        # (que não conhece certificados autoassinados nem a AC da empresa).
+        if tls_sha256 and self.server.lower().startswith("https://"):
+            self.http = sessao_fixada(tls_sha256)
+            self._allow_redirects = False
+        else:
+            self.http = requests.Session()
+            self._allow_redirects = True
         self.access_token: str | None = None
 
         # requests.Session não deve ser utilizada concorrentemente sem
@@ -76,6 +87,7 @@ class SavannazApiClient:
                     url=self._url(path),
                     headers=self._headers(),
                     timeout=30,
+                    allow_redirects=self._allow_redirects,
                     **kwargs,
                 )
             except requests.RequestException as error:

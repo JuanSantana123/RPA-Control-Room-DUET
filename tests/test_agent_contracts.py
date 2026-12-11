@@ -56,6 +56,7 @@ def criar_agent_teste(**overrides):
         "username": "sessao.atual",
         "execution_username": "savannaz_rpa",
         "execution_domain": "RPA",
+        "execution_credential_id": None,
         "display_width": 1920,
         "display_height": 1080,
         "display_scale": 100,
@@ -432,6 +433,24 @@ class AgentContractTests(unittest.TestCase):
 
         self.assertEqual(item.status, "online")
         self.assertEqual(resposta.agents[0].session_status, "ready")
+
+    def test_listagem_expoe_somente_referencia_da_credencial_de_execucao(self):
+        # A tela de Devices precisa saber qual Credencial de Dispositivo
+        # está associada; o catálogo expõe apenas o ID, nunca o segredo.
+        sem_credencial = AgentCatalogItem.model_validate(
+            serializar_agent_lista(criar_agent_teste())
+        )
+        self.assertIsNone(sem_credencial.execution_credential_id)
+
+        payload = serializar_agent_lista(
+            criar_agent_teste(execution_credential_id=7)
+        )
+        item = AgentCatalogItem.model_validate(payload)
+
+        self.assertEqual(item.execution_credential_id, 7)
+        for chave in payload:
+            self.assertNotIn("password", chave)
+            self.assertNotIn("secret", chave)
 
     def test_consulta_entrega_estado_da_sessao_sem_expor_token(self):
         payload = serializar_agent_consulta(criar_agent_teste())

@@ -176,10 +176,31 @@ public sealed class LionSetupTests
         viewModel.SelectMode(InstallMode.Custom);
 
         Assert.Equal(
-            new[] { "mode", "destination", "network", "database", "identity", "review", "progress", "completion" },
+            new[] { "mode", "destination", "network", "security", "database", "identity", "review", "progress", "completion" },
             viewModel.VisibleSteps.Select(step => step.Id));
         var path = viewModel.VisibleSteps.Single(step => step.Id == "destination").Fields.Single(field => field.Key == "installPath");
         Assert.Equal(InstallerFieldPresentation.Path, path.Presentation);
+        var security = viewModel.VisibleSteps.Single(step => step.Id == "security");
+        Assert.True(security.Fields.Single(field => field.Key == "tlsPfxPassword").IsSecret);
+    }
+
+    [Fact]
+    public void CompanyCertificate_IsValidatedBeforeAnyMachineChange()
+    {
+        var plan = LionPlanFactory.Create(
+            InstallMode.Custom,
+            new Dictionary<string, string>
+            {
+                ["tlsCertificateMode"] = "Certificado da empresa (.pfx)",
+                ["tlsPfxPath"] = Path.Combine(Path.GetTempPath(), "nao-existe-" + Guid.NewGuid().ToString("N") + ".pfx"),
+                ["installPath"] = @"C:\Program Files\Savannaz\Lion",
+            },
+            new Dictionary<string, string> { ["tlsPfxPassword"] = "qualquer" });
+
+        var result = LionPlanFactory.Validate(plan, _ => false);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(".pfx", result.Message);
     }
 
     [Fact]

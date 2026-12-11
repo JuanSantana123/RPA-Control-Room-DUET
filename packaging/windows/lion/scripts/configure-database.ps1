@@ -56,6 +56,12 @@ try {
         agentTokenKey = $tokenKey
         identityKey = $identityKey
     }
+    # Ajustes do operador que o instalador não controla são preservados
+    # em atualizações e reparos.
+    if ($null -ne $existing) {
+        $existingPackageLimits = Get-SavannazOptionalProperty -InputObject $existing -Name 'robotPackageLimits'
+        if ($null -ne $existingPackageLimits) { $settings['robotPackageLimits'] = $existingPackageLimits }
+    }
     Write-SavannazJsonFile -Path $settingsPath -Value $settings -Depth 4
     & icacls.exe $settingsPath /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao proteger a configuração.' }

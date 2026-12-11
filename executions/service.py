@@ -38,6 +38,8 @@ from pathlib import Path
 from datetime import datetime
 
 import requests
+
+from core.agent_transport import agent_get, agent_post
 import uuid
 # Utilizado para adquirir um advisory lock transacional no PostgreSQL.
 #
@@ -70,6 +72,11 @@ from executions.queue_observability import (
     registrar_falha_criacao_fila_execucao,
 )
 
+from executions.deploy_upload import (
+    MultipartFileStream,
+    pacote_compativel_cheetah,
+    deploy_timeout,
+)
 from executions.deploy_observability import (
     registrar_falha_comunicacao_deploy,
     registrar_deploy_recusado,
@@ -289,6 +296,46 @@ def _reservar_execucao_direta(
 # ============================================================
 # FINALIZA RESERVA QUE NÃO CHEGOU À EXECUÇÃO
 # ============================================================
+
+_MENSAGENS_RECUSA_DEPLOY_PREFIXOS = (
+    "ZIP ",
+    "Pacote ",
+    "Arquivo enviado ",
+    "Nome do ",
+    "Formato de robô ",
+    "Erro interno ao processar ",
+)
+
+
+def _mensagem_recusa_deploy_segura(
+    deploy_response,
+) -> str:
+    """
+    Devolve somente mensagens de validação conhecidas do
+    Cheetah. Qualquer outro conteúdo do Agent é tratado como
+    resposta externa e substituído por um texto controlado,
+    sem caminhos ou detalhes técnicos.
+    """
+
+    mensagem = (
+        deploy_response.get("message")
+        if isinstance(deploy_response, dict)
+        else None
+    )
+
+    if (
+        isinstance(mensagem, str)
+        and len(mensagem) <= 160
+        and mensagem.startswith(_MENSAGENS_RECUSA_DEPLOY_PREFIXOS)
+        and not any(
+            caractere in mensagem
+            for caractere in ("/", "\\", ":", "\n", "\r")
+        )
+    ):
+        return mensagem
+
+    return "Consulte o log do Device para detalhes."
+
 
 def _finalizar_reserva_execucao(
     *,
@@ -1235,7 +1282,7 @@ def _executar_robot(
     # ========================================================
 
     health_url = (
-        f"http://{agent.host}:{agent.port}"
+        f"https://{agent.host}:{agent.port}"
         "/health"
     )
         # ========================================================
@@ -1263,8 +1310,9 @@ def _executar_robot(
 
     try:
 
-        health_response = requests.get(
+        health_response = agent_get(
             health_url,
+            fingerprint=agent.tls_cert_sha256,
             headers={
                 "Authorization": f"Bearer {agent_token}"
             },
@@ -1428,6 +1476,7 @@ def _executar_robot(
             garantir_sessao_windows_agent(
                 agent_host=agent.host,
                 agent_port=agent.port,
+                agent_tls_cert_sha256=agent.tls_cert_sha256,
                 agent_token=agent_token,
                 execution_credential_id=(
                     execution_credential_id
@@ -1512,14 +1561,15 @@ def _executar_robot(
     # ========================================================
 
     status_url = (
-        f"http://{agent.host}:{agent.port}"
+        f"https://{agent.host}:{agent.port}"
         "/execution/status"
     )
 
     try:
 
-        response = requests.get(
+        response = agent_get(
             status_url,
+            fingerprint=agent.tls_cert_sha256,
             headers={
                 # Utiliza o token que já foi descriptografado em memória
                 # antes da primeira comunicação HTTP com o Agent.
@@ -1797,7 +1847,7 @@ def _executar_robot(
     #
 
     deploy_url = (
-    f"http://{agent.host}:{agent.port}"
+    f"https://{agent.host}:{agent.port}"
     "/robots/upload"
 )
 
@@ -1816,29 +1866,31 @@ def _executar_robot(
 
     try:
 
-        with open(
-            robot_path,
-            "rb"
-        ) as arquivo:
+        # O corpo multipart é transmitido em partes: pacotes de
+        # alguns GB não são carregados inteiros na memória.
+        with pacote_compativel_cheetah(robot_path) as pacote_envio, MultipartFileStream(
+            path=pacote_envio,
+            field_name="file",
+            filename=robot_filename,
+            content_type="application/zip",
+        ) as corpo_deploy:
 
-            deploy_response_http = requests.post(
+            deploy_response_http = agent_post(
                 deploy_url,
+                fingerprint=agent.tls_cert_sha256,
 
-                files={
-                    "file": (
-                        robot_filename,
-                        arquivo,
-                        "application/zip"
-                    )
-                },
+                data=corpo_deploy,
 
                 headers={
                     # Utiliza o token que já foi descriptografado em memória
                     # antes da primeira comunicação HTTP com o Agent.
-                    "Authorization": f"Bearer {agent_token}"
+                    "Authorization": f"Bearer {agent_token}",
+                    "Content-Type": corpo_deploy.content_type,
                 },
 
-                timeout=60
+                timeout=deploy_timeout(
+                    corpo_deploy.file_size
+                ),
             )
 
     except requests.RequestException as error:
@@ -1929,15 +1981,52 @@ def _executar_robot(
         # Não enviamos robot_id para ele.
         #
 
+    # O Cheetah recusa pacotes inválidos com HTTP 200 e
+    # status "error". Sem esta verificação o Control Room
+    # seguia para /execution/run e a falha real aparecia
+    # como "Robot não encontrado".
+    if (
+        not isinstance(deploy_response, dict)
+        or deploy_response.get("status") != "success"
+    ):
+        mensagem_agent = _mensagem_recusa_deploy_segura(
+            deploy_response
+        )
+
+        _finalizar_reserva_execucao(
+            execution_id=execution_id,
+            message=(
+                "Agent recusou o pacote do Robot. "
+                f"{mensagem_agent}"
+            ),
+        )
+
+        registrar_deploy_recusado(
+            contexto_log=contexto_log_deploy,
+            http_status=deploy_response_http.status_code,
+            agent_message=mensagem_agent,
+        )
+
+        return {
+            "status": "error",
+            "message": (
+                "Agent recusou o pacote do Robot. "
+                f"{mensagem_agent}"
+            ),
+            "agent_id": agent_id,
+            "robot_id": robot_id
+        }
+
     execution_url = (
-        f"http://{agent.host}:{agent.port}"
+        f"https://{agent.host}:{agent.port}"
         "/execution/run"
     )
 
     try:
 
-        response = requests.post(
+        response = agent_post(
         execution_url,
+        fingerprint=agent.tls_cert_sha256,
         json={
             "robot_name": robot_filename,
             "execution_id": execution_id
@@ -2458,6 +2547,7 @@ def reconciliar_execucao_running(
         agent_id = agent.agent_id
         agent_host = agent.host
         agent_port = agent.port
+        agent_tls_cert_sha256 = agent.tls_cert_sha256
         agent_token_encrypted = agent.agent_token_encrypted
 
         # ====================================================
@@ -2493,11 +2583,12 @@ def reconciliar_execucao_running(
             agent_token_encrypted
         )
 
-        response = requests.get(
+        response = agent_get(
             (
-                f"http://{agent_host}:"
+                f"https://{agent_host}:"
                 f"{agent_port}/execution/status"
             ),
+            fingerprint=agent_tls_cert_sha256,
             headers={
                 "Authorization": (
                     f"Bearer {agent_token}"
@@ -2614,12 +2705,13 @@ def reconciliar_execucao_running(
             # Ele NÃO encerra nem modifica o processo.
             # ------------------------------------------------
 
-            process_response = requests.get(
+            process_response = agent_get(
                 (
-                    f"http://{agent_host}:"
+                    f"https://{agent_host}:"
                     f"{agent_port}/execution/process/"
                     f"{execution_pid}"
                 ),
+                fingerprint=agent_tls_cert_sha256,
                 headers={
                     "Authorization": (
                         f"Bearer {agent_token}"
@@ -2888,4 +2980,88 @@ def reconciliar_execucao_running(
         "status": "reconciled",
         "execution_id": execution_id,
         "execution_status": agent_execution_status,
+    }
+
+
+# ============================================================
+# PARADA DE EXECUÇÃO NÃO RASTREADA PELO AGENT
+# ============================================================
+
+def encerrar_execucao_nao_rastreada(
+    execution_id: int,
+):
+    """
+    Chamada quando o operador pede STOP e o Agent responde que
+    não acompanha mais esta Execution (por exemplo, depois de
+    reiniciar o serviço do Cheetah).
+
+    Primeiro aplica a reconciliação normal: resultado final do
+    Agent ou consulta do PID. Somente quando o Agent confirma
+    que não está executando esta Execution e o Control Room não
+    tem PID para procurar, a Execution vira "unknown" para não
+    permanecer "running" indefinidamente.
+
+    Nunca marca "unknown" enquanto o PID ainda existir ou quando
+    o Agent não conseguir confirmar o estado do processo.
+    """
+
+    resultado = reconciliar_execucao_running(
+        execution_id=execution_id
+    )
+
+    if resultado.get("reason") != "different_agent_execution_without_pid":
+
+        return resultado
+
+    db = SessionLocal()
+
+    try:
+
+        execucao = (
+            db.query(Execution)
+            .filter(
+                Execution.id == execution_id,
+                Execution.status == "running",
+                Execution.pid.is_(None),
+            )
+            .first()
+        )
+
+        if not execucao:
+
+            return {
+                "status": "ignored",
+                "reason": "execution_already_finalized",
+            }
+
+        agent_id = execucao.agent_id
+        execucao.status = "unknown"
+        execucao.finished_at = datetime.now()
+        execucao.error_message = (
+            "Estado final desconhecido. "
+            "O Agent não acompanha mais esta execução "
+            "e não havia PID registrado para verificar o processo."
+        )
+        db.commit()
+
+    except Exception:
+
+        db.rollback()
+        raise
+
+    finally:
+
+        db.close()
+
+    registrar_reconciliacao_unknown(
+        execution_id=execution_id,
+        agent_id=agent_id,
+        pid=None,
+    )
+
+    return {
+        "status": "reconciled",
+        "execution_id": execution_id,
+        "execution_status": "unknown",
+        "reason": "agent_not_tracking_without_pid",
     }

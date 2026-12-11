@@ -108,6 +108,23 @@ try {
     Stop-OwnedProcesses $install
     $stage = 'remover a regra de firewall'
     Invoke-OptionalNative { & netsh.exe advfirewall firewall delete rule name='SAVANNAZ Lion' }
+    $stage = 'remover a confiança no certificado HTTPS'
+    # O certificado e a chave ficam com os dados preservados; somente a
+    # confiança instalada no Windows pertence ao aplicativo e sai agora.
+    $trustMarker = Join-Path $env:ProgramData 'Savannaz\Lion\config\tls\trusted-root.txt'
+    if (Test-Path -LiteralPath $trustMarker -PathType Leaf) {
+        $thumbprint = ([string](Get-Content -LiteralPath $trustMarker -Raw -Encoding ASCII)).Trim()
+        if ($thumbprint -match '^[0-9A-Fa-f]{40}$') {
+            $rootStore = New-Object Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine')
+            $rootStore.Open('ReadWrite')
+            try {
+                foreach ($trusted in @($rootStore.Certificates.Find('FindByThumbprint', $thumbprint, $false))) {
+                    if ($trusted.Subject -like 'CN=SAVANNAZ Lion*') { $rootStore.Remove($trusted) }
+                }
+            } finally { $rootStore.Close() }
+        }
+        Remove-Item -LiteralPath $trustMarker -Force -ErrorAction SilentlyContinue
+    }
     $stage = 'remover a tarefa de manutenção'
     Invoke-OptionalNative { & schtasks.exe /Delete /TN 'SAVANNAZ Lion Maintenance' /F }
     $stage = 'remover o registro do aplicativo'

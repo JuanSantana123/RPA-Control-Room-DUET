@@ -271,6 +271,9 @@ class AgentCatalogItem(BaseModel):
     username: str | None
     execution_username: str | None
     execution_domain: str | None
+    # Referência (somente o ID) da Credencial de Dispositivo Windows
+    # associada para autenticar a sessão de execução. Nunca contém segredo.
+    execution_credential_id: int | None = None
     display_width: int = Field(..., gt=0)
     display_height: int = Field(..., gt=0)
     display_scale: int = Field(..., gt=0)

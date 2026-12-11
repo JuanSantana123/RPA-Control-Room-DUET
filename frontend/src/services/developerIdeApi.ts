@@ -21,6 +21,9 @@ export interface DeveloperIdeLaunchResponse {
 
     launch_code: string;
     launch_expires_at: string;
+
+    // Impressão digital do certificado HTTPS do Lion; ausente sem HTTPS.
+    control_room_tls_sha256?: string | null;
 }
 
 
@@ -67,6 +70,14 @@ export function openDeveloperIdeProtocol(
             code:
                 launch.launch_code,
         });
+
+    // O Developer Bridge confia somente no certificado deste Lion.
+    if (launch.control_room_tls_sha256) {
+        params.set(
+            "tls_sha256",
+            launch.control_room_tls_sha256
+        );
+    }
 
     // O protocolo é registrado localmente pelo
     // SAVANNAZ Developer Tools.

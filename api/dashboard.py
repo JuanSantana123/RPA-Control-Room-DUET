@@ -59,7 +59,7 @@ router = APIRouter(
 
 @router.get(
     "/health",
-    summary="Verificar saúde do Control Room",
+    summary="Verificar saúde do Lion",
     description=(
         "Verifica se o Control Room está online e respondendo. "
         "Quando a requisição é processada com sucesso, retorna "

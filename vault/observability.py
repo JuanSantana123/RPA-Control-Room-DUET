@@ -175,3 +175,81 @@ def registrar_evento_credencial_vault(
             "resource_name": credential_name,
         },
     )
+
+# ============================================================
+# AUDITORIA - LEITURA DE CREDENCIAL POR EXECUÇÃO
+# ============================================================
+
+def _caminho_credencial_seguro(credential_path: str) -> str:
+    # O caminho vem do código do robô: limita o tamanho e remove
+    # quebras de linha antes de registrar.
+    texto = " ".join(str(credential_path or "").split())
+    return texto[:256]
+
+
+def registrar_leitura_credencial_agent(
+    *,
+    credential_path: str,
+    execution_id: int,
+    agent_id: str | None,
+    executor_user_id: int | None,
+    executor_username: str | None,
+    campos: list[str],
+) -> None:
+    """
+    Registra que uma execução leu uma credencial do Vault.
+
+    Registra o caminho, a execução, o Device e os NOMES dos campos
+    entregues. Nunca registra valores.
+    """
+
+    caminho = _caminho_credencial_seguro(credential_path)
+    logger.info(
+        f"Credencial '{caminho}' entregue à execução #{execution_id}",
+        extra={
+            "event": "vault.credential.read_by_execution",
+            "category": "AUDIT",
+            "component": "vault",
+            "ui_visible": True,
+            "status": "success",
+            # A execução age em nome do usuário que a originou.
+            "actor_user_id": executor_user_id,
+            "actor_username": executor_username,
+            "action": "read_for_execution",
+            "resource_type": "vault_credential",
+            "resource_name": caminho,
+            "execution_id": execution_id,
+            "agent_id": agent_id,
+            "status_after": ", ".join(sorted(campos))[:512] or "(sem campos)",
+        },
+    )
+
+
+def registrar_leitura_credencial_agent_recusada(
+    *,
+    credential_path: str,
+    execution_id: int,
+    agent_id: str | None,
+    http_status: int,
+    motivo: str,
+) -> None:
+    """Registra a recusa de uma leitura de credencial por execução."""
+
+    caminho = _caminho_credencial_seguro(credential_path)
+    logger.warning(
+        f"Leitura da credencial '{caminho}' recusada para a execução "
+        f"#{execution_id}: {motivo}",
+        extra={
+            "event": "vault.credential.read_denied",
+            "category": "SECURITY",
+            "component": "vault",
+            "ui_visible": True,
+            "status": "denied" if http_status in (401, 403) else "rejected",
+            "action": "read_for_execution",
+            "resource_type": "vault_credential",
+            "resource_name": caminho,
+            "execution_id": execution_id,
+            "agent_id": agent_id,
+            "http_status": http_status,
+        },
+    )

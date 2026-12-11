@@ -85,6 +85,7 @@ from auth.authentication_service import (
     usuario_atual_service,
     fazer_logout_service,
 )
+from auth.authentication_audit import registrar_desafio_recusado
 from auth.preauth_service import ChallengeError
 from auth.mfa_security import IdentitySecurityError
 from auth.secure_access_service import (
@@ -122,6 +123,10 @@ def _set_session_cookie(response: Response, value: str) -> None:
 
 
 def _challenge_error(error: Exception) -> HTTPException:
+    # Apenas desafios inválidos/expirados são registrados aqui; códigos
+    # recusados já geram um evento com o usuário e o contador.
+    if isinstance(error, ChallengeError):
+        registrar_desafio_recusado(motivo=str(error))
     return HTTPException(status_code=401, detail=str(error))
 
 

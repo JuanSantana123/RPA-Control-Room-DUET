@@ -22,6 +22,9 @@ class CheetahInstallerConfig:
     rpa_directory: str = r"C:\ProgramData\Savannaz\Cheetah\robots"
     execution_username: str | None = None
     execution_domain: str | None = None
+    # Impressão digital SHA-256 do certificado HTTPS do Lion. Obrigatória para
+    # https://; o instalador só entrega o vínculo a este certificado.
+    control_room_tls_sha256: str = ""
 
     def __post_init__(self) -> None:
         parsed = urlparse(self.control_room_url.strip())
@@ -33,6 +36,12 @@ class CheetahInstallerConfig:
             raise ValueError("A URL do Control Room deve apontar para uma origem válida.")
         if parsed.scheme == "http" and not is_trusted_private_endpoint(parsed.hostname):
             raise ValueError("Use HTTPS para um Control Room que não esteja em uma rede privada.")
+        fingerprint = re.sub(r"[\s:]", "", self.control_room_tls_sha256 or "").lower()
+        if fingerprint and not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+            raise ValueError("Impressão digital do certificado do Control Room inválida.")
+        if parsed.scheme == "https" and not fingerprint:
+            raise ValueError("O certificado HTTPS do Control Room não está configurado.")
+        object.__setattr__(self, "control_room_tls_sha256", fingerprint)
         if len(self.enrollment_grant.strip()) < 32:
             raise ValueError("Convite de instalação inválido.")
         name = self.runner_name.strip()
@@ -73,12 +82,15 @@ class CheetahInstallerConfig:
 
     def to_installer_descriptor(self) -> dict[str, str]:
         """Descritor personalizado mínimo; jamais contém o token permanente."""
-        return {
+        descriptor = {
             "control_room_url": self.control_room_url.rstrip("/"),
             "agent_id": self.agent_id or self.runner_name.strip(),
             "runner_name": self.runner_name.strip(),
             "enrollment_grant": self.enrollment_grant.strip(),
         }
+        if self.control_room_tls_sha256:
+            descriptor["control_room_tls_sha256"] = self.control_room_tls_sha256
+        return descriptor
 
 
 def is_trusted_private_endpoint(hostname: str) -> bool:

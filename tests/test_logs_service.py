@@ -47,6 +47,32 @@ class LogsServiceTests(unittest.TestCase):
         self.assertEqual(resposta["total"], 1)
         self.assertEqual(resposta["logs"][0]["message"], "ok")
 
+    def test_dias_anteriores_completam_a_pagina_do_mais_recente_ao_mais_antigo(self):
+        def escrever(caminho, mensagens):
+            caminho.write_text(
+                "\n".join(json.dumps({"level": "INFO", "message": m}) for m in mensagens),
+                encoding="utf-8",
+            )
+
+        with tempfile.TemporaryDirectory() as diretorio:
+            arquivo = Path(diretorio) / "control_room.log"
+            escrever(arquivo, ["hoje-1", "hoje-2"])
+            escrever(Path(diretorio) / "control_room.log.2026-12-10", ["ontem-1", "ontem-2"])
+            escrever(Path(diretorio) / "control_room.log.2026-12-09", ["anteontem"])
+
+            with patch("logs.service.LOG_FILE", arquivo):
+                pagina = listar_logs_service(limit=3)
+                tudo = listar_logs_service(limit=10)
+
+        self.assertEqual([item["message"] for item in pagina["logs"]], ["hoje-2", "hoje-1", "ontem-2"])
+        self.assertTrue(pagina["truncated"])
+        self.assertEqual(
+            [item["message"] for item in tudo["logs"]],
+            ["hoje-2", "hoje-1", "ontem-2", "ontem-1", "anteontem"],
+        )
+        self.assertFalse(tudo["truncated"])
+        self.assertEqual(tudo["total"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()

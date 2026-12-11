@@ -227,13 +227,18 @@ def build_cheetah_inno_installer(
 
 def _write_native_payload(source_root: Path, destination: Path) -> None:
     mappings = [
-        (source_root / "agent" / "RPA-Agent.exe", Path("RPA-Agent.exe")),
-        (source_root / "agent" / "RPA-Agent-Service.exe", Path("RPA-Agent-Service.exe")),
-        (source_root / "agent" / "RPA-Agent-Session-Broker.exe", Path("RPA-Agent-Session-Broker.exe")),
+        (source_root / "agent" / "SAVANNAZ-Cheetah.exe", Path("SAVANNAZ-Cheetah.exe")),
+        (source_root / "agent" / "SAVANNAZ-Cheetah-Service.exe", Path("SAVANNAZ-Cheetah-Service.exe")),
+        (
+            source_root / "agent" / "SAVANNAZ-Cheetah-Session-Broker.exe",
+            Path("SAVANNAZ-Cheetah-Session-Broker.exe"),
+        ),
         (source_root / "agent" / "runtime" / "python", Path("runtime/python")),
         (source_root / "agent" / "sdk", Path("sdk")),
         (source_root / "agent" / "native" / "credential_provider", Path("native/credential_provider")),
         (source_root / "agent" / "runtime_bootstrap.ps1", Path("tools/runtime_bootstrap.ps1")),
+        # uv cria os ambientes isolados de robôs que trazem requirements.txt.
+        (source_root / "agent" / "tools" / "uv.exe", Path("tools/uv.exe")),
     ]
     entries: list[tuple[Path, Path]] = []
     for source, target in mappings:

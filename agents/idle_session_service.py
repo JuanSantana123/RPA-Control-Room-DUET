@@ -40,6 +40,8 @@ from typing import Optional
 import requests
 
 
+
+from core.agent_transport import agent_get, agent_post
 from database import SessionLocal
 from models import Agent, Execution
 
@@ -94,6 +96,7 @@ class AgentConnection:
 
     host: str
     port: int
+    tls_cert_sha256: str | None
     token: str = field(
         repr=False
     )
@@ -220,7 +223,7 @@ def _obter_conexao_agent(
         if not agent:
 
             logger.warning(
-                "Agent não encontrado durante verificação de idle",
+                "Device não encontrado durante verificação de idle",
                 extra={
                     "event": "agent_idle_agent_not_found",
                     "agent_id": agent_id,
@@ -234,6 +237,7 @@ def _obter_conexao_agent(
         # a sessão SQLAlchemy.
         host = agent.host
         port = agent.port
+        tls_cert_sha256 = agent.tls_cert_sha256
         token_encrypted = (
             agent.agent_token_encrypted
         )
@@ -250,7 +254,7 @@ def _obter_conexao_agent(
     ):
 
         logger.warning(
-            "Agent sem dados de comunicação para bloqueio idle",
+            "Device sem dados de comunicação para bloqueio idle",
             extra={
                 "event": "agent_idle_connection_missing",
                 "agent_id": agent_id,
@@ -272,6 +276,7 @@ def _obter_conexao_agent(
         port=int(
             port
         ),
+        tls_cert_sha256=tls_cert_sha256,
         token=agent_token,
     )
 
@@ -294,15 +299,16 @@ def _agent_continua_idle(
     """
 
     url = (
-        f"http://{connection.host}:"
+        f"https://{connection.host}:"
         f"{connection.port}"
         f"/execution/status"
     )
 
     try:
 
-        response = requests.get(
+        response = agent_get(
             url,
+            fingerprint=connection.tls_cert_sha256,
             headers={
                 "Authorization": (
                     f"Bearer {connection.token}"
@@ -320,7 +326,7 @@ def _agent_continua_idle(
     except Exception as error:
 
         logger.warning(
-            "Não foi possível confirmar estado idle do Agent",
+            "Não foi possível confirmar estado idle do Device",
             extra={
                 "event": "agent_idle_status_failed",
                 "agent_id": agent_id,
@@ -372,15 +378,16 @@ def _solicitar_bloqueio(
     """
 
     url = (
-        f"http://{connection.host}:"
+        f"https://{connection.host}:"
         f"{connection.port}"
         f"/session/lock"
     )
 
     try:
 
-        response = requests.post(
+        response = agent_post(
             url,
+            fingerprint=connection.tls_cert_sha256,
             headers={
                 "Authorization": (
                     f"Bearer {connection.token}"
@@ -398,7 +405,7 @@ def _solicitar_bloqueio(
     except Exception as error:
 
         logger.warning(
-            "Falha ao solicitar bloqueio idle ao Agent",
+            "Falha ao solicitar bloqueio idle ao Device",
             extra={
                 "event": "agent_idle_lock_request_failed",
                 "agent_id": agent_id,
@@ -446,7 +453,7 @@ def _solicitar_bloqueio(
     ):
 
         logger.info(
-            "Bloqueio idle cancelado porque Agent ficou ocupado",
+            "Bloqueio idle cancelado porque Device ficou ocupado",
             extra={
                 "event": "agent_idle_lock_cancelled_busy",
                 "agent_id": agent_id,
@@ -460,7 +467,7 @@ def _solicitar_bloqueio(
 
 
     logger.warning(
-        "Agent recusou bloqueio automático da sessão",
+        "Device recusou bloqueio automático da sessão",
         extra={
             "event": "agent_idle_lock_rejected",
             "agent_id": agent_id,
@@ -513,7 +520,7 @@ def _verificar_e_bloquear_agent_ocioso(
         ):
 
             logger.info(
-                "Bloqueio idle cancelado: Agent possui trabalho pendente",
+                "Bloqueio idle cancelado: Device possui trabalho pendente",
                 extra={
                     "event": "agent_idle_lock_cancelled_work",
                     "agent_id": agent_id,
@@ -548,7 +555,7 @@ def _verificar_e_bloquear_agent_ocioso(
         ):
 
             logger.info(
-                "Bloqueio idle cancelado: Agent não está idle",
+                "Bloqueio idle cancelado: Device não está idle",
                 extra={
                     "event": "agent_idle_lock_cancelled_not_idle",
                     "agent_id": agent_id,
@@ -597,7 +604,7 @@ def _verificar_e_bloquear_agent_ocioso(
         # O mecanismo de segurança/housekeeping jamais deve
         # alterar o resultado final de uma execução já concluída.
         logger.exception(
-            "Erro durante verificação automática de idle do Agent",
+            "Erro durante verificação automática de idle do Device",
             extra={
                 "event": "agent_idle_check_failed",
                 "agent_id": agent_id,
@@ -699,7 +706,7 @@ def agendar_verificacao_bloqueio_idle(
 
 
     logger.info(
-        "Verificação de idle agendada para o Agent",
+        "Verificação de idle agendada para o Device",
         extra={
             "event": "agent_idle_check_scheduled",
             "agent_id": agent_id,

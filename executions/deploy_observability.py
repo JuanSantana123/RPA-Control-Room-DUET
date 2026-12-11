@@ -78,13 +78,17 @@ def registrar_deploy_recusado(
     *,
     contexto_log: Mapping[str, Any],
     http_status: int,
+    agent_message: str | None = None,
 ) -> None:
     """
     Registra quando o Agent rejeita o pacote durante deploy.
+
+    agent_message é a mensagem controlada devolvida pelo Cheetah
+    quando ele recusa o pacote com HTTP 200 e status "error".
     """
 
     logger.error(
-        "Agent recusou o deploy do Robot",
+        "Device recusou o deploy do robô",
         extra={
             **contexto_log,
 
@@ -103,6 +107,7 @@ def registrar_deploy_recusado(
             ),
 
             "http_status": http_status,
+            "agent_message": agent_message,
         },
     )
 
@@ -121,7 +126,7 @@ def registrar_json_invalido_deploy(
     """
 
     logger.error(
-        "Agent retornou JSON inválido durante deploy do Robot",
+        "Device retornou JSON inválido durante deploy do robô",
         extra={
             **contexto_log,
 

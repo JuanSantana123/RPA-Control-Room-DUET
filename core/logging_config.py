@@ -31,7 +31,7 @@ import os
 from datetime import datetime, timezone
 from logging.handlers import TimedRotatingFileHandler
 from pathlib import Path
-from core.request_context import get_request_id
+from core.request_context import get_client_ip, get_request_id, mark_domain_audit_event
 from core.log_sanitizer import sanitize_log_payload
 
 # ============================================================
@@ -148,7 +148,7 @@ class JsonFormatter(logging.Formatter):
         log_data = {
             "timestamp": timestamp,
             "level": record.levelname,
-            "service": "rpa-control-room",
+            "service": "savannaz-lion",
 
             # Categoria funcional utilizada pela área
             # "Logs do sistema".
@@ -223,6 +223,12 @@ class JsonFormatter(logging.Formatter):
         active_request_id = get_request_id()
         if active_request_id and not hasattr(record, "request_id"):
             log_data["request_id"] = active_request_id
+
+        # Origem da requisição para rastreabilidade de eventos
+        # disparados dentro de uma chamada HTTP.
+        active_client_ip = get_client_ip()
+        if active_client_ip and getattr(record, "client_ip", None) is None:
+            log_data["client_ip"] = active_client_ip
 
         # Adiciona apenas os campos extras que realmente
         # existirem naquele registro de log.
@@ -372,3 +378,30 @@ logger.addHandler(
 # para o root logger e apareça duplicado no console ou
 # em outro handler configurado por terceiros.
 logger.propagate = False
+
+
+class DomainAuditMarker(logging.Filter):
+    """
+    Marca a requisição HTTP atual quando um módulo de domínio registra
+    um evento de auditoria/segurança visível. O middleware então omite o
+    evento genérico da mesma requisição, evitando linhas duplicadas.
+
+    Funciona tanto para ``log_event`` quanto para módulos que usam o
+    logger diretamente com ``extra``.
+    """
+
+    def filter(self, record):
+        if (
+            getattr(record, "ui_visible", False) is True
+            and str(getattr(record, "category", "")).upper() in {"AUDIT", "SECURITY"}
+            and not str(getattr(record, "event", "")).startswith("http.action.")
+        ):
+            mark_domain_audit_event()
+        return True
+
+
+
+# Fica no handler, e não no logger, para valer também para
+# registros de loggers filhos (por exemplo "control_room.development"),
+# que chegam ao handler por propagação sem passar pelos filtros do pai.
+file_handler.addFilter(DomainAuditMarker())

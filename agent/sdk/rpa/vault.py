@@ -1,5 +1,5 @@
 """
-Cliente do Vault para automações SAVANNAZ RPA.
+Cliente do Vault para automações SAVANNAZ Cheetah.
 
 Este módulo NÃO acessa diretamente o Control Room.
 
@@ -26,10 +26,70 @@ O RPA Agent injeta automaticamente no processo do Robot:
 Dessa forma, o desenvolvedor não precisa conhecer tokens,
 URLs internas ou detalhes de autenticação da plataforma.
 """
+import hashlib
+import hmac
+import http.client
 import json
 import os
+import ssl
 from urllib import error as urllib_error
 from urllib import request as urllib_request
+
+
+# ------------------------------------------------------------
+# HTTPS LOCAL COM CERTIFICADO FIXADO
+# ------------------------------------------------------------
+#
+# Quando o Cheetah serve HTTPS, ele injeta RPA_AGENT_TLS_SHA256
+# com a impressão digital do próprio certificado. A SDK aceita
+# somente esse certificado: sem cadeia pública, sem proxy e sem
+# redirecionamento.
+# ------------------------------------------------------------
+
+class _ConexaoFixada(http.client.HTTPSConnection):
+    fingerprint = ""
+
+    def connect(self):
+        super().connect()
+        der = self.sock.getpeercert(binary_form=True) or b""
+        if not hmac.compare_digest(hashlib.sha256(der).hexdigest(), self.fingerprint):
+            self.sock.close()
+            raise ssl.SSLError(
+                "Certificado HTTPS do SAVANNAZ Cheetah não corresponde ao esperado."
+            )
+
+
+class _HandlerFixado(urllib_request.HTTPSHandler):
+    def __init__(self, fingerprint: str):
+        contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        contexto.check_hostname = False
+        contexto.verify_mode = ssl.CERT_NONE
+        super().__init__(context=contexto)
+        self._fingerprint = fingerprint
+
+    def https_open(self, req):
+        fingerprint = self._fingerprint
+
+        class _Conexao(_ConexaoFixada):
+            pass
+
+        _Conexao.fingerprint = fingerprint
+        return self.do_open(_Conexao, req, context=self._context)
+
+
+def _abrir(requisicao, agent_url: str, timeout: int = 10):
+    if not agent_url.lower().startswith("https://"):
+        return urllib_request.urlopen(requisicao, timeout=timeout)
+    fingerprint = os.getenv("RPA_AGENT_TLS_SHA256", "").replace(":", "").strip().lower()
+    if len(fingerprint) != 64 or any(c not in "0123456789abcdef" for c in fingerprint):
+        raise RuntimeError(
+            "RPA_AGENT_TLS_SHA256 não foi disponibilizado pelo SAVANNAZ Cheetah."
+        )
+    opener = urllib_request.OpenerDirector()
+    opener.add_handler(_HandlerFixado(fingerprint))
+    opener.add_handler(urllib_request.HTTPErrorProcessor())
+    opener.add_handler(urllib_request.HTTPDefaultErrorHandler())
+    return opener.open(requisicao, timeout=timeout)
 
 def get(credential_name: str) -> dict:
     """
@@ -77,22 +137,22 @@ def get(credential_name: str) -> dict:
     # Essas três informações são obrigatórias.
     #
     # Se não existirem, provavelmente o código está sendo
-    # executado fora do SAVANNAZ RPA Agent.
+    # executado fora do SAVANNAZ Cheetah.
     # --------------------------------------------------------
 
     if not agent_url:
         raise RuntimeError(
-            "RPA_AGENT_URL não foi disponibilizado pelo SAVANNAZ Agent."
+            "RPA_AGENT_URL não foi disponibilizado pelo SAVANNAZ Cheetah."
         )
 
     if not execution_id:
         raise RuntimeError(
-            "RPA_EXECUTION_ID não foi disponibilizado pelo SAVANNAZ Agent."
+            "RPA_EXECUTION_ID não foi disponibilizado pelo SAVANNAZ Cheetah."
         )
 
     if not vault_token:
         raise RuntimeError(
-            "RPA_VAULT_TOKEN não foi disponibilizado pelo SAVANNAZ Agent."
+            "RPA_VAULT_TOKEN não foi disponibilizado pelo SAVANNAZ Cheetah."
         )
 
     # --------------------------------------------------------
@@ -104,7 +164,7 @@ def get(credential_name: str) -> dict:
 
     except (TypeError, ValueError) as error:
         raise RuntimeError(
-            "RPA_EXECUTION_ID recebido do SAVANNAZ Agent é inválido."
+            "RPA_EXECUTION_ID recebido do SAVANNAZ Cheetah é inválido."
         ) from error
 
     # --------------------------------------------------------
@@ -173,8 +233,9 @@ def get(credential_name: str) -> dict:
         # ENVIA A SOLICITAÇÃO AO AGENT
         # ----------------------------------------------------
 
-        with urllib_request.urlopen(
+        with _abrir(
             requisicao,
+            agent_url,
             timeout=10,
         ) as response:
 
@@ -195,7 +256,7 @@ def get(credential_name: str) -> dict:
 
         except json.JSONDecodeError as error:
             raise RuntimeError(
-                "Resposta inválida do SAVANNAZ Agent: "
+                "Resposta inválida do SAVANNAZ Cheetah: "
                 "o conteúdo retornado não é JSON válido."
             ) from error
 
@@ -209,7 +270,7 @@ def get(credential_name: str) -> dict:
 
         if not 200 <= status_code < 300:
             raise RuntimeError(
-                f"SAVANNAZ Agent retornou HTTP "
+                f"SAVANNAZ Cheetah retornou HTTP "
                 f"{status_code}: {resposta}"
             )
 
@@ -239,7 +300,7 @@ def get(credential_name: str) -> dict:
             detalhe = str(error)
 
         raise RuntimeError(
-            f"SAVANNAZ Agent retornou HTTP "
+            f"SAVANNAZ Cheetah retornou HTTP "
             f"{error.code}: {detalhe}"
         ) from error
 
@@ -250,7 +311,7 @@ def get(credential_name: str) -> dict:
         # ----------------------------------------------------
 
         raise RuntimeError(
-            f"Erro ao comunicar com o SAVANNAZ RPA Agent: "
+            f"Erro ao comunicar com o SAVANNAZ Cheetah: "
             f"{error.reason}"
         ) from error
 
@@ -258,7 +319,7 @@ def get(credential_name: str) -> dict:
 
         raise RuntimeError(
             "Tempo limite excedido ao comunicar "
-            "com o SAVANNAZ RPA Agent."
+            "com o SAVANNAZ Cheetah."
         ) from error
 
 
@@ -279,7 +340,7 @@ def get(credential_name: str) -> dict:
         raise RuntimeError(
             resposta.get(
                 "message",
-                "O SAVANNAZ Agent não retornou a credencial."
+                "O SAVANNAZ Cheetah não retornou a credencial."
             )
         )
 
@@ -287,7 +348,7 @@ def get(credential_name: str) -> dict:
 
     if not isinstance(credential, dict):
         raise RuntimeError(
-            "Resposta inválida do SAVANNAZ Agent: "
+            "Resposta inválida do SAVANNAZ Cheetah: "
             "'credential' não foi retornado."
         )
 
@@ -295,7 +356,7 @@ def get(credential_name: str) -> dict:
 
     if not isinstance(fields, dict):
         raise RuntimeError(
-            "Resposta inválida do SAVANNAZ Agent: "
+            "Resposta inválida do SAVANNAZ Cheetah: "
             "'credential.fields' não foi retornado."
         )
 

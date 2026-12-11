@@ -112,7 +112,10 @@ public partial class App : Application
 
             viewModel.Progress = 28;
             viewModel.ProgressMessage = "Conectando este Device ao Control Room…";
-            var bootstrap = await EnrollmentClient.RedeemAsync(descriptor, selectedPort, CancellationToken.None);
+            // O certificado do Device existe antes do resgate: o Control Room
+            // grava a impressão digital dele junto com a credencial definitiva.
+            var tls = await Task.Run(() => CheetahTlsMaterial.Prepare());
+            var bootstrap = await EnrollmentClient.RedeemAsync(descriptor, selectedPort, tls.Sha256, CancellationToken.None);
             var plan = CheetahPlanFactory.FromViewModel(viewModel, descriptor, bootstrap);
             var validation = CheetahPlanFactory.Validate(plan, CheetahPlanFactory.IsPortOccupied);
             if (!validation.IsValid)
@@ -120,7 +123,7 @@ public partial class App : Application
 
             viewModel.Progress = 46;
             viewModel.ProgressMessage = "Instalando runtime, integração Windows e serviço…";
-            var result = await CheetahWorker.RunAsync(worker, payload, plan, CancellationToken.None);
+            var result = await CheetahWorker.RunAsync(worker, payload, plan, tls, CancellationToken.None);
             viewModel.ApplyInstallationOutcome(
                 result.Succeeded ? InstallerRunState.Complete : InstallerRunState.Failed,
                 plan.Options["installPath"],

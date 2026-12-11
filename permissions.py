@@ -158,6 +158,21 @@ PERMISSOES_INICIAIS = [
     ("Vault", "use"),
 
     # ========================================================
+    # CREDENCIAIS DE DISPOSITIVO
+    # ========================================================
+    #
+    # Identidades Windows usadas pelos Devices para abrir a
+    # sessão de execução. Ficam no catálogo para que a Role
+    # Administrador as receba em instalações novas e em
+    # atualizações, sem depender de script manual.
+    # ========================================================
+
+    ("DeviceCredentials", "view"),
+    ("DeviceCredentials", "create"),
+    ("DeviceCredentials", "edit"),
+    ("DeviceCredentials", "delete"),
+
+    # ========================================================
     # VAULT - CONTROL ROOM
     # ========================================================
     #

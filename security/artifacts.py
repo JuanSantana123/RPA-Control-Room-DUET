@@ -9,20 +9,105 @@
 # ArtifactSecurityError quando encontra um artefato inseguro.
 # ============================================================
 
+import logging
+import os
 import stat
 import zipfile
 
 from pathlib import Path, PurePosixPath
 
 
+logger = logging.getLogger(__name__)
+
+
 # ============================================================
-# LIMITES PADRÃO
+# LIMITES DE PACOTE
+# ============================================================
+#
+# O operador ajusta os limites em settings.json do Lion
+# (robotPackageLimits). O launcher do serviço converte esses
+# valores nas variáveis SAVANNAZ_ROBOT_PACKAGE_* abaixo.
+#
+# Cada valor é limitado ao teto aceito pelo SAVANNAZ Cheetah,
+# para que um pacote aceito pelo Lion nunca seja recusado
+# pelo Runner. A proteção contra ZIP bomb
+# (MAX_COMPRESSION_RATIO) não é configurável.
 # ============================================================
 
-MAX_UPLOAD_SIZE = 250 * 1024 * 1024
-MAX_ZIP_FILES = 10_000
-MAX_UNCOMPRESSED_SIZE = 500 * 1024 * 1024
-MAX_SINGLE_FILE_SIZE = 200 * 1024 * 1024
+MIB = 1024 * 1024
+
+
+def _read_limit(
+    variable: str,
+    *,
+    default: int,
+    ceiling: int,
+    unit: int,
+) -> int:
+    raw = os.environ.get(variable, "").strip()
+
+    if not raw:
+        return default * unit
+
+    try:
+        value = int(raw)
+    except ValueError:
+        logger.warning(
+            "Limite de pacote inválido em %s; usando o padrão %s.",
+            variable,
+            default,
+        )
+        return default * unit
+
+    if value < 1:
+        logger.warning(
+            "Limite de pacote inválido em %s; usando o padrão %s.",
+            variable,
+            default,
+        )
+        return default * unit
+
+    if value > ceiling:
+        logger.warning(
+            "Limite de pacote em %s acima do teto do Cheetah; usando %s.",
+            variable,
+            ceiling,
+        )
+        return ceiling * unit
+
+    return value * unit
+
+
+# Tetos do SAVANNAZ Cheetah 1.0.3 (package_zip_security.py).
+CHEETAH_MAX_UPLOAD_MB = 8192
+CHEETAH_MAX_FILE_MB = 8192
+CHEETAH_MAX_EXTRACTED_MB = 16384
+CHEETAH_MAX_ZIP_FILES = 100_000
+
+MAX_UPLOAD_SIZE = _read_limit(
+    "SAVANNAZ_ROBOT_PACKAGE_MAX_UPLOAD_MB",
+    default=2048,
+    ceiling=CHEETAH_MAX_UPLOAD_MB,
+    unit=MIB,
+)
+MAX_SINGLE_FILE_SIZE = _read_limit(
+    "SAVANNAZ_ROBOT_PACKAGE_MAX_FILE_MB",
+    default=2048,
+    ceiling=CHEETAH_MAX_FILE_MB,
+    unit=MIB,
+)
+MAX_UNCOMPRESSED_SIZE = _read_limit(
+    "SAVANNAZ_ROBOT_PACKAGE_MAX_EXTRACTED_MB",
+    default=4096,
+    ceiling=CHEETAH_MAX_EXTRACTED_MB,
+    unit=MIB,
+)
+MAX_ZIP_FILES = _read_limit(
+    "SAVANNAZ_ROBOT_PACKAGE_MAX_FILES",
+    default=10_000,
+    ceiling=CHEETAH_MAX_ZIP_FILES,
+    unit=1,
+)
 MAX_COMPRESSION_RATIO = 200
 
 

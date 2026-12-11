@@ -64,7 +64,7 @@ public static class LionInstallationSummaryFactory
             RuntimeInformation.OSDescription,
             RuntimeInformation.OSArchitecture.ToString(),
             facts.InstallPath,
-            $"http://localhost:{facts.HttpPort}",
+            $"https://localhost:{facts.HttpPort}",
             new InstallationPortSummary(9000, facts.HttpPort),
             new InstallationPortSummary(5432, facts.DatabasePort),
             new InstallationDatabaseSummary(

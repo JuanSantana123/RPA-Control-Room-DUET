@@ -89,6 +89,7 @@ public static class CheetahPlanFactory
         var captured = viewModel.BuildPlan(InstallerProduct.Cheetah, mode, clearSecrets);
         var options = captured.Options.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
         options["controlRoomUrl"] = descriptor.ControlRoomUrl;
+        options["controlRoomTlsSha256"] = descriptor.ControlRoomTlsSha256 ?? string.Empty;
         options["agentId"] = descriptor.AgentId;
         options["runnerName"] = descriptor.RunnerName;
         options["port"] = bootstrap.Port.ToString();
@@ -115,6 +116,8 @@ public static class CheetahPlanFactory
     {
         var url = UrlValidator.ControlRoom(plan.Options.GetValueOrDefault("controlRoomUrl") ?? string.Empty);
         if (!url.IsValid) return url;
+        if (BootstrapDescriptor.NormalizeFingerprint(plan.Options.GetValueOrDefault("controlRoomTlsSha256")) is null)
+            return ValidationResult.Failure("Este instalador não traz a identidade HTTPS do Control Room. Gere um novo instalador.");
         if (string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("agentId")) ||
             string.IsNullOrWhiteSpace(plan.Options.GetValueOrDefault("runnerName")))
             return ValidationResult.Failure("A identidade personalizada deste Cheetah está incompleta.");

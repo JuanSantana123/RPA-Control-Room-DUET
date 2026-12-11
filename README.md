@@ -14,6 +14,7 @@ SAVANNAZ é uma plataforma de automação on-premises.
 ## Instalação e operação
 
 - [Guia do SAVANNAZ Lion](docs/installers/SAVANNAZ_LION_OPERATOR_GUIDE.md)
+- [Como gerar o instalador do SAVANNAZ Lion](docs/installers/SAVANNAZ_LION_BUILD_GUIDE.md)
 - [Guia do SAVANNAZ Cheetah](docs/installers/SAVANNAZ_CHEETAH_OPERATOR_GUIDE.md)
 - [Autenticação e primeiro acesso](AUTHENTICATION.md)
 - [Operação e diagnóstico](docs/runtime-operations.md)

@@ -26,6 +26,7 @@ from agents.installer_service import _installed_version, gerar_instalador_agent_
 def valid_config(**changes) -> CheetahInstallerConfig:
     values = dict(
         control_room_url="https://control.example.test",
+        control_room_tls_sha256="ab" * 32,
         enrollment_grant="ceg_one-time-grant-with-enough-entropy",
         runner_name='Financeiro \\ "SP"',
     )
@@ -39,6 +40,16 @@ def test_config_requires_tls_outside_loopback_and_pinned_runtime():
     assert valid_config(control_room_url="http://127.0.0.1:9000")
     with pytest.raises(ValueError, match="3.12.3"):
         valid_config(runtime_version="3.14")
+
+
+def test_https_config_requires_and_publishes_lion_certificate_pin():
+    with pytest.raises(ValueError, match="certificado HTTPS"):
+        valid_config(control_room_tls_sha256="")
+    with pytest.raises(ValueError, match="Impressão digital"):
+        valid_config(control_room_tls_sha256="nao-e-hex")
+    config = valid_config(control_room_tls_sha256=":".join(["AB"] * 32))
+    assert config.control_room_tls_sha256 == "ab" * 32
+    assert config.to_installer_descriptor()["control_room_tls_sha256"] == "ab" * 32
 
 
 def test_config_rejects_unsafe_port_and_agent_identifier():
@@ -217,6 +228,99 @@ def test_runner_config_acl_is_applied_before_the_permanent_token_is_written():
     assert "Set-Content -LiteralPath $configPath" not in worker
 
 
+INSTALL_WORKER = "installers/src/Savannaz.Cheetah.Setup/native-install-worker.ps1"
+UNINSTALL_WORKER = "installers/src/Savannaz.Cheetah.Uninstall/native-uninstall-worker.ps1"
+
+
+def _read_repo_file(relative: str) -> str:
+    return (Path(__file__).resolve().parents[2] / relative).read_text(encoding="utf-8")
+
+
+def test_runner_config_lives_in_protected_program_data_root():
+    worker = _read_repo_file(INSTALL_WORKER)
+    body = worker.split("\ntry {", 1)[1]
+
+    assert "$dataRoot = Join-Path $env:ProgramData 'Savannaz\\Cheetah'" in worker
+    assert "$configPath = Join-Path $dataRoot 'config.json'" in worker
+    protect_root = body.index("Protect-CheetahDataRoot $dataRoot")
+    empty_write = body.index("WriteAllText($configPath, '')")
+    token_write = body.index("WriteAllText($configPath, $configJson")
+    service_install = body.index("& $service --startup auto install")
+    assert protect_root < empty_write < token_write < service_install
+    protect = worker.split("function Protect-CheetahDataRoot", 1)[1].split("function Remove-LegacyRunnerService", 1)[0]
+    assert "/setowner '*S-1-5-32-544'" in protect
+    assert "'*S-1-5-32-545:(OI)(CI)RX'" in protect
+    assert "ReparsePoint" in worker.split("function Assert-LocalDirectory", 1)[1]
+    # Somente a área de trabalho das automações recebe escrita de usuários.
+    assert "@('work', 'temp')" in protect
+    assert "'*S-1-5-11:(OI)(CI)M'" in protect
+
+
+def test_installer_no_longer_writes_the_token_to_the_legacy_root():
+    worker = _read_repo_file(INSTALL_WORKER)
+
+    assert "Protect-LegacyRunnerRoot" not in worker
+    assert "$legacySdk" not in worker
+    assert "WriteAllText($legacyConfigPath" not in worker
+
+
+def test_runner_service_uses_the_savannaz_cheetah_identity():
+    worker = _read_repo_file(INSTALL_WORKER)
+
+    assert "$service = Join-Path $installPath 'SAVANNAZ-Cheetah-Service.exe'" in worker
+    assert "$serviceName = 'SAVANNAZCheetahService'" in worker
+    assert "Win32_Service -Filter \"Name='$serviceName'\"" in worker
+    assert "& $service --wait 30 start" in worker
+    # pywin32 aceita "remove"; "uninstall" não é um comando válido.
+    assert "& $service remove" in worker
+    assert "& $service uninstall" not in worker
+
+
+def test_installer_migrates_legacy_service_and_token_copies():
+    worker = _read_repo_file(INSTALL_WORKER)
+    body = worker.split("\ntry {", 1)[1]
+
+    assert "$legacyServiceNames = @('SAVANNAZAgentService')" in worker
+    assert "IndexOf('RPA-Agent-Service.exe', [StringComparison]::OrdinalIgnoreCase)" in worker
+    assert body.index("Remove-LegacyRunnerService") < body.index("\n    Copy-CheetahPayload")
+    migration = worker.split("function Remove-LegacyTokenCopies", 1)[1].split("\ntry {", 1)[0]
+    # Só remove a cópia do token gravada pelo próprio instalador.
+    assert "$legacyProduct -eq 'SAVANNAZ Cheetah'" in migration
+    assert "Remove-OwnedTree" not in migration
+    assert body.index("Remove-LegacyTokenCopies") > body.index("WriteAllText($configPath, $configJson")
+
+
+def test_runner_config_is_rolled_back_on_install_failure():
+    failure = _read_repo_file(INSTALL_WORKER).split("} catch {", 1)[1]
+
+    assert "WriteAllBytes($configPath, $configBackup)" in failure
+    assert "Remove-Item -LiteralPath $configPath" in failure
+
+
+def test_uninstall_uses_new_service_and_preserves_data_by_default():
+    worker = _read_repo_file(UNINSTALL_WORKER)
+
+    assert "Join-Path $canonical 'SAVANNAZ-Cheetah-Service.exe'" in worker
+    assert "sc.exe delete 'SAVANNAZCheetahService'" in worker
+    assert "& $serviceHost remove" in worker
+    removal = worker.split("$legacyConfigPath = Join-Path $legacyRunnerRoot 'config.json'", 1)[1]
+    removal = removal.split("$stage = 'remover o registro do aplicativo'", 1)[0]
+    assert "[string]$legacyConfig.product -eq 'SAVANNAZ Cheetah'" in removal
+    preserved = worker.split("if ($RemoveData -eq 'true') {", 1)[0]
+    assert "Savannaz\\Cheetah')" not in preserved.split("$stage = 'remover os arquivos do aplicativo'", 1)[1]
+    # C:\\RPA-Agent pode conter dados de outra instalação: nunca é apagado.
+    assert "Remove-OwnedTreeWithRetry $legacyRunnerRoot" not in worker
+
+
+def test_native_payload_ships_cheetah_binaries_and_uv():
+    source = _read_repo_file("installer_tooling/windows/cheetah/build_installer.py")
+
+    for name in ("SAVANNAZ-Cheetah.exe", "SAVANNAZ-Cheetah-Service.exe", "SAVANNAZ-Cheetah-Session-Broker.exe"):
+        assert f'Path("{name}")' in source
+    assert 'Path("tools/uv.exe")' in source
+    assert "RPA-Agent" not in source
+
+
 def test_native_engine_does_not_fall_back_when_a_compiler_is_supplied(tmp_path: Path):
     expected = SimpleNamespace(filename="native.exe")
     with patch(
@@ -260,6 +364,66 @@ def test_selected_local_port_is_atomically_confirmed_by_control_room():
     app = (root / "installers/src/Savannaz.Cheetah.Setup/App.xaml.cs").read_text(encoding="utf-8")
     client = (root / "installers/src/Savannaz.Cheetah.Setup/EnrollmentClient.cs").read_text(encoding="utf-8")
     assert "RedeemAsync(descriptor, selectedPort" in app
-    assert "new { grant = descriptor.EnrollmentGrant, port }" in client
+    assert "new { grant = descriptor.EnrollmentGrant, port, tls_cert_sha256 = deviceCertificateSha256 }" in client
     assert "payload.Bootstrap.Port != port" in client
     assert app.count("EnsureAvailablePort(") == 1
+
+
+def test_cheetah_enrollment_is_pinned_and_device_certificate_precedes_redemption():
+    root = Path(__file__).resolve().parents[2]
+    app = (root / "installers/src/Savannaz.Cheetah.Setup/App.xaml.cs").read_text(encoding="utf-8")
+    client = (root / "installers/src/Savannaz.Cheetah.Setup/EnrollmentClient.cs").read_text(encoding="utf-8")
+    worker = (root / "installers/src/Savannaz.Cheetah.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
+
+    # O certificado do Device nasce antes do resgate, cuja resposta grava o pin.
+    assert app.index("CheetahTlsMaterial.Prepare()") < app.index("EnrollmentClient.RedeemAsync(")
+    assert "ServerCertificateCustomValidationCallback" in client
+    assert "UseProxy = false" in client
+    assert "AllowAutoRedirect = false" in client
+    # A chave fica protegida antes do conteúdo e o pin do Lion vai ao config.json.
+    assert "function Write-CheetahProtectedText" in worker
+    assert "control_room_tls_sha256 = ([string]$options.controlRoomTlsSha256).ToLowerInvariant()" in worker
+    assert worker.index("Install-CheetahTls\n") < worker.index("$configJson = $config | ConvertTo-Json") or \
+        worker.index("Install-CheetahTls\r\n") < worker.index("$configJson = $config | ConvertTo-Json")
+    assert "if ($tlsWritten)" in worker
+
+
+def test_cheetah_install_over_existing_runner_is_idempotent():
+    """
+    Instalar por cima de um Cheetah existente não pode falhar porque o
+    Credential Provider já está registrado, nem apagar o serviço ou a
+    entrada de desinstalação que já funcionavam quando a atualização falha.
+    """
+    worker = (
+        Path(__file__).resolve().parents[2]
+        / "installers/src/Savannaz.Cheetah.Setup/native-install-worker.ps1"
+    ).read_text(encoding="utf-8")
+
+    assert "function Test-ProviderAlreadyCurrent" in worker
+    assert "if (Test-ProviderAlreadyCurrent $providerDll)" in worker
+    assert worker.index("Stop-ExistingCheetahService\n") < worker.index(
+        "\n    Copy-CheetahPayload"
+    ) or worker.index("Stop-ExistingCheetahService\r\n") < worker.index(
+        "\n    Copy-CheetahPayload"
+    )
+    assert "-not $existingServicePresent" in worker
+    assert "if (-not $uninstallKeyExisted)" in worker
+    assert "Start-Service -Name $serviceName" in worker
+
+
+def test_upgrade_waits_for_runner_processes_and_renames_locked_files():
+    """
+    Na atualização o serviço pode constar parado enquanto o executável
+    ainda sai. A cópia espera os processos do Cheetah e, se um arquivo
+    continuar em uso, renomeia o antigo em vez de falhar. Nenhum processo
+    é encerrado à força.
+    """
+    worker = _read_repo_file(INSTALL_WORKER)
+    body = worker.split("\ntry {", 1)[1]
+    copy = worker.split("function Copy-CheetahPayload", 1)[1].split("\ntry {", 1)[0]
+
+    assert body.index("Stop-ExistingCheetahService") < body.index("Wait-CheetahProcessesExit")
+    assert body.index("Wait-CheetahProcessesExit") < body.index("\n    Copy-CheetahPayload")
+    assert "catch [IO.IOException]" in copy
+    assert "Rename-Item -LiteralPath $target" in copy
+    assert "Stop-Process" not in worker

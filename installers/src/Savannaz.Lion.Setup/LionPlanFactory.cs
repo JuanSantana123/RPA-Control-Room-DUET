@@ -129,6 +129,24 @@ public static class LionPlanFactory
             return ValidationResult.Failure("A confirmação da senha do PostgreSQL não confere.");
         if (isNewInstall && manualDatabasePassword && !PasswordMeetsPolicy(databasePassword))
             return ValidationResult.Failure("A senha do PostgreSQL deve ter 12 caracteres, maiúscula, minúscula, número e símbolo.");
+        if (LionTlsMaterial.IsCompanyMode(plan.Options.GetValueOrDefault("tlsCertificateMode")))
+        {
+            try
+            {
+                LionTlsMaterial.FromPfx(
+                    plan.Options.GetValueOrDefault("tlsPfxPath") ?? string.Empty,
+                    plan.Secrets.GetValueOrDefault("tlsPfxPassword") ?? string.Empty,
+                    DateTimeOffset.UtcNow);
+            }
+            catch (LionTlsException error)
+            {
+                return ValidationResult.Failure(error.Message);
+            }
+            catch (CryptographicException)
+            {
+                return ValidationResult.Failure("Não foi possível ler o certificado da empresa.");
+            }
+        }
         if (plan.Mode == InstallMode.Custom && destinationProbe is not null)
         {
             var destination = LionInstallDestinationValidator.Validate(
@@ -184,6 +202,7 @@ public static class LionPlanFactory
         automatic.Fields.Add(ReadOnly("httpPort", "Porta do SAVANNAZ Lion", resolvedPorts.Http.EffectivePort.ToString(), availabilityNotice.Length > 0 ? availabilityNotice : PortDescription(resolvedPorts.Http)));
         automatic.Fields.Add(ReadOnly("databasePort", "Porta do PostgreSQL", resolvedPorts.Database.EffectivePort.ToString(), availabilityNotice.Length > 0 ? availabilityNotice : PortDescription(resolvedPorts.Database)));
         automatic.Fields.Add(ReadOnly("adminUsername", "Usuário inicial", "superadmin"));
+        automatic.Fields.Add(ReadOnly("tlsCertificateMode", "Comunicação segura", "HTTPS com certificado automático"));
         automatic.Fields.Add(Field("adminPassword", "Senha inicial personalizada (opcional)", string.Empty, "Deixe vazia para gerar uma senha forte automaticamente.", secret: true));
         automatic.Fields.Add(Field("adminPasswordConfirmation", "Confirmar senha personalizada", string.Empty, "Preencha somente quando definir sua própria senha.", secret: true));
 
@@ -193,6 +212,11 @@ public static class LionPlanFactory
         var network = new InstallerStepViewModel("network", "Rede e acesso", "Defina as portas locais usadas pelo Control Room e pelo banco gerenciado.", () => ValidationResult.Success, "Conectividade", InstallerStepScope.Custom);
         network.Fields.Add(Field("httpPort", "Porta do SAVANNAZ Lion", "9000", "Disponibiliza a interface e a API na rede autorizada.", required: true));
         network.Fields.Add(Field("databasePort", "Porta PostgreSQL", "5432", "Usada pelo banco local ou pela conexão externa.", required: true));
+
+        var security = new InstallerStepViewModel("security", "Comunicação segura (HTTPS)", "Toda a comunicação do Lion com navegadores e Devices é criptografada.", () => ValidationResult.Success, "Certificado", InstallerStepScope.Custom);
+        security.Fields.Add(Choice("tlsCertificateMode", "Certificado HTTPS", "Automático (autoassinado)", "Automático (autoassinado)", "Certificado da empresa (.pfx)"));
+        security.Fields.Add(Field("tlsPfxPath", "Arquivo .pfx da empresa", string.Empty, "Caminho completo, por exemplo C:\\Certificados\\lion.pfx. Usado somente com certificado da empresa (CA do Active Directory)."));
+        security.Fields.Add(Field("tlsPfxPassword", "Senha do .pfx", string.Empty, "Usada apenas durante a instalação; não é gravada.", secret: true));
 
         var database = new InstallerStepViewModel("database", "Dados e credenciais", "Use PostgreSQL gerenciado neste servidor ou conecte uma instância existente.", () => ValidationResult.Success, "Persistência", InstallerStepScope.Custom);
         database.Fields.Add(Choice("databaseMode", "Origem do banco", "local", "local", "external"));
@@ -245,7 +269,7 @@ public static class LionPlanFactory
         }
         else
         {
-            steps.AddRange(new[] { mode, automatic, destination, network, database, identity });
+            steps.AddRange(new[] { mode, automatic, destination, network, security, database, identity });
         }
 
         InstallerViewModel? viewModel = null;
