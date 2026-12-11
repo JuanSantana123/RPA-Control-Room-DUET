@@ -12,7 +12,7 @@ from models import (
     Agent,
     Execution,
 )
-from executions.queue_observability import registrar_falha_criacao_fila_execucao
+from executions.queue_observability import registrar_falha_finalizacao_reserva_execucao
 
 
 # ============================================================
@@ -220,14 +220,8 @@ def _finalizar_reserva_execucao(
 
         db.rollback()
 
-        registrar_falha_criacao_fila_execucao(
-            robot_id=robot_id,
-            robot_name=robot_name,
-            robot_filename=robot_filename,
-            robot_version=robot_version,
-            agent_id=agent_id,
-            agent_name=agent.name,
-            user_id=request.user_id,
+        registrar_falha_finalizacao_reserva_execucao(
+            execution_id=execution_id,
             error=error,
         )
 

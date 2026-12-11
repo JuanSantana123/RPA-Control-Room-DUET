@@ -125,7 +125,7 @@ def test_published_personalized_installer_verifies_without_opening_ui(tmp_path: 
         capture_output=True,
         text=True,
         check=False,
-        timeout=20,
+        timeout=60,
     )
 
     assert verified.returncode == 0

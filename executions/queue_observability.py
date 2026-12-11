@@ -227,6 +227,43 @@ def registrar_falha_criacao_fila_execucao(
     )
 
 # ============================================================
+# FALHA AO FINALIZAR RESERVA QUE NÃO CHEGOU A INICIAR
+# ============================================================
+
+def registrar_falha_finalizacao_reserva_execucao(
+    *,
+    execution_id: int,
+    error: Exception,
+) -> None:
+    """
+    Registra falha técnica ao marcar como error uma Execution
+    reservada cujo Robot não chegou a iniciar no Device.
+
+    A Execution pode permanecer running até a reconciliação.
+    """
+
+    logger.exception(
+        f"Falha ao finalizar a execução #{execution_id} que não chegou a iniciar",
+        extra={
+            "event": "execution.reservation.finalize.failed",
+            "category": "SYSTEM",
+            "component": "execution",
+            "ui_visible": True,
+
+            "status": "failed",
+            "action": "finalize_unstarted_execution",
+            "reason": "execution_reservation_finalize_failed",
+
+            "execution_id": execution_id,
+
+            "resource_type": "execution",
+            "resource_id": execution_id,
+
+            "error_type": type(error).__name__,
+        },
+    )
+
+# ============================================================
 # WORKER INICIADO
 # ============================================================
 
