@@ -708,6 +708,7 @@ def test_lion_readiness_diagnostic_reports_safe_failed_checks(tmp_path: Path):
     )
     common_literal = str(packaged_common).replace("'", "''")
     script = f"""
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 . '{common_literal}'
 $body = '{{"status":"not_ready","checks":{{"database":"ready","schema_revision":"a7c9","background_workers":"running","agent_token_protection":"unavailable"}}}}'
 Get-SavannazReadinessFailure -ResponseBody $body -ServiceStatus 'Running' -LastErrorType 'WebException' |

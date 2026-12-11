@@ -7,7 +7,7 @@ TEXT_SUFFIXES = {
     ".py", ".svg", ".toml", ".ts", ".tsx", ".txt", ".xml", ".yaml", ".yml",
 }
 IGNORED_PARTS = {
-    ".artifacts", ".git", ".venv", "node_modules", "dist", "bin", "obj", "output", "tmp",
+    ".artifacts", ".git", ".venv", ".venv-security", "workspaces", "node_modules", "dist", "bin", "obj", "output", "tmp",
     "__pycache__", ".superpowers",
 }
 ALLOWED_COMPATIBILITY_FILES = {
