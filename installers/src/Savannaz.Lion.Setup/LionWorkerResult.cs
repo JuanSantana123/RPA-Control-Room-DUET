@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Savannaz.Installer.Core;
 
 namespace Savannaz.Lion.Setup;
@@ -54,8 +55,10 @@ public static class LionWorkerResultParser
         if (exitCode == 0 && envelope.Success && envelope.Facts is not null)
             return new(InstallationResult.Success(message), envelope.Code, envelope.Facts);
 
+        // O worker grava o log técnico com a própria referência; a tela precisa
+        // mostrar a mesma para o operador encontrar o arquivo.
         return new(
-            new InstallationResult(false, false, message, CreateReference()),
+            new InstallationResult(false, false, message, ResolveReference(envelope.Reference)),
             string.IsNullOrWhiteSpace(envelope.Code) ? "lion_install_failed" : envelope.Code,
             null);
     }
@@ -77,7 +80,12 @@ public static class LionWorkerResultParser
         return null;
     }
 
+    private static readonly Regex ReferencePattern = new("^LION-[0-9]{8}-[0-9a-f]{12}$", RegexOptions.CultureInvariant);
+
+    private static string ResolveReference(string? reference) =>
+        reference is not null && ReferencePattern.IsMatch(reference) ? reference : CreateReference();
+
     private static string CreateReference() => $"LION-{DateTimeOffset.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"[..26];
 
-    private sealed record WorkerEnvelope(bool Success, string Code, string Message, LionInstallationFacts? Facts);
+    private sealed record WorkerEnvelope(bool Success, string Code, string Message, LionInstallationFacts? Facts, string? Reference = null);
 }

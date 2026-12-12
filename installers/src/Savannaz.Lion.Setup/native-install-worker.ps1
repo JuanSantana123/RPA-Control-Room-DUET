@@ -11,7 +11,10 @@ $OutputEncoding = $utf8WithoutBom
 
 function Invoke-CheckedScript {
     param([string]$Path, [string]$InputFile)
+    $script:currentStage = [IO.Path]::GetFileNameWithoutExtension($Path)
+    $script:lastStepOutput = @()
     $lines = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $Path -InputFile $InputFile)
+    $script:lastStepOutput = @($lines | Select-Object -Last 40 | ForEach-Object { [string]$_ })
     foreach ($line in $lines) { [Console]::Out.WriteLine([string]$line) }
     if ($LASTEXITCODE -ne 0) {
         foreach ($line in ($lines | Select-Object -Last 10)) {
@@ -38,6 +41,11 @@ $bundle = [IO.Path]::GetFullPath($BundleRoot)
 if (-not (Test-Path -LiteralPath (Join-Path $bundle 'bundle-manifest.json') -PathType Leaf)) { throw 'Payload Lion sem manifesto.' }
 if (-not (Test-Path -LiteralPath (Join-Path $bundle 'scripts\preflight.ps1') -PathType Leaf)) { throw 'Scripts operacionais ausentes.' }
 . (Join-Path $bundle 'scripts\Common.ps1')
+
+# A mesma referência aparece na tela e dá nome ao log técnico da falha.
+$diagnosticReference = New-SavannazDiagnosticReference -Prefix 'LION'
+$currentStage = 'preparacao'
+$lastStepOutput = @()
 
 $privateRoot = Join-Path $env:ProgramData 'Savannaz\Installer\private'
 [IO.Directory]::CreateDirectory($privateRoot) | Out-Null
@@ -80,6 +88,7 @@ $snapshotPath = ''
 
 try {
     if ([string]$options.operation -ne 'install' -and (Test-Path -LiteralPath $installPath -PathType Container)) {
+        $currentStage = 'copia_de_seguranca'
         $snapshotPath = Join-Path $env:ProgramData ('Savannaz\Installer\rollback\' + [Guid]::NewGuid().ToString('N'))
         [IO.Directory]::CreateDirectory($snapshotPath) | Out-Null
         Get-ChildItem -LiteralPath $installPath -Force | Copy-Item -Destination $snapshotPath -Recurse -Force
@@ -97,11 +106,13 @@ try {
 
     Invoke-CheckedScript (Join-Path $bundle 'scripts\preflight.ps1') $inputFile
     Invoke-CheckedScript (Join-Path $bundle 'scripts\prepare-install.ps1') $inputFile
+    $currentStage = 'copia_dos_arquivos'
     [IO.Directory]::CreateDirectory($installPath) | Out-Null
     Get-ChildItem -LiteralPath $bundle -Force | Copy-Item -Destination $installPath -Recurse -Force
 
     # Assim que o payload e o desinstalador existem, o Windows precisa ter uma
     # rota de recuperação mesmo que uma validação posterior não conclua.
+    $currentStage = 'registro_no_windows'
     $uninstaller = Join-Path $installPath 'SAVANNAZ-Lion-Uninstall.exe'
     if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) {
         throw 'Desinstalador nativo ausente no pacote SAVANNAZ Lion.'
@@ -118,10 +129,12 @@ try {
     Write-SavannazJsonFile -Path (Join-Path $configRoot 'health-input.json') -Value @{ httpPort = [int]$options.httpPort }
 
     # HTTPS obrigatório: o serviço só sobe com certificado e chave protegidos.
+    $currentStage = 'certificado_https'
     $tlsFacts = Install-SavannazLionTls -Tls $request.tls
 
     # O Cheetah recebe este endereço automaticamente. Gravamos uma identidade
     # resolvível na rede local, em vez do alias interno usado no desenvolvimento.
+    $currentStage = 'configuracao_do_control_room'
     $controlRoomHost = ([Net.Dns]::GetHostName()).Trim()
     if ([string]::IsNullOrWhiteSpace($controlRoomHost)) { $controlRoomHost = 'localhost' }
     $appConfigPath = Join-Path $installPath 'app\config.json'
@@ -134,6 +147,7 @@ try {
     Invoke-CheckedScript (Join-Path $installPath 'scripts\install-services.ps1') $inputFile
     Invoke-CheckedScript (Join-Path $installPath 'scripts\health.ps1') $inputFile
 
+    $currentStage = 'superadministrador'
     $adminPassword = [string]$secrets.adminPassword
     $adminTool = Join-Path $installPath 'app\tools\create_superadmin.py'
     $python = Join-Path $installPath 'runtime\python\python.exe'
@@ -149,6 +163,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Não foi possível provisionar o superadministrador.' }
         Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
     }
+    $currentStage = 'resumo_final'
     $serviceNames = @('SavannazLion')
     if ([string]$options.databaseMode -eq 'local') { $serviceNames += 'SavannazPostgreSQL' }
     $serviceFacts = @($serviceNames | ForEach-Object {
@@ -180,19 +195,58 @@ try {
     [ordered]@{ success = $true; code = 'lion_installed'; message = 'Instalação concluída.'; facts = $facts } |
         ConvertTo-Json -Depth 6 -Compress | ForEach-Object { [Console]::Out.WriteLine($_) }
 } catch {
+    # Guarda a falha original antes que os blocos abaixo troquem o $_.
+    $failure = $_
     $rollbackCompleted = $false
+    $rollbackOutput = @()
     try {
         $rollback = Join-Path $installPath 'scripts\rollback.ps1'
         if (Test-Path -LiteralPath $rollback) {
-            & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $rollback -InputFile $inputFile | Out-Null
+            $rollbackOutput = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $rollback -InputFile $inputFile | ForEach-Object { [string]$_ })
             $rollbackCompleted = $LASTEXITCODE -eq 0
+        } else {
+            $rollbackOutput = @('Script de rollback ausente na pasta de instalação.')
         }
-    } catch { }
+    } catch {
+        $rollbackOutput += "Falha ao executar o rollback: $($_.Exception.Message)"
+    }
     if ($rollbackCompleted -and -not [string]::IsNullOrWhiteSpace($snapshotPath)) {
         Remove-Item -LiteralPath $snapshotPath -Recurse -Force -ErrorAction SilentlyContinue
         $snapshotPath = ''
     }
-    [ordered]@{ success = $false; code = $workerFailureCode; message = $workerFailureMessage } |
+
+    # O log nunca pode esconder a falha original: qualquer erro aqui é ignorado.
+    $diagnosticPath = ''
+    try {
+        $secretValues = New-Object System.Collections.Generic.List[object]
+        foreach ($source in @(
+            { @($secrets.PSObject.Properties | ForEach-Object { $_.Value }) },
+            { $payload.databasePassword },
+            { $payload.identityKey },
+            { $request.tls.privateKeyPem },
+            { (Get-Content -LiteralPath (Join-Path $env:ProgramData 'Savannaz\Lion\config\settings.json') -Raw -Encoding UTF8 | ConvertFrom-Json).databasePassword }
+        )) {
+            try { foreach ($value in @(& $source)) { $secretValues.Add($value) } } catch { }
+        }
+        $diagnosticText = Format-SavannazInstallerDiagnostic -Reference $diagnosticReference -Fields ([ordered]@{
+            'Operação' = [string]$options.operation
+            'Etapa' = $currentStage
+            'Código' = $workerFailureCode
+            'Mensagem exibida' = $workerFailureMessage
+            'Erro' = [string]$failure.Exception.Message
+            'Tipo do erro' = $failure.Exception.GetType().FullName
+            'Posição' = [string]$failure.InvocationInfo.PositionMessage
+            'Pilha' = [string]$failure.ScriptStackTrace
+            'Rollback concluído' = $(if ($rollbackCompleted) { 'sim' } else { 'não' })
+            'Cópia de segurança mantida em' = $snapshotPath
+        }) -StepOutput $lastStepOutput -RollbackOutput $rollbackOutput -Secrets $secretValues.ToArray()
+        $diagnosticPath = Write-SavannazInstallerDiagnostic -Reference $diagnosticReference -Text $diagnosticText
+    } catch { }
+
+    $failureMessage = $workerFailureMessage
+    if (-not $rollbackCompleted) { $failureMessage = "$failureMessage O rollback automático não foi concluído." }
+    if (-not [string]::IsNullOrWhiteSpace($diagnosticPath)) { $failureMessage = "$failureMessage Detalhes técnicos: $diagnosticPath" }
+    [ordered]@{ success = $false; code = $workerFailureCode; message = $failureMessage; reference = $diagnosticReference } |
         ConvertTo-Json -Compress | ForEach-Object { [Console]::Error.WriteLine($_) }
     exit 1
 } finally {

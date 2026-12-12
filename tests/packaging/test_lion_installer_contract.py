@@ -749,3 +749,196 @@ def test_lion_update_pipeline_registers_materialized_payload_before_readiness():
 
     assert registration < readiness
     assert "Remove-Item -LiteralPath $uninstallKey" not in worker
+
+
+def _run_powershell_file(script_path: Path, *arguments: str) -> subprocess.CompletedProcess:
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    return subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(script_path), *arguments],
+        capture_output=True,
+        check=False,
+    )
+
+
+def _prepare_lion_rollback(tmp_path: Path, *, install_services_exit: int) -> tuple[Path, Path, Path]:
+    root = Path(__file__).resolve().parents[2]
+    scripts = tmp_path / "runner" / "scripts"
+    scripts.mkdir(parents=True)
+    for name in ("rollback.ps1", "Common.ps1"):
+        shutil.copy(root / "packaging/windows/lion/scripts" / name, scripts / name)
+
+    install_path = tmp_path / "install"
+    install_path.mkdir()
+    (install_path / "version.txt").write_text("1.0.18", encoding="utf-8")
+    snapshot = tmp_path / "snapshot"
+    (snapshot / "scripts").mkdir(parents=True)
+    (snapshot / "version.txt").write_text("1.0.17", encoding="utf-8")
+    marker = tmp_path / "services-registered.txt"
+    marker_literal = str(marker).replace("'", "''")
+    (snapshot / "scripts" / "install-services.ps1").write_text(
+        "param([string]$InputFile)\n"
+        f"Set-Content -LiteralPath '{marker_literal}' -Value $InputFile\n"
+        "[ordered]@{ ok = $false; code = 'service_install_failed'; message = 'Falha ao registrar o Control Room.' }"
+        " | ConvertTo-Json -Compress\n"
+        f"exit {install_services_exit}\n",
+        encoding="utf-8",
+    )
+    input_file = tmp_path / "input.json"
+    input_file.write_text(
+        json.dumps({"installPath": str(install_path), "snapshotPath": str(snapshot)}),
+        encoding="utf-8",
+    )
+    return scripts / "rollback.ps1", input_file, marker
+
+
+def _require_no_installed_lion_services() -> None:
+    probe = subprocess.run(
+        ["sc.exe", "query", "SavannazLion"], capture_output=True, text=True, check=False
+    )
+    if probe.returncode == 0:
+        pytest.skip("SavannazLion instalado nesta máquina; o rollback real pararia o serviço.")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell rollback is Windows-specific")
+def test_lion_rollback_reregisters_services_after_restoring_the_snapshot(tmp_path: Path):
+    _require_no_installed_lion_services()
+    rollback, input_file, marker = _prepare_lion_rollback(tmp_path, install_services_exit=0)
+
+    result = _run_powershell_file(rollback, "-InputFile", str(input_file))
+
+    stdout = result.stdout.decode("utf-8", errors="replace")
+    assert result.returncode == 0, stdout + result.stderr.decode("utf-8", errors="replace")
+    assert (tmp_path / "install" / "version.txt").read_text(encoding="utf-8") == "1.0.17"
+    assert marker.is_file(), "a versão restaurada precisa registrar os serviços de novo"
+    assert '"code":"rollback_complete"' in stdout.splitlines()[-1]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell rollback is Windows-specific")
+def test_lion_rollback_fails_visibly_when_restored_services_do_not_start(tmp_path: Path):
+    _require_no_installed_lion_services()
+    rollback, input_file, marker = _prepare_lion_rollback(tmp_path, install_services_exit=40)
+
+    result = _run_powershell_file(rollback, "-InputFile", str(input_file))
+
+    stdout = result.stdout.decode("utf-8", errors="replace")
+    assert result.returncode == 70
+    assert marker.is_file()
+    final = json.loads(stdout.splitlines()[-1])
+    assert final["code"] == "rollback_failed"
+    assert "Falha ao registrar o Control Room." in final["message"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell diagnostics are Windows-specific")
+def test_lion_installer_diagnostic_keeps_the_failure_and_hides_secrets(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    common_literal = str(root / "packaging/windows/lion/scripts/Common.ps1").replace("'", "''")
+    rejected_dir_literal = str(tmp_path / "logs").replace("'", "''")
+    script = tmp_path / "diagnostic.ps1"
+    script.write_text(
+        f"""
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+. '{common_literal}'
+$secret = 'p@ss/word!'
+$escaped = [Uri]::EscapeDataString($secret)
+$reference = New-SavannazDiagnosticReference -Prefix 'LION'
+$text = Format-SavannazInstallerDiagnostic -Reference $reference -Fields ([ordered]@{{
+    'Etapa' = 'copia_dos_arquivos'
+    'Erro' = 'Acesso negado ao arquivo python312.dll'
+}}) -StepOutput @("senha $secret", "escapada $escaped", 'url postgresql://user:outra-senha@host:5432/db') -Secrets @($secret, '', $null)
+$pem = "-----BEGIN PRIVATE KEY-----`nCHAVE-SECRETA`n-----END PRIVATE KEY-----"
+$pemText = Protect-SavannazDiagnosticText -Text "antes $pem depois"
+$rejected = try {{ Write-SavannazInstallerDiagnostic -Reference '..\\fora' -Text 'x' -Directory '{rejected_dir_literal}'; 'aceitou' }} catch {{ 'recusou' }}
+[ordered]@{{ reference = $reference; escaped = $escaped; text = $text; pem = $pemText; rejected = $rejected }} | ConvertTo-Json -Compress
+""",
+        encoding="utf-8-sig",
+    )
+
+    result = _run_powershell_file(script)
+
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+    payload = json.loads(result.stdout.decode("utf-8"))
+    text = payload["text"]
+    assert payload["reference"].startswith("LION-")
+    assert len(payload["reference"]) == 26
+    assert payload["reference"] in text
+    assert "copia_dos_arquivos" in text
+    assert "python312.dll" in text
+    assert "(nenhuma)" in text
+    for leaked in ("p@ss/word!", payload["escaped"], "outra-senha"):
+        assert leaked not in text
+    assert "[PROTEGIDO]" in text
+    assert payload["pem"] == "antes [PROTEGIDO] depois"
+    assert payload["rejected"] == "recusou"
+    assert not (tmp_path / "logs").exists()
+
+
+def test_lion_install_worker_records_the_real_failure_with_the_displayed_reference():
+    root = Path(__file__).resolve().parents[2]
+    worker = (root / "installers/src/Savannaz.Lion.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
+
+    assert "New-SavannazDiagnosticReference -Prefix 'LION'" in worker
+    assert "Write-SavannazInstallerDiagnostic -Reference $diagnosticReference" in worker
+    assert "reference = $diagnosticReference" in worker
+    assert "-File $rollback -InputFile $inputFile | Out-Null" not in worker
+    for stage in (
+        "copia_dos_arquivos",
+        "registro_no_windows",
+        "certificado_https",
+        "configuracao_do_control_room",
+        "superadministrador",
+    ):
+        assert f"$currentStage = '{stage}'" in worker
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows process lifecycle")
+def test_lion_install_stops_leftover_processes_inside_the_install_folder_only(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    ping = Path(shutil.which("ping.exe") or r"C:\Windows\System32\ping.exe")
+    install_root = tmp_path / "Lion"
+    (install_root / "runtime" / "python").mkdir(parents=True)
+    (install_root / "postgres" / "bin").mkdir(parents=True)
+    outside = tmp_path / "Lion2"
+    outside.mkdir()
+    leftover = install_root / "runtime" / "python" / "python.exe"
+    postgres = install_root / "postgres" / "bin" / "postgres.exe"
+    neighbour = outside / "python.exe"
+    for target in (leftover, postgres, neighbour):
+        shutil.copy(ping, target)
+    processes = [
+        subprocess.Popen([str(target), "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL)
+        for target in (leftover, postgres, neighbour)
+    ]
+    try:
+        common_literal = str(root / "packaging/windows/lion/scripts/Common.ps1").replace("'", "''")
+        root_literal = str(install_root).replace("'", "''")
+        script = tmp_path / "stop.ps1"
+        script.write_text(
+            f". '{common_literal}'\n"
+            f"@(Stop-SavannazProcessesUnderPath -Root '{root_literal}') | ConvertTo-Json -Compress\n",
+            encoding="utf-8-sig",
+        )
+
+        result = _run_powershell_file(script)
+
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+        assert f"python.exe ({processes[0].pid})" in result.stdout.decode("utf-8")
+        processes[0].wait(timeout=15)
+        assert processes[1].poll() is None, "postgres.exe nunca é derrubado à força"
+        assert processes[2].poll() is None, "processo fora da pasta de instalação não pode ser encerrado"
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=15)
+
+
+def test_lion_prepare_and_rollback_release_the_install_folder_before_copying():
+    root = Path(__file__).resolve().parents[2]
+    scripts = root / "packaging/windows/lion/scripts"
+    prepare = (scripts / "prepare-install.ps1").read_text(encoding="utf-8")
+    rollback = (scripts / "rollback.ps1").read_text(encoding="utf-8")
+
+    assert "Stop-SavannazProcessesUnderPath -Root $root" in prepare
+    assert "-m fast" in prepare
+    assert rollback.index("Stop-SavannazProcessesUnderPath") < rollback.index("Copy-Item -Destination $input.installPath")

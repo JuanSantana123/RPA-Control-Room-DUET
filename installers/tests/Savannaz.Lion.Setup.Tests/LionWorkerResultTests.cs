@@ -57,4 +57,25 @@ public sealed class LionWorkerResultTests
         Assert.Contains("Não foi possível", result.Outcome.SafeMessage, StringComparison.Ordinal);
         Assert.Contains("[PROTEGIDO]", result.Outcome.SafeMessage, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Parse_KeepsTheWorkerReferenceThatNamesTheDiagnosticLog()
+    {
+        const string error = "{\"success\":false,\"code\":\"lion_install_failed\",\"message\":\"A instalação não foi concluída.\",\"reference\":\"LION-20261212-0123456789ab\"}";
+
+        var result = LionWorkerResultParser.Parse(string.Empty, error, 1, []);
+
+        Assert.False(result.Outcome.Succeeded);
+        Assert.Equal("LION-20261212-0123456789ab", result.DiagnosticReference);
+    }
+
+    [Fact]
+    public void Parse_ReplacesAMalformedWorkerReference()
+    {
+        const string error = "{\"success\":false,\"code\":\"lion_install_failed\",\"message\":\"Falha.\",\"reference\":\"..\\\\..\\\\x\"}";
+
+        var result = LionWorkerResultParser.Parse(string.Empty, error, 1, []);
+
+        Assert.Matches("^LION-[0-9]{8}-[0-9a-f]{12}$", result.DiagnosticReference);
+    }
 }

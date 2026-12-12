@@ -50,7 +50,19 @@ try {
         $prepared += 'SavannazPostgreSQL'
     }
 
-    Write-SavannazResult $true 'existing_services_prepared' 'Serviços existentes preparados para instalação ou reparo.' @{ services = $prepared }
+    # Um PostgreSQL que sobrou fora do serviço recebe parada limpa.
+    $pgCtl = Join-Path $root 'postgres\bin\pg_ctl.exe'
+    $dataRoot = Join-Path $env:ProgramData 'Savannaz\Lion\data\postgres'
+    $remainingPostgres = @(Get-SavannazProcessesUnderPath -Root $root | Where-Object { [string]$_.Name -eq 'postgres.exe' })
+    if ($remainingPostgres.Count -gt 0 -and (Test-Path -LiteralPath $pgCtl) -and (Test-Path -LiteralPath (Join-Path $dataRoot 'PG_VERSION'))) {
+        & $pgCtl stop -D $dataRoot -m fast -w -t 60 | Out-Null
+    }
+    if (@(Get-SavannazProcessesUnderPath -Root $root | Where-Object { [string]$_.Name -eq 'postgres.exe' }).Count -gt 0) {
+        throw 'O PostgreSQL SAVANNAZ continua em execução fora do serviço. Pare-o antes de atualizar.'
+    }
+    $stoppedProcesses = @(Stop-SavannazProcessesUnderPath -Root $root)
+
+    Write-SavannazResult $true 'existing_services_prepared' 'Serviços existentes preparados para instalação ou reparo.' @{ services = $prepared; stoppedProcesses = $stoppedProcesses }
 } catch {
     Write-SavannazResult $false 'service_prepare_failed' $_.Exception.Message
     exit 25

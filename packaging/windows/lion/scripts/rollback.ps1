@@ -5,9 +5,27 @@ try {
     Stop-SavannazServiceIfPresent -Name SavannazLion -TimeoutSeconds 30 | Out-Null
     $snapshotPath = [string](Get-SavannazOptionalProperty -InputObject $input -Name 'snapshotPath' -DefaultValue '')
     if (-not [string]::IsNullOrWhiteSpace($snapshotPath) -and (Test-Path -LiteralPath $snapshotPath -PathType Container)) {
+        Stop-SavannazProcessesUnderPath -Root ([string]$input.installPath) | Out-Null
         Get-ChildItem -LiteralPath $snapshotPath -Force | Copy-Item -Destination $input.installPath -Recurse -Force
-        Start-SavannazServiceWhenAvailable -Name SavannazLion -TimeoutSeconds 45
-        Write-SavannazResult $true 'rollback_complete' 'Versão anterior restaurada.'
+        # A preparação da atualização remove o registro dos serviços. Sem
+        # registrá-los de novo, a versão restaurada ficaria parada. O script da
+        # própria versão restaurada registra só o que falta e não toca nos dados.
+        $installServices = Join-Path $input.installPath 'scripts\install-services.ps1'
+        $serviceOutput = @(& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $installServices -InputFile $InputFile)
+        if ($LASTEXITCODE -ne 0) {
+            $detail = 'Arquivos da versão anterior restaurados, mas os serviços não foram registrados e iniciados.'
+            foreach ($line in ($serviceOutput | Select-Object -Last 10)) {
+                try {
+                    $serviceResult = ([string]$line) | ConvertFrom-Json
+                    if (-not [string]::IsNullOrWhiteSpace([string]$serviceResult.message)) {
+                        $detail = "$detail $([string]$serviceResult.message)"
+                        break
+                    }
+                } catch { }
+            }
+            throw $detail
+        }
+        Write-SavannazResult $true 'rollback_complete' 'Versão anterior restaurada e serviços iniciados.'
     } else {
         $wrapper = Join-Path $input.installPath 'services\SavannazLion.exe'
         if (Test-Path -LiteralPath $wrapper) { & $wrapper uninstall | Out-Null }

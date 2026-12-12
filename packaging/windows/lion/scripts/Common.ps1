@@ -417,3 +417,114 @@ namespace Savannaz {
     [Savannaz.LionCertificatePin]::Expected = $expected
     [Net.ServicePointManager]::ServerCertificateValidationCallback = [Net.Security.RemoteCertificateValidationCallback][Savannaz.LionCertificatePin].GetMethod('Validate').CreateDelegate([Net.Security.RemoteCertificateValidationCallback])
 }
+
+# ============================================================
+# PROCESSOS QUE PRENDEM A PASTA DE INSTALAÇÃO
+# ============================================================
+# Parar ou remover o serviço nem sempre encerra o python.exe filho do
+# wrapper. Um processo que sobra prende DLLs do runtime e a cópia da nova
+# versão falha. O PostgreSQL nunca é derrubado à força: ele tem parada
+# própria para não arriscar o banco.
+
+function Get-SavannazProcessesUnderPath {
+    param([Parameter(Mandatory = $true)][string]$Root)
+    $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    return @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        $path = [string]$_.ExecutablePath
+        -not [string]::IsNullOrWhiteSpace($path) -and
+            $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -and
+            [int]$_.ProcessId -ne $PID
+    })
+}
+
+function Stop-SavannazProcessesUnderPath {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [string[]]$ExcludeNames = @('postgres.exe', 'pg_ctl.exe'),
+        [int]$TimeoutSeconds = 15
+    )
+    $stopped = @()
+    foreach ($process in (Get-SavannazProcessesUnderPath -Root $Root)) {
+        if ($ExcludeNames -contains [string]$process.Name) { continue }
+        Stop-Process -Id ([int]$process.ProcessId) -Force -ErrorAction SilentlyContinue
+        Wait-Process -Id ([int]$process.ProcessId) -Timeout $TimeoutSeconds -ErrorAction SilentlyContinue
+        if ($null -ne (Get-Process -Id ([int]$process.ProcessId) -ErrorAction SilentlyContinue)) {
+            throw "O processo $($process.Name) (PID $($process.ProcessId)) continua usando a pasta de instalação."
+        }
+        $stopped += "$($process.Name) ($($process.ProcessId))"
+    }
+    return $stopped
+}
+
+# ============================================================
+# DIAGNÓSTICO DE FALHA DO INSTALADOR
+# ============================================================
+# A tela mostra só uma mensagem segura e uma referência. O motivo técnico
+# fica em %ProgramData%\Savannaz\Installer\logs\<referência>.log, legível
+# apenas por SYSTEM e Administradores, sempre sem segredos.
+
+function New-SavannazDiagnosticReference {
+    param([Parameter(Mandatory = $true)][ValidatePattern('^[A-Z]+$')][string]$Prefix)
+    $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture)
+    return ('{0}-{1}-{2}' -f $Prefix, $stamp, [Guid]::NewGuid().ToString('N')).Substring(0, $Prefix.Length + 22)
+}
+
+function Protect-SavannazDiagnosticText {
+    param([AllowEmptyString()][string]$Text, [object[]]$Secrets = @())
+    $values = New-Object System.Collections.Generic.List[string]
+    foreach ($secret in @($Secrets)) {
+        $value = [string]$secret
+        if ([string]::IsNullOrEmpty($value)) { continue }
+        $values.Add($value)
+        # Senhas também aparecem escapadas dentro de URLs de conexão.
+        $escaped = [Uri]::EscapeDataString($value)
+        if ($escaped -ne $value) { $values.Add($escaped) }
+    }
+    $result = [string]$Text
+    # Os mais longos primeiro: um segredo pode conter outro.
+    foreach ($value in @($values | Select-Object -Unique | Sort-Object Length -Descending)) {
+        $result = $result.Replace($value, '[PROTEGIDO]')
+    }
+    $result = [regex]::Replace($result, '-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----', '[PROTEGIDO]')
+    $result = [regex]::Replace($result, '(postgres(?:ql)?(?:\+\w+)?://[^:/@\s]+:)[^@\s]+@', '$1[PROTEGIDO]@')
+    return $result
+}
+
+function Format-SavannazInstallerDiagnostic {
+    param(
+        [Parameter(Mandatory = $true)][string]$Reference,
+        [Parameter(Mandatory = $true)][Collections.IDictionary]$Fields,
+        [string[]]$StepOutput = @(),
+        [string[]]$RollbackOutput = @(),
+        [object[]]$Secrets = @()
+    )
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add('SAVANNAZ Lion - diagnóstico de falha da instalação')
+    $lines.Add("Referência: $Reference")
+    $lines.Add("Data (UTC): $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture))")
+    foreach ($key in $Fields.Keys) { $lines.Add("${key}: $([string]$Fields[$key])") }
+    foreach ($section in @(
+        @{ Title = 'Saída da última etapa:'; Lines = @($StepOutput) },
+        @{ Title = 'Saída do rollback:'; Lines = @($RollbackOutput) }
+    )) {
+        $lines.Add('')
+        $lines.Add($section.Title)
+        $sectionLines = @($section.Lines | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        if ($sectionLines.Count -eq 0) { $lines.Add('(nenhuma)') }
+        foreach ($line in $sectionLines) { $lines.Add([string]$line) }
+    }
+    return Protect-SavannazDiagnosticText -Text ($lines -join "`r`n") -Secrets $Secrets
+}
+
+function Write-SavannazInstallerDiagnostic {
+    param(
+        [Parameter(Mandatory = $true)][string]$Reference,
+        [Parameter(Mandatory = $true)][string]$Text,
+        [string]$Directory = (Join-Path $env:ProgramData 'Savannaz\Installer\logs')
+    )
+    if ($Reference -notmatch '^[A-Z]+-\d{8}-[0-9a-f]{12}$') { throw 'Referência de diagnóstico inválida.' }
+    $root = Protect-SavannazPath $Directory
+    $path = Join-Path $root "$Reference.log"
+    Write-SavannazProtectedText -Path $path -Value $Text
+    return $path
+}
