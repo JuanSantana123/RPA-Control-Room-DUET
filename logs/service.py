@@ -23,6 +23,7 @@
 # ============================================================
 
 from collections import deque
+from datetime import date, datetime, timedelta, timezone
 import logging
 from pathlib import Path
 import json
@@ -175,11 +176,70 @@ def _arquivos_de_log() -> list[Path]:
     return [LOG_FILE, *rotacionados]
 
 
+def normalizar_instante_log(valor: datetime | None) -> datetime | None:
+    """Converte o limite do período para UTC; sem fuso, assume UTC."""
+
+    if valor is None:
+        return None
+    if valor.tzinfo is None:
+        return valor.replace(tzinfo=timezone.utc)
+    return valor.astimezone(timezone.utc)
+
+
+def _instante_do_registro(valor) -> datetime | None:
+    """Interpreta o timestamp ISO 8601 gravado pelo formatter JSON."""
+
+    if not isinstance(valor, str) or not valor:
+        return None
+    try:
+        instante = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return normalizar_instante_log(instante)
+
+
+def _data_do_arquivo_rotacionado(caminho: Path) -> date | None:
+    """Data UTC do sufixo ``control_room.log.AAAA-MM-DD``, quando houver."""
+
+    sufixo = caminho.name[len(LOG_FILE.name) + 1:]
+    try:
+        return date.fromisoformat(sufixo)
+    except ValueError:
+        return None
+
+
+def _arquivo_pode_ter_periodo(
+    caminho: Path,
+    inicio: datetime | None,
+    fim: datetime | None,
+) -> bool:
+    """
+    Descarta pelo nome os arquivos rotacionados fora do período.
+
+    Um dia de folga em cada lado cobre a rotação no primeiro registro após
+    a meia-noite. O filtro por linha continua sendo a regra definitiva.
+    """
+
+    if caminho == LOG_FILE:
+        return True
+    dia = _data_do_arquivo_rotacionado(caminho)
+    if dia is None:
+        return True
+    folga = timedelta(days=1)
+    if inicio is not None and dia + folga < inicio.date():
+        return False
+    if fim is not None and dia - folga > fim.date():
+        return False
+    return True
+
+
 def _ler_arquivo_de_log(
     caminho: Path,
     *,
     level: str | None,
     limite: int,
+    inicio: datetime | None = None,
+    fim: datetime | None = None,
 ) -> tuple[deque, int]:
     """
     Lê um arquivo em streaming e devolve os ``limite`` registros
@@ -231,6 +291,17 @@ def _ler_arquivo_de_log(
             if level and nivel != level.upper():
                 continue
 
+            # Com período ativo, registros sem horário legível não
+            # podem ser atribuídos ao intervalo e ficam de fora.
+            if inicio is not None or fim is not None:
+                instante = _instante_do_registro(log_data.get("timestamp"))
+                if instante is None:
+                    continue
+                if inicio is not None and instante < inicio:
+                    continue
+                if fim is not None and instante > fim:
+                    continue
+
             log_data["level"] = nivel
             total += 1
             logs.append(_serializar_log(log_data))
@@ -245,6 +316,8 @@ def _ler_arquivo_de_log(
 def listar_logs_service(
     limit: int = 200,
     level: str | None = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
 ):
     """
     Consulta os logs estruturados registrados pelo Control Room.
@@ -260,6 +333,11 @@ def listar_logs_service(
     level:
         Filtro opcional pelo nível do log, por exemplo:
         INFO, WARNING ou ERROR.
+
+    start, end:
+        Período opcional, inclusivo. Horários sem fuso são tratados
+        como UTC, o mesmo fuso gravado no arquivo. O período é aplicado
+        antes do limite.
 
     Retorno
     -------
@@ -300,7 +378,13 @@ def listar_logs_service(
 
         registros: list[dict] = []
         total = 0
-        arquivos = _arquivos_de_log()
+        inicio = normalizar_instante_log(start)
+        fim = normalizar_instante_log(end)
+        arquivos = [
+            caminho
+            for caminho in _arquivos_de_log()
+            if _arquivo_pode_ter_periodo(caminho, inicio, fim)
+        ]
 
         for indice, caminho in enumerate(arquivos):
 
@@ -318,6 +402,8 @@ def listar_logs_service(
                 caminho,
                 level=level,
                 limite=restante,
+                inicio=inicio,
+                fim=fim,
             )
             total += total_arquivo
             registros.extend(reversed(logs_arquivo))

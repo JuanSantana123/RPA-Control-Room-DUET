@@ -1,6 +1,12 @@
 import PremiumSelect from "../ui/PremiumSelect";
 import { Switch } from "../ui/Switch";
 import SearchField from "../ui/SearchField";
+import { TextField } from "../ui/TextField";
+import {
+  LOG_PERIOD_OPTIONS,
+  type LogPeriodPreset,
+  type LogPeriodSelection,
+} from "./logPeriod";
 
 export type LogLevelFilter = "all" | "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
 export type LogCategoryFilter =
@@ -16,6 +22,9 @@ interface LogsToolbarProps {
   component: string;
   components: string[];
   autoRefresh: boolean;
+  period: LogPeriodSelection;
+  periodError?: string;
+  onPeriodChange: (value: LogPeriodSelection) => void;
   onQueryChange: (value: string) => void;
   onLevelChange: (value: LogLevelFilter) => void;
   onCategoryChange: (value: LogCategoryFilter) => void;
@@ -30,6 +39,9 @@ export default function LogsToolbar({
   component,
   components,
   autoRefresh,
+  period,
+  periodError,
+  onPeriodChange,
   onQueryChange,
   onLevelChange,
   onCategoryChange,
@@ -45,6 +57,23 @@ export default function LogsToolbar({
         placeholder="Mensagem, evento, usuário, recurso ou referência..."
         containerClassName="logs-toolbar__search"
       />
+
+      <div className="logs-toolbar__filter">
+        <label htmlFor="logs-period-filter">Período</label>
+        <PremiumSelect
+          id="logs-period-filter"
+          value={period.preset}
+          onChange={(event) =>
+            onPeriodChange({ ...period, preset: event.target.value as LogPeriodPreset })
+          }
+        >
+          {LOG_PERIOD_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </PremiumSelect>
+      </div>
 
       <div className="logs-toolbar__level">
         <label htmlFor="logs-level-filter">Nível</label>
@@ -131,6 +160,27 @@ export default function LogsToolbar({
         label="Atualização automática"
         description={autoRefresh ? "Sincronizando a cada 5 segundos" : "Pausada para análise"}
       />
+
+      {period.preset === "custom" && (
+        <div className="logs-toolbar__range" role="group" aria-label="Período personalizado">
+          <TextField
+            label="De"
+            type="datetime-local"
+            value={period.customStart}
+            max={period.customEnd || undefined}
+            onChange={(event) => onPeriodChange({ ...period, customStart: event.target.value })}
+            error={periodError}
+          />
+          <TextField
+            label="Até"
+            type="datetime-local"
+            value={period.customEnd}
+            min={period.customStart || undefined}
+            onChange={(event) => onPeriodChange({ ...period, customEnd: event.target.value })}
+            description="Horário local deste navegador."
+          />
+        </div>
+      )}
     </section>
   );
 }

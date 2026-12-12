@@ -82,7 +82,7 @@ export default function LogsPanel({
                 title="Registros recentes"
                 description={
                     truncated
-                        ? `Exibindo os 500 mais recentes de ${total} eventos`
+                        ? `Exibindo os 500 mais recentes de ${total} eventos. Escolha um período menor para ver os demais.`
                         : `${total} eventos disponíveis nesta leitura`
                 }
                 actions={

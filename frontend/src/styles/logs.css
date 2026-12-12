@@ -127,8 +127,9 @@
 .logs-toolbar {
     display: grid;
     grid-template-columns:
-        minmax(260px, 1fr)
-        minmax(150px, 180px)
+        minmax(240px, 1fr)
+        minmax(150px, 190px)
+        minmax(140px, 170px)
         minmax(150px, 190px)
         minmax(150px, 210px)
         auto;
@@ -164,6 +165,15 @@
 .logs-toolbar .ui-switch {
     min-height: var(--control-height-md);
     padding: 0 4px 0 10px;
+}
+
+/* Período personalizado ocupa a linha inteira abaixo dos filtros. */
+.logs-toolbar__range {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 260px));
+    gap: 14px;
+    align-items: start;
 }
 
 /* =========================================================
@@ -404,7 +414,7 @@
     }
 
     .logs-toolbar .ui-switch {
-        grid-column: span 2;
+        grid-column: auto;
     }
 }
 
@@ -436,6 +446,10 @@
     .logs-toolbar {
         grid-template-columns: minmax(0, 1fr);
         padding: 12px;
+    }
+
+    .logs-toolbar__range {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .logs-toolbar .ui-switch {

@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 import tempfile
 import unittest
 from pathlib import Path
@@ -72,6 +73,90 @@ class LogsServiceTests(unittest.TestCase):
         )
         self.assertFalse(tudo["truncated"])
         self.assertEqual(tudo["total"], 5)
+
+    def _escrever(self, caminho, registros):
+        caminho.write_text(
+            "\n".join(json.dumps(registro) for registro in registros),
+            encoding="utf-8",
+        )
+
+    def test_periodo_e_aplicado_antes_do_limite(self):
+        registros = [
+            {"timestamp": "2026-12-11T09:00:00.000Z", "level": "ERROR", "message": "antes"},
+            {"timestamp": "2026-12-11T10:00:00.000Z", "level": "ERROR", "message": "dentro-1"},
+            {"timestamp": "2026-12-11T11:00:00.000Z", "level": "INFO", "message": "dentro-2"},
+            {"timestamp": "2026-12-11T12:00:00.000Z", "level": "ERROR", "message": "dentro-3"},
+            {"timestamp": "2026-12-11T13:00:00.000Z", "level": "ERROR", "message": "depois"},
+            {"level": "ERROR", "message": "sem-horario"},
+        ]
+        with tempfile.TemporaryDirectory() as diretorio:
+            arquivo = Path(diretorio) / "control_room.log"
+            self._escrever(arquivo, registros)
+            with patch("logs.service.LOG_FILE", arquivo):
+                resposta = listar_logs_service(
+                    limit=1,
+                    level="ERROR",
+                    start=datetime(2026, 12, 11, 10, tzinfo=timezone.utc),
+                    end=datetime(2026, 12, 11, 12, tzinfo=timezone.utc),
+                )
+
+        self.assertEqual([item["message"] for item in resposta["logs"]], ["dentro-3"])
+        self.assertEqual(resposta["total"], 2)
+        self.assertTrue(resposta["truncated"])
+
+    def test_periodo_sem_fuso_e_tratado_como_utc(self):
+        with tempfile.TemporaryDirectory() as diretorio:
+            arquivo = Path(diretorio) / "control_room.log"
+            self._escrever(arquivo, [
+                {"timestamp": "2026-12-11T10:00:00.000Z", "message": "utc"},
+            ])
+            with patch("logs.service.LOG_FILE", arquivo):
+                resposta = listar_logs_service(
+                    start=datetime(2026, 12, 11, 10),
+                    end=datetime(2026, 12, 11, 10),
+                )
+        self.assertEqual([item["message"] for item in resposta["logs"]], ["utc"])
+
+    def test_periodo_le_somente_arquivos_rotacionados_do_intervalo(self):
+        with tempfile.TemporaryDirectory() as diretorio:
+            arquivo = Path(diretorio) / "control_room.log"
+            self._escrever(arquivo, [
+                {"timestamp": "2026-12-12T08:00:00.000Z", "message": "hoje"},
+            ])
+            self._escrever(Path(diretorio) / "control_room.log.2026-12-10", [
+                {"timestamp": "2026-12-10T08:00:00.000Z", "message": "dia-10"},
+                {"timestamp": "2026-12-10T09:00:00.000Z", "message": "oculto", "ui_visible": False},
+            ])
+            antigo = Path(diretorio) / "control_room.log.2026-11-01"
+            self._escrever(antigo, [
+                {"timestamp": "2026-11-01T08:00:00.000Z", "message": "antigo"},
+            ])
+            lidos = []
+            from logs import service as modulo
+            original = modulo._ler_arquivo_de_log
+
+            def espiao(caminho, **kwargs):
+                lidos.append(caminho.name)
+                return original(caminho, **kwargs)
+
+            with patch("logs.service.LOG_FILE", arquivo), \
+                    patch("logs.service._ler_arquivo_de_log", side_effect=espiao):
+                resposta = listar_logs_service(
+                    limit=10,
+                    start=datetime(2026, 12, 10, tzinfo=timezone.utc),
+                )
+
+        self.assertEqual([item["message"] for item in resposta["logs"]], ["hoje", "dia-10"])
+        self.assertFalse(resposta["truncated"])
+        self.assertNotIn(antigo.name, lidos)
+
+    def test_sem_periodo_mantem_registros_sem_horario(self):
+        with tempfile.TemporaryDirectory() as diretorio:
+            arquivo = Path(diretorio) / "control_room.log"
+            self._escrever(arquivo, [{"level": "INFO", "message": "sem-horario"}])
+            with patch("logs.service.LOG_FILE", arquivo):
+                resposta = listar_logs_service(limit=10)
+        self.assertEqual(resposta["total"], 1)
 
 
 if __name__ == "__main__":

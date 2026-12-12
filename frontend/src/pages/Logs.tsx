@@ -43,6 +43,13 @@ import {
     useLogsData,
 } from "../hooks/logs/useLogsData";
 import { useMemo, useState } from "react";
+import { useInteraction } from "../context/useInteraction";
+import { downloadLogsCsv } from "../components/logs/logExport";
+import {
+    isLogPeriodActive,
+    resolveLogPeriod,
+    type LogPeriodSelection,
+} from "../components/logs/logPeriod";
 import { TriangleAlert } from "lucide-react";
 import LogsToolbar, {
     type LogCategoryFilter,
@@ -69,6 +76,19 @@ function Logs() {
 
     const [autoRefresh, setAutoRefresh] =
         useState(true);
+
+    const [period, setPeriod] =
+        useState<LogPeriodSelection>({
+            preset: "recent",
+            customStart: "",
+            customEnd: "",
+        });
+
+    const { notify } = useInteraction();
+
+    // Só o erro de validação é calculado aqui; os limites reais são
+    // resolvidos a cada consulta para que presets relativos deslizem.
+    const periodError = resolveLogPeriod(period).error;
     // ========================================================
     // DADOS
     // ========================================================
@@ -82,7 +102,10 @@ function Logs() {
         total,
         truncated,
         carregarLogs,
-    } = useLogsData(autoRefresh);
+    } = useLogsData(autoRefresh, {
+        level: level === "all" ? undefined : level,
+        period,
+    });
 
 
     const availableComponents = useMemo(() => {
@@ -174,6 +197,18 @@ function Logs() {
     ]);
 
 
+    const exportarLogs = () => {
+        downloadLogsCsv(filteredLogs);
+        notify({
+            title: "Exportação concluída",
+            message: truncated
+                ? `${filteredLogs.length} registros exportados. O arquivo contém só os mais recentes deste período; escolha um período menor para ver os demais.`
+                : `${filteredLogs.length} registros exportados.`,
+            tone: truncated ? "warning" : "success",
+        });
+    };
+
+
     // ========================================================
     // INTERFACE
     // ========================================================
@@ -193,6 +228,8 @@ function Logs() {
                 lastUpdated={lastUpdated}
                 hasError={Boolean(error)}
                 autoRefresh={autoRefresh}
+                exportCount={filteredLogs.length}
+                onExport={exportarLogs}
             />
 
 
@@ -224,6 +261,9 @@ function Logs() {
                 query={query}
                 level={level}
                 autoRefresh={autoRefresh}
+                period={period}
+                periodError={periodError}
+                onPeriodChange={setPeriod}
                 onQueryChange={setQuery}
                 onLevelChange={setLevel}
                 onAutoRefreshChange={setAutoRefresh}
@@ -248,7 +288,8 @@ function Logs() {
                     Boolean(query.trim()) ||
                     level !== "all" ||
                     category !== "all" ||
-                    component !== "all"
+                    component !== "all" ||
+                    isLogPeriodActive(period)
                 }
                 total={total}
                 truncated={truncated}
