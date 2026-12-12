@@ -264,6 +264,53 @@ def registrar_falha_finalizacao_reserva_execucao(
     )
 
 # ============================================================
+# EXECUTION AGUARDANDO NA FILA
+# ============================================================
+
+def registrar_espera_execucao_fila(
+    *,
+    execution_id: int,
+    agent_id: str | None,
+    reason: str,
+    error_type: str | None = None,
+) -> None:
+    """
+    Registra por que uma Execution queued não foi despachada.
+
+    A Queue chama esta função somente quando o motivo muda,
+    para não repetir o mesmo registro a cada ciclo.
+
+    Nunca recebe token, URL ou mensagem de exceção: apenas o
+    motivo e, quando houver, o tipo técnico do erro.
+    """
+
+    extra = {
+        "event": "execution.queue.waiting",
+        "category": "SYSTEM",
+        "component": "execution_queue",
+        "ui_visible": False,
+
+        "status": "waiting",
+        "action": "dispatch_execution",
+        "reason": reason,
+
+        "execution_id": execution_id,
+        "agent_id": agent_id,
+
+        "resource_type": "execution",
+        "resource_id": execution_id,
+    }
+
+    if error_type:
+        extra["error_type"] = error_type
+
+    logger.info(
+        f"Execução #{execution_id} aguardando na fila: {reason}",
+        extra=extra,
+    )
+
+
+# ============================================================
 # WORKER INICIADO
 # ============================================================
 

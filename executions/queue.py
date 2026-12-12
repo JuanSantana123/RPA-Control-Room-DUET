@@ -60,6 +60,7 @@ from core.queue_policy import PRIORITY_RANK
 from executions.queue_observability import (
     registrar_falha_dispatch_execucao,
     registrar_falha_reconciliacao_execucao,
+    registrar_espera_execucao_fila,
     registrar_falha_worker_fila,
     registrar_timeout_parada_worker_fila,
     registrar_inicio_worker_fila,
@@ -69,6 +70,12 @@ from executions.queue_observability import (
 
 
 QUEUE_POLL_SECONDS = 5
+
+# Último motivo de espera registrado por Execution queued.
+# Evita repetir o mesmo log a cada ciclo; é podado a cada ciclo
+# para conter somente as Executions ainda na fila.
+_motivos_espera_registrados: dict[int, str] = {}
+_motivos_espera_lock = threading.Lock()
 queue_stop_event = threading.Event()
 
 
@@ -363,12 +370,12 @@ def _processar_execucao_queued(
             timeout=5,
         )
 
-    except Exception:
-
+    except Exception as error:
 
         return {
             "status": "waiting",
             "reason": "agent_unreachable",
+            "error_type": type(error).__name__,
         }
 
     if response.status_code != 200:
@@ -641,6 +648,46 @@ def reconciliar_execucoes_running():
             )
 
 # ============================================================
+# MOTIVO DE ESPERA
+# ============================================================
+
+def _podar_motivos_espera(
+    execution_ids_na_fila: set,
+) -> None:
+    with _motivos_espera_lock:
+        for execution_id in list(_motivos_espera_registrados):
+            if execution_id not in execution_ids_na_fila:
+                del _motivos_espera_registrados[execution_id]
+
+
+def _registrar_motivo_espera(
+    dados: dict,
+    resultado: dict,
+) -> None:
+    """
+    Registra o motivo de espera somente quando ele muda.
+
+    Somente observabilidade: não altera a Execution nem o
+    resultado do ciclo.
+    """
+
+    execution_id = dados.get("execution_id")
+    reason = resultado.get("reason") or "unknown"
+
+    with _motivos_espera_lock:
+        if _motivos_espera_registrados.get(execution_id) == reason:
+            return
+        _motivos_espera_registrados[execution_id] = reason
+
+    registrar_espera_execucao_fila(
+        execution_id=execution_id,
+        agent_id=dados.get("agent_id"),
+        reason=reason,
+        error_type=resultado.get("error_type"),
+    )
+
+
+# ============================================================
 # CICLO ÚNICO DA QUEUE
 # ============================================================
 
@@ -664,6 +711,10 @@ def processar_ciclo_fila():
 
     reconciliar_execucoes_running()
     execucoes = buscar_execucoes_fila()
+
+    _podar_motivos_espera(
+        {dados["execution_id"] for dados in execucoes}
+    )
 
     if not execucoes:
         return 0
@@ -690,6 +741,13 @@ def processar_ciclo_fila():
         status = resultado.get(
             "status"
         )
+
+        if status == "waiting":
+
+            _registrar_motivo_espera(
+                dados,
+                resultado,
+            )
 
         if status == "dispatched":
 
