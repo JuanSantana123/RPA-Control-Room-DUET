@@ -4,6 +4,7 @@ import os
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from core.database_url import normalizar_database_url
 from database import Base
 import models  # noqa: F401 - registra todos os modelos no metadata
 
@@ -25,6 +26,7 @@ if config.config_file_name is not None:
 database_url = os.getenv("DATABASE_URL")
 if not database_url:
     raise RuntimeError("DATABASE_URL não configurada para executar migrações.")
+database_url = normalizar_database_url(database_url)
 
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata

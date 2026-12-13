@@ -7,6 +7,8 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 import os
+
+from core.database_url import normalizar_database_url
 # ============================================================
 # BANCO DE DADOS
 # ============================================================
@@ -35,7 +37,7 @@ if not DATABASE_URL:
 
 # O Control Room utiliza exclusivamente PostgreSQL.
 engine = create_engine(
-    DATABASE_URL
+    normalizar_database_url(DATABASE_URL)
 )
 
 # ============================================================

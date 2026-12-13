@@ -299,11 +299,6 @@ def criar_usuario_service(
             "message": "Username já cadastrado.",
         }
 
-    senha_hash = gerar_hash_senha(
-        request.password
-    )
-
-
     # --------------------------------------------------------
     # VALIDAR POLÍTICA DE SENHA
     # --------------------------------------------------------
@@ -324,6 +319,12 @@ def criar_usuario_service(
             "status": "error",
             "message": mensagem_erro,
         }
+
+    # O bcrypt 5 recusa entradas acima de 72 bytes; por isso o
+    # hash só é gerado depois da política de senha aprovada.
+    senha_hash = gerar_hash_senha(
+        request.password
+    )
 
     usuario = User(
         username=request.username,
