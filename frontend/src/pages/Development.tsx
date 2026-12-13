@@ -14,7 +14,6 @@
 
     // Tipos compartilhados pela área de Desenvolvimento.
     import type {
-    DevelopmentProject,
     DevelopmentViewMode,
     ProjectMenuState,
     } from "../types/development";
@@ -47,8 +46,6 @@ import useDevelopmentCheckoutOverview
     from "../hooks/development/useDevelopmentCheckoutOverview";
 import useProjectCheckoutHistory
     from "../hooks/development/useProjectCheckoutHistory";
-import ProjectCheckoutHistoryModal
-    from "../components/development/projects/ProjectCheckoutHistoryModal";
 
 import useDevelopmentExecution
         from "../hooks/development/useDevelopmentExecution";
@@ -192,91 +189,15 @@ import useDevelopmentExecution
     // responsável pela composição/orquestração da interface.
     import useDevelopmentData
         from "../hooks/development/useDevelopmentData";
-    // Painel lateral responsável pela visualização e edição dos
-    // detalhes de planejamento e comentários do card do Kanban.
-    //
-    // O componente permanece exclusivamente visual.
-    //
-    // Estados, carregamento e persistência dos detalhes pertencem
-    // ao hook useDevelopmentCardDetails. Development.tsx apenas
-    // conecta o painel ao restante da página.
-    import CardDetailsPanel
-        from "../components/development/kanban/CardDetailsPanel";
     import PageHeader
         from "../components/ui/PageHeader";
 
 
 
-    // Quadro completo do Workflow / Kanban.
-    //
-    // A renderização das colunas e dos estados visuais do quadro
-    // agora pertence a KanbanBoard.tsx.
-    //
-    // Carregamento, movimentação e drag-and-drop pertencem
-    // ao hook useDevelopmentKanban.
-    //
-    // Development.tsx apenas conecta o board aos demais
-    // domínios da página, como Release e Card Details.
-    import KanbanBoard
-        from "../components/development/kanban/KanbanBoard";
-
-    // Modal responsável exclusivamente pela interface de execução
-    // de um AutomationProject em um Agent.
-    //
-    // Carregamento dos Agents, seleção e execução pertencem
-    // ao hook useDevelopmentExecution.
-    //
-    // Development.tsx apenas conecta o modal às permissões
-    // e aos demais elementos da página.
-    import ExecutionModal
-        from "../components/development/modals/ExecutionModal";
-
-    // Modal responsável pela interface completa de Release.
-    //
-    // Preview, configuração e publicação do Release pertencem
-    // ao hook useDevelopmentRelease.
-    //
-    // Development.tsx conecta o resultado à lista de projetos,
-    // ao Kanban e ao feedback geral da página.
-    import PublishModal
-        from "../components/development/modals/PublishModal";
-
-    // Formulário responsável pela interface de criação de projetos.
-    //
-    // Origem, estrutura de Produção e criação efetiva do
-    // AutomationProject pertencem ao hook
-    // useDevelopmentProjectCreation.
-    //
-    // Development.tsx apenas conecta o formulário à coleção
-    // oficial de projetos e ao Workflow.
-    import CreateProjectForm
-        from "../components/development/projects/CreateProjectForm";
-
-    // Modal visual do fluxo de importação de projeto Python.
-    import ProjectImportDialog
-        from "../components/development/import/ProjectImportDialog";
-
-    // Grade responsável pela visualização dos projetos ativos.
-    //
-    // O componente permanece visual.
-    //
-    // Development.tsx conecta a grade à navegação do Studio,
-    // ao menu visual e aos hooks responsáveis pelas operações
-    // dos AutomationProjects.
-    import ProjectGrid
-        from "../components/development/projects/ProjectGrid";
-
-    // Cabeçalho, navegação, feedback e pesquisa da área
-    // principal de projetos de Desenvolvimento.
-    //
-    // Estados e ações continuam sendo controlados pela página.
-    import DevelopmentProjectToolbar
-        from "../components/development/projects/DevelopmentProjectToolbar";
-
     import DevelopmentOverview
         from "../components/development/DevelopmentOverview";
 
-    import DevelopmentFiltersBar, {
+    import {
         type DevelopmentOriginFilter,
         type DevelopmentSort,
         type DevelopmentStatusFilter,
@@ -285,28 +206,6 @@ import useDevelopmentExecution
     import FeedbackBanner
         from "../components/ui/FeedbackBanner";
 
-    // Menu flutuante responsável pelas ações disponíveis
-    // sobre um projeto da lista de Desenvolvimento.
-    // O posicionamento e a abertura do menu permanecem como
-    // estado visual do Development.tsx.
-    //
-    // A operação de soft delete pertence ao hook
-    // useDevelopmentProjectActions.
-    import ProjectOptionsMenu
-        from "../components/development/projects/ProjectOptionsMenu";
-
-    // Grade responsável exclusivamente pela visualização
-    // dos AutomationProjects presentes na Lixeira.
-    //
-    // O componente permanece exclusivamente visual.
-    //
-    // Carregamento, restauração e exclusão permanente pertencem
-    // ao hook useDevelopmentTrash.
-    //
-    // Development.tsx controla somente a navegação para a Lixeira
-    // e sua integração com a coleção principal.
-    import TrashProjectGrid
-        from "../components/development/trash/TrashProjectGrid";
 
 
     import {
@@ -317,13 +216,25 @@ import useDevelopmentExecution
         useMemo,
         useRef,
         useState,
-
-        type MouseEvent,
     } from "react";
 
-    import {
-        useNavigate,
-    } from "react-router-dom";
+    import useDevelopmentNavigation
+        from "../hooks/development/useDevelopmentNavigation";
+
+    // Seções visuais da página. Estados e ações continuam
+    // sendo controlados aqui e pelos hooks especializados.
+    import DevelopmentControls
+        from "../components/development/layout/DevelopmentControls";
+    import DevelopmentCreateSection
+        from "../components/development/layout/DevelopmentCreateSection";
+    import DevelopmentTrashSection
+        from "../components/development/layout/DevelopmentTrashSection";
+    import DevelopmentProjectsSection
+        from "../components/development/layout/DevelopmentProjectsSection";
+    import DevelopmentKanbanSection
+        from "../components/development/layout/DevelopmentKanbanSection";
+    import DevelopmentModals
+        from "../components/development/layout/DevelopmentModals";
 
 
     // ============================================================
@@ -337,7 +248,6 @@ import useDevelopmentExecution
 
     function Development({ embedded = false, initialAction }: DevelopmentProps) {
 
-        const navigate = useNavigate();
 
 
         // ========================================================
@@ -1153,223 +1063,35 @@ import useDevelopmentExecution
 
 
         // ========================================================
-        // ABRIR PROJETO NO SAVANNAZ STUDIO
-        // ========================================================
-
-        const openProject = (
-            project: DevelopmentProject
-        ) => {
-
-            if (!canViewDevelopment) {
-                return;
-            }
-
-            navigate(
-                `/development/${project.id}/studio`,
-                {
-                    state: {
-                        projectName: project.name,
-                    },
-                }
-            );
-        };
-
-
-        // ========================================================
-        // MENU DE OPÇÕES DO PROJETO
+        // NAVEGAÇÃO / MENU / STUDIO
         // ========================================================
         //
-        // Controla somente a abertura, fechamento e posição
-        // do menu pertencente ao projeto.
-        //
-        // A renderização visual agora pertence ao componente
-        // ProjectOptionsMenu.tsx.
+        // Os handlers pertencem a useDevelopmentNavigation.
         // ========================================================
 
-        const toggleProjectMenu = (
-            event: MouseEvent<HTMLButtonElement>,
-            projectId: number
-        ) => {
+        const {
+            openProject,
+            toggleProjectMenu,
+            abrirLixeira,
+            voltarProjetos,
+            mostrarListaProjetos,
+            mostrarKanban,
+        } = useDevelopmentNavigation({
+            canViewDevelopment,
+            canDeleteDevelopment,
+            canViewTrash,
+            projectMenu,
+            setProjectMenu,
+            setSearch,
+            setViewMode,
+            setShowTrash,
+            setError,
+            loadProjects,
+            loadTrash,
+            loadKanban,
+            closeCreateForm,
+        });
 
-            // Evita que o clique nos três pontos seja propagado
-            // para outros elementos do card.
-            event.stopPropagation();
-
-
-            // Usuários sem permissão de exclusão não podem
-            // abrir o menu de opções.
-            if (!canDeleteDevelopment) {
-                return;
-            }
-
-
-            // Se o menu do mesmo projeto já estiver aberto,
-            // clicar novamente fecha o menu.
-            if (
-                projectMenu?.projectId ===
-                projectId
-            ) {
-
-                setProjectMenu(
-                    null
-                );
-
-                return;
-            }
-
-
-            // Posição real do botão de três pontos na viewport.
-            const rect =
-                event
-                    .currentTarget
-                    .getBoundingClientRect();
-
-
-            // Deve continuar igual à largura utilizada dentro
-            // de ProjectOptionsMenu.tsx.
-            const menuWidth =
-                190;
-
-
-            // Evita que o menu ultrapasse a lateral direita
-            // da janela.
-            const left =
-                Math.max(
-                    12,
-                    Math.min(
-                        window.innerWidth -
-                            menuWidth -
-                            12,
-
-                        rect.right -
-                            menuWidth
-                    )
-                );
-
-
-            // Guarda o projeto e a posição visual do menu.
-            setProjectMenu({
-                projectId,
-
-                top:
-                    rect.bottom + 6,
-
-                left,
-            });
-        };
-
-
-        // ========================================================
-        // ABRIR LIXEIRA
-        // ========================================================
-
-        const abrirLixeira = async () => {
-
-            if (!canViewTrash) {
-                return;
-            }
-
-            // Fecha elementos da visualização principal.
-            setProjectMenu(
-                null
-            );
-
-            // Fecha e limpa qualquer criação que estivesse aberta
-            // antes de entrar na Lixeira.
-            closeCreateForm();
-
-            // A pesquisa é zerada porque agora estamos entrando
-            // em outro conjunto de projetos.
-            setSearch("");
-
-            setViewMode(
-                "projects"
-            );
-
-            setShowTrash(
-                true
-            );
-
-
-            // A navegação continua na página.
-            //
-            // O carregamento dos dados da Lixeira agora é delegado
-            // ao hook responsável por esse domínio.
-            await loadTrash();
-        };
-
-
-        // ========================================================
-        // VOLTAR PARA PROJETOS ATIVOS
-        // ========================================================
-
-        const voltarProjetos = async () => {
-
-            setSearch("");
-
-            setError("");
-
-            setViewMode(
-                "projects"
-            );
-
-            setShowTrash(
-                false
-            );
-
-
-            // Atualiza novamente a coleção oficial de projetos ativos.
-            //
-            // O acesso ao backend pertence agora ao hook
-            // useDevelopmentData.
-            await loadProjects();
-        };
-
-
-        // ========================================================
-        // ALTERNAR VISUALIZAÇÃO
-        // ========================================================
-
-        const mostrarListaProjetos = () => {
-
-            setProjectMenu(
-                null
-            );
-
-            setError("");
-            setSearch("");
-            setShowTrash(false);
-
-            setViewMode(
-                "projects"
-            );
-        };
-
-
-        const mostrarKanban = async () => {
-
-            if (!canViewDevelopment) {
-                return;
-            }
-
-            setProjectMenu(
-                null
-            );
-
-            setError("");
-            setSearch("");
-            // O Kanban não mantém formulário de criação aberto.
-            closeCreateForm();
-            setShowTrash(false);
-
-            setViewMode(
-                "kanban"
-            );
-
-            // A navegação continua pertencendo à página.
-            // O carregamento dos dados pertence ao hook do Workflow.
-            await loadKanban();
-        };
 
 
 
@@ -1420,1057 +1142,210 @@ import useDevelopmentExecution
 
 
 
-                    {/* =============================================
-                            CABEÇALHO / NAVEGAÇÃO / PESQUISA
-                        ============================================= */}
-
-                        <DevelopmentProjectToolbar
-
-                            // ========================================================
-                            // VISUALIZAÇÃO
-                            // ========================================================
-
-                            viewMode={
-                                viewMode
-                            }
-
-                            showTrash={
-                                showTrash
-                            }
-
-                            creationOpen={
-                                showCreateForm
-                            }
-
-
-                            // ========================================================
-                            // PERMISSÕES
-                            // ========================================================
-
-                            canViewTrash={
-                                canViewTrash
-                            }
-
-                            canCreateDevelopment={
-                                canCreateDevelopment
-                            }
-
-
-                            // ========================================================
-                            // FEEDBACK
-                            // ========================================================
-
-                            error={
-                                error
-                            }
-
-                            // Prioriza o feedback específico da execução.
-                            // Quando não houver execução recente, utiliza o feedback
-                            // geral produzido por outras operações da página.
-                            executionMessage={
-                                executionMessage ||
-                                successMessage
-                            }
-
-
-                            // ========================================================
-                            // PESQUISA
-                            // ========================================================
-
-                            search={
-                                search
-                            }
-
-                            onSearchChange={
-                                setSearch
-                            }
-
-
-                            // ========================================================
-                            // CONTADORES
-                            // ========================================================
-
-                            projectCount={
-                                projects.length
-                            }
-
-                            trashProjectCount={
-                                trashProjects.length
-                            }
-
-                            kanbanProjectCount={
-                                visibleKanbanProjectCount
-                            }
-
-
-                            // ========================================================
-                            // NAVEGAÇÃO
-                            // ========================================================
-
-                            onShowProjects={
-                                mostrarListaProjetos
-                            }
-
-                            onShowKanban={
-                                mostrarKanban
-                            }
-
-                            onOpenTrash={
-                                abrirLixeira
-                            }
-
-                            onBackFromTrash={
-                                voltarProjetos
-                            }
-
-
-                            // ========================================================
-                            // NOVO PROJETO
-                            // ========================================================
-
-                            // O hook passa a controlar a abertura e a
-                            // inicialização limpa do formulário.
-                            onCreateProject={
-                                openCreateForm
-                            }
-
-                            onImportProject={
-                                openImportDialog
-                            }
-                        />
-
-                    {!showTrash && !showCreateForm && (
-                        <DevelopmentFiltersBar
-                            status={statusFilter}
-                            origin={originFilter}
-                            sort={projectSort}
-                            visibleCount={visibleProjects.length}
-                            totalCount={projects.length}
-                            onStatusChange={setStatusFilter}
-                            onOriginChange={setOriginFilter}
-                            onSortChange={setProjectSort}
-                            onReset={() => {
-                                setStatusFilter("all");
-                                setOriginFilter("all");
-                                setProjectSort("updated-desc");
-                            }}
-                        />
-                    )}
-                    {/* =============================================
-                        FORMULÁRIO - NOVO PROJETO
-                    ============================================= */}
-
-                    {!showTrash &&
-                        canCreateDevelopment &&
-                        showCreateForm && (
-
-                        <CreateProjectForm
-
-                            // ====================================================
-                            // ORIGEM DO PROJETO
-                            // ====================================================
-
-                            originMode={
-                                projectOriginMode
-                            }
-
-                            baseRobotId={
-                                baseRobotId
-                            }
-
-                            folders={
-                                originFolders
-                            }
-
-                            robots={
-                                originRobots
-                            }
-
-                            selectedFolderId={
-                                selectedOriginFolderId
-                            }
-
-                            robotsError={
-                                originRobotsError
-                            }
-
-
-                            // ====================================================
-                            // DADOS DA DEMANDA
-                            // ====================================================
-
-                            projectName={
-                                newProjectName
-                            }
-
-                            projectDescription={
-                                newProjectDescription
-                            }
-
-
-                            // ====================================================
-                            // ESTADO OPERACIONAL
-                            // ====================================================
-
-                            creating={
-                                creatingProject
-                            }
-
-
-                            // ====================================================
-                            // ALTERAÇÃO DA ORIGEM
-                            // ====================================================
-
-                            onOriginModeChange={
-                                setProjectOriginMode
-                            }
-
-                            onBaseRobotChange={
-                                setBaseRobotId
-                            }
-
-                            onSelectedFolderChange={
-                                setSelectedOriginFolderId
-                            }
-
-
-                            // ====================================================
-                            // DADOS DA DEMANDA
-                            // ====================================================
-
-                            onProjectNameChange={
-                                setNewProjectName
-                            }
-
-                            onProjectDescriptionChange={
-                                setNewProjectDescription
-                            }
-
-
-                            // ====================================================
-                            // CANCELAR
-                            // ====================================================
-                            // ====================================================
-
-                            // Fecha e limpa integralmente o estado de criação.
-                            onCancel={
-                                closeCreateForm
-                            }
-
-
-                            // ====================================================
-                            // CRIAR
-                            // ====================================================
-                            //
-                            // A criação e a persistência pertencem ao hook
-                            // useDevelopmentProjectCreation.
-                            // ====================================================
-
-                            onCreate={
-                                createProject
-                            }
-                        />
-                    )}
-
-
-                    {/* =============================================
-                        LIXEIRA
-                    ============================================= */}
-
-                    {showTrash && (
-
-                        <TrashProjectGrid
-
-                            // ====================================================
-                            // PROJETOS
-                            // ====================================================
-                            //
-                            // A filtragem pela pesquisa continua sendo feita
-                            // pelo Development.tsx.
-                            // ====================================================
-
-                            projects={
-                                filteredTrashProjects
-                            }
-
-
-                            // Quantidade sem o filtro da pesquisa.
-                            //
-                            // O componente usa esse valor para diferenciar:
-                            //
-                            // - Lixeira realmente vazia;
-                            // - pesquisa sem resultados.
-                            totalProjectCount={
-                                trashProjects.length
-                            }
-
-
-                            // ====================================================
-                            // ESTADO DE CARREGAMENTO
-                            // ====================================================
-
-                            loading={
-                                loadingTrash
-                            }
-
-
-                            // ====================================================
-                            // PERMISSÕES
-                            // ====================================================
-
-                            canRestore={
-                                canRestoreDevelopment
-                            }
-
-                            canPermanentDelete={
-                                canPermanentDeleteDevelopment
-                            }
-
-
-                            // ====================================================
-                            // OPERAÇÕES EM ANDAMENTO
-                            // ====================================================
-
-                            restoringProjectId={
-                                restoringProjectId
-                            }
-
-                            permanentlyDeletingProjectId={
-                                permanentlyDeletingProjectId
-                            }
-
-
-                            // ====================================================
-                            // AÇÕES
-                            // ====================================================
-                            //
-                            // As funções continuam no Development.tsx porque elas
-                            // executam chamadas HTTP e alteram o estado global.
-                            // ====================================================
-
-                            onRestore={
-                                restoreProject
-                            }
-
-                            onPermanentDelete={
-                                permanentlyDeleteProject
-                            }
-                        />
-                    )}
-
-                    {/* =============================================
-                            PROJETOS ATIVOS
-                        ============================================= */}
-
-                        {!showTrash &&
-                            !showCreateForm &&
-                            viewMode === "projects" && (
-
-                            <ProjectGrid
-
-                                // ====================================================
-                                // PROJETOS
-                                // ====================================================
-                                //
-                                // A pesquisa continua sendo aplicada pelo
-                                // Development.tsx.
-                                // ====================================================
-
-                                projects={
-                                    visibleProjects
-                                }
-
-
-                                // Quantidade real antes do filtro.
-                                //
-                                // Permite ao componente diferenciar:
-                                //
-                                // - nenhum projeto criado;
-                                // - pesquisa sem resultado.
-                                totalProjectCount={
-                                    projects.length
-                                }
-
-
-                                // ====================================================
-                                // CARREGAMENTO
-                                // ====================================================
-
-                                loading={
-                                    loading
-                                }
-
-
-                                // ====================================================
-                                // PERMISSÕES
-                                // ====================================================
-
-                                canDelete={
-                                    canDeleteDevelopment
-                                }
-
-                                canExecute={
-                                    canExecuteDevelopment
-                                }
-
-
-
-
-                                checkoutStates={
-                                    checkoutStates
-                                }
-canOpenExternalIde={
-                                    canOpenExternalIde
-                                }
-
-                                // ====================================================
-                                // MENU DE OPÇÕES
-                                // ====================================================
-
-                                openMenuProjectId={
-                                    projectMenu?.projectId ??
-                                    null
-                                }
-
-
-                                // ====================================================
-                                // EXECUÇÃO
-                                // ====================================================
-
-                                executingProjectId={
-                                    executingProjectId
-                                }
-
-                                openingIdeProjectId={
-                                    openingIdeProjectId
-                                }
-
-
-                                // ====================================================
-                                // MENU
-                                // ====================================================
-                                //
-                                // O cálculo de posição e o Portal continuam sendo
-                                // responsabilidade do Development.tsx.
-                                // ====================================================
-
-                                onToggleMenu={
-                                    toggleProjectMenu
-                                }
-
-
-                                // ====================================================
-                                // STUDIO
-                                // ====================================================
-
-                                onOpenStudio={
-                                    openProject
-                                }
-
-                                onOpenExternalIde={
-                                    openExternalIde
-                                }
-
-
-                                // ====================================================
-                                // EXECUÇÃO
-                                // ====================================================
-
-                                onExecute={
-                                    openExecutionModal
-                                }
-
-
-                                onOpenCheckoutHistory={
-                                    openCheckoutHistory
-                                }
-/>
-                        )}
-
-
-                    {/* =============================================
-                        KANBAN / WORKFLOW
-                    ============================================= */}
-
-                    {!showTrash &&
-                        !showCreateForm &&
-                        viewMode === "kanban" && (
-
-                        <KanbanBoard
-
-                            // ====================================================
-                            // DADOS DO WORKFLOW
-                            // ====================================================
-
-                            stages={
-                                kanbanStages
-                            }
-
-                            filteredStages={
-                                visibleKanbanStages
-                            }
-
-                            search={
-                                search
-                            }
-
-
-                            // ====================================================
-                            // CARREGAMENTO
-                            // ====================================================
-
-                            loading={
-                                loadingKanban
-                            }
-
-
-                            // ====================================================
-                            // DRAG-AND-DROP
-                            // ====================================================
-
-                            dragOverStageId={
-                                dragOverStageId
-                            }
-
-                            draggedSourceStageCode={
-                                draggedSourceStageCode
-                            }
-
-                            movingProjectId={
-                                movingProjectId
-                            }
-
-                            draggedProjectId={
-                                draggedProjectId
-                            }
-
-
-                            // ====================================================
-                            // PERMISSÕES
-                            // ====================================================
-
-                            canMoveDevelopmentStage={
-                                canMoveDevelopmentStage
-                            }
-
-                            canPublishDevelopment={
-                                canPublishDevelopment
-                            }
-
-
-                            // ====================================================
-                            // RELEASE
-                            // ====================================================
-
-                            publishingProjectId={
-                                publishingProjectId
-                            }
-
-
-                            // ====================================================
-                            // EVENTOS DAS COLUNAS
-                            // ====================================================
-
-                            onDragOverStage={
-                                setDragOverStageId
-                            }
-
-                            onDrop={
-                                handleKanbanDrop
-                            }
-
-                            onMoveProject={moveProjectToStage}
-
-
-                            // ====================================================
-                            // EVENTOS DOS CARDS
-                            // ====================================================
-
-                            onCardDragStart={
-                                handleKanbanDragStart
-                            }
-
-                            onCardDragEnd={
-                                handleKanbanDragEnd
-                            }
-
-
-                            // ====================================================
-                            // AÇÕES DOS CARDS
-                            // ====================================================
-
-                            onOpenDetails={
-                                openCardDetails
-                            }
-
-                            onOpenStudio={
-                                openProject
-                            }
-
-                            onPublish={
-                                openPublishConfirmation
-                            }
-                        />
-                    )}
+                    <DevelopmentControls
+                        projects={projects}
+                        error={error}
+                        executionMessage={executionMessage}
+                        trashProjects={trashProjects}
+                        showCreateForm={showCreateForm}
+                        openCreateForm={openCreateForm}
+                        openImportDialog={openImportDialog}
+                        abrirLixeira={abrirLixeira}
+                        voltarProjetos={voltarProjetos}
+                        mostrarListaProjetos={mostrarListaProjetos}
+                        mostrarKanban={mostrarKanban}
+                        viewMode={viewMode}
+                        showTrash={showTrash}
+                        search={search}
+                        setSearch={setSearch}
+                        successMessage={successMessage}
+                        statusFilter={statusFilter}
+                        setStatusFilter={setStatusFilter}
+                        originFilter={originFilter}
+                        setOriginFilter={setOriginFilter}
+                        projectSort={projectSort}
+                        setProjectSort={setProjectSort}
+                        visibleProjects={visibleProjects}
+                        visibleKanbanProjectCount={visibleKanbanProjectCount}
+                        canViewTrash={canViewTrash}
+                        canCreateDevelopment={canCreateDevelopment}
+                    />
+
+                    <DevelopmentCreateSection
+                        showCreateForm={showCreateForm}
+                        projectOriginMode={projectOriginMode}
+                        baseRobotId={baseRobotId}
+                        originFolders={originFolders}
+                        originRobots={originRobots}
+                        selectedOriginFolderId={selectedOriginFolderId}
+                        originRobotsError={originRobotsError}
+                        newProjectName={newProjectName}
+                        newProjectDescription={newProjectDescription}
+                        creatingProject={creatingProject}
+                        setProjectOriginMode={setProjectOriginMode}
+                        setBaseRobotId={setBaseRobotId}
+                        setSelectedOriginFolderId={setSelectedOriginFolderId}
+                        setNewProjectName={setNewProjectName}
+                        setNewProjectDescription={setNewProjectDescription}
+                        closeCreateForm={closeCreateForm}
+                        createProject={createProject}
+                        showTrash={showTrash}
+                        canCreateDevelopment={canCreateDevelopment}
+                    />
+
+                    <DevelopmentTrashSection
+                        trashProjects={trashProjects}
+                        loadingTrash={loadingTrash}
+                        restoringProjectId={restoringProjectId}
+                        permanentlyDeletingProjectId={permanentlyDeletingProjectId}
+                        restoreProject={restoreProject}
+                        permanentlyDeleteProject={permanentlyDeleteProject}
+                        filteredTrashProjects={filteredTrashProjects}
+                        showTrash={showTrash}
+                        canRestoreDevelopment={canRestoreDevelopment}
+                        canPermanentDeleteDevelopment={canPermanentDeleteDevelopment}
+                    />
+
+                    <DevelopmentProjectsSection
+                        projects={projects}
+                        loading={loading}
+                        executingProjectId={executingProjectId}
+                        openExecutionModal={openExecutionModal}
+                        openingIdeProjectId={openingIdeProjectId}
+                        openExternalIde={openExternalIde}
+                        checkoutStates={checkoutStates}
+                        openCheckoutHistory={openCheckoutHistory}
+                        showCreateForm={showCreateForm}
+                        openProject={openProject}
+                        toggleProjectMenu={toggleProjectMenu}
+                        viewMode={viewMode}
+                        showTrash={showTrash}
+                        projectMenu={projectMenu}
+                        visibleProjects={visibleProjects}
+                        canDeleteDevelopment={canDeleteDevelopment}
+                        canExecuteDevelopment={canExecuteDevelopment}
+                        canOpenExternalIde={canOpenExternalIde}
+                    />
+
+                    <DevelopmentKanbanSection
+                        kanbanStages={kanbanStages}
+                        loadingKanban={loadingKanban}
+                        movingProjectId={movingProjectId}
+                        draggedProjectId={draggedProjectId}
+                        draggedSourceStageCode={draggedSourceStageCode}
+                        dragOverStageId={dragOverStageId}
+                        setDragOverStageId={setDragOverStageId}
+                        moveProjectToStage={moveProjectToStage}
+                        handleKanbanDragStart={handleKanbanDragStart}
+                        handleKanbanDragEnd={handleKanbanDragEnd}
+                        handleKanbanDrop={handleKanbanDrop}
+                        showCreateForm={showCreateForm}
+                        openCardDetails={openCardDetails}
+                        publishingProjectId={publishingProjectId}
+                        openPublishConfirmation={openPublishConfirmation}
+                        openProject={openProject}
+                        viewMode={viewMode}
+                        showTrash={showTrash}
+                        search={search}
+                        visibleKanbanStages={visibleKanbanStages}
+                        canMoveDevelopmentStage={canMoveDevelopmentStage}
+                        canPublishDevelopment={canPublishDevelopment}
+                    />
 
                 </section>
                 </>
                 )}
 
 
-                {/* =========================================================
-                    MENU DE OPÇÕES DO PROJETO
-                ========================================================= */}
-
-                <ProjectOptionsMenu
-
-                    // Estado atual do menu:
-                    // projectId + posição top/left.
-                    menu={
-                        projectMenu
-                    }
-
-
-                    // Permissão efetiva para exclusão.
-                    canDelete={
-                        canDeleteDevelopment
-                    }
-
-
-                    // Projeto que está sendo excluído neste momento.
-                    deletingProjectId={
-                        deletingProjectId
-                    }
-
-
-                    // Fecha o menu.
-                    onClose={() => {
-
-                        setProjectMenu(
-                            null
-                        );
-                    }}
-
-
-                    // O componente visual devolve somente o ID.
-                    //
-                    // Development.tsx continua responsável por localizar
-                    // o projeto completo e executar deleteProject().
-                    onDelete={(projectId) => {
-
-                        const project =
-                            projects.find(
-                                (item) =>
-                                    item.id ===
-                                    projectId
-                            );
-
-
-                        if (!project) {
-                            return;
-                        }
-
-
-                        void deleteProject(
-                            project
-                        );
-                    }}
-                />
-
-
-                {/* =========================================================
-                    PAINEL LATERAL - DETALHES DO CARD
-                ========================================================= */}
-
-                {/*
-                        O conteúdo visual pertence ao CardDetailsPanel.
-
-                        Estados, carregamento e persistência pertencem ao
-                        useDevelopmentCardDetails. A página apenas conecta
-                        o painel ao Kanban.
-                */}
-                <CardDetailsPanel
-
-                    // Projeto atualmente selecionado.
-                    project={
-                        selectedCardProject
-                    }
-
-                    // Dados carregados para o painel.
-                    users={
-                        cardUsers
-                    }
-
-                    comments={
-                        cardComments
-                    }
-
-
-                    // Planejamento.
-                    functionalResponsibleId={
-                        cardFunctionalResponsibleId
-                    }
-
-                    technicalResponsibleId={
-                        cardTechnicalResponsibleId
-                    }
-
-                    startDate={
-                        cardStartDate
-                    }
-
-                    dueDate={
-                        cardDueDate
-                    }
-
-                    effortHours={
-                        cardEffortHours
-                    }
-
-
-                    // Novo comentário.
-                    newComment={
-                        newCardComment
-                    }
-
+                <DevelopmentModals
+                    projects={projects}
+                    executingProjectId={executingProjectId}
+                    projectToExecute={projectToExecute}
+                    executionAgents={executionAgents}
+                    selectedExecutionAgentId={selectedExecutionAgentId}
+                    loadingExecutionAgents={loadingExecutionAgents}
+                    executionError={executionError}
+                    changeExecutionAgent={changeExecutionAgent}
+                    closeExecutionModal={closeExecutionModal}
+                    executeDevelopmentProject={executeDevelopmentProject}
+                    checkoutHistoryProject={checkoutHistoryProject}
+                    checkoutHistoryEvents={checkoutHistoryEvents}
+                    loadingCheckoutHistory={loadingCheckoutHistory}
+                    checkoutHistoryError={checkoutHistoryError}
+                    closeCheckoutHistory={closeCheckoutHistory}
+                    deletingProjectId={deletingProjectId}
+                    deleteProject={deleteProject}
+                    importDialogOpen={importDialogOpen}
+                    selectedImportFile={selectedImportFile}
+                    importAnalysis={importAnalysis}
+                    importProjectName={importProjectName}
+                    importProjectDescription={importProjectDescription}
+                    importEntrypointPath={importEntrypointPath}
+                    analyzingImport={analyzingImport}
+                    confirmingImport={confirmingImport}
+                    importError={importError}
+                    closeImportDialog={closeImportDialog}
+                    changeImportFile={changeImportFile}
+                    setImportProjectName={setImportProjectName}
+                    setImportProjectDescription={setImportProjectDescription}
+                    setImportEntrypointPath={setImportEntrypointPath}
+                    analyzeImport={analyzeImport}
+                    confirmImport={confirmImport}
+                    selectedCardProject={selectedCardProject}
+                    cardUsers={cardUsers}
+                    cardComments={cardComments}
+                    cardFunctionalResponsibleId={cardFunctionalResponsibleId}
+                    cardTechnicalResponsibleId={cardTechnicalResponsibleId}
+                    cardStartDate={cardStartDate}
+                    cardDueDate={cardDueDate}
+                    cardEffortHours={cardEffortHours}
+                    newCardComment={newCardComment}
                     pendingCommentAttachments={pendingCommentAttachments}
-
-
-                    // Estados operacionais.
-                    loading={
-                        loadingCardDetails
-                    }
-
-                    saving={
-                        savingCardDetails
-                    }
-
-                    addingComment={
-                        addingCardComment
-                    }
-
+                    loadingCardDetails={loadingCardDetails}
+                    savingCardDetails={savingCardDetails}
+                    addingCardComment={addingCardComment}
                     uploadingCommentAttachment={uploadingCommentAttachment}
-
-                    error={
-                        cardDetailsError
-                    }
-
-                    canEdit={
-                        canEditDevelopment
-                    }
-
-
-                    // Atualização dos campos.
-                    onFunctionalResponsibleChange={
-                        setCardFunctionalResponsibleId
-                    }
-
-                    onTechnicalResponsibleChange={
-                        setCardTechnicalResponsibleId
-                    }
-
-                    onStartDateChange={
-                        setCardStartDate
-                    }
-
-                    onDueDateChange={
-                        setCardDueDate
-                    }
-
-                    onEffortHoursChange={
-                        setCardEffortHours
-                    }
-
-                    onNewCommentChange={
-                        setNewCardComment
-                    }
-
-
-                    // Ações executadas pelo Development.tsx.
-                    onClose={
-                        closeCardDetails
-                    }
-
-                    onSave={
-                        saveCardDetails
-                    }
-
-                    onAddComment={
-                        addCardComment
-                    }
-
-                    onUploadCommentAttachment={uploadCommentAttachment}
-
-                    onRemoveCommentAttachment={removeCommentAttachment}
+                    cardDetailsError={cardDetailsError}
+                    setCardFunctionalResponsibleId={setCardFunctionalResponsibleId}
+                    setCardTechnicalResponsibleId={setCardTechnicalResponsibleId}
+                    setCardStartDate={setCardStartDate}
+                    setCardDueDate={setCardDueDate}
+                    setCardEffortHours={setCardEffortHours}
+                    setNewCardComment={setNewCardComment}
+                    closeCardDetails={closeCardDetails}
+                    saveCardDetails={saveCardDetails}
+                    addCardComment={addCardComment}
+                    uploadCommentAttachment={uploadCommentAttachment}
+                    removeCommentAttachment={removeCommentAttachment}
+                    projectToPublish={projectToPublish}
+                    publishConfirmation={publishConfirmation}
+                    publishingProjectId={publishingProjectId}
+                    publishError={publishError}
+                    releasePreview={releasePreview}
+                    loadingRelease={loadingRelease}
+                    releaseFolderId={releaseFolderId}
+                    newReleaseFolder={newReleaseFolder}
+                    releaseRobotName={releaseRobotName}
+                    releaseLibraryVersions={releaseLibraryVersions}
+                    newReleaseLibraries={newReleaseLibraries}
+                    setPublishConfirmation={setPublishConfirmation}
+                    setReleaseFolderId={setReleaseFolderId}
+                    setNewReleaseFolder={setNewReleaseFolder}
+                    setReleaseRobotName={setReleaseRobotName}
+                    changeLibraryVersion={changeLibraryVersion}
+                    toggleNewLibrary={toggleNewLibrary}
+                    changeNewLibraryName={changeNewLibraryName}
+                    changeNewLibraryVersion={changeNewLibraryVersion}
+                    closePublishConfirmation={closePublishConfirmation}
+                    publishProject={publishProject}
+                    projectMenu={projectMenu}
+                    setProjectMenu={setProjectMenu}
+                    canCreateDevelopment={canCreateDevelopment}
+                    canDeleteDevelopment={canDeleteDevelopment}
+                    canExecuteDevelopment={canExecuteDevelopment}
+                    canPublishDevelopment={canPublishDevelopment}
+                    canEditDevelopment={canEditDevelopment}
                 />
-                {/* =========================================================
-                    MODAL - IMPORTAR PROJETO PYTHON
-                ========================================================= */}
-
-                <ProjectImportDialog
-                    open={importDialogOpen}
-                    canCreate={canCreateDevelopment}
-
-                    selectedFile={selectedImportFile}
-                    analysis={importAnalysis}
-
-                    projectName={importProjectName}
-                    projectDescription={importProjectDescription}
-                    entrypointPath={importEntrypointPath}
-
-                    analyzing={analyzingImport}
-                    confirming={confirmingImport}
-                    error={importError}
-
-                    onFileChange={changeImportFile}
-                    onProjectNameChange={setImportProjectName}
-                    onProjectDescriptionChange={setImportProjectDescription}
-                    onEntrypointChange={setImportEntrypointPath}
-
-                    onAnalyze={analyzeImport}
-                    onConfirm={confirmImport}
-                    onClose={closeImportDialog}
-                />
-
-                {/* =========================================================
-                    MODAL - EXECUTAR PROJETO DE DESENVOLVIMENTO
-                ========================================================= */}
-
-                <ProjectCheckoutHistoryModal
-                    project={checkoutHistoryProject}
-                    events={checkoutHistoryEvents}
-                    loading={loadingCheckoutHistory}
-                    error={checkoutHistoryError}
-                    onClose={closeCheckoutHistory}
-                />
-
-                {/* SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:DEVELOPMENT_PAGE */}
-                <ExecutionModal
-
-                    // Projeto selecionado para execução.
-                    // null mantém o modal fechado.
-                    project={
-                        projectToExecute
-                    }
-
-
-                    // A mesma permissão utilizada anteriormente pelo JSX
-                    // embutido no Development.tsx.
-                    canExecute={
-                        canExecuteDevelopment
-                    }
-
-
-                    // Agents retornados pelo endpoint de execução.
-                    agents={
-                        executionAgents
-                    }
-
-
-                    // Agent atualmente selecionado.
-                    selectedAgentId={
-                        selectedExecutionAgentId
-                    }
-
-
-                    // Estados operacionais.
-                    loadingAgents={
-                        loadingExecutionAgents
-                    }
-
-                    executingProjectId={
-                        executingProjectId
-                    }
-
-
-                    // Erro exibido exclusivamente dentro do modal.
-                    error={
-                        executionError
-                    }
-
-
-                    // ========================================================
-                    // ALTERAÇÃO DO AGENT
-                    // ========================================================
-
-                    // Alteração do Agent e limpeza de eventual erro
-                    // agora pertencem ao hook de execução.
-                    onAgentChange={
-                        changeExecutionAgent
-                    }
-
-
-                    // ========================================================
-                    // AÇÕES
-                    // ========================================================
-
-                    onClose={
-                        closeExecutionModal
-                    }
-
-                    onExecute={
-                        executeDevelopmentProject
-                    }
-                />
-
-                {/* =========================================================
-                        MODAL - RELEASE / PUBLICAÇÃO
-                    ========================================================= */}
-
-                    <PublishModal
-
-                        // Projeto atualmente preparado para publicação.
-                        project={
-                            projectToPublish
-                        }
-
-
-                        // Permissão efetiva do usuário autenticado.
-                        canPublish={
-                            canPublishDevelopment
-                        }
-
-
-                        // ========================================================
-                        // PRÉVIA DO RELEASE
-                        // ========================================================
-
-                        preview={
-                            releasePreview
-                        }
-
-                        loading={
-                            loadingRelease
-                        }
-
-                        publishingProjectId={
-                            publishingProjectId
-                        }
-
-
-                        // ========================================================
-                        // DESTINO DO ROBOT
-                        // ========================================================
-
-                        releaseFolderId={
-                            releaseFolderId
-                        }
-
-                        newReleaseFolder={
-                            newReleaseFolder
-                        }
-
-                        releaseRobotName={
-                            releaseRobotName
-                        }
-
-
-                        // ========================================================
-                        // LIBRARIES
-                        // ========================================================
-
-                        releaseLibraryVersions={
-                            releaseLibraryVersions
-                        }
-
-                        newReleaseLibraries={
-                            newReleaseLibraries
-                        }
-
-
-                        // ========================================================
-                        // CONFIRMAÇÃO / ERRO
-                        // ========================================================
-
-                        confirmation={
-                            publishConfirmation
-                        }
-
-                        error={
-                            publishError
-                        }
-
-
-                        // ========================================================
-                        // DESTINO DO ROBOT
-                        // ========================================================
-
-                        onReleaseFolderChange={
-                            setReleaseFolderId
-                        }
-
-                        onNewReleaseFolderChange={
-                            setNewReleaseFolder
-                        }
-
-                        onReleaseRobotNameChange={
-                            setReleaseRobotName
-                        }
-
-
-                        // ========================================================
-                        // VERSÃO DE LIBRARY EXISTENTE
-                        // ========================================================
-
-                        // Alteração da versão de uma Library existente
-                        // é controlada pelo domínio de Release.
-                        onLibraryVersionChange={
-                            changeLibraryVersion
-                        }
-
-
-                        // ========================================================
-                        // NOVA LIBRARY - SELECIONAR / REMOVER
-                        // ========================================================
-
-                        // Seleciona ou remove um pacote próprio da lista
-                        // de novas Libraries do Release.
-                        onNewLibraryToggle={
-                            toggleNewLibrary
-                        }
-
-
-                        // ========================================================
-                        // NOVA LIBRARY - NOME
-                        // ========================================================
-
-                        // Atualiza o nome definitivo da nova Library.
-                        onNewLibraryNameChange={
-                            changeNewLibraryName
-                        }
-
-
-                        // ========================================================
-                        // NOVA LIBRARY - VERSÃO
-                        // ========================================================
-
-                        // Atualiza a versão escolhida para a nova Library.
-                        onNewLibraryVersionChange={
-                            changeNewLibraryVersion
-                        }
-
-
-                        // ========================================================
-                        // CONFIRMAÇÃO
-                        // ========================================================
-
-                        onConfirmationChange={
-                            setPublishConfirmation
-                        }
-
-
-                        // ========================================================
-                        // AÇÕES
-                        // ========================================================
-
-                        onClose={
-                            closePublishConfirmation
-                        }
-
-                        onPublish={
-                            publishProject
-                        }
-                    />
 
             </div>
         );
