@@ -33,8 +33,12 @@ export function useLogsData(autoRefresh = true, query: LogsQuery = RECENT_QUERY)
   const [truncated, setTruncated] = useState(false);
   const requestSequence = useRef(0);
   const queryRef = useRef(query);
-  queryRef.current = query;
   const queryKey = JSON.stringify(query);
+  // Declarado antes do efeito de recarga: a consulta nova já está na
+  // referência quando o carregamento imediato a lê.
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
   const appliedQueryKey = useRef(queryKey);
   // Consulta que já carregou ao menos uma vez: as próximas leituras dela
   // são atualizações em segundo plano, mesmo quando o resultado é vazio.
