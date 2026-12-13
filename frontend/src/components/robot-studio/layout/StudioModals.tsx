@@ -173,45 +173,6 @@ function StudioModals({
                 }}
                 onImport={importarBibliotecaProjeto}
             />
-
-                        <DevelopmentLibraryImportModal
-                open={
-                    showImportLibrary
-                }
-
-                busy={
-                    importingLibrary
-                }
-
-                error={
-                    importLibraryError
-                }
-
-                suggestImportName={
-                    suggestImportName
-                }
-
-                onCancel={() => {
-
-                    if (
-                        importingLibrary
-                    ) {
-                        return;
-                    }
-
-                    setImportLibraryError(
-                        ""
-                    );
-
-                    setShowImportLibrary(
-                        false
-                    );
-                }}
-
-                onImport={
-                    importarBibliotecaProjeto
-                }
-            />
         </>
     );
 }
