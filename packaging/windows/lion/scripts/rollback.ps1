@@ -5,8 +5,17 @@ try {
     Stop-SavannazServiceIfPresent -Name SavannazLion -TimeoutSeconds 30 | Out-Null
     $snapshotPath = [string](Get-SavannazOptionalProperty -InputObject $input -Name 'snapshotPath' -DefaultValue '')
     if (-not [string]::IsNullOrWhiteSpace($snapshotPath) -and (Test-Path -LiteralPath $snapshotPath -PathType Container)) {
+        Stop-SavannazLocalPostgres -Root ([string]$input.installPath)
         Stop-SavannazProcessesUnderPath -Root ([string]$input.installPath) | Out-Null
+        # O manifesto da versão que falhou é lido antes da restauração, que o
+        # substitui pelo da versão anterior.
+        $codeDirectories = @(Get-SavannazManifestCodeDirectories -ManifestPath (Join-Path $input.installPath 'bundle-manifest.json'))
+        if (Test-Path -LiteralPath (Join-Path $snapshotPath 'runtime') -PathType Container) {
+            Reset-SavannazInstalledRuntime -Root ([string]$input.installPath)
+        }
         Get-ChildItem -LiteralPath $snapshotPath -Force | Copy-Item -Destination $input.installPath -Recurse -Force
+        $codeDirectories += @(Get-SavannazManifestCodeDirectories -ManifestPath (Join-Path $input.installPath 'bundle-manifest.json'))
+        Clear-SavannazPythonBytecode -Root ([string]$input.installPath) -RelativeDirectories $codeDirectories | Out-Null
         # A preparação da atualização remove o registro dos serviços. Sem
         # registrá-los de novo, a versão restaurada ficaria parada. O script da
         # própria versão restaurada registra só o que falta e não toca nos dados.

@@ -108,7 +108,11 @@ try {
     Invoke-CheckedScript (Join-Path $bundle 'scripts\prepare-install.ps1') $inputFile
     $currentStage = 'copia_dos_arquivos'
     [IO.Directory]::CreateDirectory($installPath) | Out-Null
+    # Uma cópia por cima reaproveitaria bytecode e módulos da versão anterior:
+    # o runtime é trocado inteiro e o __pycache__ das pastas de código, limpo.
+    Reset-SavannazInstalledRuntime -Root $installPath
     Get-ChildItem -LiteralPath $bundle -Force | Copy-Item -Destination $installPath -Recurse -Force
+    Clear-SavannazPythonBytecode -Root $installPath -RelativeDirectories @(Get-SavannazManifestCodeDirectories -ManifestPath (Join-Path $bundle 'bundle-manifest.json')) | Out-Null
 
     # Assim que o payload e o desinstalador existem, o Windows precisa ter uma
     # rota de recuperação mesmo que uma validação posterior não conclua.

@@ -793,11 +793,12 @@ def _prepare_lion_rollback(tmp_path: Path, *, install_services_exit: int) -> tup
 
 
 def _require_no_installed_lion_services() -> None:
-    probe = subprocess.run(
-        ["sc.exe", "query", "SavannazLion"], capture_output=True, text=True, check=False
-    )
-    if probe.returncode == 0:
-        pytest.skip("SavannazLion instalado nesta máquina; o rollback real pararia o serviço.")
+    for service in ("SavannazLion", "SavannazPostgreSQL"):
+        probe = subprocess.run(
+            ["sc.exe", "query", service], capture_output=True, text=True, check=False
+        )
+        if probe.returncode == 0:
+            pytest.skip(f"{service} instalado nesta máquina; o rollback real pararia o serviço.")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="PowerShell rollback is Windows-specific")
@@ -942,3 +943,93 @@ def test_lion_prepare_and_rollback_release_the_install_folder_before_copying():
     assert "Stop-SavannazProcessesUnderPath -Root $root" in prepare
     assert "-m fast" in prepare
     assert rollback.index("Stop-SavannazProcessesUnderPath") < rollback.index("Copy-Item -Destination $input.installPath")
+
+
+def _manifest(*paths: str) -> str:
+    return json.dumps({"schemaVersion": 1, "files": [{"path": path, "sha256": "0" * 64} for path in paths]})
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell helpers are Windows-specific")
+def test_lion_bytecode_cleanup_reaches_only_package_code_directories(tmp_path: Path):
+    root = Path(__file__).resolve().parents[2]
+    install = tmp_path / "install"
+    caches = {
+        "app": install / "app" / "__pycache__",
+        "package": install / "app" / "pydantic_like" / "__pycache__",
+        "robot": install / "app" / "workspaces" / "robo" / "__pycache__",
+        "outside": tmp_path / "__pycache__",
+    }
+    for cache in caches.values():
+        cache.mkdir(parents=True)
+        (cache / "modulo.cpython-312.pyc").write_bytes(b"velho")
+    manifest = tmp_path / "bundle-manifest.json"
+    manifest.write_text(
+        _manifest("app/main.py", "app/pydantic_like/version.py", "app/config.json", "../fora.py", "C:/abs/x.py"),
+        encoding="utf-8",
+    )
+    common_literal = str(root / "packaging/windows/lion/scripts/Common.ps1").replace("'", "''")
+    script = tmp_path / "clear.ps1"
+    script.write_text(
+        f". '{common_literal}'\n"
+        f"$dirs = @(Get-SavannazManifestCodeDirectories -ManifestPath '{str(manifest).replace(chr(39), chr(39) * 2)}')\n"
+        f"$removed = Clear-SavannazPythonBytecode -Root '{str(install).replace(chr(39), chr(39) * 2)}' -RelativeDirectories $dirs\n"
+        "[ordered]@{ dirs = @($dirs | Sort-Object); removed = $removed } | ConvertTo-Json -Compress\n",
+        encoding="utf-8-sig",
+    )
+
+    result = _run_powershell_file(script)
+
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+    payload = json.loads(result.stdout.decode("utf-8"))
+    assert payload["dirs"] == ["app", "app\\pydantic_like"]
+    assert payload["removed"] == 2
+    assert not caches["app"].exists()
+    assert not caches["package"].exists()
+    assert caches["robot"].exists(), "projetos do operador não são tocados"
+    assert caches["outside"].exists(), "nada fora da instalação é apagado"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="PowerShell rollback is Windows-specific")
+def test_lion_rollback_replaces_the_runtime_and_drops_stale_bytecode(tmp_path: Path):
+    _require_no_installed_lion_services()
+    rollback, input_file, marker = _prepare_lion_rollback(tmp_path, install_services_exit=0)
+    install = tmp_path / "install"
+    snapshot = tmp_path / "snapshot"
+    (install / "runtime" / "python" / "Lib").mkdir(parents=True)
+    (install / "runtime" / "python" / "Lib" / "so_na_versao_nova.py").write_text("x = 2\n", encoding="utf-8")
+    (install / "app" / "__pycache__").mkdir(parents=True)
+    (install / "app" / "__pycache__" / "main.cpython-312.pyc").write_bytes(b"novo")
+    (install / "app" / "repository").mkdir()
+    (install / "app" / "repository" / "robo.zip").write_bytes(b"dados")
+    (install / "bundle-manifest.json").write_text(_manifest("app/main.py"), encoding="utf-8")
+    (snapshot / "runtime" / "python" / "Lib").mkdir(parents=True)
+    (snapshot / "runtime" / "python" / "Lib" / "da_versao_anterior.py").write_text("x = 1\n", encoding="utf-8")
+    (snapshot / "app").mkdir()
+    (snapshot / "app" / "main.py").write_text("print(1)\n", encoding="utf-8")
+    (snapshot / "bundle-manifest.json").write_text(_manifest("app/main.py"), encoding="utf-8")
+
+    result = _run_powershell_file(rollback, "-InputFile", str(input_file))
+
+    stdout = result.stdout.decode("utf-8", errors="replace")
+    assert result.returncode == 0, stdout + result.stderr.decode("utf-8", errors="replace")
+    assert (install / "runtime" / "python" / "Lib" / "da_versao_anterior.py").is_file()
+    assert not (install / "runtime" / "python" / "Lib" / "so_na_versao_nova.py").exists()
+    assert not (install / "app" / "__pycache__").exists()
+    assert (install / "app" / "repository" / "robo.zip").read_bytes() == b"dados"
+    assert marker.is_file()
+
+
+def test_lion_update_replaces_runtime_and_clears_bytecode_around_the_copy():
+    root = Path(__file__).resolve().parents[2]
+    worker = (root / "installers/src/Savannaz.Lion.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
+    rollback = (root / "packaging/windows/lion/scripts/rollback.ps1").read_text(encoding="utf-8")
+
+    copy = worker.index("Get-ChildItem -LiteralPath $bundle -Force | Copy-Item")
+    assert worker.index("Reset-SavannazInstalledRuntime -Root $installPath") < copy
+    clear = worker.index("Clear-SavannazPythonBytecode -Root $installPath")
+    assert copy < clear < worker.index("scripts\\configure-database.ps1")
+
+    restore = rollback.index("Copy-Item -Destination $input.installPath")
+    assert rollback.index("Stop-SavannazLocalPostgres") < restore
+    assert rollback.index("Reset-SavannazInstalledRuntime") < restore
+    assert restore < rollback.index("Clear-SavannazPythonBytecode")

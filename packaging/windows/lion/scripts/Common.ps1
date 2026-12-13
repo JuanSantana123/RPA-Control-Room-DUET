@@ -456,6 +456,99 @@ function Stop-SavannazProcessesUnderPath {
     return $stopped
 }
 
+function Stop-SavannazLocalPostgres {
+    # Com o PostgreSQL local em execução, as DLLs de postgres\bin ficam em uso
+    # e nenhuma cópia consegue sobrescrevê-las. O serviço continua registrado:
+    # quem restaura os serviços volta a iniciá-lo.
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [int]$TimeoutSeconds = 30
+    )
+    $rootPath = [IO.Path]::GetFullPath($Root)
+    Stop-SavannazServiceIfPresent -Name SavannazPostgreSQL -TimeoutSeconds $TimeoutSeconds | Out-Null
+    $pgCtl = Join-Path $rootPath 'postgres\bin\pg_ctl.exe'
+    $dataRoot = Join-Path $env:ProgramData 'Savannaz\Lion\data\postgres'
+    $remaining = @(Get-SavannazProcessesUnderPath -Root $rootPath | Where-Object { [string]$_.Name -eq 'postgres.exe' })
+    if ($remaining.Count -gt 0 -and (Test-Path -LiteralPath $pgCtl) -and (Test-Path -LiteralPath (Join-Path $dataRoot 'PG_VERSION'))) {
+        & $pgCtl stop -D $dataRoot -m fast -w -t 60 | Out-Null
+    }
+    # Os processos filhos do PostgreSQL podem levar alguns instantes para sair
+    # depois que o serviço já consta como parado.
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while (@(Get-SavannazProcessesUnderPath -Root $rootPath | Where-Object { [string]$_.Name -eq 'postgres.exe' }).Count -gt 0) {
+        if ([DateTime]::UtcNow -ge $deadline) {
+            throw 'O PostgreSQL SAVANNAZ continua em execução e impede a troca dos arquivos.'
+        }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+# ============================================================
+# BYTECODE PYTHON E RUNTIME EMBUTIDO
+# ============================================================
+# Os arquivos do pacote têm data fixa (01/01/1980) e a atualização copia por
+# cima da versão anterior. O Python valida o __pycache__ só por data e tamanho
+# do .py: um arquivo novo com o mesmo tamanho do antigo reaproveitaria o
+# bytecode da versão anterior. Por isso o runtime é trocado inteiro e o cache
+# das pastas de código do pacote é removido depois de cada cópia.
+
+function Get-SavannazManifestCodeDirectories {
+    # Pastas com código Python segundo o bundle-manifest.json, relativas à
+    # instalação. Dados do operador nunca constam no manifesto.
+    param([Parameter(Mandatory = $true)][string]$ManifestPath)
+    if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) { return @() }
+    $manifest = Get-Content -LiteralPath $ManifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $directories = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in @(Get-SavannazOptionalProperty -InputObject $manifest -Name 'files' -DefaultValue @())) {
+        if ($null -eq $entry) { continue }
+        $relative = ([string](Get-SavannazOptionalProperty -InputObject $entry -Name 'path' -DefaultValue '')).Replace('/', '\')
+        if (-not $relative.EndsWith('.py', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if ([IO.Path]::IsPathRooted($relative) -or $relative.Contains(':') -or (@($relative.Split('\')) -contains '..')) { continue }
+        $directory = [IO.Path]::GetDirectoryName($relative)
+        if ($null -eq $directory) { $directory = '' }
+        [void]$directories.Add($directory)
+    }
+    return @($directories)
+}
+
+function Clear-SavannazPythonBytecode {
+    param(
+        [Parameter(Mandatory = $true)][string]$Root,
+        [AllowEmptyCollection()][string[]]$RelativeDirectories = @()
+    )
+    $rootPath = [IO.Path]::GetFullPath($Root).TrimEnd('\')
+    $removed = 0
+    foreach ($relative in @($RelativeDirectories)) {
+        $directory = if ([string]::IsNullOrEmpty([string]$relative)) { $rootPath } else { Join-Path $rootPath ([string]$relative) }
+        $cache = [IO.Path]::GetFullPath((Join-Path $directory '__pycache__'))
+        if (-not $cache.StartsWith($rootPath + '\', [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if (Test-Path -LiteralPath $cache -PathType Container) {
+            Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction Stop
+            $removed++
+        }
+    }
+    return $removed
+}
+
+function Reset-SavannazInstalledRuntime {
+    # O Python embutido e as dependências pertencem só ao pacote; nenhum dado
+    # do operador fica em runtime. Apagar a pasta antes da cópia evita misturar
+    # módulos, metadados e bytecode de versões diferentes.
+    param([Parameter(Mandatory = $true)][string]$Root)
+    $runtime = Join-Path ([IO.Path]::GetFullPath($Root)) 'runtime'
+    for ($attempt = 1; $attempt -le 3 -and (Test-Path -LiteralPath $runtime); $attempt++) {
+        try {
+            Remove-Item -LiteralPath $runtime -Recurse -Force -ErrorAction Stop
+        } catch {
+            if ($attempt -eq 3) { throw "Não foi possível substituir o runtime Python da instalação: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 1
+        }
+    }
+    if (Test-Path -LiteralPath $runtime) {
+        throw 'Não foi possível substituir o runtime Python da instalação.'
+    }
+}
+
 # ============================================================
 # DIAGNÓSTICO DE FALHA DO INSTALADOR
 # ============================================================
