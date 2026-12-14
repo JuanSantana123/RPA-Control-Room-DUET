@@ -73,13 +73,20 @@ class DatabaseMigrationTests(unittest.TestCase):
         self.assertIn("user_auth_challenges", tables)
         self.assertIn("agent_enrollment_grants", tables)
         self.assertTrue({
+            "mcp_tokens",
+            "mcp_tool_settings",
+            "mcp_tool_roles",
+            "mcp_settings",
+            "mcp_audit_events",
+        }.issubset(tables))
+        self.assertTrue({
             "must_change_password",
             "mfa_required",
             "mfa_enabled",
             "mfa_secret_encrypted",
             "mfa_recovery_codes_hashes",
         }.issubset(user_columns))
-        self.assertEqual(revision, "6b4f27a19c53")
+        self.assertEqual(revision, "c4e8a1f6d2b9")
 
     def test_postgresql_challenge_serializes_consumption(self):
         criar_banco()
@@ -110,7 +117,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-        self.assertEqual(revision, "6b4f27a19c53")
+        self.assertEqual(revision, "c4e8a1f6d2b9")
 
     def test_drifted_legacy_schema_is_rejected_without_stamp(self):
         Base.metadata.create_all(bind=engine)

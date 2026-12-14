@@ -167,6 +167,8 @@ from api.vault_credentials import agent_router as vault_agent_router
 # Importa o router responsável pelas permissões
 from api.role_vault_permissions import router as role_vault_permissions_router
 from api.health import router as health_router
+# Administração do servidor MCP do SAVANNAZ Baboon.
+from api.baboon import router as baboon_router
 # ============================================================
 # CONTROL ROOM
 # ============================================================
@@ -292,6 +294,8 @@ app.include_router(vault_agent_router)
 app.include_router(user_roles_router)
 # Registra as APIs responsáveis pelo gerenciamento dos roles e suas permissões de acesso ao Vault.
 app.include_router(role_vault_permissions_router)
+# Registra a administração do MCP (tokens, ferramentas, auditoria).
+app.include_router(baboon_router)
 # ============================================================
 
 # ============================================================

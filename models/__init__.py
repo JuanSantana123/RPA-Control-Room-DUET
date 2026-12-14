@@ -56,6 +56,13 @@ from models.auth import (  # noqa: F401
     AuthRateLimit,
     UserSession,
 )
+from models.mcp import (  # noqa: F401
+    McpAuditEvent,
+    McpSettings,
+    McpToken,
+    McpToolRole,
+    McpToolSetting,
+)
 from models.vault import (  # noqa: F401
     VaultFolder,
     VaultCredential,
@@ -79,6 +86,11 @@ __all__ = [
     "LibraryCheckoutHistory",
     "LibraryFolder",
     "LibraryVersion",
+    "McpAuditEvent",
+    "McpSettings",
+    "McpToken",
+    "McpToolRole",
+    "McpToolSetting",
     "Permission",
     "ProjectCheckout",
     "ProjectCheckoutHistory",

@@ -298,6 +298,27 @@ PERMISSOES_INICIAIS = [
     # Permite que o usuário utilize a API do Control Room
     # para obter um access_token Bearer.
     ("API", "access"),
+
+    # ========================================================
+    # MCP (SAVANNAZ BABOON)
+    # ========================================================
+    #
+    # access:
+    #     Criar o próprio token MCP e usar as ferramentas
+    #     liberadas para os papéis da pessoa.
+    #
+    # manage:
+    #     Ligar/desligar ferramentas, escolher papéis,
+    #     revogar tokens de outras pessoas e usar o
+    #     interruptor geral do MCP.
+    #
+    # audit:
+    #     Consultar a auditoria do MCP.
+    # ========================================================
+
+    ("MCP", "access"),
+    ("MCP", "manage"),
+    ("MCP", "audit"),
 ]
 
 
