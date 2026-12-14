@@ -250,6 +250,13 @@ class BaboonMcpServiceTests(unittest.TestCase):
         self.assertEqual(denied.exception.status_code, 403)
         self.assertEqual(self.db.query(McpToken).count(), 0)
 
+    def test_role_options_expose_only_id_and_name(self):
+        options = baboon_api.listar_roles_ferramentas(db=self.db, usuario=self.admin)
+        names = [option.name for option in options]
+        self.assertEqual(names, sorted(names))
+        self.assertIn(self.role_operador.id, {option.id for option in options})
+        self.assertEqual(set(type(options[0]).model_fields), {"id", "name"})
+
     # ------------------------------------------------------------
     # Configuração
     # ------------------------------------------------------------

@@ -81,6 +81,14 @@ const allCases = [
   { name: "studio-1440-light", route: "/development/1/studio", width: 1440, height: 1000, colorScheme: "light", authenticated: true, studio: true },
   { name: "development-create-390-dark", route: "/automations/build", width: 390, height: 844, colorScheme: "dark", authenticated: true, interaction: "development-create" },
   { name: "development-create-1440-dark", route: "/automations/build", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, interaction: "development-create" },
+  { name: "baboon-tokens-390-dark", route: "/baboon/mcp", width: 390, height: 844, colorScheme: "dark", authenticated: true, baboonData: true },
+  { name: "baboon-tokens-1440-light", route: "/baboon/mcp", width: 1440, height: 1000, colorScheme: "light", authenticated: true, baboonData: true },
+  { name: "baboon-tools-320-light", route: "/baboon/mcp?aba=tools", width: 320, height: 720, colorScheme: "light", authenticated: true, baboonData: true },
+  { name: "baboon-tools-1440-dark", route: "/baboon/mcp?aba=tools", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, baboonData: true },
+  { name: "baboon-audit-390-light", route: "/baboon/mcp?aba=audit", width: 390, height: 844, colorScheme: "light", authenticated: true, baboonData: true },
+  { name: "baboon-token-create-390-dark", route: "/baboon/mcp", width: 390, height: 844, colorScheme: "dark", authenticated: true, baboonData: true, interaction: "baboon-token-create" },
+  { name: "baboon-access-only-390-light", route: "/baboon/mcp?aba=tools", width: 390, height: 844, colorScheme: "light", authenticated: true, baboonData: true, baboonAccessOnly: true },
+  { name: "baboon-tool-edit-1440-light", route: "/baboon/mcp?aba=tools", width: 1440, height: 1000, colorScheme: "light", authenticated: true, baboonData: true, interaction: "baboon-tool-edit" },
 ];
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
@@ -139,7 +147,11 @@ try {
           "Users:view", "Users:create", "Users:edit", "Users:delete", "Logs:view", "Libraries:view",
           "Libraries:create", "Libraries:edit", "Libraries:delete", "Libraries:publish", "Libraries:use",
           "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
+          "MCP:access", "MCP:manage", "MCP:audit",
         ].filter((permission) => {
+          // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
+          if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
+          if (testCase.baboonAccessOnly && /^MCP:(?:manage|audit)$/.test(permission)) return false;
           if (testCase.limitedPermissions && !testCase.limitedPermissions.includes(permission)) return false;
           if (testCase.readOnly && /^(?:Vault|DeviceCredentials):(?:create|edit|delete)$/.test(permission)) return false;
           if (testCase.readOnlyDomain === "Agents" && /^Agents:(?:create|edit|delete|bootstrap)$/.test(permission)) return false;
@@ -273,6 +285,30 @@ try {
                     { timestamp: "2026-09-26T18:41:55Z", level: "WARNING", message: "Device sem heartbeat dentro da janela esperada.", event: "agent_offline" },
                     { timestamp: "2026-09-26T18:41:30Z", level: "INFO", message: "Ciclo de monitoramento concluído.", event: "agent_monitor_cycle" },
                   ] }
+              : pathname === "/baboon/mcp/tokens"
+                ? [
+                    { id: 3, name: "Claude Desktop — notebook", token_prefix: "svz_mcp_a1b2", scope: "read", created_at: "2026-12-01T12:00:00", expires_at: "2027-01-30T12:00:00", last_used_at: "2026-12-13T18:20:00", revoked: false, revoked_at: null },
+                    { id: 2, name: "Codex — revisão de execuções com um nome bem longo para testar a quebra", token_prefix: "svz_mcp_c3d4", scope: "read_execute", created_at: "2026-11-01T12:00:00", expires_at: "2026-11-08T12:00:00", last_used_at: null, revoked: false, revoked_at: null },
+                    { id: 1, name: "Teste antigo", token_prefix: "svz_mcp_e5f6", scope: "read", created_at: "2026-10-01T12:00:00", expires_at: "2026-10-31T12:00:00", last_used_at: null, revoked: true, revoked_at: "2026-10-05T09:00:00" },
+                  ]
+              : pathname === "/baboon/mcp/admin/tokens"
+                ? [
+                    { id: 4, user_id: 2, username: "marina", name: "Claude Desktop", token_prefix: "svz_mcp_g7h8", scope: "read", created_at: "2026-12-02T12:00:00", expires_at: "2027-01-01T12:00:00", last_used_at: null, revoked: false, revoked_at: null },
+                  ]
+              : pathname === "/baboon/mcp/tools"
+                ? [
+                    { name: "listar_robos", title: "Listar robôs", description: "Lista os robôs publicados que a pessoa pode ver.", risk: "read", required_permissions: ["Robots:view"], enabled: true, role_ids: [1, 2], updated_at: "2026-12-10T10:00:00", updated_by_user_id: 1, update_reason: "Piloto com a equipe de operação" },
+                    { name: "executar_robo", title: "Executar robô", description: "Coloca uma execução na fila do Device escolhido.", risk: "execute", required_permissions: ["Executions:execute", "Robots:view"], enabled: false, role_ids: [], updated_at: null, updated_by_user_id: null, update_reason: null },
+                  ]
+              : pathname === "/baboon/mcp/roles"
+                ? [{ id: 1, name: "Administrador" }, { id: 2, name: "Operação assistida" }, { id: 3, name: "Sustentação de automações corporativas" }]
+              : pathname === "/baboon/mcp/settings"
+                ? { enabled: false, calls_per_minute: 60, executions_per_hour: 20, updated_at: null, updated_by_user_id: null, update_reason: null }
+              : pathname === "/baboon/mcp/audit"
+                ? { total: 2, items: [
+                    { id: 9, created_at: "2026-12-10T10:00:00", event: "mcp.tool.updated", outcome: "allowed", actor_user_id: 1, actor_username: "operador", token_prefix: null, tool_name: "listar_robos", detail: "enabled=true roles=[1, 2]", reason: "Piloto com a equipe de operação", client_ip: "10.0.0.15", request_id: "req-mcp-9" },
+                    { id: 8, created_at: "2026-12-01T12:00:00", event: "mcp.token.created", outcome: "allowed", actor_user_id: 1, actor_username: "operador", token_prefix: "svz_mcp_a1b2", tool_name: null, detail: "scope=read expires_in_days=60", reason: null, client_ip: "10.0.0.15", request_id: "req-mcp-8" },
+                  ] }
               : pathname === "/development/projects/1"
                 ? { project: { id: 1, name: "Validação visual", description: "Projeto sintético para auditoria local", folder_id: null, status: "development", base_robot_id: null, base_version: null, created_by: 1, created_at: "2026-09-26T12:00:00Z", updated_at: "2026-09-26T12:00:00Z", is_active: true } }
                 : pathname === "/development/projects/1/checkout"
@@ -304,6 +340,16 @@ try {
       continue;
     }
     await page.waitForTimeout(120);
+    if (testCase.interaction === "baboon-token-create") {
+      await page.getByRole("button", { name: "Novo token" }).first().click();
+      await page.getByRole("dialog", { name: "Novo token MCP" }).waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "baboon-tool-edit") {
+      await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Alterar" }).click();
+      await page.getByRole("dialog", { name: "Listar robôs" }).waitFor();
+      await page.waitForTimeout(180);
+    }
     let scheduleRecoveryWorks = null;
     if (testCase.interaction === "schedule-modal") {
       await page.getByRole("button", { name: "Novo agendamento" }).click();
@@ -933,6 +979,12 @@ try {
       ? await page.evaluate(() => document.querySelector("[data-product-context]")?.getAttribute("data-product-id") ?? null)
       : null;
     const productContextMatches = expectedProduct ? activeProduct === expectedProduct : null;
+    // Só MCP:access: uma aba, sem tokens de outras pessoas, mesmo pedindo ?aba=tools.
+    const baboonAccessOnlyWorks = testCase.baboonAccessOnly
+      ? await page.getByRole("tab").count() === 1
+        && await page.getByRole("tab", { name: /Meus tokens/ }).getAttribute("aria-selected") === "true"
+        && await page.getByText("Tokens de todas as pessoas").count() === 0
+      : null;
     const navigationPermissionWorks = testCase.limitedPermissions
       ? await page.locator("#primary-navigation .nav-item").evaluateAll((items) => items.length === 2)
       : null;
@@ -941,14 +993,14 @@ try {
       : null;
 
     await page.screenshot({ path: path.join(outputDir, `${testCase.name}.png`), fullPage: true });
-    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, historyFilterWorks, consoleErrors, pageErrors, unavailableApiRequests });
+    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, historyFilterWorks, baboonAccessOnlyWorks, consoleErrors, pageErrors, unavailableApiRequests });
     await context.close();
   }
 } finally {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.historyFilterWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

@@ -55,3 +55,29 @@ def test_browser_reload_on_route_shared_with_api_serves_the_page(tmp_path: Path,
     assert api.json() == {"status": "success", "robots": []}
     assert client.get("/robots", headers={"Accept": "*/*"}).json()["status"] == "success"
     assert client.get("/robots/3/download", headers=navegador).json()["status"] == "success"
+
+
+def test_baboon_page_does_not_shadow_its_admin_api(tmp_path: Path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from core.frontend_assets import mount_packaged_frontend
+
+    dist = tmp_path / "web"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<main>SAVANNAZ</main>", encoding="utf-8")
+    monkeypatch.setenv("SAVANNAZ_FRONTEND_DIST", str(dist))
+
+    app = FastAPI()
+
+    @app.get("/baboon/mcp/tokens")
+    def listar_tokens():
+        return []
+
+    mount_packaged_frontend(app)
+    client = TestClient(app)
+    navegador = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+    for rota in ("/baboon", "/baboon/mcp"):
+        assert "SAVANNAZ" in client.get(rota, headers=navegador).text, rota
+    assert client.get("/baboon/mcp/tokens", headers=navegador).json() == []

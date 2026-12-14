@@ -19,6 +19,7 @@ const Vault = lazy(() => import("./pages/Vault"));
 const Roles = lazy(() => import("./pages/Roles"));
 const Users = lazy(() => import("./pages/Users"));
 const Templates = lazy(() => import("./pages/Templates"));
+const Baboon = lazy(() => import("./pages/Baboon"));
 const ComponentLab = import.meta.env.DEV ? lazy(() => import("./pages/ComponentLab")) : null;
 
 function PageLoading() {
@@ -69,6 +70,8 @@ function App() {
               <Route path="/roles" element={<LazyPage><Roles /></LazyPage>} />
               <Route path="/users" element={<LazyPage><Users /></LazyPage>} />
               <Route path="/templates" element={<LazyPage><Templates /></LazyPage>} />
+              <Route path="/baboon" element={<Navigate replace to="/baboon/mcp" />} />
+              <Route path="/baboon/mcp" element={<LazyPage><Baboon /></LazyPage>} />
               {ComponentLab && <Route path="/component-lab" element={<LazyPage><ComponentLab /></LazyPage>} />}
               <Route path="*" element={<NotFound />} />
             </Route>

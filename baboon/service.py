@@ -455,6 +455,11 @@ def _roles_da_ferramenta(db: Session, tool_name: str) -> tuple[int, ...]:
     )
 
 
+def listar_roles_disponiveis(db: Session) -> list[Role]:
+    """Roles existentes, em ordem de nome, para a escolha por ferramenta."""
+    return db.query(Role).order_by(Role.name.asc(), Role.id.asc()).all()
+
+
 def listar_ferramentas(db: Session) -> list[McpToolState]:
     """
     Catálogo do código combinado com a decisão do admin.

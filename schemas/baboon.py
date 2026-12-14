@@ -66,6 +66,13 @@ class McpToolUpdate(BaseModel):
     reason: str = Field(..., min_length=3, max_length=500, description="Motivo da mudança.")
 
 
+class McpRoleOption(BaseModel):
+    """Role que pode ser escolhida para uma ferramenta (só id e nome)."""
+
+    id: int
+    name: str
+
+
 class McpGeneralSettings(BaseModel):
     enabled: bool
     calls_per_minute: int

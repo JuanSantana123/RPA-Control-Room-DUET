@@ -31,6 +31,7 @@ from schemas.baboon import (
     McpAuditPage,
     McpGeneralSettings,
     McpGeneralSettingsUpdate,
+    McpRoleOption,
     McpTokenAdminSummary,
     McpTokenCreate,
     McpTokenCreated,
@@ -222,6 +223,23 @@ def revogar_token_admin(
 # ============================================================
 # FERRAMENTAS
 # ============================================================
+
+@router.get(
+    "/roles",
+    response_model=list[McpRoleOption],
+    summary="Listar Roles para as ferramentas MCP",
+    description=(
+        "Lista somente id e nome das Roles, para escolher quem pode usar "
+        "cada ferramenta. Assim quem administra o MCP não precisa de "
+        "'Roles:view'. Requer 'MCP:manage'."
+    ),
+)
+def listar_roles_ferramentas(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission("MCP", "manage")),
+):
+    return [McpRoleOption(id=role.id, name=role.name) for role in service.listar_roles_disponiveis(db)]
+
 
 @router.get(
     "/tools",

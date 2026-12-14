@@ -39,7 +39,7 @@ SPA_NAVIGATION_PATHS = re.compile(
     r"^/(?:"
     r"|login|agents|automations(?:/.*)?|development|development/[^/]+/studio"
     r"|robots|executions|history|schedules|logs|vault|roles|users|templates"
-    r"|component-lab"
+    r"|component-lab|baboon(?:/mcp)?"
     r")/?$"
 )
 
