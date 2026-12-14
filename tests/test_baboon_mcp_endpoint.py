@@ -1,10 +1,14 @@
-"""Endpoint /mcp do SAVANNAZ Baboon (entrega 3: ferramentas de leitura).
+"""Endpoint /mcp do SAVANNAZ Baboon (entregas 3 e 4: leitura e execução).
 
 Cobre a porta de entrada (Origin, Bearer, cookie, token da API, MCP
 desligado), a autorização por chamada (ferramenta desligada, escopo,
 Role, RBAC), o limite por minuto, a lista de ferramentas por pessoa,
 os campos devolvidos (sem caminhos nem dados do Device), a auditoria
 e a segurança das mensagens de erro.
+
+As ferramentas de execução são cobertas com o despacho simulado na
+fronteira do MCP (o despacho real abre as próprias sessões e fala com
+o Device por HTTP). O cancelamento roda contra linhas reais.
 """
 
 import json
@@ -25,7 +29,7 @@ from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from baboon import mcp_read_tools, service
+from baboon import mcp_execute_tools, mcp_read_tools, service
 from baboon.mcp_server import McpEndpoint, montar_endpoint_mcp
 from core.http_middleware import RequestContextMiddleware
 from models import (
@@ -181,13 +185,13 @@ class BaboonMcpEndpointTests(unittest.TestCase):
         self.db.add(UserRole(user_id=user.id, role_id=role.id))
         self.db.commit()
 
-    def _enable_mcp(self, calls_per_minute=60):
+    def _enable_mcp(self, calls_per_minute=60, executions_per_hour=20):
         service.atualizar_configuracao_geral(
             self.db,
             executor=self.admin,
             enabled=True,
             calls_per_minute=calls_per_minute,
-            executions_per_hour=20,
+            executions_per_hour=executions_per_hour,
             reason="Piloto do MCP",
         )
 
@@ -234,6 +238,32 @@ class BaboonMcpEndpointTests(unittest.TestCase):
         self._enable_mcp()
         self._enable_tools()
         return self._token()
+
+    def _ready_execute(self, executions_per_hour=20, scope="read_execute"):
+        """MCP ligado, ferramentas de execução liberadas e Robô + Device cadastrados."""
+        self._enable_mcp(executions_per_hour=executions_per_hour)
+        self._enable_tools()
+        role = self._role(
+            "Executor",
+            [("MCP", "access"), ("Executions", "execute"), ("Executions", "cancel")],
+        )
+        self._grant(self.operador, role)
+        for name in mcp_execute_tools.MCP_EXECUTE_TOOLS:
+            service.atualizar_ferramenta(
+                self.db, executor=self.admin, tool_name=name, enabled=True,
+                role_ids=[role.id], reason="Liberar execução no piloto",
+            )
+        self.robo = Robot(name="Conciliação", filename="conc.zip", version=1, file_hash="abc",
+                          file_path="C:/segredo/robots/conc.zip")
+        self.db.add(self.robo)
+        self.db.add(Agent(agent_id="dev-1", name="VM Financeiro", host="10.0.0.9", port=8765,
+                          status="online", accepting_work=True, is_active=1,
+                          last_heartbeat=datetime(2026, 1, 1)))
+        self.db.commit()
+        return self._token(scope=scope)
+
+    def _dispatch(self, resposta):
+        return patch.object(mcp_execute_tools, "_executar_robot", return_value=resposta)
 
     # ------------------------------------------------------------
     # Porta de entrada
@@ -334,21 +364,38 @@ class BaboonMcpEndpointTests(unittest.TestCase):
         listed = self._post(_rpc("tools/list"), token).json()["result"]["tools"]
         self.assertEqual([tool["name"] for tool in listed], ["listar_robos", "listar_versoes_robo"])
 
-    def test_execution_tools_stay_hidden_and_refused(self):
-        self._enable_mcp()
-        self._enable_tools()
-        service.atualizar_ferramenta(
-            self.db, executor=self.admin, tool_name="executar_robo", enabled=True,
-            role_ids=[self.role_operador.id], reason="Teste",
-        )
-        token = self._token(scope="read_execute")
+    def test_read_scope_token_neither_sees_nor_calls_execute_tools(self):
+        token = self._ready_execute(scope="read")
         names = [tool["name"] for tool in self._post(_rpc("tools/list"), token).json()["result"]["tools"]]
         self.assertNotIn("executar_robo", names)
+        self.assertNotIn("cancelar_execucao", names)
 
-        result = self._call(token, "executar_robo", {"robo_id": 1})
+        with self._dispatch({"status": "success", "execution_id": 1}) as despacho:
+            result = self._call(token, "executar_robo", {"robo_id": self.robo.id, "device_id": "dev-1"})
         self.assertTrue(result["isError"])
-        self.assertEqual(result["content"][0]["text"], "Ferramenta indisponível.")
+        self.assertEqual(result["content"][0]["text"], "O escopo deste token não permite esta ferramenta.")
+        despacho.assert_not_called()
         self.assertEqual(self._audit()[-1].outcome, "denied")
+
+    def test_execute_tools_are_listed_with_confirmation_hints(self):
+        token = self._ready_execute()
+        tools = {tool["name"]: tool for tool in self._post(_rpc("tools/list"), token).json()["result"]["tools"]}
+
+        executar = tools["executar_robo"]["annotations"]
+        self.assertFalse(executar["readOnlyHint"])
+        self.assertTrue(executar["destructiveHint"])
+        self.assertFalse(executar["idempotentHint"])
+        self.assertTrue(executar["openWorldHint"])
+
+        cancelar = tools["cancelar_execucao"]["annotations"]
+        self.assertFalse(cancelar["readOnlyHint"])
+        self.assertTrue(cancelar["destructiveHint"])
+        self.assertTrue(cancelar["idempotentHint"])
+
+        schema = tools["executar_robo"]["inputSchema"]
+        self.assertEqual(sorted(schema["properties"]), ["device_id", "robo_id"])
+        self.assertFalse(schema.get("additionalProperties", True))
+        self.assertTrue(tools["listar_robos"]["annotations"]["readOnlyHint"])
 
     def test_disabled_tool_missing_role_and_missing_rbac_are_refused(self):
         self._enable_mcp()
@@ -496,19 +543,173 @@ class BaboonMcpEndpointTests(unittest.TestCase):
             "MCP_READ_TOOLS",
             {
                 **mcp_read_tools.MCP_READ_TOOLS,
-                "listar_robos": mcp_read_tools.McpReadTool(
+                "listar_robos": mcp_read_tools.McpToolImpl(
                     mcp_read_tools.ListarRobosEntrada,
                     mcp_read_tools.ListarRobosSaida,
                     lambda *_: (_ for _ in ()).throw(RuntimeError("C:/segredo/traceback")),
                 ),
             },
-        ), patch("baboon.mcp_server.MCP_READ_TOOLS", new=mcp_read_tools.MCP_READ_TOOLS):
+        ), patch("baboon.mcp_server.MCP_TOOLS", new=mcp_read_tools.MCP_READ_TOOLS):
             result = self._call(token, "listar_robos")
 
         self.assertTrue(result["isError"])
         self.assertEqual(result["content"][0]["text"], "Falha ao executar a ferramenta. Consulte o log do Lion.")
         self.assertNotIn("segredo", json.dumps(result))
         self.assertEqual(self._audit()[-1].outcome, "error")
+
+    # ------------------------------------------------------------
+    # Ferramentas de execução
+    # ------------------------------------------------------------
+
+    def test_executar_robo_uses_shared_dispatch_as_token_owner(self):
+        token = self._ready_execute()
+        resposta = {
+            "status": "success",
+            "execution_id": 7,
+            "message": "Robot enviado para o Agent e execução iniciada",
+            "execution": {"pid": 4321, "path": "C:/RPA/segredo/conc"},
+        }
+        with self._dispatch(resposta) as despacho:
+            result = self._call_ok(
+                token, "executar_robo", {"robo_id": self.robo.id, "device_id": "dev-1"}
+            )
+
+        self.assertEqual(result["execucao_id"], 7)
+        self.assertEqual(result["situacao"], "iniciada")
+        self.assertIn("listar_execucoes", result["mensagem"])
+        self.assertEqual(sorted(result), ["execucao_id", "mensagem", "situacao"])
+        self.assertNotIn("segredo", json.dumps(result))
+
+        despacho.assert_called_once()
+        kwargs = despacho.call_args.kwargs
+        self.assertEqual(kwargs["agent_id"], "dev-1")
+        pedido = kwargs["request"]
+        self.assertEqual(pedido.source_type, "robot")
+        self.assertEqual(pedido.robot_id, self.robo.id)
+        self.assertEqual(pedido.user_id, self.operador.id)
+        self.assertIsNone(pedido.execution_id)
+        self.assertEqual(self._audit()[-1].outcome, "allowed")
+
+    def test_executar_robo_refuses_extra_fields(self):
+        token = self._ready_execute()
+        with self._dispatch({"status": "success", "execution_id": 1}) as despacho:
+            result = self._call(
+                token, "executar_robo",
+                {"robo_id": self.robo.id, "device_id": "dev-1", "execution_id": 99, "user_id": 1},
+            )
+        self.assertTrue(result["isError"])
+        self.assertTrue(result["content"][0]["text"].startswith("Entrada inválida"))
+        self.assertNotIn("99", result["content"][0]["text"])
+        despacho.assert_not_called()
+
+    def test_executar_robo_does_not_report_acceptance_as_final_state(self):
+        token = self._ready_execute()
+        casos = {
+            "aguardando_confirmacao": {"status": "running", "execution_id": 8, "confirmation_pending": True},
+            "na_fila": {"status": "queued", "execution_id": 9, "agent_busy": True},
+        }
+        for situacao, resposta in casos.items():
+            with self.subTest(situacao=situacao), self._dispatch(resposta):
+                result = self._call_ok(
+                    token, "executar_robo", {"robo_id": self.robo.id, "device_id": "dev-1"}
+                )
+                self.assertEqual(result["situacao"], situacao)
+                self.assertEqual(result["execucao_id"], resposta["execution_id"])
+                self.assertIn("listar_execucoes", result["mensagem"])
+
+    def test_executar_robo_error_messages_are_filtered(self):
+        token = self._ready_execute()
+        generica = "O Lion não conseguiu iniciar a execução. Consulte o log do Lion."
+        casos = {
+            "Agent está offline ou indisponível": "O Device está offline ou indisponível.",
+            "Agent recusou o pacote do Robot. Usuário svc_exec sem acesso": (
+                "O Device recusou o pacote do robô. Consulte o log do Device."
+            ),
+            # Texto curto e sem caminho, mas desconhecido: pode citar usuário Windows.
+            "Sessão do usuário svc_exec bloqueada": generica,
+            "Falha em C:\\RPA\\segredo\nTraceback": generica,
+            None: generica,
+        }
+        for mensagem, esperado in casos.items():
+            with self.subTest(mensagem=mensagem), self._dispatch({"status": "error", "message": mensagem}):
+                result = self._call(
+                    token, "executar_robo", {"robo_id": self.robo.id, "device_id": "dev-1"}
+                )
+                self.assertTrue(result["isError"])
+                self.assertEqual(result["content"][0]["text"], esperado)
+                self.assertEqual(self._audit()[-1].outcome, "error")
+
+    def test_executar_robo_refuses_missing_robot_and_removed_device(self):
+        token = self._ready_execute()
+        self.db.add(Agent(agent_id="dev-removido", name="Antigo", status="online",
+                          accepting_work=True, is_active=0, last_heartbeat=datetime(2026, 1, 1)))
+        self.db.commit()
+
+        casos = {
+            "Robô não encontrado.": {"robo_id": 999, "device_id": "dev-1"},
+            "Device não encontrado.": {"robo_id": self.robo.id, "device_id": "dev-removido"},
+        }
+        for esperado, argumentos in casos.items():
+            with self.subTest(esperado=esperado), self._dispatch({"status": "success"}) as despacho:
+                result = self._call(token, "executar_robo", argumentos)
+                self.assertTrue(result["isError"])
+                self.assertEqual(result["content"][0]["text"], esperado)
+                despacho.assert_not_called()
+
+    def test_hourly_execution_limit_applies_only_to_executar_robo(self):
+        token = self._ready_execute(executions_per_hour=2)
+        argumentos = {"robo_id": self.robo.id, "device_id": "dev-1"}
+        with self._dispatch({"status": "queued", "execution_id": 1}) as despacho:
+            self._call_ok(token, "executar_robo", argumentos)
+            self._call_ok(token, "executar_robo", argumentos)
+            bloqueada = self._call(token, "executar_robo", argumentos)
+
+        self.assertTrue(bloqueada["isError"])
+        self.assertEqual(
+            bloqueada["content"][0]["text"],
+            "Limite de execuções por hora atingido. Tente de novo mais tarde.",
+        )
+        self.assertEqual(despacho.call_count, 2)
+        self.assertEqual(self._audit()[-1].outcome, "denied")
+        # Leitura continua liberada.
+        self._call_ok(token, "listar_robos")
+
+    def test_cancelar_execucao_only_changes_queued_rows(self):
+        token = self._ready_execute()
+        na_fila = Execution(robot_name="Robô", status="queued", priority="normal",
+                            queued_at=datetime(2026, 1, 1))
+        rodando = Execution(robot_name="Robô", status="running", priority="normal")
+        self.db.add_all([na_fila, rodando])
+        self.db.commit()
+
+        result = self._call_ok(token, "cancelar_execucao", {"execucao_id": na_fila.id})
+        self.assertEqual(result["situacao"], "cancelada")
+
+        recusada = self._call(token, "cancelar_execucao", {"execucao_id": rodando.id})
+        self.assertTrue(recusada["isError"])
+        self.assertIn("Situação atual running.", recusada["content"][0]["text"])
+
+        repetida = self._call(token, "cancelar_execucao", {"execucao_id": na_fila.id})
+        self.assertIn("Situação atual cancelled.", repetida["content"][0]["text"])
+
+        inexistente = self._call(token, "cancelar_execucao", {"execucao_id": 999})
+        self.assertEqual(inexistente["content"][0]["text"], "Execução não encontrada.")
+
+        self.db.expire_all()
+        cancelada = self.db.get(Execution, na_fila.id)
+        self.assertEqual(cancelada.status, "cancelled")
+        self.assertIsNotNone(cancelada.finished_at)
+        self.assertEqual(cancelada.queued_at, datetime(2026, 1, 1))
+        self.assertEqual(cancelada.error_message, "Execução cancelada pelo usuário via MCP.")
+        self.assertEqual(self.db.get(Execution, rodando.id).status, "running")
+
+    def test_gate_denials_stop_being_audited_above_the_cap(self):
+        self._enable_mcp()
+        with patch.object(service, "MCP_MAX_DENIED_AUDITS_PER_MINUTE", 3):
+            for _ in range(6):
+                response = self._post(_rpc("tools/list"), "svz_mcp_desconhecido")
+                self.assertEqual(response.status_code, 401)
+        self.assertEqual(len(self._audit(service.MCP_EVENT_ACCESS_DENIED)), 3)
 
     def test_successful_call_is_audited_and_marks_token_use(self):
         token = self._ready()

@@ -25,6 +25,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -39,6 +40,7 @@ from sqlalchemy.orm import Session
 
 from auth.origin_security import obter_origins_permitidos
 from baboon import service
+from baboon.mcp_execute_tools import MCP_EXECUTE_TOOLS
 from baboon.mcp_read_tools import MCP_READ_TOOLS, McpToolInputError
 from baboon.mcp_tools import obter_ferramenta
 from core.request_context import (
@@ -58,6 +60,14 @@ _STATE_REQUEST_ID = "baboon_request_id"
 _STATE_CLIENT_IP = "baboon_client_ip"
 
 _BEARER = "bearer "
+
+# Ferramentas que o /mcp atende. Uma ferramenta do catálogo sem
+# implementação aqui não aparece nem pode ser chamada.
+MCP_TOOLS = {**MCP_READ_TOOLS, **MCP_EXECUTE_TOOLS}
+
+# Intervalo mínimo entre dois avisos no log sobre o mesmo IP que
+# passou do teto de recusas gravadas na auditoria.
+_AVISO_TETO_SEGUNDOS = 60
 
 
 def _token_do_cabecalho(valor: str | None) -> str | None:
@@ -128,6 +138,9 @@ class McpEndpoint:
         )
         self._manager: StreamableHTTPSessionManager | None = None
         self._stack: contextlib.AsyncExitStack | None = None
+        # Só controla a frequência do aviso no log. O teto em si é
+        # contado no banco, pela auditoria.
+        self._avisos_teto: dict[str | None, float] = {}
 
     # --------------------------------------------------------
     # Ciclo de vida
@@ -233,14 +246,13 @@ class McpEndpoint:
             try:
                 registro, usuario = service.validar_token_mcp(db, token)
             except service.McpAccessDenied as erro:
-                self._auditar(db, service.MCP_EVENT_ACCESS_DENIED, "denied", erro.message,
-                              token_prefix=_prefixo(token))
+                self._auditar_recusa(db, erro.message, client_ip, token_prefix=_prefixo(token))
                 return 401, erro.message
 
             if not service.obter_configuracao_geral(db).enabled:
                 mensagem = "O MCP está desligado neste Lion."
-                self._auditar(db, service.MCP_EVENT_ACCESS_DENIED, "denied", mensagem,
-                              actor=usuario, token_prefix=registro.token_prefix)
+                self._auditar_recusa(db, mensagem, client_ip,
+                                     actor=usuario, token_prefix=registro.token_prefix)
                 return 403, mensagem
         return None
 
@@ -252,8 +264,34 @@ class McpEndpoint:
         client_ip: str | None,
     ) -> None:
         with self._contexto(request_id, client_ip), self._sessao() as db:
-            self._auditar(db, service.MCP_EVENT_ACCESS_DENIED, "denied", mensagem,
-                          token_prefix=_prefixo(token))
+            self._auditar_recusa(db, mensagem, client_ip, token_prefix=_prefixo(token))
+
+    def _auditar_recusa(self, db: Session, mensagem: str, client_ip: str | None, **campos) -> None:
+        """
+        Grava a recusa na porta de entrada, até o teto por IP e por
+        minuto. Acima do teto a recusa continua, só não vira linha na
+        auditoria; o log recebe no máximo um aviso por minuto por IP.
+        """
+        try:
+            liberado = service.pode_auditar_recusa_entrada(db, client_ip=client_ip)
+        except Exception:
+            db.rollback()
+            logger.exception("Falha ao conferir o teto de recusas do MCP.")
+            liberado = True
+
+        if liberado:
+            self._auditar(db, service.MCP_EVENT_ACCESS_DENIED, "denied", mensagem, **campos)
+            return
+
+        agora = time.monotonic()
+        ultimo = self._avisos_teto.get(client_ip)
+        if ultimo is None or agora - ultimo >= _AVISO_TETO_SEGUNDOS:
+            if len(self._avisos_teto) > 1000:
+                self._avisos_teto.clear()
+            self._avisos_teto[client_ip] = agora
+            logger.warning(
+                "MCP: muitas recusas do mesmo IP; as próximas deste minuto não serão gravadas na auditoria."
+            )
 
     # --------------------------------------------------------
     # Handlers do SDK
@@ -286,7 +324,7 @@ class McpEndpoint:
 
         ferramentas = []
         for nome in nomes:
-            implementada = MCP_READ_TOOLS.get(nome)
+            implementada = MCP_TOOLS.get(nome)
             definicao = obter_ferramenta(nome)
             if not implementada or not definicao:
                 continue
@@ -297,10 +335,10 @@ class McpEndpoint:
                     description=definicao.description,
                     input_schema=implementada.entrada.model_json_schema(),
                     annotations=types.ToolAnnotations(
-                        read_only_hint=True,
-                        destructive_hint=False,
-                        idempotent_hint=True,
-                        open_world_hint=False,
+                        read_only_hint=implementada.somente_leitura,
+                        destructive_hint=implementada.destrutiva,
+                        idempotent_hint=implementada.idempotente,
+                        open_world_hint=implementada.mundo_aberto,
                     ),
                 )
             )
@@ -343,11 +381,12 @@ class McpEndpoint:
             }
 
             try:
-                ferramenta = MCP_READ_TOOLS.get(nome)
+                ferramenta = MCP_TOOLS.get(nome)
                 if ferramenta is None:
                     raise service.McpAccessDenied("Ferramenta indisponível.")
                 service.autorizar_ferramenta(db, token=registro, usuario=usuario, tool_name=nome)
                 service.verificar_limite_chamadas(db, usuario=usuario)
+                service.verificar_limite_execucoes(db, usuario=usuario, tool_name=nome)
             except service.McpAccessDenied as erro:
                 self._auditar(db, evento, "denied", erro.message, **auditoria)
                 return _resultado_erro(erro.message)

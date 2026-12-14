@@ -2143,6 +2143,10 @@ def _iniciar_execucao_device(contexto: _ContextoDespacho):
 
         "version": robot_version,
 
+        # Campo adicional: permite a quem pediu (ex.: MCP do Baboon)
+        # acompanhar a execução criada. Os demais campos não mudaram.
+        "execution_id": execution_id,
+
         "deploy": deploy_response,
 
         "execution": execution_response

@@ -367,19 +367,30 @@ def ler_logs_execucao(
 # ============================================================
 
 @dataclass(frozen=True)
-class McpReadTool:
+class McpToolImpl:
+    """
+    Implementação de uma ferramenta do catálogo.
+
+    Os campos de comportamento viram as "annotations" do protocolo MCP.
+    Clientes como Claude e Codex usam esses sinais para decidir se
+    pedem confirmação à pessoa antes de chamar a ferramenta.
+    """
+
     entrada: type[_Entrada]
     saida: type[_Saida]
     executar: Callable[[Session, User, Any], _Saida]
+    somente_leitura: bool = True
+    destrutiva: bool = False
+    idempotente: bool = True
+    mundo_aberto: bool = False
 
 
-# Só as ferramentas desta lista aparecem no /mcp. As de execução
-# (executar_robo, cancelar_execucao) continuam no catálogo e na tela,
-# mas ficam fora do /mcp até a entrega delas.
-MCP_READ_TOOLS: dict[str, McpReadTool] = {
-    "listar_robos": McpReadTool(ListarRobosEntrada, ListarRobosSaida, listar_robos),
-    "listar_versoes_robo": McpReadTool(ListarVersoesRoboEntrada, ListarVersoesRoboSaida, listar_versoes_robo),
-    "listar_devices": McpReadTool(ListarDevicesEntrada, ListarDevicesSaida, listar_devices),
-    "listar_execucoes": McpReadTool(ListarExecucoesEntrada, ListarExecucoesSaida, listar_execucoes),
-    "ler_logs_execucao": McpReadTool(LerLogsExecucaoEntrada, LerLogsExecucaoSaida, ler_logs_execucao),
+# Ferramentas de leitura. As de execução ficam em
+# baboon.mcp_execute_tools.
+MCP_READ_TOOLS: dict[str, McpToolImpl] = {
+    "listar_robos": McpToolImpl(ListarRobosEntrada, ListarRobosSaida, listar_robos),
+    "listar_versoes_robo": McpToolImpl(ListarVersoesRoboEntrada, ListarVersoesRoboSaida, listar_versoes_robo),
+    "listar_devices": McpToolImpl(ListarDevicesEntrada, ListarDevicesSaida, listar_devices),
+    "listar_execucoes": McpToolImpl(ListarExecucoesEntrada, ListarExecucoesSaida, listar_execucoes),
+    "ler_logs_execucao": McpToolImpl(LerLogsExecucaoEntrada, LerLogsExecucaoSaida, ler_logs_execucao),
 }

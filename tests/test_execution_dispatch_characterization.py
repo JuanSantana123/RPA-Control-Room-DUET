@@ -216,6 +216,7 @@ def test_direct_robot_success_deploys_runs_and_saves_pid(despacho):
         "robot_name": "Robo Faturas",
         "filename": "robo_faturas.zip",
         "version": "1.2.0",
+        "execution_id": RESERVED_ID,
         "deploy": {"status": "success", "filename": "robo_faturas.zip"},
         "execution": {"status": "success", "pid": 4321},
     }

@@ -663,3 +663,76 @@ def verificar_limite_chamadas(db: Session, *, usuario: User) -> None:
         raise McpAccessDenied(
             "Limite de chamadas por minuto atingido. Tente de novo em instantes."
         )
+
+
+# Ferramentas que disparam um robô. Só elas contam para o limite
+# de execuções por hora.
+MCP_EXECUTION_TOOLS = frozenset({"executar_robo"})
+
+
+def verificar_limite_execucoes(db: Session, *, usuario: User, tool_name: str) -> None:
+    """
+    Recusa um novo disparo de robô quando a pessoa já pediu, na
+    última hora, o número de execuções configurado no interruptor geral.
+
+    Como o limite por minuto, conta pela auditoria e vale para todos
+    os tokens da pessoa. Toda chamada autorizada de executar_robo
+    entra na conta, inclusive entrada inválida, robô ou Device
+    inexistente e falha no Device: assim uma IA que tenta IDs a esmo
+    também é contida. Recusas de autorização e de limite, não.
+
+    A linha da auditoria só é gravada quando o despacho termina, o
+    que pode levar alguns segundos. Pedidos feitos em paralelo nesse
+    intervalo podem passar juntos do limite. É aceitável: o limite
+    serve para conter uma IA em loop, não para contar execuções com
+    precisão.
+    """
+
+    if tool_name not in MCP_EXECUTION_TOOLS:
+        return
+
+    limite = obter_configuracao_geral(db).executions_per_hour
+    desde = _utcnow() - timedelta(hours=1)
+    usadas = (
+        db.query(McpAuditEvent)
+        .filter(
+            McpAuditEvent.event == MCP_EVENT_TOOL_CALL,
+            McpAuditEvent.actor_user_id == usuario.id,
+            McpAuditEvent.tool_name.in_(tuple(MCP_EXECUTION_TOOLS)),
+            McpAuditEvent.created_at >= desde,
+            McpAuditEvent.outcome.in_(("allowed", "error")),
+        )
+        .count()
+    )
+    if usadas >= limite:
+        raise McpAccessDenied(
+            "Limite de execuções por hora atingido. Tente de novo mais tarde."
+        )
+
+
+# Quantas recusas na porta de entrada, por IP e por minuto, viram
+# linha na auditoria. Acima disso a recusa continua acontecendo,
+# mas não é gravada: senão qualquer máquina da rede poderia encher
+# a tabela tentando tokens.
+MCP_MAX_DENIED_AUDITS_PER_MINUTE = 30
+
+
+def pode_auditar_recusa_entrada(db: Session, *, client_ip: str | None) -> bool:
+    """True enquanto o IP não passou do teto de recusas gravadas no último minuto."""
+
+    desde = _utcnow() - timedelta(minutes=1)
+    filtro_ip = (
+        McpAuditEvent.client_ip == client_ip
+        if client_ip
+        else McpAuditEvent.client_ip.is_(None)
+    )
+    gravadas = (
+        db.query(McpAuditEvent)
+        .filter(
+            McpAuditEvent.event == MCP_EVENT_ACCESS_DENIED,
+            filtro_ip,
+            McpAuditEvent.created_at >= desde,
+        )
+        .count()
+    )
+    return gravadas < MCP_MAX_DENIED_AUDITS_PER_MINUTE

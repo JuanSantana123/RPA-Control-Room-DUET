@@ -77,7 +77,9 @@ MCP_TOOL_CATALOG: tuple[McpToolDefinition, ...] = (
         title="Executar robô",
         description=(
             "Executa a versão publicada de um robô em um Device escolhido. "
-            "Se o Device estiver ocupado ou offline, a execução entra na fila."
+            "Se o Device estiver ocupado, a execução entra na fila. "
+            "Device offline ou em manutenção recusa o pedido. "
+            "A resposta não diz se o robô terminou: acompanhe com listar_execucoes."
         ),
         risk=RISK_EXECUTE,
         required_permissions=(("Executions", "execute"),),

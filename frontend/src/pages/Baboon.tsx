@@ -88,7 +88,7 @@ export default function Baboon() {
             <FeedbackBanner
                 tone="info"
                 title="Endereço para os clientes de IA"
-                message={`Endereço do MCP: ${MCP_ENDPOINT_URL}. Envie o token no cabeçalho Authorization: Bearer. Nesta versão só as ferramentas de leitura respondem; as de execução chegam na próxima entrega.`}
+                message={`Endereço do MCP: ${MCP_ENDPOINT_URL}. Envie o token no cabeçalho Authorization: Bearer. As ferramentas de execução só respondem a tokens com escopo de execução.`}
             />
 
             {!active ? (
