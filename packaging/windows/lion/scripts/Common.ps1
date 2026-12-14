@@ -437,23 +437,70 @@ function Get-SavannazProcessesUnderPath {
     })
 }
 
+function Get-SavannazLiveProcessIds {
+    param([int[]]$ProcessIds)
+    return @($ProcessIds | Where-Object { $null -ne (Get-Process -Id $_ -ErrorAction SilentlyContinue) })
+}
+
+function Wait-SavannazProcessesExit {
+    # Espera em conjunto: o prazo vale para todos os processos, não um a um.
+    param([int[]]$ProcessIds, [int]$TimeoutSeconds)
+    $deadline = [DateTime]::UtcNow.AddSeconds([Math]::Max(0, $TimeoutSeconds))
+    do {
+        $alive = @(Get-SavannazLiveProcessIds -ProcessIds $ProcessIds)
+        if ($alive.Count -eq 0) { return @() }
+        Start-Sleep -Milliseconds 250
+    } while ([DateTime]::UtcNow -lt $deadline)
+    return @(Get-SavannazLiveProcessIds -ProcessIds $ProcessIds)
+}
+
+function Invoke-SavannazProcessTreeKill {
+    # taskkill /T também encerra os filhos que ainda prendem o processo.
+    # Start-Process evita que a saída do taskkill vire erro no PowerShell 5.1.
+    param([Parameter(Mandatory = $true)][int]$ProcessId)
+    $taskkill = Join-Path $env:SystemRoot 'System32\taskkill.exe'
+    Start-Process -FilePath $taskkill -ArgumentList @('/PID', [string]$ProcessId, '/T', '/F') -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null
+}
+
 function Stop-SavannazProcessesUnderPath {
+    # Encerra o que sobrou dentro da pasta de instalação, em três passos:
+    # 1. Stop-Process em todos;
+    # 2. espera conjunta de até $TimeoutSeconds (o uvicorn sai em até 10 s,
+    #    mas o serviço pode ter demorado a parar);
+    # 3. taskkill /T /F nos que restarem, com mais $ForceTimeoutSeconds.
+    # Se ainda restar algum, a mensagem traz nome, PID, PID do pai e o
+    # executável. Nunca a linha de comando: ela pode conter segredos.
     param(
         [Parameter(Mandatory = $true)][string]$Root,
         [string[]]$ExcludeNames = @('postgres.exe', 'pg_ctl.exe'),
-        [int]$TimeoutSeconds = 15
+        [int]$TimeoutSeconds = 60,
+        [int]$ForceTimeoutSeconds = 15
     )
-    $stopped = @()
-    foreach ($process in (Get-SavannazProcessesUnderPath -Root $Root)) {
-        if ($ExcludeNames -contains [string]$process.Name) { continue }
-        Stop-Process -Id ([int]$process.ProcessId) -Force -ErrorAction SilentlyContinue
-        Wait-Process -Id ([int]$process.ProcessId) -Timeout $TimeoutSeconds -ErrorAction SilentlyContinue
-        if ($null -ne (Get-Process -Id ([int]$process.ProcessId) -ErrorAction SilentlyContinue)) {
-            throw "O processo $($process.Name) (PID $($process.ProcessId)) continua usando a pasta de instalação."
-        }
-        $stopped += "$($process.Name) ($($process.ProcessId))"
+    $targets = @(Get-SavannazProcessesUnderPath -Root $Root | Where-Object { $ExcludeNames -notcontains [string]$_.Name })
+    if ($targets.Count -eq 0) { return @() }
+
+    $ids = @($targets | ForEach-Object { [int]$_.ProcessId })
+    foreach ($id in $ids) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
+    $alive = @(Wait-SavannazProcessesExit -ProcessIds $ids -TimeoutSeconds $TimeoutSeconds)
+
+    $forced = @()
+    if ($alive.Count -gt 0) {
+        foreach ($id in $alive) { Invoke-SavannazProcessTreeKill -ProcessId $id }
+        $forced = $alive
+        $alive = @(Wait-SavannazProcessesExit -ProcessIds $alive -TimeoutSeconds $ForceTimeoutSeconds)
     }
-    return $stopped
+
+    if ($alive.Count -gt 0) {
+        $details = @($targets | Where-Object { $alive -contains [int]$_.ProcessId } | ForEach-Object {
+            "$($_.Name) (PID $($_.ProcessId), processo pai $($_.ParentProcessId), executável $($_.ExecutablePath))"
+        })
+        throw "Processo continua usando a pasta de instalação mesmo após taskkill: $($details -join '; ')."
+    }
+
+    return @($targets | ForEach-Object {
+        if ($forced -contains [int]$_.ProcessId) { "$($_.Name) ($($_.ProcessId), encerrado com taskkill)" }
+        else { "$($_.Name) ($($_.ProcessId))" }
+    })
 }
 
 function Stop-SavannazLocalPostgres {

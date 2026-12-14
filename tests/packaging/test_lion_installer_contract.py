@@ -1,6 +1,7 @@
 from inspect import signature
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import ssl
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -932,6 +933,81 @@ def test_lion_install_stops_leftover_processes_inside_the_install_folder_only(tm
             if process.poll() is None:
                 process.kill()
                 process.wait(timeout=15)
+
+
+def _start_fake_lion_process(tmp_path: Path) -> tuple[Path, subprocess.Popen]:
+    ping = Path(shutil.which("ping.exe") or r"C:\Windows\System32\ping.exe")
+    install_root = tmp_path / "Lion"
+    (install_root / "runtime" / "python").mkdir(parents=True)
+    leftover = install_root / "runtime" / "python" / "python.exe"
+    shutil.copy(ping, leftover)
+    return install_root, subprocess.Popen([str(leftover), "-n", "120", "127.0.0.1"], stdout=subprocess.DEVNULL)
+
+
+def _stop_under_path_script(tmp_path: Path, install_root: Path, overrides: str) -> Path:
+    root = Path(__file__).resolve().parents[2]
+    common_literal = str(root / "packaging/windows/lion/scripts/Common.ps1").replace("'", "''")
+    root_literal = str(install_root).replace("'", "''")
+    script = tmp_path / "stop.ps1"
+    # Funções definidas depois do Common.ps1 têm precedência sobre os cmdlets:
+    # simulam um processo que o Stop-Process não consegue encerrar.
+    script.write_text(
+        f". '{common_literal}'\n"
+        f"{overrides}\n"
+        f"@(Stop-SavannazProcessesUnderPath -Root '{root_literal}' -TimeoutSeconds 1 -ForceTimeoutSeconds 5) | ConvertTo-Json -Compress\n",
+        encoding="utf-8-sig",
+    )
+    return script
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows process lifecycle")
+def test_lion_install_falls_back_to_taskkill_when_stop_process_does_not_end_the_process(tmp_path: Path):
+    install_root, process = _start_fake_lion_process(tmp_path)
+    try:
+        script = _stop_under_path_script(tmp_path, install_root, "function Stop-Process { }")
+
+        result = _run_powershell_file(script)
+
+        assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+        assert f"python.exe ({process.pid}, encerrado com taskkill)" in result.stdout.decode("utf-8")
+        process.wait(timeout=15)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=15)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows process lifecycle")
+def test_lion_install_reports_the_stuck_process_without_its_command_line(tmp_path: Path):
+    install_root, process = _start_fake_lion_process(tmp_path)
+    try:
+        script = _stop_under_path_script(
+            tmp_path, install_root, "function Stop-Process { }\nfunction Start-Process { }"
+        )
+
+        result = _run_powershell_file(script)
+
+        output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
+        assert result.returncode != 0
+        assert "taskkill: python.exe" in output
+        assert f"PID {process.pid}" in output
+        assert f"processo pai {os.getpid()}" in output
+        assert "127.0.0.1" not in output, "a linha de comando nunca vai para o log"
+        assert process.poll() is None
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=15)
+
+
+def test_lion_uvicorn_exits_before_winsw_kills_the_service():
+    root = Path(__file__).resolve().parents[2]
+    launcher = (root / "packaging/windows/lion/scripts/run-lion.ps1").read_text(encoding="utf-8")
+    service = (root / "packaging/windows/lion/services/lion-api.xml").read_text(encoding="utf-8")
+
+    # O WinSW 2.x espera 15 s após o Ctrl+C quando não há <stoptimeout>.
+    assert "<stoptimeout>" not in service
+    assert "--timeout-graceful-shutdown 10" in launcher
 
 
 def test_lion_prepare_and_rollback_release_the_install_folder_before_copying():
