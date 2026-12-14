@@ -10,6 +10,11 @@
   min-width: 0;
 }
 
+/* O endereço do /mcp é uma URL sem espaços: quebra em 320 px. */
+.baboon-page > .feedback-banner {
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Abas ---------- */
 .baboon-tabs {
   display: flex;

@@ -169,6 +169,10 @@ from api.role_vault_permissions import router as role_vault_permissions_router
 from api.health import router as health_router
 # Administração do servidor MCP do SAVANNAZ Baboon.
 from api.baboon import router as baboon_router
+
+# Endpoint /mcp usado por clientes de IA (Claude, Codex).
+from baboon.mcp_server import McpEndpoint, montar_endpoint_mcp
+from database import SessionLocal
 # ============================================================
 # CONTROL ROOM
 # ============================================================
@@ -335,6 +339,10 @@ app.add_middleware(
     expose_headers=["X-Request-ID"],
 )
 app.add_middleware(RequestContextMiddleware)
+
+# Endpoint MCP do Baboon. Fica antes do frontend empacotado para que
+# o fallback do SPA nunca responda no lugar dele.
+montar_endpoint_mcp(app, McpEndpoint(session_factory=SessionLocal))
 
 # O frontend de produção é registrado somente depois de todas as rotas de API.
 # Assim, o fallback de history routing nunca mascara um endpoint operacional.

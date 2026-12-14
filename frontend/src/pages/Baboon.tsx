@@ -23,11 +23,16 @@ import McpTokensPanel from "../components/baboon/McpTokensPanel";
 import McpToolsPanel from "../components/baboon/McpToolsPanel";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import PageHeader from "../components/ui/PageHeader";
+import { runtimeConfig } from "../config/runtime";
 import { useAuth } from "../context/useAuth";
 import { useMcpResource } from "../hooks/baboon/useMcpResource";
 import { baboonApi } from "../services/baboonApi";
 
 type BaboonTab = "tokens" | "tools" | "audit";
+
+// Endereço configurado nos clientes de IA. Vem do mesmo runtime
+// usado pelo cliente da API, para não fixar host em componente.
+const MCP_ENDPOINT_URL = `${runtimeConfig.apiBaseUrl}/mcp`;
 
 const TABS: Array<{ id: BaboonTab; label: string; description: string; icon: LucideIcon }> = [
     { id: "tokens", label: "Meus tokens", description: "Conectar clientes de IA", icon: KeyRound },
@@ -82,8 +87,8 @@ export default function Baboon() {
 
             <FeedbackBanner
                 tone="info"
-                title="Conexão dos clientes de IA ainda não disponível"
-                message="Nesta versão você já pode criar tokens e escolher as ferramentas. O endereço que o Claude e o Codex usam para se conectar chega na próxima entrega."
+                title="Endereço para os clientes de IA"
+                message={`Endereço do MCP: ${MCP_ENDPOINT_URL}. Envie o token no cabeçalho Authorization: Bearer. Nesta versão só as ferramentas de leitura respondem; as de execução chegam na próxima entrega.`}
             />
 
             {!active ? (

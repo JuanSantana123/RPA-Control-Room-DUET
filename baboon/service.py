@@ -617,3 +617,49 @@ def listar_ferramentas_disponiveis(
             continue
         disponiveis.append(tool.name)
     return disponiveis
+
+
+# ============================================================
+# USO PELO ENDPOINT /mcp
+# ============================================================
+
+# Cada chamada de ferramenta feita por um cliente de IA.
+MCP_EVENT_TOOL_CALL = "mcp.tool.called"
+
+# Pedido recusado antes de chegar a uma ferramenta
+# (token inválido, MCP desligado, Origin não confiável).
+MCP_EVENT_ACCESS_DENIED = "mcp.access.denied"
+
+
+def registrar_uso_token(token: McpToken) -> None:
+    """Atualiza o último uso exibido na tela. Não faz commit."""
+    token.last_used_at = _utcnow()
+
+
+def verificar_limite_chamadas(db: Session, *, usuario: User) -> None:
+    """
+    Recusa a chamada quando a pessoa já fez, no último minuto,
+    o número de chamadas configurado no interruptor geral.
+
+    A contagem usa a própria auditoria. Assim o limite vale para
+    todos os tokens da pessoa e não depende de memória do processo.
+    Chamadas já recusadas não entram na conta: senão a pessoa
+    ficaria presa no limite enquanto tenta de novo.
+    """
+
+    limite = obter_configuracao_geral(db).calls_per_minute
+    desde = _utcnow() - timedelta(minutes=1)
+    usadas = (
+        db.query(McpAuditEvent)
+        .filter(
+            McpAuditEvent.event == MCP_EVENT_TOOL_CALL,
+            McpAuditEvent.actor_user_id == usuario.id,
+            McpAuditEvent.created_at >= desde,
+            McpAuditEvent.outcome.in_(("allowed", "error")),
+        )
+        .count()
+    )
+    if usadas >= limite:
+        raise McpAccessDenied(
+            "Limite de chamadas por minuto atingido. Tente de novo em instantes."
+        )

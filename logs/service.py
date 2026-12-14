@@ -240,6 +240,7 @@ def _ler_arquivo_de_log(
     limite: int,
     inicio: datetime | None = None,
     fim: datetime | None = None,
+    execution_id: int | None = None,
 ) -> tuple[deque, int]:
     """
     Lê um arquivo em streaming e devolve os ``limite`` registros
@@ -291,6 +292,13 @@ def _ler_arquivo_de_log(
             if level and nivel != level.upper():
                 continue
 
+            # Filtro por execução: compara como texto porque o
+            # registro pode ter gravado o ID como número ou string.
+            if execution_id is not None and str(
+                log_data.get("execution_id")
+            ) != str(execution_id):
+                continue
+
             # Com período ativo, registros sem horário legível não
             # podem ser atribuídos ao intervalo e ficam de fora.
             if inicio is not None or fim is not None:
@@ -318,6 +326,7 @@ def listar_logs_service(
     level: str | None = None,
     start: datetime | None = None,
     end: datetime | None = None,
+    execution_id: int | None = None,
 ):
     """
     Consulta os logs estruturados registrados pelo Control Room.
@@ -338,6 +347,10 @@ def listar_logs_service(
         Período opcional, inclusivo. Horários sem fuso são tratados
         como UTC, o mesmo fuso gravado no arquivo. O período é aplicado
         antes do limite.
+
+    execution_id:
+        Filtro opcional por execução, usado pelo MCP do Baboon.
+        Também é aplicado antes do limite. O GET /logs não usa.
 
     Retorno
     -------
@@ -404,6 +417,7 @@ def listar_logs_service(
                 limite=restante,
                 inicio=inicio,
                 fim=fim,
+                execution_id=execution_id,
             )
             total += total_arquivo
             registros.extend(reversed(logs_arquivo))

@@ -1,0 +1,559 @@
+"""Endpoint /mcp do SAVANNAZ Baboon (entrega 3: ferramentas de leitura).
+
+Cobre a porta de entrada (Origin, Bearer, cookie, token da API, MCP
+desligado), a autorização por chamada (ferramenta desligada, escopo,
+Role, RBAC), o limite por minuto, a lista de ferramentas por pessoa,
+os campos devolvidos (sem caminhos nem dados do Device), a auditoria
+e a segurança das mensagens de erro.
+"""
+
+import json
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+os.environ.setdefault("DATABASE_URL", "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test")
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import Column, MetaData, Table, create_engine
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from baboon import mcp_read_tools, service
+from baboon.mcp_server import McpEndpoint, montar_endpoint_mcp
+from core.http_middleware import RequestContextMiddleware
+from models import (
+    Agent,
+    Base,
+    Execution,
+    McpAuditEvent,
+    McpSettings,
+    McpToken,
+    McpToolRole,
+    McpToolSetting,
+    Permission,
+    Robot,
+    RobotFolder,
+    RobotVersion,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+)
+
+@compiles(JSONB, "sqlite")
+def _jsonb_no_sqlite(_type, _compiler, **_kw):
+    return "JSON"
+
+
+ALLOWED_ORIGIN = "https://lion.interno"
+
+HEADERS = {
+    "accept": "application/json, text/event-stream",
+    "content-type": "application/json",
+    "mcp-protocol-version": "2025-06-18",
+}
+
+
+def _rpc(method, params=None, request_id=1):
+    body = {"jsonrpc": "2.0", "id": request_id, "method": method}
+    if params is not None:
+        body["params"] = params
+    return body
+
+
+class BaboonMcpEndpointTests(unittest.TestCase):
+    def setUp(self):
+        # Uma única conexão compartilhada: o endpoint usa threads.
+        self.engine = create_engine(
+            "sqlite+pysqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        Base.metadata.create_all(
+            self.engine,
+            tables=[
+                User.__table__,
+                Role.__table__,
+                UserRole.__table__,
+                Permission.__table__,
+                RolePermission.__table__,
+                McpToken.__table__,
+                McpToolSetting.__table__,
+                McpToolRole.__table__,
+                McpSettings.__table__,
+                McpAuditEvent.__table__,
+                RobotFolder.__table__,
+                Robot.__table__,
+                RobotVersion.__table__,
+            ],
+        )
+        # Cópias sem CHECK/FOREIGN KEY específicos do PostgreSQL:
+        # o teste cobre o MCP, não o schema.
+        metadata = MetaData()
+        for tabela in (Agent.__table__, Execution.__table__):
+            Table(
+                tabela.name,
+                metadata,
+                *(
+                    Column(coluna.name, coluna.type, primary_key=coluna.primary_key)
+                    for coluna in tabela.columns
+                ),
+            )
+        metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine)
+        self.db = self.Session()
+
+        self.operador = self._user("operador")
+        self.leitor = self._user("leitor")
+        self.admin = self._user("admin")
+
+        self.role_operador = self._role(
+            "Operador",
+            [
+                ("MCP", "access"),
+                ("Robots", "view"),
+                ("Agents", "view"),
+                ("Executions", "view"),
+                ("Logs", "view"),
+            ],
+        )
+        # Só vê robôs: as outras ferramentas não aparecem para ela.
+        self.role_leitor = self._role("Leitor", [("MCP", "access"), ("Robots", "view")])
+        self.role_admin = self._role("Admin MCP", [("MCP", "access"), ("MCP", "manage")])
+        self._grant(self.operador, self.role_operador)
+        self._grant(self.leitor, self.role_leitor)
+        self._grant(self.admin, self.role_admin)
+
+        self.endpoint = McpEndpoint(
+            session_factory=self.Session,
+            origins_permitidos=lambda: [ALLOWED_ORIGIN],
+        )
+        app = FastAPI()
+        app.add_middleware(RequestContextMiddleware)
+        montar_endpoint_mcp(app, self.endpoint)
+        self.client = TestClient(app)
+        self.client.__enter__()
+
+    def tearDown(self):
+        self.client.__exit__(None, None, None)
+        self.db.close()
+        self.engine.dispose()
+
+    # ------------------------------------------------------------
+    # Auxiliares
+    # ------------------------------------------------------------
+
+    def _user(self, username):
+        user = User(username=username, name=username, password_hash="test-only", is_active=1)
+        self.db.add(user)
+        self.db.commit()
+        return user
+
+    def _permission(self, resource, action):
+        permission = (
+            self.db.query(Permission)
+            .filter(Permission.resource == resource, Permission.action == action)
+            .first()
+        )
+        if not permission:
+            permission = Permission(resource=resource, action=action)
+            self.db.add(permission)
+            self.db.flush()
+        return permission
+
+    def _role(self, name, permissions):
+        role = Role(name=name)
+        self.db.add(role)
+        self.db.flush()
+        for resource, action in permissions:
+            self.db.add(RolePermission(role_id=role.id, permission_id=self._permission(resource, action).id))
+        self.db.commit()
+        return role
+
+    def _grant(self, user, role):
+        self.db.add(UserRole(user_id=user.id, role_id=role.id))
+        self.db.commit()
+
+    def _enable_mcp(self, calls_per_minute=60):
+        service.atualizar_configuracao_geral(
+            self.db,
+            executor=self.admin,
+            enabled=True,
+            calls_per_minute=calls_per_minute,
+            executions_per_hour=20,
+            reason="Piloto do MCP",
+        )
+
+    def _enable_tools(self, *names):
+        roles = [self.role_operador.id, self.role_leitor.id]
+        for name in names or tuple(mcp_read_tools.MCP_READ_TOOLS):
+            service.atualizar_ferramenta(
+                self.db,
+                executor=self.admin,
+                tool_name=name,
+                enabled=True,
+                role_ids=roles,
+                reason="Liberar para o piloto",
+            )
+
+    def _token(self, user=None, scope="read"):
+        _, token = service.criar_token_mcp(
+            self.db, usuario=user or self.operador, name="Claude Desktop", scope=scope
+        )
+        return token
+
+    def _post(self, body, token=None, **extra_headers):
+        headers = dict(HEADERS)
+        if token:
+            headers["authorization"] = f"Bearer {token}"
+        headers.update(extra_headers)
+        return self.client.post("/mcp/", headers=headers, json=body)
+
+    def _call(self, token, name, arguments=None):
+        response = self._post(_rpc("tools/call", {"name": name, "arguments": arguments or {}}), token)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["result"]
+
+    def _call_ok(self, token, name, arguments=None):
+        result = self._call(token, name, arguments)
+        self.assertFalse(result.get("isError"), result)
+        return json.loads(result["content"][0]["text"])
+
+    def _audit(self, event=service.MCP_EVENT_TOOL_CALL):
+        self.db.expire_all()
+        return self.db.query(McpAuditEvent).filter(McpAuditEvent.event == event).order_by(McpAuditEvent.id).all()
+
+    def _ready(self):
+        self._enable_mcp()
+        self._enable_tools()
+        return self._token()
+
+    # ------------------------------------------------------------
+    # Porta de entrada
+    # ------------------------------------------------------------
+
+    def test_handshake_and_tools_list_with_valid_token(self):
+        token = self._ready()
+        init = self._post(
+            _rpc(
+                "initialize",
+                {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "teste", "version": "1"},
+                },
+            ),
+            token,
+        )
+        self.assertEqual(init.status_code, 200, init.text)
+        self.assertEqual(init.json()["result"]["serverInfo"]["name"], "savannaz-baboon")
+        self.assertTrue(init.headers.get("x-request-id"))
+
+        listed = self._post(_rpc("tools/list", request_id=2), token)
+        self.assertEqual(listed.status_code, 200, listed.text)
+        names = [tool["name"] for tool in listed.json()["result"]["tools"]]
+        self.assertEqual(sorted(names), sorted(mcp_read_tools.MCP_READ_TOOLS))
+        for tool in listed.json()["result"]["tools"]:
+            self.assertTrue(tool["annotations"]["readOnlyHint"])
+            self.assertFalse(tool["inputSchema"].get("additionalProperties", True))
+
+    def test_missing_token_is_refused_without_reaching_the_sdk(self):
+        self._enable_mcp()
+        response = self._post(_rpc("tools/list"))
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("Bearer", response.headers["www-authenticate"])
+        self.assertEqual(response.json(), {"detail": "Token MCP ausente."})
+
+    def test_session_cookie_does_not_authenticate(self):
+        self._enable_mcp()
+        self.client.cookies.set("session_id", "qualquer-sessao")
+        try:
+            response = self._post(_rpc("tools/list"))
+        finally:
+            self.client.cookies.clear()
+        self.assertEqual(response.status_code, 401)
+
+    def test_api_token_and_unknown_tokens_are_refused_and_audited(self):
+        self._enable_mcp()
+        for token in ("api_token_da_integracao", "svz_mcp_inexistente"):
+            response = self._post(_rpc("tools/list"), token)
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(response.json(), {"detail": "Token MCP inválido."})
+
+        events = self._audit(service.MCP_EVENT_ACCESS_DENIED)
+        self.assertEqual(len(events), 2)
+        self.assertIsNone(events[0].token_prefix)
+        self.assertEqual(events[1].token_prefix, "svz_mcp_inex")
+        for event in events:
+            self.assertNotIn("inexistente", json.dumps([event.detail, event.reason]))
+
+    def test_expired_and_revoked_tokens_are_refused(self):
+        self._enable_mcp()
+        expired = self._token()
+        row = self.db.query(McpToken).order_by(McpToken.id.desc()).first()
+        row.expires_at = datetime.utcnow() - timedelta(minutes=1)
+        self.db.commit()
+        self.assertEqual(self._post(_rpc("tools/list"), expired).json(), {"detail": "Token MCP expirado."})
+
+        revoked = self._token()
+        row = self.db.query(McpToken).order_by(McpToken.id.desc()).first()
+        row.revoked = True
+        self.db.commit()
+        self.assertEqual(self._post(_rpc("tools/list"), revoked).status_code, 401)
+
+    def test_disabled_mcp_refuses_valid_token(self):
+        token = self._token()
+        response = self._post(_rpc("tools/list"), token)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json(), {"detail": "O MCP está desligado neste Lion."})
+
+    def test_untrusted_browser_origin_is_refused(self):
+        token = self._ready()
+        response = self._post(_rpc("tools/list"), token, origin="https://site-malicioso.example")
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self._audit(service.MCP_EVENT_ACCESS_DENIED)[-1].reason, "Origem não permitida.")
+
+        trusted = self._post(_rpc("tools/list"), token, origin=ALLOWED_ORIGIN)
+        self.assertEqual(trusted.status_code, 200, trusted.text)
+
+    # ------------------------------------------------------------
+    # Autorização por chamada
+    # ------------------------------------------------------------
+
+    def test_tools_list_is_filtered_per_person(self):
+        self._enable_mcp()
+        self._enable_tools()
+        token = self._token(self.leitor)
+        listed = self._post(_rpc("tools/list"), token).json()["result"]["tools"]
+        self.assertEqual([tool["name"] for tool in listed], ["listar_robos", "listar_versoes_robo"])
+
+    def test_execution_tools_stay_hidden_and_refused(self):
+        self._enable_mcp()
+        self._enable_tools()
+        service.atualizar_ferramenta(
+            self.db, executor=self.admin, tool_name="executar_robo", enabled=True,
+            role_ids=[self.role_operador.id], reason="Teste",
+        )
+        token = self._token(scope="read_execute")
+        names = [tool["name"] for tool in self._post(_rpc("tools/list"), token).json()["result"]["tools"]]
+        self.assertNotIn("executar_robo", names)
+
+        result = self._call(token, "executar_robo", {"robo_id": 1})
+        self.assertTrue(result["isError"])
+        self.assertEqual(result["content"][0]["text"], "Ferramenta indisponível.")
+        self.assertEqual(self._audit()[-1].outcome, "denied")
+
+    def test_disabled_tool_missing_role_and_missing_rbac_are_refused(self):
+        self._enable_mcp()
+        self._enable_tools("listar_robos")
+        token = self._token()
+
+        # Ferramenta desligada.
+        self.assertTrue(self._call(token, "listar_devices")["isError"])
+
+        # Pessoa sem a permissão RBAC da ferramenta (Leitor não tem Agents:view).
+        self._enable_tools("listar_devices")
+        self.assertTrue(self._call(self._token(self.leitor), "listar_devices")["isError"])
+
+        # Ferramenta ligada só para outra Role.
+        service.atualizar_ferramenta(
+            self.db, executor=self.admin, tool_name="listar_robos", enabled=True,
+            role_ids=[self.role_admin.id], reason="Teste",
+        )
+        result = self._call(token, "listar_robos")
+        self.assertTrue(result["isError"])
+        self.assertEqual([e.outcome for e in self._audit()], ["denied", "denied", "denied"])
+
+    def test_rate_limit_counts_calls_per_person(self):
+        self._enable_mcp(calls_per_minute=2)
+        self._enable_tools("listar_robos")
+        token = self._token()
+        other_token = self._token()
+
+        self._call_ok(token, "listar_robos")
+        self._call_ok(other_token, "listar_robos")
+        result = self._call(token, "listar_robos")
+        self.assertTrue(result["isError"])
+        self.assertIn("Limite de chamadas", result["content"][0]["text"])
+
+        # Chamadas recusadas não entram na conta.
+        self.assertEqual([e.outcome for e in self._audit()], ["allowed", "allowed", "denied"])
+
+    # ------------------------------------------------------------
+    # Ferramentas
+    # ------------------------------------------------------------
+
+    def test_robots_and_versions_never_expose_server_paths(self):
+        token = self._ready()
+        pai = RobotFolder(name="Financeiro")
+        self.db.add(pai)
+        self.db.flush()
+        filho = RobotFolder(name="Bancos", parent_id=pai.id)
+        self.db.add(filho)
+        self.db.flush()
+        robo = Robot(name="Conciliação", filename="conc.zip", version=2, file_hash="abc",
+                     file_path="C:/segredo/robots/conc.zip", folder_id=filho.id)
+        self.db.add(robo)
+        self.db.flush()
+        self.db.add_all([
+            RobotVersion(robot_id=robo.id, version=1, filename="conc.zip", file_hash="h1",
+                         artifact_path="C:/segredo/v1.zip", published_by=self.admin.id,
+                         published_at=datetime(2026, 1, 1)),
+            RobotVersion(robot_id=robo.id, version=2, filename="conc.zip", file_hash="h2",
+                         artifact_path="C:/segredo/v2.zip", published_by=self.admin.id,
+                         published_at=datetime(2026, 2, 1)),
+        ])
+        self.db.commit()
+
+        robos = self._call_ok(token, "listar_robos")
+        self.assertEqual(robos["robos"][0]["pasta"], "Financeiro / Bancos")
+        self.assertEqual(robos["robos"][0]["versao_atual"], 2)
+
+        versoes = self._call_ok(token, "listar_versoes_robo", {"robo_id": robo.id})
+        self.assertEqual([v["versao"] for v in versoes["versoes"]], [2, 1])
+        self.assertTrue(versoes["versoes"][0]["atual"])
+        self.assertEqual(versoes["versoes"][0]["publicada_por"], "admin")
+
+        texto = json.dumps([robos, versoes])
+        self.assertNotIn("segredo", texto)
+        self.assertNotIn("conc.zip", texto)
+
+        missing = self._call(token, "listar_versoes_robo", {"robo_id": 999})
+        self.assertEqual(missing["content"][0]["text"], "Robô não encontrado.")
+
+    def test_devices_hide_host_port_directory_and_users(self):
+        token = self._ready()
+        self.db.add(Agent(
+            agent_id="dev-1", name="VM Financeiro", host="10.0.0.9", port=8765,
+            rpa_directory="C:/RPA/segredo", status="offline", accepting_work=False,
+            maintenance_reason="Atualização do Windows", environment="prod",
+            last_heartbeat=datetime(2026, 1, 1), username="svc_rpa",
+            execution_username="svc_exec", execution_domain="CORP", is_active=1,
+        ))
+        self.db.commit()
+
+        devices = self._call_ok(token, "listar_devices")
+        device = devices["devices"][0]
+        self.assertEqual(device["conexao"], "offline")
+        self.assertFalse(device["aceitando_trabalho"])
+        self.assertEqual(device["motivo_manutencao"], "Atualização do Windows")
+        texto = json.dumps(devices)
+        for proibido in ("10.0.0.9", "8765", "segredo", "svc_rpa", "svc_exec", "CORP"):
+            self.assertNotIn(proibido, texto)
+
+    def test_executions_filter_limit_and_truncate_error(self):
+        token = self._ready()
+        for indice in range(3):
+            self.db.add(Execution(robot_name=f"Robô {indice}", status="error" if indice else "running",
+                                  priority="normal", error_message="x" * 5000, user_id=self.operador.id))
+        self.db.commit()
+
+        result = self._call_ok(token, "listar_execucoes", {"status": "error", "limite": 1})
+        self.assertEqual(result["total"], 2)
+        self.assertTrue(result["truncado"])
+        self.assertEqual(len(result["execucoes"]), 1)
+        self.assertEqual(len(result["execucoes"][0]["mensagem_erro"]), 500)
+        self.assertEqual(result["execucoes"][0]["pedida_por"], "operador")
+
+        invalid = self._call(token, "listar_execucoes", {"limite": 500, "campo_extra": "valor-secreto"})
+        self.assertTrue(invalid["isError"])
+        self.assertTrue(invalid["content"][0]["text"].startswith("Entrada inválida"))
+        self.assertNotIn("valor-secreto", invalid["content"][0]["text"])
+        self.assertEqual(self._audit()[-1].outcome, "error")
+
+    def test_execution_logs_are_filtered_by_execution(self):
+        token = self._ready()
+        execucao = Execution(robot_name="Robô", status="success", priority="normal")
+        self.db.add(execucao)
+        self.db.commit()
+
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "control_room.log"
+            linhas = [
+                {"timestamp": "2026-01-01T10:00:00", "level": "INFO", "message": "da execução",
+                 "event": "robot_output", "execution_id": execucao.id, "host": "10.0.0.9"},
+                {"timestamp": "2026-01-01T10:00:01", "level": "INFO", "message": "de outra",
+                 "execution_id": execucao.id + 1},
+            ]
+            arquivo.write_text("\n".join(json.dumps(linha) for linha in linhas) + "\n", encoding="utf-8")
+            with patch("logs.service.LOG_FILE", arquivo):
+                logs = self._call_ok(token, "ler_logs_execucao", {"execucao_id": execucao.id})
+
+        self.assertEqual([item["mensagem"] for item in logs["logs"]], ["da execução"])
+        self.assertNotIn("10.0.0.9", json.dumps(logs))
+
+    def test_unexpected_failure_returns_controlled_message(self):
+        token = self._ready()
+        with patch.object(
+            mcp_read_tools,
+            "MCP_READ_TOOLS",
+            {
+                **mcp_read_tools.MCP_READ_TOOLS,
+                "listar_robos": mcp_read_tools.McpReadTool(
+                    mcp_read_tools.ListarRobosEntrada,
+                    mcp_read_tools.ListarRobosSaida,
+                    lambda *_: (_ for _ in ()).throw(RuntimeError("C:/segredo/traceback")),
+                ),
+            },
+        ), patch("baboon.mcp_server.MCP_READ_TOOLS", new=mcp_read_tools.MCP_READ_TOOLS):
+            result = self._call(token, "listar_robos")
+
+        self.assertTrue(result["isError"])
+        self.assertEqual(result["content"][0]["text"], "Falha ao executar a ferramenta. Consulte o log do Lion.")
+        self.assertNotIn("segredo", json.dumps(result))
+        self.assertEqual(self._audit()[-1].outcome, "error")
+
+    def test_successful_call_is_audited_and_marks_token_use(self):
+        token = self._ready()
+        self._call_ok(token, "listar_robos")
+        event = self._audit()[-1]
+        self.assertEqual(event.outcome, "allowed")
+        self.assertEqual(event.tool_name, "listar_robos")
+        self.assertEqual(event.actor_user_id, self.operador.id)
+        self.assertEqual(event.token_prefix, token[:12])
+        self.assertTrue(event.request_id)
+        self.assertNotIn(token, json.dumps([event.detail, event.reason]))
+
+        self.db.expire_all()
+        row = self.db.query(McpToken).filter(McpToken.token_prefix == token[:12]).first()
+        self.assertIsNotNone(row.last_used_at)
+
+
+class BaboonMcpMountTests(unittest.TestCase):
+    def test_mcp_mount_comes_before_packaged_frontend(self):
+        source = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
+        self.assertLess(source.index("montar_endpoint_mcp(app,"), source.index("mount_packaged_frontend(app)\n"))
+
+    def test_spa_fallback_does_not_answer_for_mcp(self):
+        from core.frontend_assets import mount_packaged_frontend
+
+        with tempfile.TemporaryDirectory() as pasta:
+            dist = Path(pasta)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text("<html>spa</html>", encoding="utf-8")
+
+            endpoint = McpEndpoint(session_factory=lambda: None, origins_permitidos=lambda: [])
+            app = FastAPI()
+            montar_endpoint_mcp(app, endpoint)
+            with patch.dict(os.environ, {"SAVANNAZ_FRONTEND_DIST": str(dist)}):
+                mount_packaged_frontend(app)
+
+            with TestClient(app) as client:
+                for path in ("/mcp", "/mcp/"):
+                    for method in ("GET", "POST"):
+                        response = client.request(
+                            method, path, headers={"accept": "text/html"}, follow_redirects=False
+                        )
+                        self.assertEqual(response.status_code, 401, (method, path))
+                        self.assertNotIn("spa", response.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

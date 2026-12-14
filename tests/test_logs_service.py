@@ -159,5 +159,30 @@ class LogsServiceTests(unittest.TestCase):
         self.assertEqual(resposta["total"], 1)
 
 
+    def test_filtro_por_execucao_e_aplicado_antes_do_limite(self):
+        registros = [
+            {"timestamp": "1", "level": "INFO", "message": "exec-7-a", "execution_id": 7},
+            {"timestamp": "2", "level": "INFO", "message": "exec-7-b", "execution_id": "7"},
+            {"timestamp": "3", "level": "INFO", "message": "exec-8", "execution_id": 8},
+            {"timestamp": "4", "level": "INFO", "message": "sem-execucao"},
+        ]
+
+        with tempfile.TemporaryDirectory() as diretorio:
+            arquivo = Path(diretorio) / "control_room.log"
+            arquivo.write_text(
+                "\n".join(json.dumps(registro) for registro in registros),
+                encoding="utf-8",
+            )
+
+            with patch("logs.service.LOG_FILE", arquivo):
+                resposta = listar_logs_service(limit=1, execution_id=7)
+                sem_filtro = listar_logs_service(limit=10)
+
+        self.assertEqual(resposta["total"], 2)
+        self.assertTrue(resposta["truncated"])
+        self.assertEqual([item["message"] for item in resposta["logs"]], ["exec-7-b"])
+        self.assertEqual(sem_filtro["total"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()
