@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  Check, Copy, Download, Eye, EyeOff, KeyRound, LockKeyhole,
+  Check, Clock, Copy, Download, Eye, EyeOff, KeyRound, LockKeyhole,
   ScanLine, ShieldCheck, UserRound,
 } from "lucide-react";
 import { AccessBrandPanel } from "../components/auth/AccessBrandPanel";
@@ -118,6 +118,9 @@ export default function Login() {
               </div>
               <h2 id="access-title" className="access-login-title"><ProductMark product="lion" size={48} />Bem-vindo ao Lion.</h2>
               <p className="access-description">Entre com as credenciais criadas durante a instalação do seu Control Room.</p>
+              {access.sessionNotice && (
+                <div className="access-notice" role="status"><Clock size={19} /><span><strong>Sessão encerrada</strong>{access.sessionNotice}</span></div>
+              )}
               <form onSubmit={access.handleLogin} noValidate>
                 <TextField
                   id="username"

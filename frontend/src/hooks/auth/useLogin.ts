@@ -125,6 +125,7 @@ export function useLogin() {
     recoveryCodes,
     recoveryAcknowledged, setRecoveryAcknowledged,
     errorMessage,
+    sessionNotice: auth.sessionNotice,
     isSubmitting,
     handleLogin,
     handlePasswordChange,

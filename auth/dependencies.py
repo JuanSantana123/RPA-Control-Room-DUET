@@ -13,7 +13,12 @@ from fastapi import (
 from fastapi.security import HTTPBearer
 
 
-from auth.session import obter_usuario_da_sessao
+from auth.session import resolver_sessao_navegador
+from auth.session_credentials import (
+    MENSAGENS_SESSAO_ENCERRADA,
+    SESSAO_ENCERRADA_HEADER,
+    hash_credencial,
+)
 # Protege operações autenticadas automaticamente pelo
 # cookie session_id contra Origins não confiáveis.
 from auth.origin_security import validar_origin_cookie
@@ -83,7 +88,8 @@ def validar_usuario_bearer(
         sessao = (
             db.query(UserSession)
             .filter(
-                UserSession.access_token == access_token,
+                # O banco guarda somente o hash do token.
+                UserSession.access_token == hash_credencial(access_token),
                 UserSession.revoked == 0,
             )
             .first()
@@ -196,19 +202,45 @@ def get_usuario_atual(
         )
 
     # Valida a sessão tradicional do Frontend.
-    usuario = obter_usuario_da_sessao(
+    #
+    # Esta validação não renova a sessão: só POST /auth/activity
+    # conta como uso, para que as atualizações automáticas das
+    # telas não mantenham aberta uma sessão abandonada.
+    resultado = resolver_sessao_navegador(
         session_id
     )
 
-    # Sessão inválida, expirada ou inexistente.
-    if not usuario:
-        raise HTTPException(
+    # Sessão inválida, expirada, inativa ou inexistente.
+    if not resultado.usuario:
+        raise erro_sessao_navegador(resultado.motivo)
+
+    register_request_actor(resultado.usuario)
+    return resultado.usuario
+
+
+def erro_sessao_navegador(motivo: str | None) -> HTTPException:
+    """
+    401 de uma sessão do navegador que não vale mais.
+
+    Quando o motivo é conhecido (outro computador, inatividade ou
+    expiração), a mensagem explica o que houve e o header
+    X-Savannaz-Session-Ended leva o código estável do motivo para a
+    tela de login. Nos demais casos a resposta é a de sempre.
+    """
+
+    mensagem = MENSAGENS_SESSAO_ENCERRADA.get(motivo or "")
+
+    if not mensagem:
+        return HTTPException(
             status_code=401,
             detail="Usuário não autenticado."
         )
 
-    register_request_actor(usuario)
-    return usuario
+    return HTTPException(
+        status_code=401,
+        detail=mensagem,
+        headers={SESSAO_ENCERRADA_HEADER: motivo},
+    )
 
 
 def get_usuario_bearer(

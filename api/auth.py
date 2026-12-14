@@ -38,7 +38,11 @@ from database import SessionLocal
 from auth.dependencies import (
     get_usuario_atual,
     bearer_scheme,
+    erro_sessao_navegador,
 )
+from auth.origin_security import validar_origin_cookie
+from auth.session import registrar_atividade_sessao
+from auth.session_credentials import SESSAO_INATIVIDADE_MAXIMA
 # Dependency responsável pela autorização RBAC das rotas.
 from auth.permissions import require_permission
 
@@ -57,6 +61,7 @@ from schemas.auth import (
     MfaCodeVerification,
     RecoveryCodesAcknowledgement,
     AuthFlowResponse,
+    SessionActivityResponse,
 )
 
 from auth.users_service import (
@@ -746,6 +751,54 @@ def fazer_logout(
 
     finally:
         db.close()
+
+
+# ============================================================
+# ATIVIDADE DA SESSÃO DO NAVEGADOR
+# ============================================================
+
+@router.post(
+    "/activity",
+    response_model=SessionActivityResponse,
+    summary="Registrar uso da sessão do navegador",
+    description=(
+        "Registra uma ação real da pessoa (clique, tecla ou "
+        "navegação) e mantém a sessão do navegador aberta. "
+        "A sessão expira depois de 30 minutos sem esta chamada. "
+        "Aceita somente o cookie 'session_id'; tokens da API "
+        "expiram apenas por tempo total."
+    ),
+)
+def registrar_atividade(
+    request: Request,
+    session_id: str | None = Cookie(
+        default=None
+    ),
+):
+    """
+    Renova o prazo de inatividade da sessão do navegador.
+
+    As atualizações automáticas das telas não chamam esta rota,
+    então não mantêm aberta uma sessão abandonada.
+    """
+
+    validar_origin_cookie(
+        request=request,
+    )
+
+    resultado = registrar_atividade_sessao(
+        session_id
+    )
+
+    if not resultado.usuario:
+        raise erro_sessao_navegador(resultado.motivo)
+
+    return SessionActivityResponse(
+        status="success",
+        idle_timeout_seconds=int(
+            SESSAO_INATIVIDADE_MAXIMA.total_seconds()
+        ),
+    )
 
 
 _first_access_password_router = APIRouter(route_class=_FirstAccessPasswordRoute)

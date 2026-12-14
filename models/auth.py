@@ -449,10 +449,11 @@ class UserSession(Base):
         index=True
     )
 
-    # Identificador aleatório da sessão do navegador.
+    # SHA-256 do identificador aleatório da sessão do navegador.
     #
-    # Esse valor será enviado através do cookie HttpOnly
-    # utilizado pelo Frontend.
+    # O valor original vai somente no cookie HttpOnly utilizado
+    # pelo Frontend; o banco guarda apenas o hash
+    # (auth.session_credentials.hash_credencial).
     session_id = Column(
         String,
         unique=True,
@@ -467,6 +468,9 @@ class UserSession(Base):
     #
     # Ele será utilizado pelo Swagger e por clientes
     # de API que precisarem autenticar diretamente.
+    #
+    # Assim como session_id, o banco guarda somente o SHA-256
+    # do token entregue ao cliente.
     access_token = Column(
         String,
         unique=True,
@@ -506,4 +510,21 @@ class UserSession(Base):
         Integer,
         nullable=False,
         default=0
+    )
+
+    # Última ação real da pessoa no navegador (POST /auth/activity).
+    #
+    # A sessão do navegador expira depois de 30 minutos sem uso.
+    # As atualizações automáticas das telas não alteram este campo.
+    # Fica vazio nos tokens da API, que expiram só por tempo total.
+    last_activity_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    # Motivo da revogação, quando conhecido:
+    # logout, replaced (login em outro computador), idle ou expired.
+    revoked_reason = Column(
+        String(32),
+        nullable=True
     )

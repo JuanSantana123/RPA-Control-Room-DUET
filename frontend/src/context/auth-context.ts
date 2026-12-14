@@ -27,6 +27,8 @@ export interface MfaSetup {
 export interface AuthContextValue {
     user: AuthUser | null;
     loading: boolean;
+    // Motivo do fim da última sessão, mostrado na tela de login.
+    sessionNotice: string;
     can: (permission: string) => boolean;
     login: (username: string, password: string) => Promise<LoginResult>;
     changeInitialPassword: (password: string, confirmation: string) => Promise<AccessResult>;

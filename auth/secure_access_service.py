@@ -11,6 +11,7 @@ import qrcode
 import qrcode.image.svg
 from sqlalchemy.orm import Session
 
+from auth.session_credentials import MOTIVO_SUBSTITUIDA, hash_credencial
 from auth.mfa_security import (
     consume_recovery_code,
     decrypt_identity_secret,
@@ -60,15 +61,41 @@ def _user_for_challenge(db: Session, challenge: UserAuthChallenge) -> User:
 
 
 def create_browser_session(db: Session, user: User) -> str:
+    """Abre a única sessão do navegador da pessoa.
+
+    Cada pessoa usa o Lion em um computador por vez: o login novo
+    encerra as sessões do navegador que ainda estavam abertas, e o
+    computador anterior recebe o motivo "replaced". Tokens da API
+    (session_id vazio) não são afetados.
+
+    O banco guarda somente o hash do session_id; o valor original
+    é devolvido para ir no cookie.
+    """
+
+    now = datetime.utcnow()
+    db.query(UserSession).filter(
+        UserSession.user_id == user.id,
+        UserSession.session_id.isnot(None),
+        UserSession.revoked == 0,
+    ).update(
+        {
+            UserSession.revoked: 1,
+            UserSession.revoked_reason: MOTIVO_SUBSTITUIDA,
+        },
+        synchronize_session=False,
+    )
     session_id = secrets.token_urlsafe(32)
     db.add(
         UserSession(
-            session_id=session_id,
+            session_id=hash_credencial(session_id),
             user_id=user.id,
-            expires_at=datetime.utcnow() + timedelta(hours=8),
+            expires_at=now + timedelta(hours=8),
+            last_activity_at=now,
             revoked=0,
         )
     )
+    # A revogação das sessões anteriores e a criação da nova
+    # pertencem à mesma transação.
     db.commit()
     registrar_sessao_criada(user_id=user.id, username=user.username)
     return session_id

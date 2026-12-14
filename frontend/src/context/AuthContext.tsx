@@ -6,6 +6,7 @@
 // o contexto de autenticação da aplicação.
 import {
     useEffect,
+    useRef,
     useState,
 } from "react";
 
@@ -14,6 +15,8 @@ import api from "../services/api";
 import { AuthContext, type AuthUser } from "./auth-context";
 import type { AccessResult, AccessStep, LoginResult, MfaSetup } from "./auth-context";
 import { classifyLoginError, invalidCredentialsFailure } from "../utils/loginError";
+import { onSessionEnded, sessionEndedNotice } from "../services/sessionEvents";
+import { useSessionActivity } from "../hooks/auth/useSessionActivity";
 
 // ============================================================
 // TIPAGEM DO USUÁRIO
@@ -36,9 +39,33 @@ export function AuthProvider({
     // mantemos loading como true.
     const [loading, setLoading] = useState(true);
 
+    // Explica na tela de login por que a sessão anterior terminou
+    // (outro computador, inatividade ou tempo total).
+    const [sessionNotice, setSessionNotice] = useState("");
+
+    // Leitura síncrona do usuário atual pelo listener de 401,
+    // que fica registrado uma única vez.
+    const userRef = useRef<AuthUser | null>(null);
+    useEffect(() => {
+        userRef.current = user;
+    }, [user]);
+
+    // Quando qualquer chamada recebe 401 com alguém logado, a sessão
+    // terminou no backend: volta para o login e mostra o motivo.
+    useEffect(() => onSessionEnded(({ reason }) => {
+        if (!userRef.current) return;
+        userRef.current = null;
+        setUser(null);
+        setSessionNotice(sessionEndedNotice(reason));
+    }), []);
+
+    // Conta como uso só as ações reais da pessoa.
+    useSessionActivity(user !== null);
+
     const refreshCurrentUser = async (): Promise<boolean> => {
         const response = await api.get("/auth/me");
         if (response.data.status !== "success") return false;
+        setSessionNotice("");
         setUser(response.data.user);
         return true;
     };
@@ -258,6 +285,7 @@ export function AuthProvider({
             value={{
                 user,
                 loading,
+                sessionNotice,
                 login,
                 changeInitialPassword,
                 loadMfaSetup,

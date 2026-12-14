@@ -11,6 +11,8 @@
 # Não existe registro de endpoints FastAPI neste arquivo.
 # ============================================================
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -122,3 +124,14 @@ class AuthFlowResponse(BaseModel):
     provisioning_uri: str | None = None
     qr_svg: str | None = None
     recovery_codes: list[str] | None = None
+
+
+class SessionActivityResponse(BaseModel):
+    """Resposta de POST /auth/activity.
+
+    idle_timeout_seconds informa à tela depois de quanto tempo sem
+    uso a sessão do navegador expira.
+    """
+
+    status: Literal["success"]
+    idle_timeout_seconds: int

@@ -1,5 +1,6 @@
-import axios from "axios";
+import axios, { isAxiosError } from "axios";
 import { runtimeConfig } from "../config/runtime";
+import { emitSessionEnded, SESSION_ENDED_HEADER } from "./sessionEvents";
 
 /**
  * ============================================================
@@ -49,5 +50,26 @@ api.interceptors.request.use((config) => {
     config.headers.set("X-Client-Request-ID", requestId);
     return config;
 });
+
+// Avisa o AuthProvider quando a sessão do navegador não vale mais.
+// Só conta o 401 que o backend marca com o motivo (outro computador,
+// inatividade ou tempo total) ou o 401 de /auth/me. Outros 401, como
+// um desafio de MFA vencido, não derrubam quem está logado.
+// O erro continua sendo entregue a quem fez a chamada.
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (isAxiosError(error) && error.response?.status === 401) {
+            const reason = error.response.headers?.[SESSION_ENDED_HEADER];
+            const url = error.config?.url ?? "";
+            if (typeof reason === "string" && reason) {
+                emitSessionEnded({ reason });
+            } else if (url.split("?")[0]?.endsWith("/auth/me")) {
+                emitSessionEnded({ reason: null });
+            }
+        }
+        return Promise.reject(error);
+    },
+);
  
 export default api;

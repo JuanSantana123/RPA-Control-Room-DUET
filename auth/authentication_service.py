@@ -72,6 +72,11 @@ from auth.rate_limit import (
 )
 from auth.preauth_service import issue_challenge
 from auth.secure_access_service import create_browser_session
+from auth.session_credentials import (
+    MOTIVO_LOGOUT,
+    MOTIVO_SUBSTITUIDA,
+    hash_credencial,
+)
 
 from schemas.auth import UserLogin
 
@@ -350,6 +355,7 @@ def gerar_token_api_service(
     ).update(
         {
             UserSession.revoked: 1,
+            UserSession.revoked_reason: MOTIVO_SUBSTITUIDA,
         },
         synchronize_session=False,
     )
@@ -358,8 +364,10 @@ def gerar_token_api_service(
     # CRIAR NOVO TOKEN
     # --------------------------------------------------------
 
+    # O banco guarda somente o hash; o valor original é
+    # devolvido uma única vez ao cliente.
     nova_sessao = UserSession(
-        access_token=access_token,
+        access_token=hash_credencial(access_token),
         user_id=usuario.id,
         expires_at=expires_at,
         revoked=0,
@@ -738,7 +746,7 @@ def fazer_logout_service(
             db.query(UserSession)
             .filter(
                 UserSession.session_id
-                == session_id,
+                == hash_credencial(session_id),
 
                 UserSession.user_id
                 == usuario.id,
@@ -748,6 +756,7 @@ def fazer_logout_service(
 
         if sessao_cookie:
             sessao_cookie.revoked = 1
+            sessao_cookie.revoked_reason = MOTIVO_LOGOUT
             sessoes_revogadas += 1
 
     # --------------------------------------------------------
@@ -760,7 +769,7 @@ def fazer_logout_service(
             db.query(UserSession)
             .filter(
                 UserSession.access_token
-                == access_token,
+                == hash_credencial(access_token),
 
                 UserSession.user_id
                 == usuario.id,
@@ -770,6 +779,7 @@ def fazer_logout_service(
 
         if sessao_token:
             sessao_token.revoked = 1
+            sessao_token.revoked_reason = MOTIVO_LOGOUT
             sessoes_revogadas += 1
 
     # --------------------------------------------------------

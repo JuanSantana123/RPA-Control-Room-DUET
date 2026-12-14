@@ -30,6 +30,11 @@ try {
       reducedMotion: testCase.reducedMotion ?? "no-preference",
       locale: "pt-BR",
     });
+    await context.route("**/auth/activity", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ status: "success", idle_timeout_seconds: 1800 }),
+    }));
     await context.route("**/auth/me", (route) => route.fulfill({
       status: 200,
       contentType: "application/json",

@@ -336,7 +336,9 @@ app.add_middleware(
     # Mantemos o comportamento HTTP atual da aplicação.
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
+    # X-Savannaz-Session-Ended explica à tela de login por que a
+    # sessão do navegador terminou (outro computador, inatividade).
+    expose_headers=["X-Request-ID", "X-Savannaz-Session-Ended"],
 )
 app.add_middleware(RequestContextMiddleware)
 

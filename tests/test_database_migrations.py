@@ -12,6 +12,12 @@ if RUN_DATABASE_TESTS:
     from sqlalchemy.orm import Session
 
     from auth.preauth_service import ChallengeError, consume_challenge, issue_challenge, resolve_challenge
+    from auth.session_credentials import hash_credencial
+    from pathlib import Path
+
+    import database
+    from alembic import command
+    from alembic.config import Config
     from models import User
 
 
@@ -46,6 +52,10 @@ class DatabaseMigrationTests(unittest.TestCase):
                 for column in inspector.get_columns("automation_projects")
             }
             user_columns = {column["name"] for column in inspector.get_columns("users")}
+            session_columns = {
+                column["name"]
+                for column in inspector.get_columns("user_sessions")
+            }
             agent_constraints = {
                 constraint["name"]
                 for constraint in inspector.get_check_constraints("agents")
@@ -86,7 +96,68 @@ class DatabaseMigrationTests(unittest.TestCase):
             "mfa_secret_encrypted",
             "mfa_recovery_codes_hashes",
         }.issubset(user_columns))
-        self.assertEqual(revision, "c4e8a1f6d2b9")
+        self.assertTrue({
+            "last_activity_at",
+            "revoked_reason",
+        }.issubset(session_columns))
+        self.assertEqual(revision, "d5a9e3c7f1b2")
+
+    def _alembic(self, action, revision):
+        config = Config(str(Path(database.__file__).with_name("alembic.ini")))
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            action(config, revision)
+
+    def test_session_credentials_are_hashed_in_place_and_downgrade_revokes(self):
+        self._alembic(command.upgrade, "c4e8a1f6d2b9")
+        with Session(engine) as session:
+            user = User(username="test-operator", name="Operator", password_hash="test-only")
+            session.add(user)
+            session.commit()
+            user_id = user.id
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO user_sessions "
+                    "(session_id, access_token, user_id, created_at, expires_at, revoked) VALUES "
+                    "('browser-plain', NULL, :user_id, now(), now() + interval '1 hour', 0), "
+                    "(NULL, 'api-plain', :user_id, now(), now() + interval '1 hour', 0), "
+                    "('old-plain', NULL, :user_id, now(), now() + interval '1 hour', 1)"
+                ),
+                {"user_id": user_id},
+            )
+
+        self._alembic(command.upgrade, "head")
+
+        with engine.connect() as connection:
+            rows = connection.execute(text(
+                "SELECT session_id, access_token, revoked, last_activity_at "
+                "FROM user_sessions ORDER BY id"
+            )).all()
+        browser, api, old = rows
+        self.assertEqual(browser.session_id, hash_credencial("browser-plain"))
+        self.assertIsNotNone(browser.last_activity_at)
+        self.assertEqual(api.access_token, hash_credencial("api-plain"))
+        self.assertIsNone(api.last_activity_at)
+        self.assertEqual(old.session_id, hash_credencial("old-plain"))
+        self.assertIsNone(old.last_activity_at)
+        self.assertNotIn("plain", " ".join(
+            str(value) for row in rows for value in (row.session_id, row.access_token)
+        ))
+
+        self._alembic(command.downgrade, "c4e8a1f6d2b9")
+
+        with engine.connect() as connection:
+            revoked = connection.execute(
+                text("SELECT DISTINCT revoked FROM user_sessions")
+            ).scalars().all()
+            session_columns = {
+                column["name"]
+                for column in inspect(connection).get_columns("user_sessions")
+            }
+        self.assertEqual(revoked, [1])
+        self.assertNotIn("last_activity_at", session_columns)
+        self.assertNotIn("revoked_reason", session_columns)
 
     def test_postgresql_challenge_serializes_consumption(self):
         criar_banco()
@@ -117,7 +188,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-        self.assertEqual(revision, "c4e8a1f6d2b9")
+        self.assertEqual(revision, "d5a9e3c7f1b2")
 
     def test_drifted_legacy_schema_is_rejected_without_stamp(self):
         Base.metadata.create_all(bind=engine)
