@@ -770,6 +770,19 @@
 .robots-toolbar__view button[aria-pressed="true"] { color: var(--color-text-primary); background: var(--color-surface-subtle); box-shadow: inset 0 0 0 1px var(--color-border); }
 .robots-toolbar__count { color: var(--color-text-muted); font-size: var(--text-xs); white-space: nowrap; }
 .robots-toolbar__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+/* Ações vão para a linha de baixo quando o painel de robôs (não a janela) fica estreito. */
+@container robots-panel (max-width: 920px) {
+  .robots-toolbar { grid-template-columns: minmax(200px, 1fr) minmax(170px, 210px) auto auto; }
+  .robots-toolbar__actions { grid-column: 1 / -1; justify-self: end; }
+}
+@container robots-panel (max-width: 560px) {
+  .robots-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .robots-toolbar__search,
+  .robots-toolbar > .premium-select,
+  .robots-toolbar__actions { grid-column: 1 / -1; width: 100%; }
+  .robots-toolbar__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: stretch; }
+  .robots-toolbar__actions .ui-button { width: 100%; }
+}
 .robots-grid--list { grid-template-columns: 1fr !important; }
 .robots-grid--list .robot-card { max-width: none; }
 

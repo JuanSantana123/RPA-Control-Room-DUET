@@ -513,6 +513,12 @@
 /* Painel dos robôs selecionados */
 .selected-robots-panel {
     margin-bottom: 0;
+
+    /*
+     * A largura útil depende do painel de pastas ao lado, não só da janela.
+     * Barra de ferramentas e cards reagem à largura deste painel.
+     */
+    container: robots-panel / inline-size;
 }
 
 .execution-agent-section {
@@ -2164,6 +2170,70 @@
 /* ============================================================
    RESPONSIVIDADE
    ============================================================ */
+
+/*
+ * Mesmos layouts compactos abaixo, decididos pela largura real do painel
+ * de robôs. Com o painel de pastas ao lado, o card horizontal completo
+ * não cabe em janelas médias e as ações vazavam do card.
+ */
+@container robots-panel (max-width: 860px) {
+
+    .robots-page .robot-card {
+        grid-template-columns:
+            44px
+            minmax(0, 1fr)
+            auto;
+
+        grid-template-areas:
+            "icon info info"
+            "icon libraries actions"
+            "details details details";
+    }
+
+
+    /* Três ações com rótulo completo ("Nova versão") precisam de ~380 px. */
+    .robots-page .robot-card-actions {
+        min-width: 380px;
+    }
+}
+
+
+@container robots-panel (max-width: 720px) {
+
+    .robots-page .robot-card {
+        grid-template-columns:
+            44px
+            minmax(0, 1fr);
+
+        grid-template-areas:
+            "icon info"
+            "libraries libraries"
+            "actions actions"
+            "details details";
+
+        padding:
+            12px
+            44px
+            12px
+            12px;
+    }
+
+
+    .robots-page .robot-card-libraries-button {
+        width: 100%;
+    }
+
+
+    .robots-page .robot-card-actions {
+        width: 100%;
+        min-width: 0;
+    }
+
+
+    .robots-page .robot-library-list {
+        grid-template-columns: 1fr;
+    }
+}
 
 @media (max-width: 1100px) {
 

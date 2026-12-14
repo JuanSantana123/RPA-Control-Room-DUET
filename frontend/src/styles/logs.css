@@ -405,7 +405,11 @@
 /* =========================================================
    RESPONSIVIDADE
    ========================================================= */
-@media (max-width: 1150px) {
+/*
+ * Os seis filtros em linha precisam de ~1065 px de conteúdo; com a barra
+ * lateral fixa isso só cabe a partir de 1440 px de janela.
+ */
+@media (max-width: 1439px) {
     .logs-toolbar {
         grid-template-columns:
             minmax(240px, 1fr)
