@@ -1,3 +1,4 @@
+import ast
 import json
 import shutil
 from inspect import signature
@@ -5,7 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from installer_tooling.windows.lion.build_bundle import REQUIRED_PAYLOAD_FILES, build_lion_bundle
+from installer_tooling.windows.lion.build_bundle import (
+    APP_DIRECTORIES,
+    APP_FILES,
+    REQUIRED_PAYLOAD_FILES,
+    build_lion_bundle,
+)
 
 
 def test_lion_bundle_is_deterministic_and_excludes_development_files(tmp_path: Path):
@@ -47,8 +53,11 @@ def test_lion_bundle_contains_the_control_room_runtime_surface(tmp_path: Path):
         "app/agent_executions/service.py",
         "app/agent_heartbeat/service.py",
         "app/automation_templates/service.py",
+        "app/baboon/mcp_server.py",
+        "app/baboon/mcp_execute_tools.py",
         "app/dashboard/service.py",
         "app/executions/service.py",
+        "app/executions/cancellation.py",
         "app/installer_tooling/windows/cheetah/build_installer.py",
         "app/libraries/catalog_service.py",
         "app/packaging/project_packager.py",
@@ -62,6 +71,55 @@ def test_lion_bundle_contains_the_control_room_runtime_surface(tmp_path: Path):
     )
     missing = [relative for relative in required if not (bundle / relative).is_file()]
     assert missing == []
+
+
+def _first_party_imports(path: Path, packages: set[str]) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names = [node.module]
+        else:
+            continue
+        found.update(name.split(".")[0] for name in names if name.split(".")[0] in packages)
+    return found
+
+
+def test_every_first_party_package_used_by_the_lion_is_bundled():
+    """
+    O instalador copia só as pastas de APP_DIRECTORIES. Uma pasta nova
+    importada pelo Lion e esquecida nessa lista só falhava na VM, com o
+    serviço parando ao iniciar (aconteceu com baboon no 1.0.26).
+    """
+
+    root = Path(__file__).resolve().parents[2]
+    # api e auth não têm __init__.py: vale qualquer pasta com .py.
+    packages = {
+        child.name
+        for child in root.iterdir()
+        if child.is_dir() and any(child.glob("*.py"))
+    }
+    sources = [root / name for name in APP_FILES if name.endswith(".py")]
+    for directory in APP_DIRECTORIES:
+        sources.extend(
+            path
+            for path in (root / directory).rglob("*.py")
+            if "__pycache__" not in path.parts
+        )
+
+    used: dict[str, str] = {}
+    for source in sources:
+        for package in _first_party_imports(source, packages):
+            used.setdefault(package, source.relative_to(root).as_posix())
+
+    missing = {
+        package: where
+        for package, where in used.items()
+        if package not in APP_DIRECTORIES
+    }
+    assert missing == {}
 
 
 def _minimal_source(tmp_path: Path) -> Path:
