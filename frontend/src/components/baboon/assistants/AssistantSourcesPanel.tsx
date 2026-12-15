@@ -207,7 +207,7 @@ function VersionDialog({
             idPrefix="assistant-version"
             eyebrow={`Fonte · ${source.name}`}
             title="Publicar nova versão"
-            description="O ZIP precisa ter fonte.py na raiz. Funções sem _ no início viram ferramentas da IA do Lion; com a função responder, o código responde sozinho. baixar é opcional. O código não é executado no envio; só é lido."
+            description="O ZIP precisa ter fonte.py na raiz. Funções sem _ no início viram ferramentas da IA do Lion; com a função responder, o código responde sozinho. baixar é opcional. Bibliotecas extras vão num requirements.txt na raiz, cada uma com versão fixa (nome==versão). O código não é executado no envio; só é lido. Quem executa é uma máquina de IA, nunca o Lion."
             submitLabel="Publicar versão"
             errorTitle="Versão não publicada"
             submitDisabled={!file || Boolean(fileError)}

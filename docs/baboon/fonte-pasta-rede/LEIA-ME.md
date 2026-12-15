@@ -22,9 +22,9 @@ O exemplo do modo responder está em `../fonte-responder-claude`.
 
 | Peça | Onde | O que guarda |
 |---|---|---|
-| Provedor de IA | **Baboon > Assistentes > Provedores de IA** | A IA do Lion e a chave dela |
-| Fonte de conhecimento | **Baboon > Assistentes > Fontes de conhecimento** | Este ZIP, a configuração e, se precisar, uma credencial do Cofre |
-| Assistente | **Baboon > Assistentes > Assistentes** | As fontes, o provedor, as **Instruções** e os perfis |
+| Provedor de IA | **Inteligência artificial > Assistentes > Provedores de IA** | A IA do Lion e a chave dela |
+| Fonte de conhecimento | **Inteligência artificial > Assistentes > Fontes de conhecimento** | Este ZIP, a configuração e, se precisar, uma credencial do Cofre |
+| Assistente | **Inteligência artificial > Assistentes > Assistentes** | As fontes, o provedor, as **Instruções** e os perfis |
 
 O jeito de responder de cada assistente fica no campo **Instruções** dele, não no código da Fonte. Exemplo: "Responda só com o que estiver nos documentos. Se não encontrar, diga que não encontrou e indique o contato do RH." Sem uma regra assim, a IA pode completar com conhecimento geral.
 
@@ -43,12 +43,14 @@ O jeito de responder de cada assistente fica no campo **Instruções** dele, nã
 - Para `.pdf`, `.xlsx`, `.pptx` e `.doc`, procura **só pelo nome**.
 - `baixar` só entrega arquivos de dentro da pasta configurada.
 
-Ela usa apenas a biblioteca padrão do Python, então não precisa instalar nada.
+Ela usa apenas a biblioteca padrão do Python, então não precisa de `requirements.txt`.
+
+A Fonte roda numa máquina de IA (um Device com Função **IA** ou **RPA e IA**, em **Dispositivos**), nunca no Lion. Sem uma máquina de IA online e liberada, o assistente responde que não há máquina disponível. A pasta configurada precisa ser acessível pela conta Windows de execução desse Device.
 
 ## Como publicar
 
 1. Crie um ZIP com o `fonte.py` **na raiz** do ZIP, sem pasta em volta.
-2. No SAVANNAZ, abra **Baboon > Assistentes > Fontes de conhecimento > Nova fonte**.
+2. No SAVANNAZ, abra **Inteligência artificial > Assistentes > Fontes de conhecimento > Nova fonte**.
 3. Envie o ZIP e preencha a configuração:
 
    ```json
@@ -93,6 +95,14 @@ def baixar(referencia, contexto):   # opcional
 
 Cada função devolve no máximo 10 trechos.
 
-Bibliotecas extras (por exemplo, `pypdf`) devem ir **dentro do ZIP**, ao lado do `fonte.py`.
+Bibliotecas extras (por exemplo, `pypdf`) vão num `requirements.txt` **na raiz** do ZIP, ao lado do `fonte.py`, uma por linha e **com versão fixa**, igual aos robôs:
+
+```text
+pypdf==5.1.0
+```
+
+O envio é recusado se algum pacote estiver sem versão (`pypdf`), com versão solta (`pypdf>=5`) ou vier de endereço, caminho ou `git+`. A mensagem diz o arquivo, a linha e um exemplo de correção.
+
+A máquina de IA instala os pacotes uma vez por versão da Fonte, num ambiente só dela. A primeira pergunta depois de publicar pode demorar enquanto a instalação acontece.
 
 A mensagem de erro de uma exceção nunca aparece na tela. Aparecem só o tipo do erro e a linha do `fonte.py` onde ele aconteceu.

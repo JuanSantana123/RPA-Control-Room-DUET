@@ -651,6 +651,9 @@ def publicar_versao(
         mensagem = SOURCE_ERROR_MESSAGES.get(erro.code, "Pacote inválido.")
         if erro.code in ("fonte_nome_funcao", "fonte_assinatura") and erro.detail:
             mensagem += f" Função: {erro.detail}."
+        if erro.code == "requirements_invalido" and erro.detail:
+            # Texto da regra: arquivo, linha e exemplo; nunca um endereço.
+            mensagem += f" {erro.detail}"
         raise AssistantServiceError(422, mensagem) from erro
 
     if pacote.capabilities["responder"]:

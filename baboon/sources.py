@@ -1,4 +1,4 @@
-"""Pacotes e execução isolada das Fontes dos Assistentes.
+"""Pacotes das Fontes dos Assistentes e chamadas à máquina de IA.
 
 Uma Fonte é um ZIP com `fonte.py` na raiz, escrito pela TI. O Lion
 lê o fonte.py na publicação (sem executar) e descobre o modo:
@@ -27,19 +27,32 @@ lê o fonte.py na publicação (sem executar) e descobre o modo:
 `contexto` traz {"config": {...}, "credencial": {...} | None} e, no
 responder, também "historico": [{"papel", "texto"}].
 
+Bibliotecas extras vão num requirements.txt na raiz do ZIP, com
+versão fixa (`nome==versão`), a mesma regra dos robôs
+(core/requirements_policy.py). A máquina de IA instala os pacotes
+num ambiente só da Fonte, antes da primeira pergunta.
+
+Onde roda: o Lion nunca executa o código de uma Fonte. Cada chamada
+vai para um Device com Função IA ou RPA e IA (o Cheetah), pelo
+executor remoto (source_remote.ExecutorRemoto).
+
 Regras de segurança:
 
     - o ZIP é validado na publicação (sem caminho absoluto, sem "..",
-      sem link, tamanho e quantidade de arquivos limitados) e fica
-      gravado com o SHA-256 como nome; o caminho nunca é exibido;
-    - antes de cada execução o SHA-256 do ZIP é conferido de novo;
-    - cada chamada roda em outro processo Python (`-I`), com variáveis
-      de ambiente mínimas: a Fonte não vê DATABASE_URL, a chave mestra
-      nem os tokens do Lion;
+      sem link, tamanho e quantidade de arquivos limitados, todo
+      requirements.txt com versão fixa) e fica gravado com o SHA-256
+      como nome; o caminho nunca é exibido;
+    - antes de enviar o ZIP à máquina de IA o SHA-256 é conferido de
+      novo, e o Cheetah confere outra vez ao receber;
+    - no Cheetah, cada chamada roda em outro processo Python (`-I`),
+      com variáveis de ambiente mínimas e a conta Windows do Device:
+      a Fonte não vê os segredos do Lion nem os do Cheetah;
     - só funções descobertas na publicação podem ser chamadas;
-    - a credencial do Vault vai pela entrada padrão, nunca pela linha
-      de comando, e nada da entrada é registrado em log;
-    - tempo limite e tamanho máximo de saída são aplicados pelo Lion.
+    - a credencial do Vault vai no corpo da chamada (TLS com
+      certificado fixado), nunca na linha de comando, e nada da
+      entrada é registrado em log;
+    - tempo limite e tamanho máximo de saída são aplicados no Lion e
+      no Cheetah.
 """
 
 from __future__ import annotations
@@ -50,19 +63,15 @@ import io
 import json
 import os
 import re
-import shutil
-import subprocess
-import sys
-import threading
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from core.requirements_policy import RequirementsPolicyError, validate_zip_requirements
+
 
 BASE_DIRECTORY = Path(os.path.abspath(__file__)).parent.parent
-
-RUNNER_PATH = Path(os.path.abspath(__file__)).parent / "source_runner.py"
 
 ENTRY_FILE = "fonte.py"
 
@@ -96,11 +105,6 @@ CAPACIDADES_LEGADAS = {
     "baixar": True,
 }
 
-# Variáveis de ambiente que o processo da Fonte recebe do Lion.
-# Qualquer outra (DATABASE_URL, chaves, tokens) fica de fora.
-_ENV_PERMITIDAS = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMPUTERNAME", "USERDOMAIN", "USERNAME")
-
-
 class SourceError(Exception):
     """Falha controlada de uma Fonte. `code` é seguro para exibir."""
 
@@ -108,6 +112,8 @@ class SourceError(Exception):
         super().__init__(code)
         self.code = code
         # Tipo do erro e linha dentro da Fonte; nunca a mensagem.
+        # Em requirements_invalido: o texto da regra (arquivo, linha
+        # e exemplo), que nunca repete endereços.
         self.detail = detail
 
 
@@ -127,10 +133,6 @@ def storage_root() -> Path:
 
 def _pacotes_dir() -> Path:
     return storage_root() / "packages"
-
-
-def _extraidos_dir() -> Path:
-    return storage_root() / "extracted"
 
 
 def _caminho_pacote(sha256: str) -> Path:
@@ -200,6 +202,16 @@ def validar_pacote(conteudo: bytes) -> dict:
             arvore = ast.parse(codigo, filename=ENTRY_FILE)
         except (UnicodeDecodeError, SyntaxError, ValueError) as erro:
             raise SourceError("fonte_sintaxe") from erro
+
+    # Mesma regra dos robôs: o Cheetah instala exatamente o que foi
+    # testado (e confere de novo ao receber, com o mesmo código).
+    # A mensagem da regra diz arquivo, linha e exemplo.
+    try:
+        validate_zip_requirements(io.BytesIO(conteudo))
+    except RequirementsPolicyError as erro:
+        raise SourceError("requirements_invalido", str(erro)) from None
+    except zipfile.BadZipFile as erro:
+        raise SourceError("pacote_nao_zip") from erro
 
     return analisar_fonte(arvore)
 
@@ -297,150 +309,9 @@ def gravar_pacote(conteudo: bytes) -> SourcePackage:
     return SourcePackage(sha256=sha256, size_bytes=len(conteudo), capabilities=capacidades_lidas)
 
 
-def _sha256_arquivo(caminho: Path) -> str:
-    resumo = hashlib.sha256()
-    with caminho.open("rb") as arquivo:
-        for bloco in iter(lambda: arquivo.read(1024 * 1024), b""):
-            resumo.update(bloco)
-    return resumo.hexdigest()
-
-
-_extracao_lock = threading.Lock()
-
-
-def preparar_pasta(sha256: str) -> Path:
-    """
-    Confere o SHA-256 do ZIP e devolve a pasta extraída.
-
-    A extração acontece uma vez por versão; o ZIP é conferido
-    em toda execução.
-    """
-
-    pacote = _caminho_pacote(sha256)
-    if not pacote.is_file():
-        raise SourceError("pacote_ausente")
-    if _sha256_arquivo(pacote) != sha256:
-        raise SourceError("pacote_alterado")
-
-    pasta = _extraidos_dir() / sha256
-    marcador = pasta / ".savannaz-ok"
-    if marcador.is_file():
-        return pasta
-
-    with _extracao_lock:
-        if marcador.is_file():
-            return pasta
-        temporaria = _extraidos_dir() / f"{sha256}.tmp"
-        shutil.rmtree(temporaria, ignore_errors=True)
-        temporaria.mkdir(parents=True)
-        raiz = temporaria.resolve()
-        with zipfile.ZipFile(pacote) as arquivo_zip:
-            for membro in arquivo_zip.infolist():
-                if not _nome_membro_seguro(membro.filename):
-                    raise SourceError("pacote_caminho_invalido")
-                alvo = (temporaria / membro.filename).resolve()
-                if alvo != raiz and raiz not in alvo.parents:
-                    raise SourceError("pacote_caminho_invalido")
-            arquivo_zip.extractall(temporaria)
-        (temporaria / ".savannaz-ok").write_text(sha256, encoding="ascii")
-        shutil.rmtree(pasta, ignore_errors=True)
-        os.replace(temporaria, pasta)
-    return pasta
-
-
 # ============================================================
-# EXECUÇÃO ISOLADA
+# EXECUÇÃO (SEMPRE NA MÁQUINA DE IA)
 # ============================================================
-
-def ambiente_isolado() -> dict[str, str]:
-    """Variáveis mínimas para o processo da Fonte."""
-
-    ambiente = {}
-    for nome in _ENV_PERMITIDAS:
-        valor = os.environ.get(nome)
-        if valor:
-            ambiente[nome] = valor
-    raiz_sistema = ambiente.get("SYSTEMROOT")
-    if raiz_sistema:
-        ambiente["PATH"] = os.pathsep.join(
-            [os.path.join(raiz_sistema, "System32"), raiz_sistema]
-        )
-    ambiente["PYTHONIOENCODING"] = "utf-8"
-    ambiente["PYTHONUTF8"] = "1"
-    ambiente["PYTHONDONTWRITEBYTECODE"] = "1"
-    return ambiente
-
-
-def _executar(pedido: dict, timeout: float, limite_saida: int) -> bytes:
-    """Roda o runner e devolve a saída padrão, sem registrar a entrada."""
-
-    entrada = json.dumps(pedido, ensure_ascii=False).encode("utf-8")
-    pasta_trabalho = storage_root() / "work"
-    pasta_trabalho.mkdir(parents=True, exist_ok=True)
-
-    flags = 0
-    if os.name == "nt":
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
-    processo = subprocess.Popen(
-        [sys.executable, "-I", "-B", str(RUNNER_PATH)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        cwd=str(pasta_trabalho),
-        env=ambiente_isolado(),
-        creationflags=flags,
-    )
-
-    estourou = threading.Event()
-    excedeu = threading.Event()
-
-    def encerrar_por_tempo():
-        estourou.set()
-        processo.kill()
-
-    relogio = threading.Timer(timeout, encerrar_por_tempo)
-    relogio.daemon = True
-    relogio.start()
-
-    def escrever_entrada():
-        try:
-            processo.stdin.write(entrada)
-        except OSError:
-            pass
-        finally:
-            try:
-                processo.stdin.close()
-            except OSError:
-                pass
-
-    escritor = threading.Thread(target=escrever_entrada, daemon=True)
-    escritor.start()
-
-    partes: list[bytes] = []
-    total = 0
-    try:
-        while True:
-            bloco = processo.stdout.read(64 * 1024)
-            if not bloco:
-                break
-            total += len(bloco)
-            if total > limite_saida:
-                excedeu.set()
-                processo.kill()
-                break
-            partes.append(bloco)
-        processo.wait()
-    finally:
-        relogio.cancel()
-        processo.stdout.close()
-
-    if estourou.is_set():
-        raise SourceError("tempo_esgotado")
-    if excedeu.is_set():
-        raise SourceError("arquivo_grande")
-    return b"".join(partes)
-
 
 # Executa um pedido: (sha256, pedido, timeout, limite_saida) -> saída.
 # O executor remoto (source_remote.ExecutorRemoto) roda no Device de IA.
@@ -448,10 +319,12 @@ Executor = Callable[[str, dict, float, int], bytes]
 
 
 def _rodar(sha256: str, pedido: dict, timeout: float, limite_saida: int, executor: Executor | None) -> bytes:
-    if executor is not None:
-        return executor(sha256, pedido, timeout, limite_saida)
-    pasta = preparar_pasta(sha256)
-    return _executar({**pedido, "pasta_fonte": str(pasta)}, timeout=timeout, limite_saida=limite_saida)
+    # O SHA-256 vira nome de arquivo e endereço: confere o formato antes.
+    _caminho_pacote(sha256)
+    if executor is None:
+        # O Lion não executa código de Fonte: sem máquina de IA, não roda.
+        raise SourceError("sem_maquina_ia")
+    return executor(sha256, pedido, timeout, limite_saida)
 
 
 def _ler_cabecalho(saida: bytes) -> tuple[dict, bytes]:

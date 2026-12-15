@@ -21,13 +21,15 @@ Use este modo quando a TI já tem um agente pronto (com a própria IA, as própr
 2. Manda os melhores trechos, as últimas mensagens e a pergunta para o Claude.
 3. Devolve o texto do Claude e a lista de arquivos usados. Cada arquivo vira um botão de download (função `baixar`).
 
-Ela usa só a biblioteca padrão e o pacote `anthropic`, que já vem instalado no Lion.
+Ela usa a biblioteca padrão e o pacote `anthropic`, que vem no `requirements.txt` desta pasta com versão fixa (`anthropic==2.13.0`). Toda biblioteca extra precisa de versão fixa (`nome==versão`); sem isso o envio é recusado.
+
+A Fonte roda numa máquina de IA (um Device com Função **IA** ou **RPA e IA**, em **Dispositivos**), nunca no Lion. Sem uma máquina de IA online e liberada, o assistente responde que não há máquina disponível. A máquina de IA instala o `anthropic` uma vez por versão da Fonte. A primeira pergunta depois de publicar pode demorar enquanto a instalação acontece.
 
 ## Como publicar
 
 1. No **Cofre**, crie uma credencial de automação com um campo **secreto** chamado `api_key` e cole a chave da Anthropic. Não cole a chave em nenhum outro lugar. Sem essa credencial, o assistente responde "falta a chave da IA no Cofre".
-2. Monte o ZIP com o `fonte.py` **na raiz** e uma pasta `documentos` ao lado, com os arquivos do RH (a demo usa os de `exemplo-documentos`).
-3. No SAVANNAZ, abra **Baboon > Assistentes > Fontes de conhecimento > Nova fonte**. Escolha a credencial do passo 1. A configuração pode ficar `{}`, ou:
+2. Monte o ZIP com o `fonte.py` e o `requirements.txt` **na raiz** e uma pasta `documentos` ao lado, com os arquivos do RH (a demo usa os de `exemplo-documentos`).
+3. No SAVANNAZ, abra **Inteligência artificial > Assistentes > Fontes de conhecimento > Nova fonte**. Escolha a credencial do passo 1. A configuração pode ficar `{}`, ou:
 
    ```json
    { "modelo": "claude-opus-5-5", "max_tokens": 2000 }

@@ -1,23 +1,38 @@
-"""Fontes dos Assistentes: pacote, isolamento e limites.
+"""Fontes dos Assistentes: pacote, requirements e leitura das respostas.
 
-Roda o runner de verdade num processo separado. Cobre: validação
-do ZIP sem executar código, zip-slip, SHA-256 adulterado, ambiente
-limpo (nenhuma variável do servidor chega à Fonte), tempo limite,
-mensagem de exceção nunca devolvida, download com tamanho máximo,
-leitura das funções públicas (ferramentas) e o modo responder.
+O Lion nunca executa o código de uma Fonte: quem executa é a máquina
+de IA (Cheetah). Aqui o executor é falso e devolve bytes prontos no
+formato do runner. Cobre: validação do ZIP sem executar código,
+zip-slip, requirements.txt com versão fixa (o ZIP recusado não fica
+gravado), exemplos de docs/baboon aceitos, SHA-256 inválido, recusa
+sem máquina de IA, lista de funções permitidas e a leitura das
+respostas (ferramenta, responder, baixar, erro e formato inválido).
+
+O runner é do Cheetah, que é quem roda a Fonte (RPA-Agent,
+ai_sources/runner_code.py). Lá estão testados: ambiente sem segredos,
+tempo limite, limite de saída e erro sem mensagem nos logs
+(tests/test_ai_sources_execution.py). Ainda sem teste lá: print da
+Fonte sem estragar a resposta e a mensagem da exceção fora da
+resposta devolvida ao Lion.
 """
 
 import io
+import json
 import os
 import shutil
 import tempfile
 import unittest
 import zipfile
+from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("DATABASE_URL", "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test")
 
 from baboon import sources
+
+DOCS_BABOON = Path(__file__).resolve().parents[1] / "docs" / "baboon"
+
+SHA = "a" * 64
 
 
 def _zip(arquivos: dict[str, str | bytes]) -> bytes:
@@ -26,6 +41,22 @@ def _zip(arquivos: dict[str, str | bytes]) -> bytes:
         for nome, conteudo in arquivos.items():
             arquivo_zip.writestr(nome, conteudo)
     return buffer.getvalue()
+
+
+def _linha(cabecalho: dict) -> bytes:
+    return json.dumps(cabecalho, ensure_ascii=False).encode("utf-8") + b"\n"
+
+
+class _ExecutorFalso:
+    """Devolve a saída pronta e guarda os pedidos recebidos."""
+
+    def __init__(self, saida: bytes):
+        self.saida = saida
+        self.chamadas: list[tuple] = []
+
+    def __call__(self, sha256, pedido, timeout, limite_saida):
+        self.chamadas.append((sha256, pedido, timeout, limite_saida))
+        return self.saida
 
 
 FONTE_SIMPLES = '''
@@ -38,7 +69,7 @@ def baixar(referencia, contexto):
 '''
 
 
-class SourcePackageTests(unittest.TestCase):
+class _Base(unittest.TestCase):
     def setUp(self):
         self.pasta = tempfile.mkdtemp(prefix="savannaz-fontes-")
         self.env = mock.patch.dict(os.environ, {"SAVANNAZ_ASSISTANTS_STORAGE_DIR": self.pasta})
@@ -48,13 +79,16 @@ class SourcePackageTests(unittest.TestCase):
         self.env.stop()
         shutil.rmtree(self.pasta, ignore_errors=True)
 
-    def _codigo(self, funcao):
+    def _erro(self, funcao) -> sources.SourceError:
         with self.assertRaises(sources.SourceError) as contexto:
             funcao()
-        return contexto.exception.code
+        return contexto.exception
 
-    # -------------------------------------------------------- pacote
+    def _codigo(self, funcao) -> str:
+        return self._erro(funcao).code
 
+
+class SourcePackageTests(_Base):
     def test_rejeita_pacote_sem_fonte_ou_sem_funcoes(self):
         self.assertEqual(self._codigo(lambda: sources.validar_pacote(b"")), "pacote_vazio")
         self.assertEqual(self._codigo(lambda: sources.validar_pacote(b"nao e zip")), "pacote_nao_zip")
@@ -80,111 +114,104 @@ class SourcePackageTests(unittest.TestCase):
             pacote = _zip({"fonte.py": FONTE_SIMPLES, nome: "x"})
             self.assertEqual(self._codigo(lambda p=pacote: sources.validar_pacote(p)), "pacote_caminho_invalido", nome)
 
-    def test_sha_adulterado_nao_executa(self):
-        pacote = sources.gravar_pacote(_zip({"fonte.py": FONTE_SIMPLES}))
-        caminho = os.path.join(self.pasta, "packages", f"{pacote.sha256}.zip")
-        with open(caminho, "ab") as arquivo:
-            arquivo.write(b"adulterado")
-        self.assertEqual(
-            self._codigo(lambda: sources.buscar(pacote.sha256, "oi", {}, None)), "pacote_alterado"
-        )
+    def test_grava_pelo_sha_e_reaproveita(self):
+        conteudo = _zip({"fonte.py": FONTE_SIMPLES})
+        primeiro = sources.gravar_pacote(conteudo)
+        segundo = sources.gravar_pacote(conteudo)
+        self.assertEqual(primeiro.sha256, segundo.sha256)
+        self.assertEqual(sources.caminho_pacote(primeiro.sha256).read_bytes(), conteudo)
+        self.assertEqual(len(list((Path(self.pasta) / "packages").iterdir())), 1)
 
     def test_sha_invalido_nao_vira_caminho(self):
-        self.assertEqual(self._codigo(lambda: sources.buscar("../../x", "oi", {}, None)), "pacote_invalido")
-
-    # ------------------------------------------------------ execução
-
-    def test_busca_e_download(self):
-        pacote = sources.gravar_pacote(_zip({"fonte.py": FONTE_SIMPLES}))
-        resultados = sources.buscar(pacote.sha256, "férias", {"rotulo": "rh"}, None)
-        self.assertEqual(len(resultados), 1)
-        self.assertEqual(resultados[0].texto, "achei férias")
-        self.assertEqual(resultados[0].arquivo, "rh/manual.txt")
-        # referencia padrão = arquivo
-        self.assertEqual(resultados[0].referencia, "rh/manual.txt")
-
-        nome, conteudo = sources.baixar(pacote.sha256, "rh/manual.txt", {}, None)
-        self.assertEqual(nome, "manual.txt")
-        self.assertEqual(conteudo, "conteudo de rh/manual.txt".encode("utf-8"))
-
-    def test_fonte_recebe_ambiente_limpo(self):
-        codigo = '''
-import os
-def buscar(pergunta):
-    nomes = sorted(os.environ)
-    vazou = [n for n in ("DATABASE_URL", "SAVANNAZ_SEGREDO_TESTE") if n in os.environ]
-    return [{"texto": ",".join(vazou) or "limpo", "arquivo": "env"}]
-def baixar(referencia):
-    return b""
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        with mock.patch.dict(os.environ, {"SAVANNAZ_SEGREDO_TESTE": "nao-pode-vazar"}):
-            resultados = sources.buscar(pacote.sha256, "x", {}, None)
-        self.assertEqual(resultados[0].texto, "limpo")
-
-    def test_print_na_fonte_nao_corrompe_resposta(self):
-        codigo = '''
-def buscar(pergunta):
-    print("barulho no stdout")
-    return [{"texto": "ok", "arquivo": "a.txt"}]
-def baixar(referencia):
-    return b""
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        self.assertEqual(sources.buscar(pacote.sha256, "x", {}, None)[0].texto, "ok")
-
-    def test_tempo_limite(self):
-        codigo = '''
-import time
-def buscar(pergunta):
-    time.sleep(30)
-def baixar(referencia):
-    return b""
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
+        executor = _ExecutorFalso(_linha({"ok": True, "resultados": []}))
         self.assertEqual(
-            self._codigo(lambda: sources.buscar(pacote.sha256, "x", {}, None, timeout=2)), "tempo_esgotado"
+            self._codigo(lambda: sources.buscar("../../x", "oi", {}, None, executor=executor)), "pacote_invalido"
+        )
+        self.assertEqual(executor.chamadas, [])
+
+    def test_lion_nao_executa_fonte_sem_maquina_de_ia(self):
+        self.assertEqual(self._codigo(lambda: sources.buscar(SHA, "oi", {}, None)), "sem_maquina_ia")
+        self.assertEqual(
+            self._codigo(lambda: sources.responder(SHA, "oi", [], {}, None)), "sem_maquina_ia"
+        )
+        self.assertEqual(self._codigo(lambda: sources.baixar(SHA, "r", {}, None)), "sem_maquina_ia")
+        # O executor local e o runner do Lion não existem mais.
+        for nome in ("preparar_pasta", "ambiente_isolado", "_executar", "RUNNER_PATH"):
+            self.assertFalse(hasattr(sources, nome), nome)
+        self.assertFalse((Path(sources.__file__).parent / "source_runner.py").exists())
+
+
+class RequirementsTests(_Base):
+    def test_sem_requirements_e_aceito(self):
+        sources.validar_pacote(_zip({"fonte.py": FONTE_SIMPLES}))
+
+    def test_requirements_com_versao_fixa_e_aceito(self):
+        sources.validar_pacote(
+            _zip({"fonte.py": FONTE_SIMPLES, "requirements.txt": "# comentário\nrequests==2.32.3\npypdf[crypto]==5.1.0\n"})
         )
 
-    def test_erro_da_fonte_nao_devolve_mensagem(self):
-        codigo = '''
-def buscar(pergunta):
-    raise RuntimeError("senha=super-secreta")
-def baixar(referencia):
-    return b""
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        with self.assertRaises(sources.SourceError) as contexto:
-            sources.buscar(pacote.sha256, "x", {}, None)
-        self.assertEqual(contexto.exception.code, "execucao")
-        self.assertNotIn("super-secreta", contexto.exception.detail or "")
-        self.assertIn("RuntimeError", contexto.exception.detail or "")
-        self.assertNotIn(self.pasta, contexto.exception.detail or "")
-
-    def test_download_acima_do_limite(self):
-        codigo = '''
-def buscar(pergunta):
-    return []
-def baixar(referencia):
-    return ("grande.bin", b"x" * 5000)
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        self.assertEqual(
-            self._codigo(lambda: sources.baixar(pacote.sha256, "r", {}, None, limite_bytes=1000)), "arquivo_grande"
+    def test_requirements_sem_versao_e_recusado_com_linha_e_exemplo(self):
+        erro = self._erro(
+            lambda: sources.validar_pacote(
+                _zip({"fonte.py": FONTE_SIMPLES, "requirements.txt": "requests==2.32.3\npandas\n"})
+            )
         )
+        self.assertEqual(erro.code, "requirements_invalido")
+        self.assertIn("requirements.txt, linha 2", erro.detail)
+        self.assertIn("pandas==", erro.detail)
 
-    def test_resposta_fora_do_formato(self):
-        codigo = '''
-def buscar(pergunta):
-    return 42
-def baixar(referencia):
-    return b""
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        self.assertIn(self._codigo(lambda: sources.buscar(pacote.sha256, "x", {}, None)), {"resposta_invalida", "execucao"})
+    def test_versao_solta_endereco_e_subpasta_sao_recusados(self):
+        for arquivos in (
+            {"requirements.txt": "requests>=2\n"},
+            {"requirements.txt": "--index-url https://usuario:senha@exemplo.invalid/simple\n"},
+            {"requirements.txt": "git+https://exemplo.invalid/repo.git\n"},
+            {"libs/Requirements.TXT": "requests\n"},
+        ):
+            erro = self._erro(lambda a=arquivos: sources.validar_pacote(_zip({"fonte.py": FONTE_SIMPLES, **a})))
+            self.assertEqual(erro.code, "requirements_invalido", arquivos)
+            # Um endereço pode levar usuário e senha: nunca é repetido.
+            self.assertNotIn("senha", erro.detail)
+            self.assertNotIn("exemplo.invalid", erro.detail)
 
-    # ------------------------------------------------- funções (ferramentas)
+    def test_pacote_recusado_nao_fica_gravado(self):
+        conteudo = _zip({"fonte.py": FONTE_SIMPLES, "requirements.txt": "pandas\n"})
+        self.assertEqual(self._codigo(lambda: sources.gravar_pacote(conteudo)), "requirements_invalido")
+        self.assertFalse((Path(self.pasta) / "packages").exists())
 
+    def test_publicar_versao_devolve_422_com_a_linha(self):
+        from baboon import assistants_service
+
+        conteudo = _zip({"fonte.py": FONTE_SIMPLES, "requirements.txt": "requests\n"})
+        with mock.patch.object(assistants_service, "_obter_fonte", return_value=mock.Mock(id=1)):
+            with self.assertRaises(assistants_service.AssistantServiceError) as contexto:
+                assistants_service.publicar_versao(
+                    mock.Mock(), mock.Mock(id=1), source_id=1, filename="f.zip", content=conteudo, notes=None
+                )
+        self.assertEqual(contexto.exception.status_code, 422)
+        mensagem = contexto.exception.message
+        self.assertIn("O requirements.txt da fonte é inválido.", mensagem)
+        self.assertIn("requirements.txt, linha 1", mensagem)
+        self.assertIn("requests==", mensagem)
+        self.assertFalse((Path(self.pasta) / "packages").exists())
+
+    def test_exemplos_da_documentacao_sao_aceitos(self):
+        exemplos = sorted(p for p in DOCS_BABOON.iterdir() if (p / "fonte.py").is_file())
+        self.assertGreaterEqual(len(exemplos), 2)
+        for pasta in exemplos:
+            arquivos = {
+                arquivo.relative_to(pasta).as_posix(): arquivo.read_bytes()
+                for arquivo in pasta.rglob("*")
+                if arquivo.is_file() and "__pycache__" not in arquivo.parts
+            }
+            with self.subTest(exemplo=pasta.name):
+                sources.validar_pacote(_zip(arquivos))
+
+    def test_exemplo_claude_traz_anthropic_com_versao_fixa(self):
+        requirements = (DOCS_BABOON / "fonte-responder-claude" / "requirements.txt").read_text(encoding="utf-8")
+        self.assertRegex(requirements, r"(?m)^anthropic==\d")
+
+
+class FunctionsTests(_Base):
     def test_le_funcoes_publicas_sem_executar(self):
         codigo = '''
 import os
@@ -222,12 +249,7 @@ class Coisa:
             "async def buscar(texto):\n    return []",
             "def buscar(texto, *, obrigatorio):\n    return []",
         ):
-            erro = None
-            try:
-                sources.validar_pacote(_zip({"fonte.py": codigo}))
-            except sources.SourceError as falha:
-                erro = falha
-            self.assertIsNotNone(erro, codigo)
+            erro = self._erro(lambda c=codigo: sources.validar_pacote(_zip({"fonte.py": c})))
             self.assertEqual(erro.code, "fonte_assinatura", codigo)
             self.assertEqual(erro.detail, "buscar")
 
@@ -235,61 +257,134 @@ class Coisa:
         codigo = "\n".join(f"def f{i}(texto):\n    return []" for i in range(sources.MAX_TOOLS + 1))
         self.assertEqual(self._codigo(lambda: sources.validar_pacote(_zip({"fonte.py": codigo}))), "fonte_muitas_funcoes")
 
+    def test_responder_vira_modo_responder(self):
+        capacidades = sources.validar_pacote(_zip({"fonte.py": "def responder(pergunta):\n    return 'x'\n"}))
+        self.assertTrue(capacidades["responder"])
+        self.assertEqual(capacidades["tools"], [])
+
     def test_capacidades_antigas_sem_coluna(self):
         self.assertEqual(sources.capacidades(None), sources.CAPACIDADES_LEGADAS)
         self.assertEqual(sources.capacidades("{quebrado"), sources.CAPACIDADES_LEGADAS)
 
-    def test_ferramenta_com_texto_e_lista_permitida(self):
-        codigo = '''
-def listar(texto):
-    return "pastas: rh, ti"
 
-def segredo(texto):
-    return "nao deveria rodar"
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        self.assertEqual(pacote.capabilities["tools"][0]["name"], "listar")
-        saida = sources.executar_ferramenta(pacote.sha256, "listar", ["listar"], "x", {}, None)
+class ResponseTests(_Base):
+    """Leitura, no Lion, da saída que a máquina de IA devolve."""
+
+    def test_ferramenta_monta_pedido_e_le_resultados(self):
+        executor = _ExecutorFalso(
+            _linha({"ok": True, "resultados": [{"texto": "achei", "arquivo": "rh/manual.txt", "referencia": "rh/manual.txt"}]})
+        )
+        resultados = sources.buscar(SHA, "férias", {"rotulo": "rh"}, {"api_key": "k"}, executor=executor)
+        self.assertEqual(
+            resultados, [sources.SearchResult(texto="achei", arquivo="rh/manual.txt", referencia="rh/manual.txt")]
+        )
+        sha, pedido, timeout, limite = executor.chamadas[0]
+        self.assertEqual(sha, SHA)
+        self.assertEqual(
+            pedido,
+            {
+                "operacao": "ferramenta",
+                "funcao": "buscar",
+                "permitidas": ["buscar"],
+                "pergunta": "férias",
+                "config": {"rotulo": "rh"},
+                "credencial": {"api_key": "k"},
+            },
+        )
+        self.assertEqual((timeout, limite), (sources.SEARCH_TIMEOUT_SECONDS, sources.MAX_SEARCH_OUTPUT_BYTES))
+        self.assertNotIn("pasta_fonte", pedido)
+
+    def test_ferramenta_com_texto_e_lista_permitida(self):
+        executor = _ExecutorFalso(_linha({"ok": True, "resultados": [], "texto": "pastas: rh, ti"}))
+        saida = sources.executar_ferramenta(SHA, "listar", ["listar"], "x", {}, None, executor=executor)
         self.assertEqual(saida.texto, "pastas: rh, ti")
         self.assertEqual(saida.resultados, [])
-        # Fora da lista permitida não roda, nem no servidor nem no runner.
+        # Fora da lista permitida, nem chega à máquina de IA.
         self.assertEqual(
-            self._codigo(lambda: sources.executar_ferramenta(pacote.sha256, "segredo", ["listar"], "x", {}, None)),
+            self._codigo(
+                lambda: sources.executar_ferramenta(SHA, "segredo", ["listar"], "x", {}, None, executor=executor)
+            ),
             "operacao_invalida",
         )
+        # Funções de papel fixo e nomes fora do padrão também não,
+        # mesmo que apareçam na lista.
+        for nome in ("responder", "baixar", "nome com espaço"):
+            self.assertEqual(
+                self._codigo(
+                    lambda n=nome: sources.executar_ferramenta(SHA, n, [n], "x", {}, None, executor=executor)
+                ),
+                "operacao_invalida",
+                nome,
+            )
+        self.assertEqual(len(executor.chamadas), 1)
 
-    # ------------------------------------------------------- responder
+    def test_resposta_fora_do_formato(self):
+        for saida in (
+            b"nao e json\n",
+            b"[1, 2]\n",
+            _linha({"ok": True, "resultados": 42}),
+            _linha({"ok": True, "resultados": [{"texto": "x", "arquivo": "", "referencia": "r"}]}),
+            _linha({"ok": True, "resultados": [], "texto": 7}),
+        ):
+            self.assertEqual(
+                self._codigo(lambda s=saida: sources.buscar(SHA, "x", {}, None, executor=_ExecutorFalso(s))),
+                "resposta_invalida",
+                saida,
+            )
+
+    def test_erro_da_fonte_traz_so_tipo_e_local(self):
+        saida = _linha({"ok": False, "erro": "execucao", "tipo": "RuntimeError", "local": "fonte.py:3"})
+        erro = self._erro(lambda: sources.buscar(SHA, "x", {}, None, executor=_ExecutorFalso(saida)))
+        self.assertEqual(erro.code, "execucao")
+        self.assertEqual(erro.detail, "RuntimeError em fonte.py:3")
 
     def test_responder_recebe_historico_e_devolve_arquivos(self):
-        codigo = '''
-def responder(pergunta, contexto):
-    papeis = ",".join(m["papel"] for m in contexto["historico"])
-    return {
-        "texto": f"{pergunta} | {papeis} | {contexto['config'].get('k')}",
-        "arquivos": [{"referencia": "rh/manual.pdf"}],
-    }
-
-def baixar(referencia):
-    return b"pdf"
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        self.assertTrue(pacote.capabilities["responder"])
-        self.assertEqual(pacote.capabilities["tools"], [])
+        executor = _ExecutorFalso(
+            _linha({"ok": True, "texto": "resposta", "arquivos": [{"nome": " manual.pdf ", "referencia": "rh/manual.pdf"}]})
+        )
         historico = [{"papel": "usuario", "texto": "oi"}, {"papel": "assistente", "texto": "olá"}]
-        saida = sources.responder(pacote.sha256, "férias?", historico, {"k": "v"}, None)
-        self.assertEqual(saida.texto, "férias? | usuario,assistente | v")
+        saida = sources.responder(SHA, "férias?", historico, {"k": "v"}, None, executor=executor)
+        self.assertEqual(saida.texto, "resposta")
         self.assertEqual(saida.arquivos, [("manual.pdf", "rh/manual.pdf")])
+        _, pedido, timeout, _ = executor.chamadas[0]
+        self.assertEqual(pedido["operacao"], "responder")
+        self.assertEqual(pedido["historico"], historico)
+        self.assertEqual(timeout, sources.RESPONDER_TIMEOUT_SECONDS)
 
-    def test_responder_erro_nao_devolve_mensagem(self):
-        codigo = '''
-def responder(pergunta):
-    raise ValueError("chave=sk-segredo")
-'''
-        pacote = sources.gravar_pacote(_zip({"fonte.py": codigo}))
-        with self.assertRaises(sources.SourceError) as contexto:
-            sources.responder(pacote.sha256, "x", [], {}, None)
-        self.assertEqual(contexto.exception.code, "execucao")
-        self.assertNotIn("sk-segredo", contexto.exception.detail or "")
+    def test_responder_fora_do_formato(self):
+        for cabecalho in (
+            {"ok": True, "texto": None},
+            {"ok": True, "texto": "x", "arquivos": "a"},
+            {"ok": True, "texto": "x", "arquivos": [{"nome": "", "referencia": "r"}]},
+        ):
+            self.assertEqual(
+                self._codigo(
+                    lambda c=cabecalho: sources.responder(SHA, "x", [], {}, None, executor=_ExecutorFalso(_linha(c)))
+                ),
+                "resposta_invalida",
+            )
+
+    def test_download_le_cabecalho_e_bytes(self):
+        conteudo = "conteudo de rh/manual.txt".encode("utf-8")
+        executor = _ExecutorFalso(_linha({"ok": True, "nome": "manual.txt", "tamanho": len(conteudo)}) + conteudo)
+        self.assertEqual(sources.baixar(SHA, "rh/manual.txt", {}, None, executor=executor), ("manual.txt", conteudo))
+        _, pedido, _, limite = executor.chamadas[0]
+        self.assertEqual(pedido["limite_bytes"], sources.MAX_DOWNLOAD_BYTES)
+        self.assertEqual(limite, sources.MAX_DOWNLOAD_BYTES + 64 * 1024)
+
+    def test_download_tamanho_errado_ou_acima_do_limite(self):
+        errado = _linha({"ok": True, "nome": "a.bin", "tamanho": 3}) + b"12345"
+        self.assertEqual(
+            self._codigo(lambda: sources.baixar(SHA, "r", {}, None, executor=_ExecutorFalso(errado))),
+            "resposta_invalida",
+        )
+        grande = _linha({"ok": True, "nome": "a.bin", "tamanho": 5000}) + b"x" * 5000
+        self.assertEqual(
+            self._codigo(
+                lambda: sources.baixar(SHA, "r", {}, None, limite_bytes=1000, executor=_ExecutorFalso(grande))
+            ),
+            "arquivo_grande",
+        )
 
 
 if __name__ == "__main__":

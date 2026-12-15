@@ -17,9 +17,10 @@ ATENÇÃO: o Lion não controla para onde este código envia os dados.
 Aqui, a pergunta, o histórico e os trechos vão para a Anthropic. Essa
 decisão é da TI que publica a fonte.
 
-Bibliotecas: só a biblioteca padrão e o pacote anthropic, que já vem
-instalado no Lion. Não precisa colocar nada no ZIP além deste arquivo
-e da pasta documentos.
+Bibliotecas: a biblioteca padrão e o pacote anthropic, listado com
+versão fixa no requirements.txt ao lado deste arquivo. A máquina de
+IA instala o pacote antes da primeira pergunta. O ZIP leva este
+arquivo, o requirements.txt e a pasta documentos.
 
 Configuração da Fonte (JSON na tela Fontes), tudo opcional:
     {

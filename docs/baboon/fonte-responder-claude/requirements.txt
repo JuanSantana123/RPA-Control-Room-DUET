@@ -1,0 +1,2 @@
+# Versão fixa (nome==versão): a máquina de IA instala exatamente esta.
+anthropic==2.13.0
