@@ -259,6 +259,14 @@ class Execution(Base):
         nullable=True
     )
 
+    # Variáveis globais declaradas pelo projeto numa execução de
+    # Development, lidas no pedido de execução. Execuções de Robot
+    # usam RobotVersion.declared_variables; aqui fica NULL.
+    declared_variables = Column(
+        JSONB,
+        nullable=True
+    )
+
 # ============================================================
 # AGENDAMENTOS
 # ============================================================

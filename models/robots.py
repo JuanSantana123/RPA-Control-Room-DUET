@@ -235,3 +235,12 @@ class RobotVersion(Base):
         default=datetime.utcnow,
         index=True
     )
+
+    # Nomes das variáveis globais que este Release declarou em
+    # savannaz-variables.json. Gravado na publicação e nunca alterado:
+    # o Cheetah só recebe valores de nomes que estão nesta lista.
+    declared_variables = Column(
+        JSONB,
+        nullable=False,
+        default=list
+    )

@@ -22,3 +22,30 @@ def test_every_required_permission_exists_in_the_startup_catalog():
     # Uma permissão fora do catálogo nunca chega à Role Administrador
     # e deixa a rota inacessível em instalações novas.
     assert sorted(missing) == []
+
+
+def test_global_variables_permissions_exist_without_a_use_action():
+    from permissions import PERMISSOES_INICIAIS
+
+    variables = {action for resource, action in PERMISSOES_INICIAIS if resource == "Variables"}
+    # Qualquer Robot recebe as variáveis que declarou; não existe "usar".
+    assert variables == {"view", "create", "edit", "delete"}
+
+
+def test_global_variable_models_match_the_design():
+    from models import Execution, GlobalVariable, GlobalVariableEvent, RobotVersion
+
+    variable = GlobalVariable.__table__
+    assert variable.name == "global_variables"
+    assert variable.c.name_normalized.unique
+    assert variable.c.name.type.length == 64
+    assert variable.c.comment.type.length == 500
+    assert not variable.c.value.nullable
+
+    event = GlobalVariableEvent.__table__
+    assert event.name == "global_variable_events"
+    # O histórico sobrevive à exclusão da variável.
+    assert not event.c.variable_name.foreign_keys
+
+    assert not RobotVersion.__table__.c.declared_variables.nullable
+    assert Execution.__table__.c.declared_variables.nullable

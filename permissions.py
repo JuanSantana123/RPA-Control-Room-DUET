@@ -344,6 +344,20 @@ PERMISSOES_INICIAIS = [
     ("Assistants", "create"),
     ("Assistants", "manage"),
     ("Assistants", "audit"),
+
+    # ========================================================
+    # VARIÁVEIS GLOBAIS
+    # ========================================================
+    #
+    # Valores não secretos entregues aos Robots que os declaram
+    # em savannaz-variables.json. Não existe ação "use": todo
+    # Robot recebe as variáveis que declarou.
+    # ========================================================
+
+    ("Variables", "view"),
+    ("Variables", "create"),
+    ("Variables", "edit"),
+    ("Variables", "delete"),
 ]
 
 

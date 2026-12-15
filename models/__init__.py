@@ -76,6 +76,10 @@ from models.mcp import (  # noqa: F401
     McpToolRole,
     McpToolSetting,
 )
+from models.variables import (  # noqa: F401
+    GlobalVariable,
+    GlobalVariableEvent,
+)
 from models.vault import (  # noqa: F401
     VaultFolder,
     VaultCredential,
@@ -105,6 +109,8 @@ __all__ = [
     "DevelopmentFolder",
     "DevelopmentStage",
     "Execution",
+    "GlobalVariable",
+    "GlobalVariableEvent",
     "Library",
     "LibraryCheckout",
     "LibraryCheckoutHistory",
