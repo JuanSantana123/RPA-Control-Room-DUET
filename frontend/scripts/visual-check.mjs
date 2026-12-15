@@ -26,6 +26,8 @@ const allCases = [
   { name: "agents-provisioning-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
   { name: "agents-provisioning-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
   { name: "agents-display-editor-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-display-editor" },
+  { name: "agents-ai-settings-320-dark", route: "/agents", width: 320, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-ai-settings" },
+  { name: "agents-ai-settings-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-ai-settings" },
   { name: "agents-display-editor-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-display-editor" },
   { name: "automations-overview-390-light", route: "/automations/overview", width: 390, height: 844, colorScheme: "light", authenticated: true, automationData: true },
   { name: "automations-overview-1440-dark", route: "/automations/overview", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, automationData: true },
@@ -196,7 +198,11 @@ try {
                 { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: "2026-09-26T10:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "savannaz.rpa", execution_username: "savannaz.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
                 { agent_id: "runner-fiscal-02", name: "Fiscal 02", environment: "development", host: "FISCAL-RPA-02", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização programada do Windows", availability_updated_at: "2026-09-26T13:40:00", last_heartbeat: "2026-09-26T14:57:10", heartbeat_age_seconds: 20, health_state: "healthy", session_status: "ready", username: "savannaz.fiscal", execution_username: "savannaz.fiscal", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
                 { agent_id: "runner-rh-03", name: "Recursos Humanos 03", environment: "production", host: "RH-RPA-03", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: true, maintenance_reason: null, availability_updated_at: null, last_heartbeat: "2026-09-26T14:55:00", heartbeat_age_seconds: 210, health_state: "stale", session_status: "ready", username: "savannaz.rh", execution_username: "savannaz.rh", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] },
-              ] : [] }
+              ].map((agent) => (
+                testCase.interaction === "agent-ai-settings" && agent.agent_id === "runner-fin-01"
+                  ? { ...agent, workload_role: "ai", ai_run_mode: "sem_tela", ai_max_concurrent: 4 }
+                  : agent
+              )) : [] }
           : pathname === "/agents/execution/available-agents"
             ? { status: "success", agents: testCase.automationData ? [
                 { agent_id: "runner-fin-01", name: "Financeiro 01", status: "online", session_status: "ready", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", username: "savannaz.rpa" },
@@ -712,6 +718,25 @@ try {
       });
       await page.waitForTimeout(180);
     }
+    let agentAiSettingsWorks = null;
+    if (testCase.interaction === "agent-ai-settings") {
+      const card = page.locator(".agent-card").filter({ hasText: "Financeiro 01" });
+      await card.getByRole("button", { name: "Alterar IA do Device" }).click();
+      const editor = card.locator(".agent-credential-editor");
+      await editor.waitFor();
+      await editor.getByRole("combobox", { name: "Como rodar as fontes" }).click();
+      await page.getByRole("option", { name: "Sessão aberta", exact: true }).click();
+      const warningVisible = await editor.getByText("A sessão Windows precisa ficar aberta").isVisible();
+      const limitField = editor.getByRole("textbox", { name: "Perguntas ao mesmo tempo" });
+      await limitField.fill("33");
+      const rejectsOutOfRange = await editor.getByRole("button", { name: "Salvar IA" }).isDisabled()
+        && await limitField.getAttribute("aria-invalid") === "true";
+      await limitField.fill("8");
+      const acceptsValid = await editor.getByRole("button", { name: "Salvar IA" }).isEnabled();
+      const fits = await editor.evaluate((element) => element.scrollWidth <= element.clientWidth);
+      agentAiSettingsWorks = warningVisible && rejectsOutOfRange && acceptsValid && fits;
+      await page.waitForTimeout(180);
+    }
     let historyFilterWorks = null;
     if (testCase.interaction === "history-filter") {
       await page.getByText("Conciliação financeira", { exact: true }).waitFor();
@@ -1081,14 +1106,14 @@ try {
       : null;
 
     await page.screenshot({ path: path.join(outputDir, `${testCase.name}.png`), fullPage: true });
-    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, historyFilterWorks, baboonAccessOnlyWorks, consoleErrors, pageErrors, unavailableApiRequests });
+    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, agentAiSettingsWorks, historyFilterWorks, baboonAccessOnlyWorks, consoleErrors, pageErrors, unavailableApiRequests });
     await context.close();
   }
 } finally {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

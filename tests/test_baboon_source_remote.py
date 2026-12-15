@@ -466,6 +466,52 @@ class EscolhaDosDevicesTests(unittest.TestCase):
         device = source_remote.listar_devices_ia(self.db)[0]
         self.assertEqual(device.token_encrypted, "cifrado")
         self.assertEqual(device.modo, "sem_tela")
+        self.assertEqual(device.max_concurrent, 4)
+
+    def test_device_le_modo_e_limite_configurados(self):
+        self._agent("ia", ai_run_mode="sessao_aberta", ai_max_concurrent=12)
+        self.db.commit()
+        device = source_remote.listar_devices_ia(self.db)[0]
+        self.assertEqual(device.modo, "sessao_aberta")
+        self.assertEqual(device.max_concurrent, 12)
+
+    def test_valores_fora_do_contrato_voltam_ao_padrao(self):
+        agente = Agent(ai_run_mode="gpu", ai_max_concurrent=0)
+        self.assertEqual(source_remote._modo_do_device(agente), "sem_tela")
+        self.assertEqual(source_remote._limite_do_device(agente), 4)
+        for invalido in (None, 33, True, "4"):
+            agente.ai_max_concurrent = invalido
+            self.assertEqual(source_remote._limite_do_device(agente), 4)
+
+
+class OrdemPorLimiteTests(unittest.TestCase):
+    def setUp(self):
+        source_remote.limpar_estado()
+
+    def tearDown(self):
+        source_remote.limpar_estado()
+
+    def test_ocupacao_conta_em_proporcao_ao_limite(self):
+        grande = _device("grande")
+        grande = source_remote.DeviceIa(**{**grande.__dict__, "max_concurrent": 16})
+        pequeno = source_remote.DeviceIa(**{**_device("pequeno").__dict__, "max_concurrent": 2})
+        # 3 de 16 é menos ocupado que 1 de 2.
+        for _ in range(3):
+            source_remote._ocupar(grande.agent_id)
+        source_remote._ocupar(pequeno.agent_id)
+
+        executor = source_remote.ExecutorRemoto(db=None, devices=[pequeno, grande])
+        self.assertEqual([d.name for d in executor._candidatos()], ["grande", "pequeno"])
+
+    def test_device_cheio_vai_para_o_fim(self):
+        cheio = source_remote.DeviceIa(**{**_device("cheio").__dict__, "max_concurrent": 1})
+        livre = source_remote.DeviceIa(**{**_device("livre").__dict__, "max_concurrent": 32})
+        source_remote._ocupar(cheio.agent_id)
+        for _ in range(31):
+            source_remote._ocupar(livre.agent_id)
+
+        executor = source_remote.ExecutorRemoto(db=None, devices=[cheio, livre])
+        self.assertEqual([d.name for d in executor._candidatos()], ["livre", "cheio"])
 
 
 if __name__ == "__main__":

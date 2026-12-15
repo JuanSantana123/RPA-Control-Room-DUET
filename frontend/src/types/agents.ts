@@ -57,6 +57,29 @@ export const AGENT_WORKLOAD_ROLE_LABELS: Record<AgentWorkloadRole, string> = {
 
 
 // ============================================================
+// IA DO DEVICE
+// ============================================================
+//
+// sem_tela:      logon sem área de trabalho a cada pergunta (padrão).
+// sessao_aberta: usa a sessão Windows aberta da conta de execução.
+// ai_max_concurrent: "Perguntas ao mesmo tempo", de 1 a 32.
+// ============================================================
+
+export type AgentAiRunMode =
+    | "sem_tela"
+    | "sessao_aberta";
+
+export const AGENT_AI_RUN_MODE_LABELS: Record<AgentAiRunMode, string> = {
+    sem_tela: "Sem tela",
+    sessao_aberta: "Sessão aberta",
+};
+
+export const AGENT_AI_MAX_CONCURRENT_MIN = 1;
+export const AGENT_AI_MAX_CONCURRENT_MAX = 32;
+export const AGENT_AI_MAX_CONCURRENT_DEFAULT = 4;
+
+
+// ============================================================
 // AGENT
 // ============================================================
 //
@@ -78,6 +101,9 @@ export interface Agent {
     availability_updated_at: string | null;
     // Opcional para tolerar Control Rooms anteriores a este campo.
     workload_role?: AgentWorkloadRole;
+    // Opcionais para tolerar Control Rooms anteriores a estes campos.
+    ai_run_mode?: AgentAiRunMode;
+    ai_max_concurrent?: number;
     last_heartbeat: string | null;
     heartbeat_age_seconds: number | null;
     health_state: "healthy" | "stale" | "offline" | "never_seen";

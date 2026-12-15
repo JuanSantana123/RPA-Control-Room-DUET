@@ -868,6 +868,97 @@ def alterar_funcao_agent_service(
         }
 
 
+AI_RUN_MODE_LABELS = {
+    "sem_tela": "sem tela",
+    "sessao_aberta": "sessão aberta",
+}
+
+
+def alterar_ia_agent_service(
+    agent_id: str,
+    ai_run_mode: str,
+    ai_max_concurrent: int,
+    db: Session,
+):
+    """Define como o Device de IA roda as fontes e quantas ao mesmo tempo.
+
+    Usa a mesma trava das reservas. Pode ser salvo em qualquer Função,
+    para o Device já estar configurado quando virar IA. Perguntas em
+    andamento não são interrompidas: o novo limite vale para as
+    próximas, e o Cheetah o recebe no próximo heartbeat.
+    """
+
+    try:
+        agent = buscar_agent_por_id(db, agent_id)
+        if not agent or agent.is_active != 1:
+            return {
+                "status": "error",
+                "message": "Agent não encontrado.",
+                "agent_id": agent_id,
+            }
+
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:agent_id))"),
+            {"agent_id": agent_id},
+        )
+        db.refresh(agent)
+
+        modo_anterior = agent.ai_run_mode
+        limite_anterior = agent.ai_max_concurrent
+
+        if modo_anterior == ai_run_mode and limite_anterior == ai_max_concurrent:
+            db.rollback()
+            return {
+                "status": "success",
+                "message": "As configurações de IA do Device já estavam definidas.",
+                "agent": serializar_agent_consulta(agent),
+            }
+
+        agent.ai_run_mode = ai_run_mode
+        agent.ai_max_concurrent = ai_max_concurrent
+        db.commit()
+        db.refresh(agent)
+
+        logger.info(
+            "Configurações de IA do Device alteradas",
+            extra={
+                "event": "agent.ai_settings.updated",
+                "agent_id": agent.agent_id,
+                "previous_run_mode": modo_anterior,
+                "ai_run_mode": agent.ai_run_mode,
+                "previous_max_concurrent": limite_anterior,
+                "ai_max_concurrent": agent.ai_max_concurrent,
+                "status": "success",
+            },
+        )
+
+        return {
+            "status": "success",
+            "message": (
+                f"IA do Device: modo {AI_RUN_MODE_LABELS[ai_run_mode]}, "
+                f"{ai_max_concurrent} pergunta(s) ao mesmo tempo."
+            ),
+            "agent": serializar_agent_consulta(agent),
+        }
+
+    except Exception as error:
+        db.rollback()
+        logger.exception(
+            "Erro ao alterar as configurações de IA do Device",
+            extra={
+                "event": "agent.ai_settings.update_failed",
+                "agent_id": agent_id,
+                "error_type": type(error).__name__,
+                "status": "error",
+            },
+        )
+        return {
+            "status": "error",
+            "message": "Não foi possível alterar as configurações de IA do Device.",
+            "agent_id": agent_id,
+        }
+
+
 def alterar_disponibilidade_agent_service(
     agent_id: str,
     accepting_work: bool,

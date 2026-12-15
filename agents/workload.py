@@ -30,6 +30,16 @@ ROBOT_ROLE_REJECTED_MESSAGE = (
 )
 
 
+# Como o Device de IA roda as fontes (ver migração e6c2f8a4b1d9).
+AI_RUN_MODES: tuple[str, ...] = ("sem_tela", "sessao_aberta")
+DEFAULT_AI_RUN_MODE = "sem_tela"
+
+# "Perguntas ao mesmo tempo": fontes que o Device roda juntas.
+DEFAULT_AI_MAX_CONCURRENT = 4
+MIN_AI_MAX_CONCURRENT = 1
+MAX_AI_MAX_CONCURRENT = 32
+
+
 def aceita_robo(role: str | None) -> bool:
     """True quando a Função permite execução de robô.
 

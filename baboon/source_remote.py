@@ -40,7 +40,14 @@ import requests
 from sqlalchemy.orm import Session
 
 from agents.token_security import AgentTokenSecurityError, descriptografar_agent_token
-from agents.workload import AI_ROLES
+from agents.workload import (
+    AI_ROLES,
+    AI_RUN_MODES,
+    DEFAULT_AI_MAX_CONCURRENT,
+    DEFAULT_AI_RUN_MODE,
+    MAX_AI_MAX_CONCURRENT,
+    MIN_AI_MAX_CONCURRENT,
+)
 from baboon.sources import SourceError, caminho_pacote
 from core.agent_health import describe_agent_health
 from core.tls_pinning import TlsPinningError
@@ -178,11 +185,20 @@ class DeviceIa:
     token_encrypted: str
     credential_id: int | None
     modo: str
+    max_concurrent: int = DEFAULT_AI_MAX_CONCURRENT
 
 
 def _modo_do_device(agent: Agent) -> str:
-    # A escolha "sem tela"/"sessão aberta" por Device entra na Etapa 3b.
-    return MODO_SEM_TELA
+    modo = agent.ai_run_mode or DEFAULT_AI_RUN_MODE
+    return modo if modo in AI_RUN_MODES else MODO_SEM_TELA
+
+
+def _limite_do_device(agent: Agent) -> int:
+    limite = agent.ai_max_concurrent
+    # bool é int em Python; True não é um limite.
+    if isinstance(limite, int) and not isinstance(limite, bool) and MIN_AI_MAX_CONCURRENT <= limite <= MAX_AI_MAX_CONCURRENT:
+        return limite
+    return DEFAULT_AI_MAX_CONCURRENT
 
 
 def listar_devices_ia(db: Session) -> list[DeviceIa]:
@@ -215,6 +231,7 @@ def listar_devices_ia(db: Session) -> list[DeviceIa]:
                 token_encrypted=agent.agent_token_encrypted,
                 credential_id=agent.execution_credential_id,
                 modo=_modo_do_device(agent),
+                max_concurrent=_limite_do_device(agent),
             )
         )
     return devices
@@ -430,8 +447,15 @@ class ExecutorRemoto:
     def _candidatos(self) -> list[DeviceIa]:
         if self._devices is None:
             self._devices = listar_devices_ia(self.db)
-        # Menos ocupado primeiro; empate pela ordem estável do banco.
-        return sorted(self._devices, key=lambda d: ocupacao(d.agent_id))
+        # Menos ocupado em proporção ao limite do Device ("Perguntas ao
+        # mesmo tempo"); empate pela ordem estável do banco. Um Device
+        # cheio pela conta do Lion ainda entra no fim: a conta pode
+        # divergir e o Cheetah responde device_ocupado se estiver cheio.
+        def chave(device: DeviceIa) -> tuple[bool, float]:
+            em_uso = ocupacao(device.agent_id)
+            return (em_uso >= device.max_concurrent, em_uso / device.max_concurrent)
+
+        return sorted(self._devices, key=chave)
 
     def __call__(self, sha256: str, pedido: dict, timeout: float, limite_saida: int) -> bytes:
         pedido = {chave: valor for chave, valor in pedido.items() if chave != "pasta_fonte"}

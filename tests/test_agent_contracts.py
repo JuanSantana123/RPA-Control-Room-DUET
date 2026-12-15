@@ -52,6 +52,8 @@ def criar_agent_teste(**overrides):
         "maintenance_reason": None,
         "availability_updated_at": None,
         "workload_role": "rpa",
+        "ai_run_mode": "sem_tela",
+        "ai_max_concurrent": 4,
         "last_heartbeat": datetime(2026, 9, 26, 10, 30),
         "session_status": "ready",
         "username": "sessao.atual",

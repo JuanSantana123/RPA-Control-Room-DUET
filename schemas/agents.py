@@ -233,6 +233,13 @@ class AgentWorkloadRoleUpdateRequest(BaseModel):
     workload_role: Literal["rpa", "ai", "rpa_ai"]
 
 
+class AgentAiSettingsUpdateRequest(BaseModel):
+    """Como o Device de IA roda as fontes e quantas ao mesmo tempo."""
+
+    ai_run_mode: Literal["sem_tela", "sessao_aberta"]
+    ai_max_concurrent: int = Field(ge=1, le=32, strict=True)
+
+
 class AgentAvailabilityUpdateRequest(BaseModel):
     accepting_work: bool
     reason: str | None = Field(default=None, max_length=240)
@@ -271,6 +278,8 @@ class AgentCatalogItem(BaseModel):
     maintenance_reason: str | None
     availability_updated_at: str | None
     workload_role: Literal["rpa", "ai", "rpa_ai"]
+    ai_run_mode: Literal["sem_tela", "sessao_aberta"]
+    ai_max_concurrent: int = Field(ge=1, le=32)
     last_heartbeat: str | None
     heartbeat_age_seconds: int | None = Field(default=None, ge=0)
     health_state: Literal["healthy", "stale", "offline", "never_seen"]
@@ -300,6 +309,8 @@ class AgentExecutionItem(BaseModel):
     accepting_work: bool
     maintenance_reason: str | None
     workload_role: Literal["rpa", "ai", "rpa_ai"]
+    ai_run_mode: Literal["sem_tela", "sessao_aberta"]
+    ai_max_concurrent: int = Field(ge=1, le=32)
     session_status: str
     username: str | None
     execution_username: str | None

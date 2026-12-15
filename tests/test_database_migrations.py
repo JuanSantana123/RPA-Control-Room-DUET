@@ -74,9 +74,13 @@ class DatabaseMigrationTests(unittest.TestCase):
             "maintenance_reason",
             "availability_updated_at",
             "workload_role",
+            "ai_run_mode",
+            "ai_max_concurrent",
         }.issubset(agent_columns))
         self.assertIn("ck_agents_operational_availability", agent_constraints)
         self.assertIn("ck_agents_workload_role", agent_constraints)
+        self.assertIn("ck_agents_ai_run_mode", agent_constraints)
+        self.assertIn("ck_agents_ai_max_concurrent", agent_constraints)
         self.assertTrue({
             "base_template_id",
             "base_template_name",

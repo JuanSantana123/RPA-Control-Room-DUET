@@ -43,6 +43,7 @@ import type {
     AgentCreateState,
     AgentProvisioning,
     AgentProvisioningListResponse,
+    AgentAiRunMode,
     AgentWorkloadRole,
 } from "../../types/agents";
 import { getApiErrorDetails, getApiErrorMessage } from "../../utils/apiErrors";
@@ -175,6 +176,7 @@ export function useAgentsData({
     };
     const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
     const [updatingWorkloadRole, setUpdatingWorkloadRole] = useState<string | null>(null);
+    const [updatingAiSettings, setUpdatingAiSettings] = useState<string | null>(null);
     const [updatingCredential, setUpdatingCredential] = useState<string | null>(null);
 
     // ========================================================
@@ -718,6 +720,56 @@ export function useAgentsData({
         }
     };
 
+    // PATCH /agents/{agent_id}/ai-settings
+    // Modo (sem tela/sessão aberta) e perguntas ao mesmo tempo (1 a 32).
+    // O Cheetah recebe o novo limite no próximo heartbeat.
+    const alterarIaAgent = async (
+        agentId: string,
+        aiRunMode: AgentAiRunMode,
+        aiMaxConcurrent: number,
+    ) => {
+        try {
+            clearOperationError();
+            setUpdatingAiSettings(agentId);
+            const response = await api.patch(`/agents/${agentId}/ai-settings`, {
+                ai_run_mode: aiRunMode,
+                ai_max_concurrent: aiMaxConcurrent,
+            });
+
+            if (response.data.status !== "success") {
+                reportOperationError(response.data.message || "Não foi possível alterar a IA do Device.");
+                return false;
+            }
+
+            const updatedAgent = response.data.agent as Agent;
+            setAgents((current) => current.map((agent) => (
+                agent.agent_id === agentId
+                    ? {
+                        ...updatedAgent,
+                        execution_credential_id:
+                            updatedAgent.execution_credential_id
+                            ?? agent.execution_credential_id
+                            ?? null,
+                    }
+                    : agent
+            )));
+            notify({
+                tone: "success",
+                title: "IA do Device alterada",
+                message: response.data.message,
+            });
+            return true;
+        } catch (err) {
+            reportOperationError(getApiErrorMessage(
+                err,
+                "Não foi possível alterar a IA do Device.",
+            ));
+            return false;
+        } finally {
+            setUpdatingAiSettings(null);
+        }
+    };
+
     const alterarDisponibilidadeAgent = async (
         agentId: string,
         acceptingWork: boolean,
@@ -946,6 +998,7 @@ export function useAgentsData({
         createState,
         updatingAvailability,
         updatingWorkloadRole,
+        updatingAiSettings,
         updatingCredential,
         executionCredentials,
         executionCredentialsLoading,
@@ -959,6 +1012,7 @@ export function useAgentsData({
         alterarAmbienteAgent,
         alterarDisponibilidadeAgent,
         alterarFuncaoAgent,
+        alterarIaAgent,
         alterarDisplayAgent,
         cadastrarAgent,
         redownloadProvisioning,

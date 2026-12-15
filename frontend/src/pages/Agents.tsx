@@ -106,6 +106,7 @@ function Agents() {
         createState,
         updatingAvailability,
         updatingWorkloadRole,
+        updatingAiSettings,
         refreshing,
         lastUpdated,
 
@@ -116,6 +117,7 @@ function Agents() {
         alterarAmbienteAgent,
         alterarDisponibilidadeAgent,
         alterarFuncaoAgent,
+        alterarIaAgent,
         alterarDisplayAgent,
         excluirAgent,
         baixarAgent,
@@ -348,6 +350,8 @@ function Agents() {
                 onAvailabilityChange={alterarDisponibilidadeAgent}
                 updatingWorkloadRole={updatingWorkloadRole}
                 onWorkloadRoleChange={alterarFuncaoAgent}
+                updatingAiSettings={updatingAiSettings}
+                onAiSettingsChange={alterarIaAgent}
                 onDownload={
                     baixarAgent
                 }

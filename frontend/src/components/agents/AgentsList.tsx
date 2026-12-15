@@ -35,6 +35,7 @@ import { CardGridSkeleton }
 
 import type {
     Agent,
+    AgentAiRunMode,
     AgentWorkloadRole,
 } from "../../types/agents";
 import EmptyState from "../ui/EmptyState";
@@ -93,6 +94,12 @@ interface AgentsListProps {
         agentId: string,
         workloadRole: AgentWorkloadRole,
     ) => Promise<boolean>;
+    updatingAiSettings: string | null;
+    onAiSettingsChange: (
+        agentId: string,
+        aiRunMode: AgentAiRunMode,
+        aiMaxConcurrent: number,
+    ) => Promise<boolean>;
 
     onDownload:
         (
@@ -134,6 +141,8 @@ function AgentsList({
     onAvailabilityChange,
     updatingWorkloadRole,
     onWorkloadRoleChange,
+    updatingAiSettings,
+    onAiSettingsChange,
     onDownload,
     onDelete,
 }: AgentsListProps) {
@@ -231,6 +240,8 @@ function AgentsList({
                                     onAvailabilityChange={onAvailabilityChange}
                                     workloadRoleBusy={updatingWorkloadRole === agent.agent_id}
                                     onWorkloadRoleChange={onWorkloadRoleChange}
+                                    aiSettingsBusy={updatingAiSettings === agent.agent_id}
+                                    onAiSettingsChange={onAiSettingsChange}
                                     onDownload={
                                         onDownload
                                     }

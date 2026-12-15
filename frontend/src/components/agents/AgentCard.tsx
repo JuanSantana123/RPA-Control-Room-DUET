@@ -30,6 +30,7 @@ import {
 // Ícones utilizados visualmente pelo card do Device.
 import {
     Bot,
+    BrainCircuit,
     Clock3,
     Cpu,
     Download,
@@ -46,9 +47,16 @@ import {
 import type {
     Agent,
     AgentEnvironment,
+    AgentAiRunMode,
     AgentWorkloadRole,
 } from "../../types/agents";
-import { AGENT_WORKLOAD_ROLE_LABELS } from "../../types/agents";
+import {
+    AGENT_AI_MAX_CONCURRENT_DEFAULT,
+    AGENT_AI_MAX_CONCURRENT_MAX,
+    AGENT_AI_MAX_CONCURRENT_MIN,
+    AGENT_AI_RUN_MODE_LABELS,
+    AGENT_WORKLOAD_ROLE_LABELS,
+} from "../../types/agents";
 import FeedbackBanner from "../ui/FeedbackBanner";
 import PremiumSelect from "../ui/PremiumSelect";
 import { Button } from "../ui/Button";
@@ -105,6 +113,12 @@ interface AgentCardProps {
         agentId: string,
         workloadRole: AgentWorkloadRole,
     ) => Promise<boolean>;
+    aiSettingsBusy: boolean;
+    onAiSettingsChange: (
+        agentId: string,
+        aiRunMode: AgentAiRunMode,
+        aiMaxConcurrent: number,
+    ) => Promise<boolean>;
     onDownload:
         (
             agentId: string
@@ -124,6 +138,21 @@ const workloadRoleHints: Record<AgentWorkloadRole, string> = {
 };
 
 const workloadRoleOrder: AgentWorkloadRole[] = ["rpa", "ai", "rpa_ai"];
+
+const aiRunModeHints: Record<AgentAiRunMode, string> = {
+    sem_tela: "Entra com a conta de execução sem abrir a área de trabalho, a cada pergunta.",
+    sessao_aberta: "Usa a sessão Windows da conta de execução, que precisa ficar aberta.",
+};
+
+const aiRunModeOrder: AgentAiRunMode[] = ["sem_tela", "sessao_aberta"];
+
+function parseAiMaxConcurrent(value: string): number | null {
+    if (!/^\d{1,2}$/.test(value.trim())) return null;
+    const parsed = Number(value);
+    return parsed >= AGENT_AI_MAX_CONCURRENT_MIN && parsed <= AGENT_AI_MAX_CONCURRENT_MAX
+        ? parsed
+        : null;
+}
 
 const healthLabels: Record<Agent["health_state"], string> = {
     healthy: "Saudável",
@@ -163,6 +192,8 @@ function AgentCard({
     onAvailabilityChange,
     workloadRoleBusy,
     onWorkloadRoleChange,
+    aiSettingsBusy,
+    onAiSettingsChange,
     onDownload,
     onDelete,
 }: AgentCardProps) {
@@ -179,6 +210,17 @@ function AgentCard({
     const workloadRole: AgentWorkloadRole = agent.workload_role ?? "rpa";
     const [editingWorkloadRole, setEditingWorkloadRole] = useState(false);
     const [selectedWorkloadRole, setSelectedWorkloadRole] = useState<AgentWorkloadRole>(workloadRole);
+
+    // ========================================================
+    // IA DO DEVICE (modo e perguntas ao mesmo tempo)
+    // ========================================================
+    const runsAi = workloadRole === "ai" || workloadRole === "rpa_ai";
+    const aiRunMode: AgentAiRunMode = agent.ai_run_mode ?? "sem_tela";
+    const aiMaxConcurrent = agent.ai_max_concurrent ?? AGENT_AI_MAX_CONCURRENT_DEFAULT;
+    const [editingAiSettings, setEditingAiSettings] = useState(false);
+    const [selectedAiRunMode, setSelectedAiRunMode] = useState<AgentAiRunMode>(aiRunMode);
+    const [aiMaxConcurrentText, setAiMaxConcurrentText] = useState(String(aiMaxConcurrent));
+    const parsedAiMaxConcurrent = parseAiMaxConcurrent(aiMaxConcurrentText);
 
     // ========================================================
     // CREDENCIAL WINDOWS DE EXECUÇÃO
@@ -493,6 +535,117 @@ function AgentCard({
                             }}
                         >
                             Salvar Função
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {/* ==================================================
+                IA DO DEVICE
+                ================================================== */}
+
+            {runsAi && (
+                <div className="agent-credential">
+                    <BrainCircuit size={15} strokeWidth={1.8} aria-hidden="true" />
+                    <div className="agent-credential__text">
+                        <span>Fontes de IA</span>
+                        <strong>
+                            {AGENT_AI_RUN_MODE_LABELS[aiRunMode]} · {aiMaxConcurrent}{" "}
+                            {aiMaxConcurrent === 1 ? "pergunta" : "perguntas"} ao mesmo tempo
+                        </strong>
+                        <small>{aiRunModeHints[aiRunMode]}</small>
+                    </div>
+                    {canEdit && !editingAiSettings && (
+                        <Button
+                            size="sm"
+                            aria-label="Alterar IA do Device"
+                            onClick={() => {
+                                setSelectedAiRunMode(aiRunMode);
+                                setAiMaxConcurrentText(String(aiMaxConcurrent));
+                                setEditingAiSettings(true);
+                            }}
+                        >
+                            Alterar
+                        </Button>
+                    )}
+                </div>
+            )}
+
+            {runsAi && canEdit && editingAiSettings && (
+                <div className="agent-credential-editor">
+                    <div className="agent-display-field">
+                        <label htmlFor={`agent-ai-run-mode-${agent.agent_id}`}>
+                            Como rodar as fontes
+                        </label>
+                        <PremiumSelect
+                            id={`agent-ai-run-mode-${agent.agent_id}`}
+                            value={selectedAiRunMode}
+                            disabled={aiSettingsBusy}
+                            onChange={(event) => setSelectedAiRunMode(event.target.value as AgentAiRunMode)}
+                        >
+                            {aiRunModeOrder.map((mode) => (
+                                <option key={mode} value={mode}>
+                                    {AGENT_AI_RUN_MODE_LABELS[mode]}
+                                </option>
+                            ))}
+                        </PremiumSelect>
+                    </div>
+
+                    {selectedAiRunMode === "sessao_aberta" && (
+                        <FeedbackBanner
+                            tone="warning"
+                            title="A sessão Windows precisa ficar aberta"
+                            message={
+                                "A conta de execução fica conectada nesta máquina o tempo todo. "
+                                + "Quem tiver acesso físico ou remoto a ela usa essa sessão. "
+                                + "Bloqueie a tela e restrinja o acesso à máquina."
+                            }
+                        />
+                    )}
+
+                    <TextField
+                        label="Perguntas ao mesmo tempo"
+                        inputMode="numeric"
+                        value={aiMaxConcurrentText}
+                        maxLength={2}
+                        disabled={aiSettingsBusy}
+                        description={`De ${AGENT_AI_MAX_CONCURRENT_MIN} a ${AGENT_AI_MAX_CONCURRENT_MAX}. Cada pergunta usa memória da máquina; aumente aos poucos.`}
+                        error={
+                            parsedAiMaxConcurrent === null
+                                ? `Informe um número de ${AGENT_AI_MAX_CONCURRENT_MIN} a ${AGENT_AI_MAX_CONCURRENT_MAX}.`
+                                : undefined
+                        }
+                        onChange={(event) => setAiMaxConcurrentText(event.target.value)}
+                    />
+
+                    <div className="agent-display-editor-actions">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingAiSettings(false)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            busy={aiSettingsBusy}
+                            loadingLabel="Salvando IA do Device"
+                            disabled={
+                                parsedAiMaxConcurrent === null
+                                || (selectedAiRunMode === aiRunMode && parsedAiMaxConcurrent === aiMaxConcurrent)
+                            }
+                            onClick={async () => {
+                                if (parsedAiMaxConcurrent === null) return;
+                                const updated = await onAiSettingsChange(
+                                    agent.agent_id,
+                                    selectedAiRunMode,
+                                    parsedAiMaxConcurrent,
+                                );
+                                if (updated) setEditingAiSettings(false);
+                            }}
+                        >
+                            Salvar IA
                         </Button>
                     </div>
                 </div>

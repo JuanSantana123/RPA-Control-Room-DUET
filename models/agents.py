@@ -48,6 +48,14 @@ class Agent(Base):
             "workload_role IN ('rpa', 'ai', 'rpa_ai')",
             name="ck_agents_workload_role",
         ),
+        CheckConstraint(
+            "ai_run_mode IN ('sem_tela', 'sessao_aberta')",
+            name="ck_agents_ai_run_mode",
+        ),
+        CheckConstraint(
+            "ai_max_concurrent BETWEEN 1 AND 32",
+            name="ck_agents_ai_max_concurrent",
+        ),
     )
 
     agent_id = Column(
@@ -147,6 +155,24 @@ class Agent(Base):
         default="rpa",
         server_default="rpa",
         index=True,
+    )
+
+    # Como as fontes dos Assistentes rodam neste Device:
+    # sem_tela (logon sem área de trabalho a cada pergunta) ou
+    # sessao_aberta (sessão Windows aberta da conta de execução).
+    ai_run_mode = Column(
+        String(16),
+        nullable=False,
+        default="sem_tela",
+        server_default="sem_tela",
+    )
+
+    # "Perguntas ao mesmo tempo": fontes que o Device roda juntas (1-32).
+    ai_max_concurrent = Column(
+        Integer,
+        nullable=False,
+        default=4,
+        server_default="4",
     )
 
     # ========================================================

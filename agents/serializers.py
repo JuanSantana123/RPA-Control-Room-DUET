@@ -10,7 +10,11 @@
 
 from core.agent_health import describe_agent_health
 from core.timezone import local_now_naive
-from agents.workload import DEFAULT_WORKLOAD_ROLE
+from agents.workload import (
+    DEFAULT_AI_MAX_CONCURRENT,
+    DEFAULT_AI_RUN_MODE,
+    DEFAULT_WORKLOAD_ROLE,
+)
 
 
 def _normalizar_resolucoes(display_supported):
@@ -62,6 +66,8 @@ def serializar_agent_lista(agent):
         "accepting_work": agent.accepting_work,
         "maintenance_reason": agent.maintenance_reason,
         "workload_role": agent.workload_role or DEFAULT_WORKLOAD_ROLE,
+        "ai_run_mode": agent.ai_run_mode or DEFAULT_AI_RUN_MODE,
+        "ai_max_concurrent": agent.ai_max_concurrent or DEFAULT_AI_MAX_CONCURRENT,
         "availability_updated_at": (
             agent.availability_updated_at.isoformat()
             if agent.availability_updated_at
@@ -129,6 +135,8 @@ def serializar_agent_execucao(agent):
         "accepting_work": agent.accepting_work,
         "maintenance_reason": agent.maintenance_reason,
         "workload_role": agent.workload_role or DEFAULT_WORKLOAD_ROLE,
+        "ai_run_mode": agent.ai_run_mode or DEFAULT_AI_RUN_MODE,
+        "ai_max_concurrent": agent.ai_max_concurrent or DEFAULT_AI_MAX_CONCURRENT,
         "session_status": agent.session_status,
 
         # Usuário atualmente detectado na sessão Windows.
@@ -161,6 +169,8 @@ def serializar_agent_consulta(agent):
         "accepting_work": agent.accepting_work,
         "maintenance_reason": agent.maintenance_reason,
         "workload_role": agent.workload_role or DEFAULT_WORKLOAD_ROLE,
+        "ai_run_mode": agent.ai_run_mode or DEFAULT_AI_RUN_MODE,
+        "ai_max_concurrent": agent.ai_max_concurrent or DEFAULT_AI_MAX_CONCURRENT,
         "availability_updated_at": (
             agent.availability_updated_at.isoformat()
             if agent.availability_updated_at

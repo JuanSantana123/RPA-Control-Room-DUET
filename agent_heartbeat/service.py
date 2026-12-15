@@ -32,6 +32,7 @@
 
 import logging
 
+from agents.workload import DEFAULT_AI_MAX_CONCURRENT
 from database import SessionLocal
 from models import Agent
 
@@ -300,6 +301,10 @@ def processar_agent_heartbeat_service(
             # Função administrativa do Device (rpa, ai ou rpa_ai). O
             # Cheetah usa este valor para saber se aceita fontes de IA.
             "workload_role": agent.workload_role or "rpa",
+
+            # "Perguntas ao mesmo tempo": quantas fontes o Cheetah
+            # roda juntas. Fora de 1-32 ele volta ao padrão 4.
+            "ai_max_concurrent": agent.ai_max_concurrent or DEFAULT_AI_MAX_CONCURRENT,
 
             # Configuração que o Agent deve manter na máquina.
             "display": {

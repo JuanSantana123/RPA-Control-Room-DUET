@@ -32,6 +32,7 @@ from schemas.agents import (
     AgentEnvironmentUpdateRequest,
     AgentAvailabilityUpdateRequest,
     AgentWorkloadRoleUpdateRequest,
+    AgentAiSettingsUpdateRequest,
 
     # Contrato utilizado para configurar o usuário Windows
     # responsável pelas automações Desktop deste Agent.
@@ -62,6 +63,7 @@ from agents.catalog_service import (
     alterar_ambiente_agent_service,
     alterar_disponibilidade_agent_service,
     alterar_funcao_agent_service,
+    alterar_ia_agent_service,
     alterar_display_agent_service,
 
     # Configura a identidade Windows utilizada para
@@ -819,5 +821,29 @@ def update_agent_workload_role(
     return alterar_funcao_agent_service(
         agent_id=agent_id,
         workload_role=request.workload_role,
+        db=db,
+    )
+
+
+@router.patch(
+    "/agents/{agent_id}/ai-settings",
+    response_model=AgentMutationResponse,
+    summary="Alterar como o Device roda as fontes de IA",
+    description=(
+        "Define o modo (sem_tela ou sessao_aberta) e quantas fontes dos "
+        "Assistentes o Device roda ao mesmo tempo (1 a 32). Requer a "
+        "permissão 'Agents:edit'."
+    ),
+    dependencies=[Depends(require_permission("Agents", "edit"))],
+)
+def update_agent_ai_settings(
+    agent_id: str,
+    request: AgentAiSettingsUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    return alterar_ia_agent_service(
+        agent_id=agent_id,
+        ai_run_mode=request.ai_run_mode,
+        ai_max_concurrent=request.ai_max_concurrent,
         db=db,
     )
