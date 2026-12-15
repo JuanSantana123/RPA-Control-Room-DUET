@@ -227,6 +227,12 @@ class AgentDisplayUpdateRequest(BaseModel):
     )
 
 
+class AgentWorkloadRoleUpdateRequest(BaseModel):
+    """Nova Função do Device: rpa, ai ou rpa_ai."""
+
+    workload_role: Literal["rpa", "ai", "rpa_ai"]
+
+
 class AgentAvailabilityUpdateRequest(BaseModel):
     accepting_work: bool
     reason: str | None = Field(default=None, max_length=240)
@@ -264,6 +270,7 @@ class AgentCatalogItem(BaseModel):
     accepting_work: bool
     maintenance_reason: str | None
     availability_updated_at: str | None
+    workload_role: Literal["rpa", "ai", "rpa_ai"]
     last_heartbeat: str | None
     heartbeat_age_seconds: int | None = Field(default=None, ge=0)
     health_state: Literal["healthy", "stale", "offline", "never_seen"]
@@ -292,6 +299,7 @@ class AgentExecutionItem(BaseModel):
     status: str
     accepting_work: bool
     maintenance_reason: str | None
+    workload_role: Literal["rpa", "ai", "rpa_ai"]
     session_status: str
     username: str | None
     execution_username: str | None

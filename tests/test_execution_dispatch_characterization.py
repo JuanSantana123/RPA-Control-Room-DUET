@@ -97,6 +97,7 @@ class Despacho:
             host="10.0.0.5",
             port=8443,
             accepting_work=True,
+            workload_role="rpa",
             execution_credential_id=None,
             tls_cert_sha256="ab" * 32,
             agent_token_encrypted="token-cifrado",

@@ -18,6 +18,7 @@ if RUN_DATABASE_TESTS:
     import database
     from alembic import command
     from alembic.config import Config
+    from alembic.script import ScriptDirectory
     from models import User
 
 
@@ -72,8 +73,10 @@ class DatabaseMigrationTests(unittest.TestCase):
             "accepting_work",
             "maintenance_reason",
             "availability_updated_at",
+            "workload_role",
         }.issubset(agent_columns))
         self.assertIn("ck_agents_operational_availability", agent_constraints)
+        self.assertIn("ck_agents_workload_role", agent_constraints)
         self.assertTrue({
             "base_template_id",
             "base_template_name",
@@ -100,7 +103,11 @@ class DatabaseMigrationTests(unittest.TestCase):
             "last_activity_at",
             "revoked_reason",
         }.issubset(session_columns))
-        self.assertEqual(revision, "d5a9e3c7f1b2")
+        self.assertEqual(revision, self._alembic_head())
+
+    def _alembic_head(self):
+        config = Config(str(Path(database.__file__).with_name("alembic.ini")))
+        return ScriptDirectory.from_config(config).get_current_head()
 
     def _alembic(self, action, revision):
         config = Config(str(Path(database.__file__).with_name("alembic.ini")))
@@ -188,7 +195,7 @@ class DatabaseMigrationTests(unittest.TestCase):
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
 
-        self.assertEqual(revision, "d5a9e3c7f1b2")
+        self.assertEqual(revision, self._alembic_head())
 
     def test_drifted_legacy_schema_is_rejected_without_stamp(self):
         Base.metadata.create_all(bind=engine)

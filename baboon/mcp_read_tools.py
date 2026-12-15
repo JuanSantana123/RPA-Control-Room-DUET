@@ -211,6 +211,7 @@ class DeviceMcp(_Saida):
     segundos_desde_heartbeat: int | None
     aceitando_trabalho: bool = Field(description="False quando o Device está em manutenção.")
     motivo_manutencao: str | None
+    funcao: str = Field(description="rpa (só robô), ai (só fontes de IA) ou rpa_ai (os dois).")
 
 
 class ListarDevicesSaida(_Saida):
@@ -232,6 +233,7 @@ def listar_devices(db: Session, usuario: User, entrada: ListarDevicesEntrada) ->
                 segundos_desde_heartbeat=idade,
                 aceitando_trabalho=bool(agent.accepting_work),
                 motivo_manutencao=_texto(agent.maintenance_reason, 500),
+                funcao=agent.workload_role or "rpa",
             )
         )
     return ListarDevicesSaida(total=len(devices), devices=devices)

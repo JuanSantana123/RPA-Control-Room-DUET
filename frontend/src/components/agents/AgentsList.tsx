@@ -35,6 +35,7 @@ import { CardGridSkeleton }
 
 import type {
     Agent,
+    AgentWorkloadRole,
 } from "../../types/agents";
 import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
@@ -87,6 +88,11 @@ interface AgentsListProps {
         acceptingWork: boolean,
         reason: string | null,
     ) => Promise<boolean>;
+    updatingWorkloadRole: string | null;
+    onWorkloadRoleChange: (
+        agentId: string,
+        workloadRole: AgentWorkloadRole,
+    ) => Promise<boolean>;
 
     onDownload:
         (
@@ -126,6 +132,8 @@ function AgentsList({
     onDisplayChange,
     updatingAvailability,
     onAvailabilityChange,
+    updatingWorkloadRole,
+    onWorkloadRoleChange,
     onDownload,
     onDelete,
 }: AgentsListProps) {
@@ -221,6 +229,8 @@ function AgentsList({
                                     }
                                     availabilityBusy={updatingAvailability === agent.agent_id}
                                     onAvailabilityChange={onAvailabilityChange}
+                                    workloadRoleBusy={updatingWorkloadRole === agent.agent_id}
+                                    onWorkloadRoleChange={onWorkloadRoleChange}
                                     onDownload={
                                         onDownload
                                     }

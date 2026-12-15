@@ -105,6 +105,7 @@ function Agents() {
         creatingAgent,
         createState,
         updatingAvailability,
+        updatingWorkloadRole,
         refreshing,
         lastUpdated,
 
@@ -114,6 +115,7 @@ function Agents() {
         cancelProvisioning,
         alterarAmbienteAgent,
         alterarDisponibilidadeAgent,
+        alterarFuncaoAgent,
         alterarDisplayAgent,
         excluirAgent,
         baixarAgent,
@@ -344,6 +346,8 @@ function Agents() {
                 }
                 updatingAvailability={updatingAvailability}
                 onAvailabilityChange={alterarDisponibilidadeAgent}
+                updatingWorkloadRole={updatingWorkloadRole}
+                onWorkloadRoleChange={alterarFuncaoAgent}
                 onDownload={
                     baixarAgent
                 }

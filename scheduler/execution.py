@@ -33,6 +33,8 @@ from sqlalchemy.exc import IntegrityError
 
 from database import SessionLocal
 
+from agents.workload import ROBOT_ROLES
+
 from models import (
     Schedule,
     Agent,
@@ -151,6 +153,7 @@ def _selecionar_agent(
             -> várias Executions queued.
 
     Um Agent administrativamente inativo não recebe trabalho novo.
+    Um Device exclusivo de IA também não recebe robô.
     """
 
     # --------------------------------------------------------
@@ -165,6 +168,7 @@ def _selecionar_agent(
                 Agent.agent_id == schedule.agent_id,
                 Agent.is_active == 1,
                 Agent.accepting_work.is_(True),
+                Agent.workload_role.in_(ROBOT_ROLES),
             )
             .first()
         )
@@ -183,6 +187,7 @@ def _selecionar_agent(
             Agent.is_active == 1,
             Agent.status == "online",
             Agent.accepting_work.is_(True),
+            Agent.workload_role.in_(ROBOT_ROLES),
         )
         .order_by(
             Agent.name.asc()
@@ -207,6 +212,7 @@ def _selecionar_agent(
         .filter(
             Agent.is_active == 1,
             Agent.accepting_work.is_(True),
+            Agent.workload_role.in_(ROBOT_ROLES),
         )
         .order_by(
             Agent.name.asc()

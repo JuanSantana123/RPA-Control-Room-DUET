@@ -8,6 +8,7 @@ executions.service continua reexportando estas funções.
 from datetime import datetime
 from sqlalchemy import text
 from database import SessionLocal
+from agents.workload import aceita_robo
 from models import (
     Agent,
     Execution,
@@ -95,18 +96,23 @@ def _reservar_execucao_direta(
         # precisa aguardar esta transação terminar.
         # --------------------------------------------------------
 
-        accepting_work = (
-            db.query(Agent.accepting_work)
+        estado_agent = (
+            db.query(Agent.accepting_work, Agent.workload_role)
             .filter(
                 Agent.agent_id == agent_id,
                 Agent.is_active == 1,
             )
-            .scalar()
+            .first()
         )
 
-        if accepting_work is not True:
+        if estado_agent is None or estado_agent.accepting_work is not True:
             db.rollback()
             return {"status": "unavailable"}
+
+        # A Função é lida sob o mesmo lock usado na troca de Função.
+        if not aceita_robo(estado_agent.workload_role):
+            db.rollback()
+            return {"status": "unavailable", "reason": "agent_workload_role"}
 
         execucao_running = (
             db.query(Execution.id)
@@ -322,18 +328,22 @@ def _claim_execucao_queued(
         # CONFIRMA QUE O AGENT CONTINUA LIVRE
         # --------------------------------------------------------
 
-        accepting_work = (
-            db.query(Agent.accepting_work)
+        estado_agent = (
+            db.query(Agent.accepting_work, Agent.workload_role)
             .filter(
                 Agent.agent_id == agent_id,
                 Agent.is_active == 1,
             )
-            .scalar()
+            .first()
         )
 
-        if accepting_work is not True:
+        if estado_agent is None or estado_agent.accepting_work is not True:
             db.rollback()
             return {"status": "agent_unavailable"}
+
+        if not aceita_robo(estado_agent.workload_role):
+            db.rollback()
+            return {"status": "agent_unavailable", "reason": "agent_workload_role"}
 
         outra_execucao_running = (
             db.query(Execution.id)

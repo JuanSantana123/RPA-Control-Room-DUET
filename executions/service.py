@@ -102,6 +102,7 @@ from executions.start_observability import (
 # Recupera a credencial original do Agent somente em memória
 # durante as chamadas Control Room -> Agent.
 from agents.token_security import descriptografar_agent_token
+from agents.workload import ROBOT_ROLE_REJECTED_MESSAGE, aceita_robo
 # ============================================================
 # GARANTIA DA SESSÃO WINDOWS DO AGENT
 # ============================================================
@@ -311,6 +312,15 @@ def _carregar_contexto_execucao(contexto: _ContextoDespacho):
         # Posteriormente windows_session_service decidirá se precisa
         # ou não resolver o segredo.
         # ========================================================
+
+        if not aceita_robo(agent.workload_role):
+            return {
+                "status": "queued" if request.execution_id is not None else "error",
+                "message": ROBOT_ROLE_REJECTED_MESSAGE,
+                "agent_id": agent_id,
+                "agent_unavailable": True,
+                "reason": "agent_workload_role",
+            }
 
         if not agent.accepting_work:
             return {
@@ -713,6 +723,18 @@ def _carregar_contexto_execucao(contexto: _ContextoDespacho):
                 }
 
             if resultado_claim["status"] == "agent_unavailable":
+                if resultado_claim.get("reason") == "agent_workload_role":
+                    return {
+                        "status": "queued",
+                        "message": (
+                            f"{ROBOT_ROLE_REJECTED_MESSAGE} Execução mantida na fila."
+                        ),
+                        "execution_id": execution_id,
+                        "agent_id": agent_id,
+                        "robot_id": robot_id,
+                        "agent_unavailable": True,
+                        "reason": "agent_workload_role",
+                    }
                 return {
                     "status": "queued",
                     "message": "Device em manutenção; execução mantida na fila.",
@@ -1477,7 +1499,11 @@ def _reservar_device_execucao(contexto: _ContextoDespacho):
         if reserva["status"] == "unavailable":
             return {
                 "status": "error",
-                "message": "O Device entrou em manutenção antes da reserva.",
+                "message": (
+                    ROBOT_ROLE_REJECTED_MESSAGE
+                    if reserva.get("reason") == "agent_workload_role"
+                    else "O Device entrou em manutenção antes da reserva."
+                ),
                 "agent_id": agent_id,
             }
 

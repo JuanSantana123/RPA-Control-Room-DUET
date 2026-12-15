@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends
 # possui a permissão necessária para executar cada operação.
 from auth.permissions import require_permission
 from database import SessionLocal
+from agents.workload import ROBOT_ROLE_REJECTED_MESSAGE, ROBOT_ROLES, aceita_robo
 # Modelos utilizados pelos endpoints de gerenciamento
 # e preservação histórica dos agendamentos.
 from models import Schedule, Robot, Agent, Execution
@@ -469,6 +470,13 @@ def criar_agendamento(
                     "message": "Agent não encontrado ou inativo"
                 }
 
+            if not aceita_robo(agent.workload_role):
+
+                return {
+                    "status": "error",
+                    "message": ROBOT_ROLE_REJECTED_MESSAGE
+                }
+
 
         tipos_permitidos = [
             "once",
@@ -922,10 +930,12 @@ def opcoes_agendamento():
         # Agents removidos logicamente permanecem no banco
         # para preservar o histórico, mas não podem mais
         # ser selecionados para novas execuções.
+        # Devices exclusivos de IA não executam robôs e ficam de fora.
         agents_db = db.query(
             Agent
         ).filter(
-            Agent.is_active == 1
+            Agent.is_active == 1,
+            Agent.workload_role.in_(ROBOT_ROLES),
         ).order_by(
             Agent.name
         ).all()
@@ -1256,6 +1266,13 @@ def update_schedule(
                 return {
                     "status": "error",
                     "message": "Agent não encontrado ou inativo"
+                }
+
+            if not aceita_robo(agent.workload_role):
+
+                return {
+                    "status": "error",
+                    "message": ROBOT_ROLE_REJECTED_MESSAGE
                 }
 
 

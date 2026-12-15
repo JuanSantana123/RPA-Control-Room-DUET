@@ -31,6 +31,7 @@ import {
 import {
     Bot,
     Clock3,
+    Cpu,
     Download,
     FolderOpen,
     KeyRound,
@@ -45,7 +46,10 @@ import {
 import type {
     Agent,
     AgentEnvironment,
+    AgentWorkloadRole,
 } from "../../types/agents";
+import { AGENT_WORKLOAD_ROLE_LABELS } from "../../types/agents";
+import FeedbackBanner from "../ui/FeedbackBanner";
 import PremiumSelect from "../ui/PremiumSelect";
 import { Button } from "../ui/Button";
 import { useInteraction } from "../../context/useInteraction";
@@ -96,6 +100,11 @@ interface AgentCardProps {
         acceptingWork: boolean,
         reason: string | null,
     ) => Promise<boolean>;
+    workloadRoleBusy: boolean;
+    onWorkloadRoleChange: (
+        agentId: string,
+        workloadRole: AgentWorkloadRole,
+    ) => Promise<boolean>;
     onDownload:
         (
             agentId: string
@@ -107,6 +116,14 @@ interface AgentCardProps {
             agentName: string
         ) => void | Promise<void>;
 }
+
+const workloadRoleHints: Record<AgentWorkloadRole, string> = {
+    rpa: "Executa robôs.",
+    ai: "Roda só as fontes dos Assistentes. Não executa robôs.",
+    rpa_ai: "Executa robôs e as fontes dos Assistentes.",
+};
+
+const workloadRoleOrder: AgentWorkloadRole[] = ["rpa", "ai", "rpa_ai"];
 
 const healthLabels: Record<Agent["health_state"], string> = {
     healthy: "Saudável",
@@ -144,6 +161,8 @@ function AgentCard({
     onDisplayChange,
     availabilityBusy,
     onAvailabilityChange,
+    workloadRoleBusy,
+    onWorkloadRoleChange,
     onDownload,
     onDelete,
 }: AgentCardProps) {
@@ -153,6 +172,13 @@ function AgentCard({
     const [editingAvailability, setEditingAvailability] = useState(false);
     const [editingCredential, setEditingCredential] = useState(false);
     const [selectedCredentialId, setSelectedCredentialId] = useState("");
+
+    // ========================================================
+    // FUNÇÃO DO DEVICE
+    // ========================================================
+    const workloadRole: AgentWorkloadRole = agent.workload_role ?? "rpa";
+    const [editingWorkloadRole, setEditingWorkloadRole] = useState(false);
+    const [selectedWorkloadRole, setSelectedWorkloadRole] = useState<AgentWorkloadRole>(workloadRole);
 
     // ========================================================
     // CREDENCIAL WINDOWS DE EXECUÇÃO
@@ -384,6 +410,93 @@ function AgentCard({
                 </div>
             )}
 
+
+            {/* ==================================================
+                FUNÇÃO DO DEVICE
+                ================================================== */}
+
+            <div className="agent-credential">
+                <Cpu size={15} strokeWidth={1.8} aria-hidden="true" />
+                <div className="agent-credential__text">
+                    <span>Função</span>
+                    <strong>{AGENT_WORKLOAD_ROLE_LABELS[workloadRole]}</strong>
+                    <small>{workloadRoleHints[workloadRole]}</small>
+                </div>
+                {canEdit && !editingWorkloadRole && (
+                    <Button
+                        size="sm"
+                        onClick={() => {
+                            setSelectedWorkloadRole(workloadRole);
+                            setEditingWorkloadRole(true);
+                        }}
+                    >
+                        Alterar
+                    </Button>
+                )}
+            </div>
+
+            {canEdit && editingWorkloadRole && (
+                <div className="agent-credential-editor">
+                    <div className="agent-display-field">
+                        <label htmlFor={`agent-workload-role-${agent.agent_id}`}>
+                            Função do Device
+                        </label>
+                        <PremiumSelect
+                            id={`agent-workload-role-${agent.agent_id}`}
+                            value={selectedWorkloadRole}
+                            disabled={workloadRoleBusy}
+                            onChange={(event) => setSelectedWorkloadRole(event.target.value as AgentWorkloadRole)}
+                        >
+                            {workloadRoleOrder.map((role) => (
+                                <option key={role} value={role}>
+                                    {AGENT_WORKLOAD_ROLE_LABELS[role]}
+                                </option>
+                            ))}
+                        </PremiumSelect>
+                    </div>
+
+                    {selectedWorkloadRole === "rpa_ai" && (
+                        <FeedbackBanner
+                            tone="warning"
+                            title="Robô e chat na mesma máquina"
+                            message="Um robô pesado pode deixar as respostas do chat lentas."
+                        />
+                    )}
+                    {selectedWorkloadRole === "ai" && workloadRole !== "ai" && (
+                        <FeedbackBanner
+                            tone="info"
+                            title="Este Device deixa de executar robôs"
+                            message="Antes de salvar, ele não pode ter robô na fila, em execução ou agendamento ativo."
+                        />
+                    )}
+
+                    <div className="agent-display-editor-actions">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingWorkloadRole(false)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            busy={workloadRoleBusy}
+                            loadingLabel="Salvando Função"
+                            disabled={selectedWorkloadRole === workloadRole}
+                            onClick={async () => {
+                                const updated = await onWorkloadRoleChange(
+                                    agent.agent_id,
+                                    selectedWorkloadRole,
+                                );
+                                if (updated) setEditingWorkloadRole(false);
+                            }}
+                        >
+                            Salvar Função
+                        </Button>
+                    </div>
+                </div>
+            )}
 
             {/* ==================================================
                 CREDENCIAL WINDOWS DE EXECUÇÃO

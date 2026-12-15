@@ -36,6 +36,27 @@ export type AgentEnvironment =
 
 
 // ============================================================
+// FUNÇÃO DO DEVICE
+// ============================================================
+//
+// rpa:    executa só robôs (padrão).
+// ai:     roda só as fontes dos Assistentes.
+// rpa_ai: faz os dois.
+// ============================================================
+
+export type AgentWorkloadRole =
+    | "rpa"
+    | "ai"
+    | "rpa_ai";
+
+export const AGENT_WORKLOAD_ROLE_LABELS: Record<AgentWorkloadRole, string> = {
+    rpa: "RPA",
+    ai: "IA",
+    rpa_ai: "RPA e IA",
+};
+
+
+// ============================================================
 // AGENT
 // ============================================================
 //
@@ -55,6 +76,8 @@ export interface Agent {
     accepting_work: boolean;
     maintenance_reason: string | null;
     availability_updated_at: string | null;
+    // Opcional para tolerar Control Rooms anteriores a este campo.
+    workload_role?: AgentWorkloadRole;
     last_heartbeat: string | null;
     heartbeat_age_seconds: number | null;
     health_state: "healthy" | "stale" | "offline" | "never_seen";

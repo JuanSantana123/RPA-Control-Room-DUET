@@ -56,6 +56,7 @@ from agents.token_security import (
     descriptografar_agent_token,
 )
 from core.queue_policy import PRIORITY_RANK
+from agents.workload import aceita_robo
 
 from executions.queue_observability import (
     registrar_falha_dispatch_execucao,
@@ -313,6 +314,7 @@ def _processar_execucao_queued(
         agent_tls_cert_sha256 = agent.tls_cert_sha256
         agent_status = agent.status
         agent_accepting_work = agent.accepting_work
+        agent_workload_role = agent.workload_role
 
         agent_token_encrypted = (
             agent.agent_token_encrypted
@@ -343,6 +345,15 @@ def _processar_execucao_queued(
         return {
             "status": "waiting",
             "reason": "agent_maintenance",
+        }
+
+    # Device exclusivo de IA não executa robô. A Execution fica na fila
+    # até um operador devolver a Função RPA ou cancelá-la; nunca é
+    # descartada em silêncio.
+    if not aceita_robo(agent_workload_role):
+        return {
+            "status": "waiting",
+            "reason": "agent_workload_role",
         }
 
     # ========================================================
@@ -520,7 +531,7 @@ def _processar_execucao_queued(
     if resultado.get("agent_unavailable"):
         return {
             "status": "waiting",
-            "reason": "agent_maintenance",
+            "reason": resultado.get("reason", "agent_maintenance"),
         }
 
     if resultado.get(

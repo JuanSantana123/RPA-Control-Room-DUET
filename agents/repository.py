@@ -13,6 +13,7 @@
 
 from sqlalchemy.orm import Session
 
+from agents.workload import ROBOT_ROLES
 from models import Agent, Execution
 
 
@@ -46,7 +47,10 @@ def listar_agents_pendentes(db: Session):
 
 
 def listar_agents_para_execucao(db: Session):
-    """Retorna Devices conectados e liberados para seleção manual."""
+    """Retorna Devices conectados e liberados para seleção manual.
+
+    Devices exclusivos de IA não executam robôs e ficam fora do seletor.
+    """
 
     return (
         db.query(Agent)
@@ -55,6 +59,7 @@ def listar_agents_para_execucao(db: Session):
             Agent.last_heartbeat.isnot(None),
             Agent.status == "online",
             Agent.accepting_work.is_(True),
+            Agent.workload_role.in_(ROBOT_ROLES),
         )
         .all()
     )

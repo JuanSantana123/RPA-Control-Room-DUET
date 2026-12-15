@@ -31,6 +31,7 @@ from schemas.agents import (
     AgentDisplayUpdateRequest,
     AgentEnvironmentUpdateRequest,
     AgentAvailabilityUpdateRequest,
+    AgentWorkloadRoleUpdateRequest,
 
     # Contrato utilizado para configurar o usuário Windows
     # responsável pelas automações Desktop deste Agent.
@@ -60,6 +61,7 @@ from agents.bootstrap_service import (
 from agents.catalog_service import (
     alterar_ambiente_agent_service,
     alterar_disponibilidade_agent_service,
+    alterar_funcao_agent_service,
     alterar_display_agent_service,
 
     # Configura a identidade Windows utilizada para
@@ -795,5 +797,27 @@ def update_agent_availability(
         agent_id=agent_id,
         accepting_work=request.accepting_work,
         reason=request.reason,
+        db=db,
+    )
+
+
+@router.patch(
+    "/agents/{agent_id}/workload-role",
+    response_model=AgentMutationResponse,
+    summary="Alterar a Função do Device",
+    description=(
+        "Define se o Device executa robôs (rpa), fontes dos Assistentes (ai) "
+        "ou os dois (rpa_ai). Requer a permissão 'Agents:edit'."
+    ),
+    dependencies=[Depends(require_permission("Agents", "edit"))],
+)
+def update_agent_workload_role(
+    agent_id: str,
+    request: AgentWorkloadRoleUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    return alterar_funcao_agent_service(
+        agent_id=agent_id,
+        workload_role=request.workload_role,
         db=db,
     )

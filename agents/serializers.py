@@ -10,6 +10,7 @@
 
 from core.agent_health import describe_agent_health
 from core.timezone import local_now_naive
+from agents.workload import DEFAULT_WORKLOAD_ROLE
 
 
 def _normalizar_resolucoes(display_supported):
@@ -60,6 +61,7 @@ def serializar_agent_lista(agent):
         "status": agent.status,
         "accepting_work": agent.accepting_work,
         "maintenance_reason": agent.maintenance_reason,
+        "workload_role": agent.workload_role or DEFAULT_WORKLOAD_ROLE,
         "availability_updated_at": (
             agent.availability_updated_at.isoformat()
             if agent.availability_updated_at
@@ -126,6 +128,7 @@ def serializar_agent_execucao(agent):
         "status": agent.status,
         "accepting_work": agent.accepting_work,
         "maintenance_reason": agent.maintenance_reason,
+        "workload_role": agent.workload_role or DEFAULT_WORKLOAD_ROLE,
         "session_status": agent.session_status,
 
         # Usuário atualmente detectado na sessão Windows.
@@ -157,6 +160,7 @@ def serializar_agent_consulta(agent):
         "status": agent.status,
         "accepting_work": agent.accepting_work,
         "maintenance_reason": agent.maintenance_reason,
+        "workload_role": agent.workload_role or DEFAULT_WORKLOAD_ROLE,
         "availability_updated_at": (
             agent.availability_updated_at.isoformat()
             if agent.availability_updated_at

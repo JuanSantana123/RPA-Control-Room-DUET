@@ -44,6 +44,10 @@ class Agent(Base):
             "AND length(btrim(maintenance_reason)) > 0)",
             name="ck_agents_operational_availability",
         ),
+        CheckConstraint(
+            "workload_role IN ('rpa', 'ai', 'rpa_ai')",
+            name="ck_agents_workload_role",
+        ),
     )
 
     agent_id = Column(
@@ -133,6 +137,16 @@ class Agent(Base):
     availability_updated_at = Column(
         DateTime,
         nullable=True,
+    )
+
+    # Função operacional: rpa, ai ou rpa_ai (ver agents/workload.py).
+    # Independente de conexão, manutenção e exclusão lógica.
+    workload_role = Column(
+        String(16),
+        nullable=False,
+        default="rpa",
+        server_default="rpa",
+        index=True,
     )
 
     # ========================================================

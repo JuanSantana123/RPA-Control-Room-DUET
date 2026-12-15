@@ -20,6 +20,9 @@ from sqlalchemy.orm import Session
 
 from schemas.agents import AgentCreateRequest
 
+from agents.workload import aceita_robo
+from models import Execution, Schedule
+
 from agents.repository import (
     atualizar_ambiente_agent,
     atualizar_disponibilidade_agent,
@@ -736,6 +739,131 @@ def alterar_usuario_execucao_agent_service(
                 "Não foi possível alterar o usuário Windows "
                 "de execução do Agent."
             ),
+            "agent_id": agent_id,
+        }
+
+
+WORKLOAD_ROLE_LABELS = {
+    "rpa": "RPA",
+    "ai": "IA",
+    "rpa_ai": "RPA e IA",
+}
+
+
+def alterar_funcao_agent_service(
+    agent_id: str,
+    workload_role: str,
+    db: Session,
+):
+    """Troca a Função do Device (RPA, IA ou RPA e IA).
+
+    Usa a mesma trava das reservas. Tirar RPA de um Device só é permitido
+    quando ele não tem robô na fila nem em execução e nenhum agendamento
+    ativo aponta para ele; assim nenhuma execução fica presa sem aviso.
+    """
+
+    try:
+        agent = buscar_agent_por_id(db, agent_id)
+        if not agent or agent.is_active != 1:
+            return {
+                "status": "error",
+                "message": "Agent não encontrado.",
+                "agent_id": agent_id,
+            }
+
+        db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:agent_id))"),
+            {"agent_id": agent_id},
+        )
+        db.refresh(agent)
+
+        funcao_anterior = agent.workload_role
+
+        if funcao_anterior == workload_role:
+            db.rollback()
+            return {
+                "status": "success",
+                "message": "A Função do Device já estava definida.",
+                "agent": serializar_agent_consulta(agent),
+            }
+
+        if aceita_robo(funcao_anterior) and not aceita_robo(workload_role):
+            execucoes_abertas = (
+                db.query(Execution.id)
+                .filter(
+                    Execution.agent_id == agent_id,
+                    Execution.status.in_(("queued", "running")),
+                )
+                .count()
+            )
+            if execucoes_abertas:
+                db.rollback()
+                return {
+                    "status": "error",
+                    "message": (
+                        "Este Device tem robô na fila ou em execução. "
+                        "Aguarde terminar ou cancele antes de mudar a Função para IA."
+                    ),
+                    "agent_id": agent_id,
+                }
+
+            agendamentos_ativos = (
+                db.query(Schedule.id)
+                .filter(
+                    Schedule.agent_id == agent_id,
+                    Schedule.ativo == 1,
+                )
+                .count()
+            )
+            if agendamentos_ativos:
+                db.rollback()
+                return {
+                    "status": "error",
+                    "message": (
+                        f"{agendamentos_ativos} agendamento(s) ativo(s) usam este Device. "
+                        "Mude o Device desses agendamentos ou desative-os antes de "
+                        "mudar a Função para IA."
+                    ),
+                    "agent_id": agent_id,
+                }
+
+        agent.workload_role = workload_role
+        db.commit()
+        db.refresh(agent)
+
+        logger.info(
+            "Função do Device alterada",
+            extra={
+                "event": "agent.workload_role.updated",
+                "agent_id": agent.agent_id,
+                "previous_role": funcao_anterior,
+                "workload_role": agent.workload_role,
+                "status": "success",
+            },
+        )
+
+        return {
+            "status": "success",
+            "message": (
+                f"Função do Device alterada para {WORKLOAD_ROLE_LABELS[workload_role]}."
+            ),
+            "agent": serializar_agent_consulta(agent),
+        }
+
+    except Exception as error:
+        db.rollback()
+        logger.exception(
+            "Erro ao alterar a Função do Device",
+            extra={
+                "event": "agent.workload_role.update_failed",
+                "agent_id": agent_id,
+                "error_type": type(error).__name__,
+                "status": "error",
+            },
+        )
+        return {
+            "status": "error",
+            "message": "Não foi possível alterar a Função do Device.",
             "agent_id": agent_id,
         }
 

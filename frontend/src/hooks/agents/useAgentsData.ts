@@ -43,6 +43,7 @@ import type {
     AgentCreateState,
     AgentProvisioning,
     AgentProvisioningListResponse,
+    AgentWorkloadRole,
 } from "../../types/agents";
 import { getApiErrorDetails, getApiErrorMessage } from "../../utils/apiErrors";
 import { useInteraction } from "../../context/useInteraction";
@@ -173,6 +174,7 @@ export function useAgentsData({
         setCreateState((current) => current.status === "failed" ? { status: "idle" } : current);
     };
     const [updatingAvailability, setUpdatingAvailability] = useState<string | null>(null);
+    const [updatingWorkloadRole, setUpdatingWorkloadRole] = useState<string | null>(null);
     const [updatingCredential, setUpdatingCredential] = useState<string | null>(null);
 
     // ========================================================
@@ -668,6 +670,54 @@ export function useAgentsData({
             }
         };
 
+    // PATCH /agents/{agent_id}/workload-role
+    // O servidor recusa tirar RPA de um Device com robô na fila, em
+    // execução ou com agendamento ativo; a mensagem dele é exibida.
+    const alterarFuncaoAgent = async (
+        agentId: string,
+        workloadRole: AgentWorkloadRole,
+    ) => {
+        try {
+            clearOperationError();
+            setUpdatingWorkloadRole(agentId);
+            const response = await api.patch(`/agents/${agentId}/workload-role`, {
+                workload_role: workloadRole,
+            });
+
+            if (response.data.status !== "success") {
+                reportOperationError(response.data.message || "Não foi possível alterar a Função do Device.");
+                return false;
+            }
+
+            const updatedAgent = response.data.agent as Agent;
+            setAgents((current) => current.map((agent) => (
+                agent.agent_id === agentId
+                    ? {
+                        ...updatedAgent,
+                        execution_credential_id:
+                            updatedAgent.execution_credential_id
+                            ?? agent.execution_credential_id
+                            ?? null,
+                    }
+                    : agent
+            )));
+            notify({
+                tone: "success",
+                title: "Função alterada",
+                message: response.data.message,
+            });
+            return true;
+        } catch (err) {
+            reportOperationError(getApiErrorMessage(
+                err,
+                "Não foi possível alterar a Função do Device.",
+            ));
+            return false;
+        } finally {
+            setUpdatingWorkloadRole(null);
+        }
+    };
+
     const alterarDisponibilidadeAgent = async (
         agentId: string,
         acceptingWork: boolean,
@@ -895,6 +945,7 @@ export function useAgentsData({
         creatingAgent,
         createState,
         updatingAvailability,
+        updatingWorkloadRole,
         updatingCredential,
         executionCredentials,
         executionCredentialsLoading,
@@ -907,6 +958,7 @@ export function useAgentsData({
         reloadProvisioning,
         alterarAmbienteAgent,
         alterarDisponibilidadeAgent,
+        alterarFuncaoAgent,
         alterarDisplayAgent,
         cadastrarAgent,
         redownloadProvisioning,

@@ -297,6 +297,10 @@ def processar_agent_heartbeat_service(
                 "status": agent.status,
             },
 
+            # Função administrativa do Device (rpa, ai ou rpa_ai). O
+            # Cheetah usa este valor para saber se aceita fontes de IA.
+            "workload_role": agent.workload_role or "rpa",
+
             # Configuração que o Agent deve manter na máquina.
             "display": {
                 "width": agent.display_width,
