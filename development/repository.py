@@ -609,9 +609,10 @@ def garantir_workspace(
         requirements_file.write_text(
             (
                 "# Dependências específicas deste robô.\n"
+                "# Cada pacote precisa de versão fixa: nome==versão.\n"
                 "# Exemplo:\n"
-                "# requests\n"
-                "# pandas\n"
+                "# requests==2.32.3\n"
+                "# pandas==2.2.3\n"
             ),
             encoding="utf-8",
         )

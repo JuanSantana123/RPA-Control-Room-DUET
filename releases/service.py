@@ -31,6 +31,7 @@ from models import (
 # Módulo responsável pela construção dos pacotes executáveis
 # utilizados durante o processo de publicação de Releases.
 from packaging import project_packager as packager
+from core.requirements_policy import RequirementsPolicyError, validate_package_requirements
 from security.artifacts import (
     MAX_UNCOMPRESSED_SIZE,
     ArtifactSecurityError,
@@ -309,6 +310,11 @@ def collect_snapshot(db, project):
     for reservado in (MANIFEST, LEGACY_RELEASE_MANIFEST):
         if reservado in contents:
             raise HTTPException(409, f"{reservado} é reservado ao Release; remova esse arquivo do workspace.")
+    # Versão fixa obrigatória: a prévia já mostra a linha a corrigir.
+    try:
+        validate_package_requirements(contents)
+    except RequirementsPolicyError as error:
+        raise HTTPException(422, str(error)) from error
     return result.dependencies, contents
 
 

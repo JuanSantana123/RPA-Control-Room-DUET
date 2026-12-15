@@ -61,6 +61,7 @@ from development.repository import (
 from automation_templates.publication_observability import (
     registrar_falha_publicacao_template,
 )
+from core.requirements_policy import RequirementsPolicyError, validate_zip_requirements
 
 # ============================================================
 # LOGGER
@@ -745,6 +746,18 @@ async def salvar_upload_temporario(
         validar_zip_template(
             temporary_path
         )
+
+        # Projetos criados do Template herdam o requirements.txt:
+        # a versão fixa é exigida já no envio.
+        try:
+            validate_zip_requirements(
+                temporary_path
+            )
+        except RequirementsPolicyError as error:
+            raise HTTPException(
+                status_code=400,
+                detail=str(error),
+            ) from error
 
         return temporary_path
 

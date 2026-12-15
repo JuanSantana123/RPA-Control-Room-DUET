@@ -36,6 +36,8 @@ from fastapi import (
     UploadFile,
 )
 
+from core.requirements_policy import RequirementsPolicyError, validate_package_requirements
+
 from packaging import (
     project_packager as packager,
 )
@@ -147,6 +149,17 @@ async def analyze_robot_package_service(
         contents = read_package(
             temp_package
         )
+
+    # A análise já avisa a linha sem versão fixa, antes da importação.
+    try:
+        validate_package_requirements(
+            contents
+        )
+    except RequirementsPolicyError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=str(error),
+        ) from error
 
     # ========================================================
     # 4. MANIFESTO DE ORIGEM

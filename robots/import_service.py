@@ -40,6 +40,7 @@ from models import (
     RobotVersionLibraryDependency,
 )
 from packaging import project_packager as packager
+from core.requirements_policy import RequirementsPolicyError, validate_package_requirements
 from releases.service import (
     MANIFEST,
     lock_publication,
@@ -370,6 +371,17 @@ async def import_robot_package_service(
             contents = read_package(
                 temp_package
             )
+
+        # Versão fixa obrigatória em todo requirements.txt.
+        try:
+            validate_package_requirements(
+                contents
+            )
+        except RequirementsPolicyError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=str(error),
+            ) from error
 
         # ====================================================
         # 6. MANIFESTO DE ORIGEM

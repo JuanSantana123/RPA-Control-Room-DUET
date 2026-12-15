@@ -24,6 +24,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
 
+from core.requirements_policy import RequirementsPolicyError, validate_zip_requirements
 from database import SessionLocal
 from models import (
     Robot,
@@ -296,6 +297,25 @@ async def upload_robot_service(
         validar_zip(
             caminho_arquivo
         )
+
+
+        # Versão fixa obrigatória em todo requirements.txt.
+
+        try:
+
+            validate_zip_requirements(
+
+                caminho_arquivo
+
+            )
+
+        except RequirementsPolicyError as error:
+
+            raise ArtifactSecurityError(
+
+                str(error)
+
+            ) from error
 
         # ====================================================
         # 8. REVALIDA SHA-256 DO FILESYSTEM
