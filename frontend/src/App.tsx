@@ -17,6 +17,7 @@ const History = lazy(() => import("./pages/History"));
 const Schedules = lazy(() => import("./pages/Schedules"));
 const Logs = lazy(() => import("./pages/Logs"));
 const Vault = lazy(() => import("./pages/Vault"));
+const Variables = lazy(() => import("./pages/Variables"));
 const Roles = lazy(() => import("./pages/Roles"));
 const Users = lazy(() => import("./pages/Users"));
 const Templates = lazy(() => import("./pages/Templates"));
@@ -68,6 +69,7 @@ function App() {
               <Route path="/history" element={<LazyPage><History /></LazyPage>} />
               <Route path="/schedules" element={<LazyPage><Schedules /></LazyPage>} />
               <Route path="/logs" element={<LazyPage><Logs /></LazyPage>} />
+              <Route path="/variables" element={<LazyPage><Variables /></LazyPage>} />
               <Route path="/vault" element={<LazyPage><Vault /></LazyPage>} />
               <Route path="/roles" element={<LazyPage><Roles /></LazyPage>} />
               <Route path="/users" element={<LazyPage><Users /></LazyPage>} />

@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
-import { LayoutDashboard, Monitor, Workflow, PlayCircle, History, CalendarClock, KeyRound, ShieldCheck, Users, FileText, LayoutTemplate, LogOut, MessagesSquare, Sparkles, X, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Monitor, Workflow, PlayCircle, History, CalendarClock, KeyRound, ShieldCheck, Users, FileText, LayoutTemplate, LogOut, MessagesSquare, Sparkles, Variable, X, type LucideIcon } from "lucide-react";
 import { BrandMark } from "../brand/BrandMark";
 import { Button, IconButton } from "../ui/Button";
 
@@ -31,6 +31,7 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
     { to: "/baboon/assistentes", label: "Assistentes", permissions: ["Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit"], icon: MessagesSquare },
   ]},
   { label: "Administração", items: [
+    { to: "/variables", label: "Variáveis", permissions: ["Variables:view"], icon: Variable },
     { to: "/vault", label: "Credenciais", permissions: ["Vault:view"], icon: KeyRound },
     { to: "/roles", label: "Perfis de acesso", permissions: ["Roles:view"], icon: ShieldCheck },
     { to: "/users", label: "Usuários", permissions: ["Users:view"], icon: Users },

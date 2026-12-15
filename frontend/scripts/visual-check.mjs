@@ -72,6 +72,10 @@ const allCases = [
   { name: "vault-automation-data-390-light", route: "/vault", width: 390, height: 844, colorScheme: "light", authenticated: true, vaultData: true, interaction: "vault-automation-data" },
   { name: "vault-automation-data-1440-dark", route: "/vault", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, vaultData: true, interaction: "vault-automation-data" },
   { name: "vault-readonly-1440-light", route: "/vault", width: 1440, height: 1000, colorScheme: "light", authenticated: true, vaultData: true, readOnly: true, interaction: "vault-readonly" },
+  { name: "variables-320-light", route: "/variables", width: 320, height: 760, colorScheme: "light", authenticated: true, variableData: true },
+  { name: "variables-390-dark", route: "/variables", width: 390, height: 844, colorScheme: "dark", authenticated: true, variableData: false },
+  { name: "variables-1440-dark", route: "/variables", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, variableData: true },
+  { name: "variables-readonly-1440-light", route: "/variables", width: 1440, height: 1000, colorScheme: "light", authenticated: true, variableData: true, readOnlyDomain: "Variables", interaction: "capability-readonly" },
   { name: "roles-390-light", route: "/roles", width: 390, height: 844, colorScheme: "light", authenticated: true },
   { name: "roles-1440-dark", route: "/roles", width: 1440, height: 1000, colorScheme: "dark", authenticated: true },
   { name: "roles-readonly-1440-light", route: "/roles", width: 1440, height: 1000, colorScheme: "light", authenticated: true, roleData: true, readOnlyDomain: "Roles", interaction: "capability-readonly" },
@@ -160,10 +164,14 @@ try {
           "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
           "MCP:access", "MCP:manage", "MCP:audit",
           "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit",
+          "Variables:view", "Variables:create", "Variables:edit", "Variables:delete",
         ].filter((permission) => {
           // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
           if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
           if (/^Assistants:/.test(permission) && !testCase.assistantData) return false;
+          // Variáveis só nos casos da tela /variables, para não mudar o menu dos demais.
+          if (/^Variables:/.test(permission) && testCase.variableData === undefined) return false;
+          if (testCase.readOnlyDomain === "Variables" && /^Variables:(?:create|edit|delete)$/.test(permission)) return false;
           if (testCase.baboonAccessOnly && /^MCP:(?:manage|audit)$/.test(permission)) return false;
           if (testCase.limitedPermissions && !testCase.limitedPermissions.includes(permission)) return false;
           if (testCase.readOnly && /^(?:Vault|DeviceCredentials):(?:create|edit|delete)$/.test(permission)) return false;
@@ -237,8 +245,8 @@ try {
             ? { status: "success", total: testCase.robotData || testCase.automationData ? 1 : 0, robots: testCase.robotData || testCase.automationData ? [{ id: 12, name: "Conciliação financeira", filename: "conciliacao-financeira.zip", version: 4, file_hash: "a".repeat(64), file_path: "storage/releases/12/v4.zip" }] : [] }
           : pathname === "/robots/12/versions"
             ? { status: "success", robot: { id: 12, name: "Conciliação financeira", filename: "conciliacao-financeira.zip", current_version: 4 }, total: 3, versions: [
-                { id: 104, version: 4, filename: "conciliacao-financeira-v4.zip", file_hash: "a".repeat(64), published_at: "2026-09-26T18:30:00Z", created_at: "2026-09-26T18:30:02Z", is_current: true, publisher: { id: 1, name: "Operador SAVANNAZ", username: "operador" }, source_project: { id: 37, name: "Conciliação — regra fiscal setembro" } },
-                { id: 103, version: 3, filename: "conciliacao-financeira-v3.zip", file_hash: "b".repeat(64), published_at: "2026-08-18T11:20:00Z", created_at: "2026-08-18T11:20:01Z", is_current: false, publisher: { id: 2, name: "Marina Costa", username: "marina" }, source_project: { id: 31, name: "Conciliação — tolerância bancária" } },
+                { id: 104, version: 4, filename: "conciliacao-financeira-v4.zip", file_hash: "a".repeat(64), published_at: "2026-09-26T18:30:00Z", created_at: "2026-09-26T18:30:02Z", is_current: true, declared_variables: ["Financeiro_Email"], publisher: { id: 1, name: "Operador SAVANNAZ", username: "operador" }, source_project: { id: 37, name: "Conciliação — regra fiscal setembro" } },
+                { id: 103, version: 3, filename: "conciliacao-financeira-v3.zip", file_hash: "b".repeat(64), published_at: "2026-08-18T11:20:00Z", created_at: "2026-08-18T11:20:01Z", is_current: false, declared_variables: [], publisher: { id: 2, name: "Marina Costa", username: "marina" }, source_project: { id: 31, name: "Conciliação — tolerância bancária" } },
                 { id: 102, version: 2, filename: "conciliacao-financeira-v2.zip", file_hash: "c".repeat(64), published_at: null, created_at: "2026-07-02T09:10:00Z", is_current: false, publisher: null, source_project: null },
               ] }
           : pathname === "/robots/12/versions/4/libraries"
@@ -258,6 +266,16 @@ try {
               }, {
                 type: "folder", id: 33, name: "Documentos", parent_id: null, created_by: 1, created_at: "2026-08-13T12:00:00Z", updated_at: "2026-09-23T09:00:00Z", is_active: true, children: [],
               }] : [] }
+          : /^\/variables\/\d+\/history$/.test(pathname)
+            ? { status: "success", events: [
+                { action: "updated", old_value: "financas@empresa.com", new_value: "financeiro@empresa.com", old_comment: "Caixa que recebe os relatórios de conciliação.", new_comment: "Caixa que recebe os relatórios de conciliação.", username: "marina", created_at: "2026-12-10T14:30:00Z" },
+                { action: "created", old_value: null, new_value: "financas@empresa.com", old_comment: null, new_comment: "Caixa que recebe os relatórios de conciliação.", username: "operador", created_at: "2026-12-01T10:00:00Z" },
+              ] }
+          : pathname === "/variables"
+            ? { status: "success", variables: testCase.variableData ? [
+                { id: 1, name: "Financeiro_Email", value: "financeiro@empresa.com", comment: "Caixa que recebe os relatórios de conciliação.", created_at: "2026-12-01T10:00:00Z", created_by_username: "operador", updated_at: "2026-12-10T14:30:00Z", updated_by_username: "marina", used_by: [{ robot_id: 12, robot_name: "Conciliação financeira", versions: [3, 4] }] },
+                { id: 2, name: "Pasta_Notas_Fiscais_Processadas_Unidade_Sudeste_2026", value: "\\\\arquivos-corporativos\\fiscal\\notas\\processadas\\unidade-sudeste\\2026\\dezembro", comment: "", created_at: "2026-12-02T09:00:00Z", created_by_username: "operador", updated_at: "2026-12-02T09:00:00Z", updated_by_username: "operador", used_by: [] },
+              ] : [] }
           : pathname === "/vault/folders"
             ? { status: "success", folders: testCase.vaultData ? [
                 { id: 4, name: "Financeiro", parent_id: null, children: [
@@ -853,6 +871,24 @@ try {
           && await page.getByRole("button", { name: /Novo perfil|Excluir|Salvar permissões/ }).count() === 0
           && await page.getByRole("switch").count() === 2
           && await page.getByRole("switch").first().isDisabled();
+      }
+      if (testCase.readOnlyDomain === "Variables") {
+        await page.getByText("Financeiro_Email", { exact: true }).waitFor();
+        const search = page.getByRole("searchbox", { name: "Pesquisar variáveis" });
+        await search.fill("variável inexistente");
+        await page.getByRole("heading", { name: "Nenhuma variável corresponde à pesquisa" }).waitFor();
+        await page.locator(".ui-empty-state").getByRole("button", { name: "Limpar pesquisa" }).click();
+        const variableFilterWorks = await page.getByText("Financeiro_Email", { exact: true }).isVisible();
+        await page.getByRole("button", { name: "Ver histórico de Financeiro_Email" }).click();
+        const historyDialog = page.getByRole("dialog", { name: /Financeiro_Email/ });
+        await historyDialog.waitFor();
+        const historyOpens = await historyDialog.isVisible();
+        await page.keyboard.press("Escape");
+        await historyDialog.waitFor({ state: "detached" });
+        capabilityReadOnlyWorks = variableFilterWorks
+          && historyOpens
+          && await page.getByText("Somente leitura", { exact: true }).count() >= 1
+          && await page.getByRole("button", { name: /Nova variável|Editar |Excluir / }).count() === 0;
       }
       if (testCase.readOnlyDomain === "Users") {
         await page.getByText("Ana Operação", { exact: true }).waitFor();

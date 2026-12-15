@@ -7,6 +7,7 @@
 @import "./styles/history.css";
 @import "./styles/schedules.css";
 @import "./styles/vault.css";
+@import "./styles/variables.css";
 @import "./styles/roles.css";
 @import "./styles/users.css";
 @import "./styles/logs.css";

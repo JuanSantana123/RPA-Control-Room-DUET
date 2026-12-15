@@ -148,6 +148,8 @@ export interface RobotReleaseVersion {
     published_at: string | null;
     created_at: string;
     is_current: boolean;
+    /** Nomes declarados em savannaz-variables.json nesta versão (nunca os valores). */
+    declared_variables: string[];
     publisher: {
         id: number;
         name: string;

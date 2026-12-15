@@ -10,6 +10,7 @@ import {
     RotateCw,
     ShieldCheck,
     UserRound,
+    Variable,
     X,
 } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -189,6 +190,22 @@ export default function RobotVersionsDialog({
                                                 <span><UserRound size={14} aria-hidden="true" />{publisher}</span>
                                                 <span><GitBranch size={14} aria-hidden="true" />{version.source_project?.name || "Publicação direta"}</span>
                                                 <span title={version.file_hash}><ShieldCheck size={14} aria-hidden="true" />SHA-256 {shortHash(version.file_hash)}</span>
+                                            </div>
+
+                                            <div className="robot-version-variables">
+                                                <span className="robot-version-variables__label">
+                                                    <Variable size={14} aria-hidden="true" />
+                                                    Variáveis usadas
+                                                </span>
+                                                {(version.declared_variables ?? []).length > 0 ? (
+                                                    <ul aria-label={`Variáveis usadas pela versão ${version.version}`}>
+                                                        {version.declared_variables.map((name) => (
+                                                            <li key={name}><code>{name}</code></li>
+                                                        ))}
+                                                    </ul>
+                                                ) : (
+                                                    <span className="robot-version-variables__empty">Nenhuma</span>
+                                                )}
                                             </div>
 
                                             <div className="robot-version-actions">
