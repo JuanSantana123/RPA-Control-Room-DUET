@@ -57,6 +57,7 @@ import threading
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 
 BASE_DIRECTORY = Path(os.path.abspath(__file__)).parent.parent
@@ -136,6 +137,12 @@ def _caminho_pacote(sha256: str) -> Path:
     if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256):
         raise SourceError("pacote_invalido")
     return _pacotes_dir() / f"{sha256}.zip"
+
+
+def caminho_pacote(sha256: str) -> Path:
+    """Caminho do ZIP publicado. Uso interno: nunca exibir."""
+
+    return _caminho_pacote(sha256)
 
 
 # ============================================================
@@ -435,6 +442,18 @@ def _executar(pedido: dict, timeout: float, limite_saida: int) -> bytes:
     return b"".join(partes)
 
 
+# Executa um pedido: (sha256, pedido, timeout, limite_saida) -> saída.
+# O executor remoto (source_remote.ExecutorRemoto) roda no Device de IA.
+Executor = Callable[[str, dict, float, int], bytes]
+
+
+def _rodar(sha256: str, pedido: dict, timeout: float, limite_saida: int, executor: Executor | None) -> bytes:
+    if executor is not None:
+        return executor(sha256, pedido, timeout, limite_saida)
+    pasta = preparar_pasta(sha256)
+    return _executar({**pedido, "pasta_fonte": str(pasta)}, timeout=timeout, limite_saida=limite_saida)
+
+
 def _ler_cabecalho(saida: bytes) -> tuple[dict, bytes]:
     linha, _, resto = saida.partition(b"\n")
     try:
@@ -491,24 +510,25 @@ def executar_ferramenta(
     config: dict,
     credencial: dict | None,
     timeout: float = SEARCH_TIMEOUT_SECONDS,
+    executor: Executor | None = None,
 ) -> ToolOutput:
     """Chama uma função do fonte.py descoberta na publicação."""
 
     if nome not in permitidas or not TOOL_NAME_PATTERN.match(nome) or nome in FUNCOES_ESPECIAIS:
         raise SourceError("operacao_invalida")
-    pasta = preparar_pasta(sha256)
-    saida = _executar(
+    saida = _rodar(
+        sha256,
         {
             "operacao": "ferramenta",
             "funcao": nome,
             "permitidas": list(permitidas),
-            "pasta_fonte": str(pasta),
             "pergunta": texto,
             "config": config,
             "credencial": credencial,
         },
-        timeout=timeout,
-        limite_saida=MAX_SEARCH_OUTPUT_BYTES,
+        timeout,
+        MAX_SEARCH_OUTPUT_BYTES,
+        executor,
     )
     cabecalho, _ = _ler_cabecalho(saida)
     texto_livre = cabecalho.get("texto")
@@ -526,10 +546,13 @@ def buscar(
     config: dict,
     credencial: dict | None,
     timeout: float = SEARCH_TIMEOUT_SECONDS,
+    executor: Executor | None = None,
 ) -> list[SearchResult]:
     """Atalho para a função buscar (versões antigas e testes)."""
 
-    return executar_ferramenta(sha256, "buscar", ["buscar"], pergunta, config, credencial, timeout).resultados
+    return executar_ferramenta(
+        sha256, "buscar", ["buscar"], pergunta, config, credencial, timeout, executor=executor
+    ).resultados
 
 
 @dataclass(frozen=True)
@@ -546,21 +569,22 @@ def responder(
     config: dict,
     credencial: dict | None,
     timeout: float = RESPONDER_TIMEOUT_SECONDS,
+    executor: Executor | None = None,
 ) -> ResponderOutput:
     """O código da Fonte responde sozinho (modo responder)."""
 
-    pasta = preparar_pasta(sha256)
-    saida = _executar(
+    saida = _rodar(
+        sha256,
         {
             "operacao": "responder",
-            "pasta_fonte": str(pasta),
             "pergunta": pergunta,
             "historico": historico,
             "config": config,
             "credencial": credencial,
         },
-        timeout=timeout,
-        limite_saida=MAX_SEARCH_OUTPUT_BYTES,
+        timeout,
+        MAX_SEARCH_OUTPUT_BYTES,
+        executor,
     )
     cabecalho, _ = _ler_cabecalho(saida)
     texto = cabecalho.get("texto")
@@ -585,20 +609,21 @@ def baixar(
     credencial: dict | None,
     timeout: float = DOWNLOAD_TIMEOUT_SECONDS,
     limite_bytes: int = MAX_DOWNLOAD_BYTES,
+    executor: Executor | None = None,
 ) -> tuple[str, bytes]:
-    pasta = preparar_pasta(sha256)
-    saida = _executar(
+    saida = _rodar(
+        sha256,
         {
             "operacao": "baixar",
-            "pasta_fonte": str(pasta),
             "referencia": referencia,
             "limite_bytes": limite_bytes,
             "config": config,
             "credencial": credencial,
         },
-        timeout=timeout,
+        timeout,
         # Cabeçalho JSON + bytes do arquivo.
-        limite_saida=limite_bytes + 64 * 1024,
+        limite_bytes + 64 * 1024,
+        executor,
     )
     cabecalho, conteudo = _ler_cabecalho(saida)
     tamanho = cabecalho.get("tamanho")

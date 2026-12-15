@@ -150,7 +150,7 @@ class AssistantsServiceTests(unittest.TestCase):
         self.downloads = []
         self.respostas = []
 
-        def fake_ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20):
+        def fake_ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None):
             self.buscas.append((sha, texto, config, nome, list(permitidas)))
             return sources.ToolOutput(
                 resultados=[
@@ -160,7 +160,7 @@ class AssistantsServiceTests(unittest.TestCase):
                 ]
             )
 
-        def fake_baixar(sha, referencia, config, credencial):
+        def fake_baixar(sha, referencia, config, credencial, executor=None):
             self.downloads.append(referencia)
             return ("ferias.pdf", b"%PDF-teste")
 
@@ -675,13 +675,61 @@ class AssistantsServiceTests(unittest.TestCase):
         service.publicar_assistente(self.db, self.admin, assistente.id, True)
         return assistente
 
+    def test_sem_maquina_de_ia_responde_com_mensagem_do_lion(self):
+        fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
+        assistente = self._assistente_responder(fonte)
+        with mock.patch.object(service.source_remote, "listar_devices_ia", lambda db: []):
+            with self.assertRaises(service.AssistantServiceError) as erro:
+                service.enviar_pergunta(
+                    self.db, self.ana, assistant_id=assistente.id, conversation_id=None, question="Oi?",
+                )
+        self.assertEqual(erro.exception.status_code, 502)
+        self.assertIn("Nenhuma máquina de IA disponível", str(erro.exception))
+
+    def test_codigo_desconhecido_da_maquina_vira_mensagem_generica(self):
+        fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
+        assistente = self._assistente_responder(fonte)
+
+        def falha(*args, **kwargs):
+            raise sources.SourceError("codigo_novo")
+
+        with mock.patch.object(service.sources, "responder", falha):
+            with self.assertRaises(service.AssistantServiceError) as erro:
+                service.enviar_pergunta(
+                    self.db, self.ana, assistant_id=assistente.id, conversation_id=None, question="Oi?",
+                )
+        self.assertEqual(erro.exception.status_code, 502)
+        self.assertNotIn("codigo_novo", str(erro.exception))
+
+    def test_pergunta_usa_um_executor_remoto_para_todas_as_fontes(self):
+        outra = self._fonte(
+            "Pasta TI", {"tools": [{"name": "listar", "description": ""}], "responder": False, "baixar": False},
+        )
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id],
+            source_ids=[self.fonte.id, outra.id],
+        )
+        executores = []
+        original = service._preparar_execucao
+
+        def espiar(db, fonte, executor=None):
+            executores.append(executor)
+            return original(db, fonte, executor)
+
+        with mock.patch.object(service, "_preparar_execucao", espiar):
+            self._perguntar(self.ana)
+        self.assertEqual(len(executores), 2)
+        self.assertIsInstance(executores[0], service.source_remote.ExecutorRemoto)
+        self.assertIs(executores[0], executores[1])
+
     def test_responder_publica_sem_provedor_e_nao_chama_a_ia_do_lion(self):
         fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
         assistente = self._assistente_responder(fonte)
         self.assertEqual(service.serializar_assistente_admin(self.db, assistente)["mode"], "responder")
         chamadas = []
 
-        def fake_responder_fonte(sha, pergunta, historico, config, credencial, timeout=150):
+        def fake_responder_fonte(sha, pergunta, historico, config, credencial, timeout=150, executor=None):
             chamadas.append((sha, pergunta, historico))
             return sources.ResponderOutput(texto="Resposta do código.", arquivos=[("manual.pdf", "rh/manual.pdf")])
 

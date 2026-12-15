@@ -33,7 +33,7 @@ from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from auth.permissions import usuario_tem_permissao
-from baboon import ai_provider, sources
+from baboon import ai_provider, source_remote, sources
 from core.event_logger import log_event
 from core.request_context import get_client_ip, get_request_id, mark_domain_audit_event
 from models import (
@@ -128,6 +128,55 @@ SOURCE_ERROR_MESSAGES = {
     "operacao_invalida": "Operação inválida para a fonte.",
     "sem_versao": "A fonte ainda não tem versão publicada.",
     "credencial": "Não foi possível ler a credencial do Vault ligada à fonte.",
+    # Execução na máquina de IA (Device com Função IA ou RPA e IA).
+    "sem_maquina_ia": (
+        "Nenhuma máquina de IA disponível agora. Confira em Devices se há uma máquina "
+        "com Função IA ou RPA e IA, online e liberada."
+    ),
+    "device_indisponivel": "A máquina de IA não respondeu. Tente de novo em instantes.",
+    "device_recusou": "A máquina de IA recusou a conexão do Lion. Confira o cadastro do Device.",
+    "device_sem_conta": "A máquina de IA não tem conta de execução Windows configurada.",
+    "device_sem_funcao_ia": "O Device não está com a Função IA ou RPA e IA.",
+    "pasta_desprotegida": "A máquina de IA não conseguiu proteger a pasta das fontes.",
+    "pacote_inseguro": "O pacote tem caminhos ou arquivos não permitidos.",
+    "pacote_sha256_diferente": "O pacote chegou diferente na máquina de IA.",
+    "requirements_invalido": "O requirements.txt da fonte é inválido.",
+    "pedido_grande": "O pedido para a fonte passa do limite permitido.",
+    "conta_invalida": "A conta de execução da máquina de IA é inválida.",
+    "senha_incorreta": "Usuário ou senha da conta de execução incorretos na máquina de IA.",
+    "sem_permissao_lote": (
+        "A conta de execução não tem o direito \"Fazer logon como um trabalho em lotes\" "
+        "na máquina de IA. Peça à TI para liberar."
+    ),
+    "senha_expirada": "A senha da conta de execução expirou.",
+    "conta_desativada": "A conta de execução está desativada.",
+    "conta_bloqueada": "A conta de execução está bloqueada.",
+    "senha_precisa_trocar": "A senha da conta de execução precisa ser trocada antes do uso.",
+    "sem_servidor_logon": "A máquina de IA não encontrou o domínio para validar a conta de execução.",
+    "conta_restrita": "Uma restrição da conta de execução impediu o logon na máquina de IA.",
+    "fora_do_horario": "A conta de execução não pode fazer logon neste horário.",
+    "logon_falhou": "O Windows recusou o logon da conta de execução.",
+    "device_ocupado": "As máquinas de IA estão no limite de perguntas ao mesmo tempo. Tente de novo.",
+    "ambiente_pendente": "As bibliotecas desta fonte ainda não foram instaladas na máquina de IA.",
+    "instalacao_em_andamento": (
+        "Outra instalação de bibliotecas está em andamento na máquina de IA. Tente de novo em instantes."
+    ),
+    "instalacao_falhou": "Não foi possível instalar as bibliotecas da fonte na máquina de IA.",
+    "ambiente_falhou": "Não foi possível preparar o ambiente Python da fonte na máquina de IA.",
+    "python_indisponivel": "O Python da máquina de IA não está disponível.",
+    "processo_nao_criado": "O Windows não conseguiu iniciar a fonte com a conta de execução.",
+    "python_nao_abriu": "O Python da fonte não conseguiu iniciar com a conta de execução.",
+    "saida_grande": "A fonte devolveu mais dados que o permitido e foi encerrada.",
+    "erro_na_fonte": "A fonte terminou sem resposta válida.",
+    "modo_invalido": "O modo de execução da fonte é inválido.",
+    "senha_nao_permitida": "No modo sessão aberta a máquina de IA não recebe a senha da conta.",
+    "conta_execucao_desconhecida": (
+        "A máquina de IA ainda não sabe qual é a conta de execução. Abra a sessão Windows "
+        "do Device pelo SAVANNAZ (como nos robôs) e tente de novo."
+    ),
+    "conta_diferente": "A conta enviada não é a conta de execução da máquina de IA.",
+    "sem_sessao_aberta": "A conta de execução não tem sessão Windows aberta na máquina de IA.",
+    "sessao_indisponivel": "Não foi possível usar a sessão Windows aberta da máquina de IA.",
 }
 
 PROVIDER_ERROR_MESSAGES = {
@@ -693,9 +742,13 @@ class _FontePronta:
     config: dict
     credencial: dict | None
     erro: str | None = None
+    # Roda a Fonte numa máquina de IA; o mesmo para a pergunta toda.
+    executor: sources.Executor | None = None
 
 
-def _preparar_execucao(db: Session, fonte: BaboonSource) -> _FontePronta:
+def _preparar_execucao(
+    db: Session, fonte: BaboonSource, executor: sources.Executor | None = None
+) -> _FontePronta:
     versao = _versao_atual(db, fonte.id)
     credencial = None
     erro = None if versao else "sem_versao"
@@ -711,6 +764,7 @@ def _preparar_execucao(db: Session, fonte: BaboonSource) -> _FontePronta:
         config=_config_da_fonte(fonte),
         credencial=credencial,
         erro=erro,
+        executor=executor,
     )
 
 
@@ -727,7 +781,7 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
 
     fonte = _obter_fonte(db, source_id)
     pergunta = _pergunta(pergunta)
-    pronta = _preparar_execucao(db, fonte)
+    pronta = _preparar_execucao(db, fonte, source_remote.ExecutorRemoto(db))
     capacidades = pronta.capacidades or {"tools": [], "responder": False}
     nomes = [t["name"] for t in capacidades["tools"]]
     escolhida = (funcao or "").strip() or ("responder" if capacidades["responder"] else (nomes[0] if nomes else ""))
@@ -744,12 +798,15 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
     if not erro:
         try:
             if escolhida == "responder":
-                saida = sources.responder(pronta.sha256, pergunta, [], pronta.config, pronta.credencial)
+                saida = sources.responder(
+                    pronta.sha256, pergunta, [], pronta.config, pronta.credencial, executor=pronta.executor
+                )
                 texto = saida.texto
                 arquivos = [nome for nome, _ in saida.arquivos]
             else:
                 saida = sources.executar_ferramenta(
-                    pronta.sha256, escolhida, nomes, pergunta, pronta.config, pronta.credencial
+                    pronta.sha256, escolhida, nomes, pergunta, pronta.config, pronta.credencial,
+                    executor=pronta.executor,
                 )
                 resultados, texto = saida.resultados, saida.texto
         except sources.SourceError as falha:
@@ -1409,7 +1466,10 @@ def _responder_pela_fonte(
     saida = None
     if not codigo:
         try:
-            saida = sources.responder(pronta.sha256, pergunta, historico, pronta.config, pronta.credencial)
+            saida = sources.responder(
+                pronta.sha256, pergunta, historico, pronta.config, pronta.credencial,
+                executor=pronta.executor,
+            )
         except sources.SourceError as falha:
             codigo = falha.code
         except Exception as falha:  # proteção final
@@ -1488,7 +1548,9 @@ def enviar_pergunta(
         .order_by(BaboonSource.id)
         .all()
     )
-    prontas = [_preparar_execucao(db, fonte) for fonte in fontes]
+    # Um executor por pergunta: todas as chamadas dela ficam no mesmo Device.
+    executor = source_remote.ExecutorRemoto(db)
+    prontas = [_preparar_execucao(db, fonte, executor) for fonte in fontes]
 
     respondedora = next((p for p in prontas if p.capacidades and p.capacidades["responder"]), None)
     if respondedora:
@@ -1524,7 +1586,8 @@ def enviar_pergunta(
         permitidas = [t["name"] for t in pronta.capacidades["tools"]]
         try:
             saida = sources.executar_ferramenta(
-                pronta.sha256, funcao, permitidas, texto, pronta.config, pronta.credencial
+                pronta.sha256, funcao, permitidas, texto, pronta.config, pronta.credencial,
+                executor=pronta.executor,
             )
         except sources.SourceError as falha:
             _avisar_falha_fonte(pronta.fonte, falha.code, avisos)
@@ -1635,13 +1698,16 @@ def baixar_referencia(db: Session, usuario: User, reference_id: int) -> tuple[st
         raise AssistantServiceError(404, "Arquivo não encontrado.")
 
     fonte = _obter_fonte(db, referencia.source_id)
-    pronta = _preparar_execucao(db, fonte)
+    pronta = _preparar_execucao(db, fonte, source_remote.ExecutorRemoto(db))
     try:
         if pronta.erro:
             raise sources.SourceError(pronta.erro)
         if not pronta.capacidades["baixar"]:
             raise sources.SourceError("sem_baixar")
-        nome, conteudo = sources.baixar(pronta.sha256, referencia.reference, pronta.config, pronta.credencial)
+        nome, conteudo = sources.baixar(
+            pronta.sha256, referencia.reference, pronta.config, pronta.credencial,
+            executor=pronta.executor,
+        )
     except sources.SourceError as falha:
         registrar_auditoria(
             db, event="chat.download", outcome="error", message="Download de arquivo falhou.",
