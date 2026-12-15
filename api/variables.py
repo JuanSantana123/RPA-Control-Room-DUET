@@ -1,0 +1,128 @@
+# ============================================================
+# API - VARIÁVEIS GLOBAIS
+# ============================================================
+#
+# /variables            sessão normal de usuário + RBAC Variables.
+# /vault/agent/variables  autenticação técnica do Cheetah por
+#                         agent_token (ver variables_agent_router).
+#
+# Regras de negócio: variables/service.py
+# Contratos:         schemas/variables.py
+# ============================================================
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from auth.dependencies import get_usuario_atual
+from auth.permissions import require_permission
+from database import SessionLocal
+from schemas.variables import (
+    GlobalVariableCreateRequest,
+    GlobalVariableDeleteRequest,
+    GlobalVariableDeleteResponse,
+    GlobalVariableHistoryResponse,
+    GlobalVariableMutationResponse,
+    GlobalVariablesResponse,
+    GlobalVariableUpdateRequest,
+)
+from variables.service import (
+    create_variable,
+    delete_variable,
+    list_variables,
+    update_variable,
+    variable_history,
+)
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+router = APIRouter(
+    prefix="/variables",
+    tags=["Variáveis globais"],
+    dependencies=[Depends(get_usuario_atual)],
+)
+
+
+@router.get(
+    "",
+    response_model=GlobalVariablesResponse,
+    summary="Listar variáveis globais",
+    description="Lista as variáveis, seus valores e os Robots que as usam. Requer 'Variables:view'.",
+    dependencies=[Depends(require_permission("Variables", "view"))],
+)
+def listar_variaveis(db: Session = Depends(get_db)):
+    return {"status": "success", "variables": list_variables(db)}
+
+
+@router.post(
+    "",
+    response_model=GlobalVariableMutationResponse,
+    summary="Criar variável global",
+    description="Cria uma variável com nome, valor e comentário. Requer 'Variables:create'.",
+    dependencies=[Depends(require_permission("Variables", "create"))],
+)
+def criar_variavel(
+    request: GlobalVariableCreateRequest,
+    usuario=Depends(get_usuario_atual),
+    db: Session = Depends(get_db),
+):
+    return {"status": "success", "variable": create_variable(db, request, user_id=usuario.id)}
+
+
+@router.put(
+    "/{variable_id}",
+    response_model=GlobalVariableMutationResponse,
+    summary="Alterar variável global",
+    description=(
+        "Altera valor e comentário. O nome não muda. A próxima execução de "
+        "cada Robot já recebe o valor novo. Requer 'Variables:edit'."
+    ),
+    dependencies=[Depends(require_permission("Variables", "edit"))],
+)
+def alterar_variavel(
+    variable_id: int,
+    request: GlobalVariableUpdateRequest,
+    usuario=Depends(get_usuario_atual),
+    db: Session = Depends(get_db),
+):
+    return {
+        "status": "success",
+        "variable": update_variable(db, variable_id, request, user_id=usuario.id),
+    }
+
+
+@router.delete(
+    "/{variable_id}",
+    response_model=GlobalVariableDeleteResponse,
+    summary="Excluir variável global",
+    description=(
+        "Exclui a variável depois de o operador digitar o nome. Robots que a "
+        "declaram passam a falhar antes de iniciar. Requer 'Variables:delete'."
+    ),
+    dependencies=[Depends(require_permission("Variables", "delete"))],
+)
+def excluir_variavel(
+    variable_id: int,
+    request: GlobalVariableDeleteRequest,
+    usuario=Depends(get_usuario_atual),
+    db: Session = Depends(get_db),
+):
+    name = delete_variable(db, variable_id, confirm_name=request.confirm_name, user_id=usuario.id)
+    return {"status": "success", "deleted_name": name}
+
+
+@router.get(
+    "/{variable_id}/history",
+    response_model=GlobalVariableHistoryResponse,
+    summary="Histórico da variável global",
+    description="Criação, alterações e exclusões com valores anteriores. Requer 'Variables:view'.",
+    dependencies=[Depends(require_permission("Variables", "view"))],
+)
+def historico_variavel(variable_id: int, db: Session = Depends(get_db)):
+    return {"status": "success", "events": variable_history(db, variable_id)}

@@ -1,0 +1,96 @@
+"""Contratos Pydantic das variáveis globais.
+
+As regras de conteúdo (nome, valor, comentário) ficam em
+``variables/rules.py`` e voltam como HTTP 400 com mensagem PT-BR; aqui
+ficam só o formato e os tipos, para a tela e o backend não divergirem.
+"""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
+
+
+class GlobalVariableUsage(BaseModel):
+    robot_id: int
+    robot_name: str
+    versions: list[int]
+
+
+class GlobalVariableItem(BaseModel):
+    id: int
+    name: str
+    value: str
+    comment: str
+    created_at: datetime
+    created_by_username: str | None
+    updated_at: datetime
+    updated_by_username: str | None
+    used_by: list[GlobalVariableUsage]
+
+
+class GlobalVariablesResponse(BaseModel):
+    status: Literal["success"]
+    variables: list[GlobalVariableItem]
+
+
+class GlobalVariableMutationResponse(BaseModel):
+    status: Literal["success"]
+    variable: GlobalVariableItem
+
+
+class GlobalVariableDeleteResponse(BaseModel):
+    status: Literal["success"]
+    deleted_name: str
+
+
+class GlobalVariableCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: StrictStr
+    value: StrictStr
+    comment: StrictStr = ""
+
+
+class GlobalVariableUpdateRequest(BaseModel):
+    """O nome não muda depois de criado: os Robots o declaram no código."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    value: StrictStr
+    comment: StrictStr = ""
+
+
+class GlobalVariableDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    confirm_name: StrictStr
+
+
+class GlobalVariableEventItem(BaseModel):
+    action: Literal["created", "updated", "deleted"]
+    old_value: str | None
+    new_value: str | None
+    old_comment: str | None
+    new_comment: str | None
+    username: str | None
+    created_at: datetime
+
+
+class GlobalVariableHistoryResponse(BaseModel):
+    status: Literal["success"]
+    events: list[GlobalVariableEventItem]
+
+
+class AgentVariablesRequest(BaseModel):
+    """Pedido do Cheetah: nomes declarados pelo Robot de uma execução."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    execution_id: int = Field(strict=True)
+    names: list[StrictStr] = Field(min_length=1, max_length=200)
+
+
+class AgentVariablesResponse(BaseModel):
+    status: Literal["success"]
+    variables: dict[str, str]

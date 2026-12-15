@@ -38,7 +38,7 @@ def resolve_frontend_dist() -> Path | None:
 SPA_NAVIGATION_PATHS = re.compile(
     r"^/(?:"
     r"|login|agents|automations(?:/.*)?|development|development/[^/]+/studio"
-    r"|robots|executions|history|schedules|logs|vault|roles|users|templates"
+    r"|robots|executions|history|schedules|logs|vault|variables|roles|users|templates"
     r"|component-lab|baboon(?:/mcp|/assistentes)?"
     r")/?$"
 )
