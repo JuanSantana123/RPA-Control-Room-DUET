@@ -15,7 +15,7 @@ APP_DIRECTORIES = (
     "automation_templates", "baboon", "core", "dashboard", "development", "executions",
     "installer_tooling", "libraries", "logs", "migrations", "models", "packaging", "releases",
     "robots", "role_vault_permissions", "roles", "scheduler", "schemas", "security",
-    "tools", "user_roles", "vault",
+    "tools", "user_roles", "variables", "vault",
 )
 APP_FILES = (
     "main.py",
