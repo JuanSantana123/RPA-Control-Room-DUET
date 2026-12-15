@@ -15,8 +15,11 @@ from sqlalchemy.orm import Session
 
 from auth.dependencies import get_usuario_atual
 from auth.permissions import require_permission
+from vault.agent_auth import validar_agent_token
 from database import SessionLocal
 from schemas.variables import (
+    AgentVariablesRequest,
+    AgentVariablesResponse,
     GlobalVariableCreateRequest,
     GlobalVariableDeleteRequest,
     GlobalVariableDeleteResponse,
@@ -29,6 +32,7 @@ from variables.service import (
     create_variable,
     delete_variable,
     list_variables,
+    resolve_variables_for_execution,
     update_variable,
     variable_history,
 )
@@ -126,3 +130,35 @@ def excluir_variavel(
 )
 def historico_variavel(variable_id: int, db: Session = Depends(get_db)):
     return {"status": "success", "events": variable_history(db, variable_id)}
+
+
+# ============================================================
+# ROUTER - CHEETAH
+# ============================================================
+#
+# Sem sessão de usuário: validar_agent_token autentica o Device.
+# O serviço confere execução, Device, status e a lista declarada.
+# ============================================================
+
+variables_agent_router = APIRouter(
+    prefix="/vault/agent",
+    tags=["Variáveis globais - Device"],
+)
+
+
+@variables_agent_router.post(
+    "/variables",
+    response_model=AgentVariablesResponse,
+    summary="Entregar variáveis globais a uma execução",
+    description=(
+        "Devolve ao Device os valores das variáveis que a execução declarou "
+        "em savannaz-variables.json. A autenticação é feita pelo agent_token."
+    ),
+)
+def entregar_variaveis_agent(
+    request: AgentVariablesRequest,
+    agent=Depends(validar_agent_token),
+    db: Session = Depends(get_db),
+):
+    variables = resolve_variables_for_execution(db, agent, request.execution_id, request.names)
+    return {"status": "success", "variables": variables}

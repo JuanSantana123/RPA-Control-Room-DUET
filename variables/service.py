@@ -14,7 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from models import GlobalVariable, GlobalVariableEvent, Robot, RobotVersion, User
+from models import Execution, GlobalVariable, GlobalVariableEvent, Robot, RobotVersion, User
 from schemas.variables import GlobalVariableCreateRequest, GlobalVariableUpdateRequest
 from variables.rules import (
     VariableRuleError,
@@ -228,3 +228,81 @@ def variable_history(db: Session, variable_id: int) -> list[dict]:
         }
         for event in events
     ]
+
+
+# ============================================================
+# ENTREGA AO CHEETAH
+# ============================================================
+#
+# O Cheetah só recebe os nomes que a execução declarou em
+# savannaz-variables.json: a lista gravada na RobotVersion
+# (Robot publicado) ou na própria Execution (Development).
+# A conferência é a mesma nos dois casos, para o Development
+# se comportar como produção. Logs levam só nomes, nunca valores.
+# ============================================================
+
+EXECUTION_RUNNING = "running"
+
+
+def _declared_for_execution(db: Session, execution: Execution) -> list[str]:
+    if execution.source_type == "robot":
+        version = (
+            db.query(RobotVersion)
+            .filter(
+                RobotVersion.robot_id == execution.robot_id,
+                RobotVersion.version == execution.robot_version,
+            )
+            .first()
+        )
+        return list(version.declared_variables or []) if version else []
+    return list(execution.declared_variables or [])
+
+
+def resolve_variables_for_execution(db: Session, agent, execution_id: int, names: list[str]) -> dict[str, str]:
+    agent_id = getattr(agent, "agent_id", None)
+    execution = db.query(Execution).filter(Execution.id == execution_id).first()
+    if execution is None:
+        raise HTTPException(404, "Execução não encontrada.")
+    if execution.agent_id != agent_id:
+        logger.warning(
+            "Variáveis globais recusadas: execução de outro Device. execution_id=%s agent_id=%s",
+            execution_id,
+            agent_id,
+        )
+        raise HTTPException(403, "A execução não pertence a este Agent.")
+    if execution.status != EXECUTION_RUNNING:
+        raise HTTPException(409, "A execução não está em andamento.")
+
+    declared = {normalize_name(name) for name in _declared_for_execution(db, execution)}
+    undeclared = [name for name in names if normalize_name(name) not in declared]
+    if undeclared:
+        logger.warning(
+            "Variáveis globais recusadas: não declaradas. execution_id=%s agent_id=%s names=%s",
+            execution_id,
+            agent_id,
+            ", ".join(undeclared),
+        )
+        raise HTTPException(403, "O Robot pediu variáveis que não declarou.")
+
+    wanted = {normalize_name(name) for name in names}
+    values = {
+        row.name_normalized: row.value
+        for row in db.query(GlobalVariable).filter(GlobalVariable.name_normalized.in_(wanted)).all()
+    }
+    missing = [name for name in names if normalize_name(name) not in values]
+    if missing:
+        logger.warning(
+            "Variáveis globais não encontradas. execution_id=%s agent_id=%s names=%s",
+            execution_id,
+            agent_id,
+            ", ".join(missing),
+        )
+        raise HTTPException(409, "Variáveis não encontradas: " + ", ".join(missing))
+
+    logger.info(
+        "Variáveis globais entregues. execution_id=%s agent_id=%s names=%s",
+        execution_id,
+        agent_id,
+        ", ".join(names),
+    )
+    return {name: values[normalize_name(name)] for name in names}
