@@ -319,6 +319,31 @@ PERMISSOES_INICIAIS = [
     ("MCP", "access"),
     ("MCP", "manage"),
     ("MCP", "audit"),
+
+    # ========================================================
+    # ASSISTENTES (SAVANNAZ BABOON)
+    # ========================================================
+    #
+    # use:
+    #     Conversar com os assistentes liberados para um dos
+    #     papéis da pessoa e baixar os arquivos citados.
+    #
+    # create:
+    #     Criar e editar assistentes (nome, instruções,
+    #     fontes, provedor, papéis e publicação).
+    #
+    # manage:
+    #     Publicar Fontes (código Python da TI) e configurar
+    #     provedores de IA e suas chaves.
+    #
+    # audit:
+    #     Consultar a auditoria dos assistentes.
+    # ========================================================
+
+    ("Assistants", "use"),
+    ("Assistants", "create"),
+    ("Assistants", "manage"),
+    ("Assistants", "audit"),
 ]
 
 

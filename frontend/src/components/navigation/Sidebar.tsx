@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
-import { LayoutDashboard, Monitor, Workflow, PlayCircle, History, CalendarClock, KeyRound, ShieldCheck, Users, FileText, LayoutTemplate, LogOut, Sparkles, X, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Monitor, Workflow, PlayCircle, History, CalendarClock, KeyRound, ShieldCheck, Users, FileText, LayoutTemplate, LogOut, MessagesSquare, Sparkles, X, type LucideIcon } from "lucide-react";
 import { BrandMark } from "../brand/BrandMark";
 import { Button, IconButton } from "../ui/Button";
 
@@ -27,7 +27,8 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
   ]},
   // Baboon reúne a IA do Lion (hoje o MCP; depois chatbots e modelos).
   { label: "Inteligência artificial", items: [
-    { to: "/baboon", label: "Baboon", permissions: ["MCP:access", "MCP:manage", "MCP:audit"], icon: Sparkles },
+    { to: "/baboon/mcp", label: "MCP", permissions: ["MCP:access", "MCP:manage", "MCP:audit"], icon: Sparkles },
+    { to: "/baboon/assistentes", label: "Assistentes", permissions: ["Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit"], icon: MessagesSquare },
   ]},
   { label: "Administração", items: [
     { to: "/vault", label: "Credenciais", permissions: ["Vault:view"], icon: KeyRound },

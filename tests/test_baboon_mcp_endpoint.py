@@ -283,7 +283,7 @@ class BaboonMcpEndpointTests(unittest.TestCase):
             token,
         )
         self.assertEqual(init.status_code, 200, init.text)
-        self.assertEqual(init.json()["result"]["serverInfo"]["name"], "savannaz-baboon")
+        self.assertEqual(init.json()["result"]["serverInfo"]["name"], "savannaz-mcp")
         self.assertTrue(init.headers.get("x-request-id"))
 
         listed = self._post(_rpc("tools/list", request_id=2), token)

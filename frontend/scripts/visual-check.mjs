@@ -89,6 +89,15 @@ const allCases = [
   { name: "baboon-token-create-390-dark", route: "/baboon/mcp", width: 390, height: 844, colorScheme: "dark", authenticated: true, baboonData: true, interaction: "baboon-token-create" },
   { name: "baboon-access-only-390-light", route: "/baboon/mcp?aba=tools", width: 390, height: 844, colorScheme: "light", authenticated: true, baboonData: true, baboonAccessOnly: true },
   { name: "baboon-tool-edit-1440-light", route: "/baboon/mcp?aba=tools", width: 1440, height: 1000, colorScheme: "light", authenticated: true, baboonData: true, interaction: "baboon-tool-edit" },
+  { name: "assistants-chat-1440-light", route: "/baboon/assistentes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-chat-320-dark", route: "/baboon/assistentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-admin-390-light", route: "/baboon/assistentes?aba=assistants", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-edit-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-edit-320-light", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-sources-1440-light", route: "/baboon/assistentes?aba=sources", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
+  { name: "assistants-sources-320-dark", route: "/baboon/assistentes?aba=sources", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
+  { name: "assistants-providers-390-dark", route: "/baboon/assistentes?aba=providers", width: 390, height: 844, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-audit-1440-light", route: "/baboon/assistentes?aba=audit", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true },
 ];
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
@@ -148,9 +157,11 @@ try {
           "Libraries:create", "Libraries:edit", "Libraries:delete", "Libraries:publish", "Libraries:use",
           "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
           "MCP:access", "MCP:manage", "MCP:audit",
+          "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit",
         ].filter((permission) => {
           // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
           if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
+          if (/^Assistants:/.test(permission) && !testCase.assistantData) return false;
           if (testCase.baboonAccessOnly && /^MCP:(?:manage|audit)$/.test(permission)) return false;
           if (testCase.limitedPermissions && !testCase.limitedPermissions.includes(permission)) return false;
           if (testCase.readOnly && /^(?:Vault|DeviceCredentials):(?:create|edit|delete)$/.test(permission)) return false;
@@ -309,6 +320,62 @@ try {
                     { id: 9, created_at: "2026-12-10T10:00:00", event: "mcp.tool.updated", outcome: "allowed", actor_user_id: 1, actor_username: "operador", token_prefix: null, tool_name: "listar_robos", detail: "enabled=true roles=[1, 2]", reason: "Piloto com a equipe de operação", client_ip: "10.0.0.15", request_id: "req-mcp-9" },
                     { id: 8, created_at: "2026-12-01T12:00:00", event: "mcp.token.created", outcome: "allowed", actor_user_id: 1, actor_username: "operador", token_prefix: "svz_mcp_a1b2", tool_name: null, detail: "scope=read expires_in_days=60", reason: null, client_ip: "10.0.0.15", request_id: "req-mcp-8" },
                   ] }
+              : pathname === "/baboon/assistants/available"
+                ? [
+                    { id: 1, name: "Assistente de Normas Internas", description: "Responde com base nas normas e procedimentos da pasta de rede da Qualidade.", folder_path: ["Qualidade", "Normas"], answered_by: "lion_ai" },
+                    { id: 3, name: "Agente de RH", description: null, folder_path: ["RH"], answered_by: "source_code" },
+                    { id: 4, name: "Normas ISO 9001", description: "Requisitos da ISO 9001 e auditorias internas.", folder_path: ["Qualidade", "Normas", "ISO"], answered_by: "lion_ai" },
+                    { id: 6, name: "Dúvidas gerais", description: "Perguntas do dia a dia sobre o Lion.", folder_path: [], answered_by: "lion_ai" },
+                  ]
+              : pathname === "/baboon/assistants/available/1/conversations"
+                ? [
+                    { id: 5, assistant_id: 1, title: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", updated_at: "2026-12-13T14:20:00" },
+                    { id: 4, assistant_id: 1, title: "Política de férias", updated_at: "2026-12-10T09:00:00" },
+                  ]
+              : pathname === "/baboon/assistants/conversations/5"
+                ? { id: 5, assistant_id: 1, title: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", updated_at: "2026-12-13T14:20:00", messages: [
+                    { id: 21, role: "user", content: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", files: [], notices: [], created_at: "2026-12-13T14:19:40" },
+                    { id: 22, role: "assistant", content: "Pelo procedimento de compras, o prazo é de 3 dias úteis.\nAcima de R$ 50 mil a aprovação também passa pela diretoria.", files: [{ id: 31, name: "PR-COMPRAS-007 Aprovação de solicitações com nome bem longo.docx" }, { id: 32, name: "Tabela de alçadas.csv" }], notices: ["A fonte Arquivo morto não respondeu a tempo; a resposta usou só as outras fontes."], created_at: "2026-12-13T14:20:00" },
+                  ] }
+              : /^\/baboon\/assistants\/available\/\d+\/conversations$/.test(pathname)
+                ? []
+              : pathname === "/baboon/assistants/admin/capabilities"
+                ? { can_create: true, can_manage: true }
+              : pathname === "/baboon/assistants/admin/assistants"
+                ? [
+                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true },
+                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true },
+                  ]
+              : pathname === "/baboon/assistants/admin/folders"
+                ? [
+                    { id: 1, name: "Qualidade", parent_id: null, updated_at: "2026-12-12T10:00:00" },
+                    { id: 2, name: "Normas", parent_id: 1, updated_at: "2026-12-12T10:00:00" },
+                    { id: 3, name: "RH", parent_id: null, updated_at: "2026-12-12T10:00:00" },
+                  ]
+              : pathname === "/baboon/assistants/admin/roles"
+                ? [{ id: 1, name: "Administrador" }, { id: 2, name: "Operação assistida" }, { id: 3, name: "Sustentação de automações corporativas" }]
+              : pathname === "/baboon/assistants/admin/provider-options" || pathname === "/baboon/assistants/admin/providers"
+                ? [
+                    { id: 1, name: "Claude", kind: "anthropic", model: "claude-opus-5-5", base_url: null, has_api_key: true, runs_in_cloud: true, updated_at: "2026-12-12T09:00:00" },
+                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, runs_in_cloud: false, updated_at: null },
+                  ]
+              : pathname === "/baboon/assistants/admin/source-options" || pathname === "/baboon/assistants/admin/sources"
+                ? [
+                    { id: 1, name: "Pasta de rede da Qualidade", description: "Normas em \\\\servidor\\qualidade.", config: { pasta: "\\\\servidor\\qualidade" }, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", current_version: { mode: "tools", tools: [{ name: "buscar", description: "Procura trechos nos documentos da pasta." }, { name: "listar", description: "Lista os arquivos de uma subpasta." }], can_download: true, id: 3, version_number: 2, sha256: "9f2c1a7b4e8d0c3f6a5b2e1d7c9f0a3b6e8d1c4f7a2b5e9d0c3f6a8b1e4d7c2f", size_bytes: 48213, original_filename: "fonte-pasta-rede.zip", notes: "Busca também em CSV.", published_at: "2026-12-12T08:00:00" }, assistant_count: 1, updated_at: "2026-12-12T08:00:00" },
+                    { id: 2, name: "Arquivo morto", description: null, config: {}, vault_credential_id: null, vault_credential_name: null, current_version: null, assistant_count: 0, updated_at: null },
+                  ]
+              : pathname === "/baboon/assistants/admin/sources/1/versions"
+                ? [
+                    { mode: "tools", tools: [{ name: "buscar", description: "Procura trechos nos documentos da pasta." }, { name: "listar", description: "Lista os arquivos de uma subpasta." }], can_download: true, id: 3, version_number: 2, sha256: "9f2c1a7b4e8d0c3f6a5b2e1d7c9f0a3b6e8d1c4f7a2b5e9d0c3f6a8b1e4d7c2f", size_bytes: 48213, original_filename: "fonte-pasta-rede.zip", notes: "Busca também em CSV.", published_at: "2026-12-12T08:00:00" },
+                    { mode: "tools", tools: [{ name: "buscar", description: "" }], can_download: true, id: 2, version_number: 1, sha256: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", size_bytes: 40110, original_filename: "fonte-pasta-rede.zip", notes: null, published_at: "2026-12-01T08:00:00" },
+                  ]
+              : pathname === "/baboon/assistants/admin/vault-credentials"
+                ? [{ id: 4, name: "Conta de leitura da rede" }]
+              : pathname === "/baboon/assistants/audit"
+                ? { total: 2, limit: 50, offset: 0, items: [
+                    { id: 12, created_at: "2026-12-13T14:20:00", event: "chat.ask", outcome: "allowed", actor_user_id: 2, actor_username: "ana.operacao", assistant_id: 1, assistant_name: "Assistente de Normas Internas", source_id: null, source_name: null, detail: "fontes=1; arquivos=2", client_ip: "10.0.0.21", request_id: "req-ast-12" },
+                    { id: 11, created_at: "2026-12-12T08:00:00", event: "source.publish", outcome: "changed", actor_user_id: 1, actor_username: "operador", assistant_id: null, assistant_name: null, source_id: 1, source_name: "Pasta de rede da Qualidade", detail: "v2 fonte-pasta-rede.zip", client_ip: "10.0.0.15", request_id: "req-ast-11" },
+                  ] }
               : pathname === "/development/projects/1"
                 ? { project: { id: 1, name: "Validação visual", description: "Projeto sintético para auditoria local", folder_id: null, status: "development", base_robot_id: null, base_version: null, created_by: 1, created_at: "2026-09-26T12:00:00Z", updated_at: "2026-09-26T12:00:00Z", is_active: true } }
                 : pathname === "/development/projects/1/checkout"
@@ -343,6 +410,27 @@ try {
     if (testCase.interaction === "baboon-token-create") {
       await page.getByRole("button", { name: "Novo token" }).first().click();
       await page.getByRole("dialog", { name: "Novo token MCP" }).waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-open-conversation") {
+      // Busca o assistente dentro de Qualidade / Normas, escolhe e limpa a
+      // busca: a árvore fica aberta no caminho dele (pastas dentro de pastas).
+      const search = page.getByRole("searchbox", { name: "Buscar assistente ou pasta" });
+      await search.fill("Normas Internas");
+      await page.locator(".assistant-picker__assistant", { hasText: "Assistente de Normas Internas" }).first().click();
+      await search.fill("");
+      await page.locator(".assistant-conversation__open").first().click();
+      await page.locator(".assistant-message--assistant").first().waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-edit") {
+      await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Editar" }).click();
+      await page.getByRole("dialog", { name: "Assistente de Normas Internas" }).waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-source-detail") {
+      await page.locator(".assistant-source-row").first().getByRole("button", { name: "Versões e teste" }).click();
+      await page.locator(".assistant-version-list li").first().waitFor();
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "baboon-tool-edit") {

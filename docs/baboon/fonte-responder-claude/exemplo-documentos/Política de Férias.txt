@@ -1,0 +1,7 @@
+Política de Férias - Empresa Exemplo (documento fictício para teste)
+
+1. Todo colaborador tem direito a 30 dias de férias a cada 12 meses trabalhados.
+2. As férias podem ser divididas em até três períodos. Um deles deve ter pelo menos 14 dias.
+3. O pedido deve ser feito ao gestor com 30 dias de antecedência, pelo portal do RH.
+4. Não é permitido começar as férias dois dias antes de feriado ou fim de semana.
+5. Dúvidas: rh@empresa-exemplo.local, ramal 2100.

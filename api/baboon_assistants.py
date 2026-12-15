@@ -1,0 +1,667 @@
+# ============================================================
+# SAVANNAZ BABOON - ASSISTENTES
+# ============================================================
+#
+# Camada HTTP dos Assistentes:
+#     - conversa (Assistants:use, mais os papéis de cada assistente);
+#     - assistentes (Assistants:create edita os próprios;
+#       Assistants:manage edita todos, publica e exclui);
+#     - pastas dos assistentes (Assistants:create ou manage
+#       lê; Assistants:manage cria, edita e exclui);
+#     - fontes e provedores de IA (Assistants:manage);
+#     - auditoria (Assistants:audit).
+#
+# As regras ficam em baboon/assistants_service.py.
+# ============================================================
+
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from auth.permissions import get_db, get_usuario_atual, require_permission, usuario_tem_permissao
+from baboon import assistants_service as service
+from baboon import sources
+from models import Role, User, VaultCredential
+from schemas.baboon_assistants import (
+    ActionResult,
+    AdminCapabilities,
+    AskRequest,
+    AskResult,
+    AssistantAdminItem,
+    AssistantAuditItem,
+    AssistantAuditPage,
+    AssistantPublicItem,
+    AssistantPublish,
+    AssistantSave,
+    ConversationDetail,
+    ConversationSummary,
+    FolderItem,
+    FolderSave,
+    ProviderItem,
+    ProviderSave,
+    RoleOption,
+    SourceItem,
+    SourceSave,
+    SourceTestRequest,
+    SourceTestResult,
+    SourceVersionItem,
+    VaultCredentialOption,
+)
+
+
+router = APIRouter(
+    prefix="/baboon/assistants",
+    tags=["Baboon Assistentes"],
+)
+
+RESOURCE = service.RESOURCE
+
+
+def _erro(error: service.AssistantServiceError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.message)
+
+
+def _exigir_criar_ou_gerenciar(
+    usuario: User = Depends(get_usuario_atual),
+    db: Session = Depends(get_db),
+) -> User:
+    if usuario_tem_permissao(usuario, db, RESOURCE, "create") or usuario_tem_permissao(
+        usuario, db, RESOURCE, "manage"
+    ):
+        return usuario
+    raise HTTPException(status_code=403, detail="Permissão insuficiente")
+
+
+def _assistente_admin(db: Session, usuario: User, assistente) -> AssistantAdminItem:
+    dados = service.serializar_assistente_admin(db, assistente)
+    pode = service.pode_gerenciar(db, usuario) or assistente.created_by_user_id == usuario.id
+    return AssistantAdminItem(**dados, can_edit=pode)
+
+
+# ============================================================
+# CONVERSA
+# ============================================================
+
+@router.get(
+    "/available",
+    response_model=list[AssistantPublicItem],
+    summary="Assistentes disponíveis para mim",
+    description="Assistentes publicados ligados a um dos meus perfis. Requer 'Assistants:use'.",
+)
+def listar_disponiveis(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    mapa = service.mapa_pastas(db)
+    return [
+        AssistantPublicItem(**service.serializar_assistente_publico(db, a, mapa))
+        for a in service.assistentes_disponiveis(db, usuario)
+    ]
+
+
+@router.get(
+    "/available/{assistant_id}/conversations",
+    response_model=list[ConversationSummary],
+    summary="Minhas conversas com um assistente",
+)
+def listar_conversas(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        conversas = service.listar_conversas(db, usuario, assistant_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return [ConversationSummary(**service.serializar_conversa_resumo(c)) for c in conversas]
+
+
+@router.get(
+    "/conversations/{conversation_id}",
+    response_model=ConversationDetail,
+    summary="Abrir uma conversa minha",
+)
+def obter_conversa(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        return ConversationDetail(**service.obter_conversa(db, usuario, conversation_id))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    response_model=ActionResult,
+    summary="Apagar uma conversa minha",
+)
+def excluir_conversa(
+    conversation_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        service.excluir_conversa(db, usuario, conversation_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Conversa apagada.")
+
+
+@router.post(
+    "/available/{assistant_id}/ask",
+    response_model=AskResult,
+    summary="Perguntar a um assistente",
+    description=(
+        "Modo ferramentas: a IA do provedor chama as funções das fontes do "
+        "assistente (no máximo 5) e responde. Modo responder: o código da "
+        "fonte responde sozinho, sem o provedor. O acesso ao assistente é "
+        "conferido de novo em toda pergunta."
+    ),
+)
+def perguntar(
+    assistant_id: int,
+    payload: AskRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        return AskResult(
+            **service.enviar_pergunta(
+                db,
+                usuario,
+                assistant_id=assistant_id,
+                conversation_id=payload.conversation_id,
+                question=payload.question,
+            )
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.get(
+    "/files/{reference_id}",
+    summary="Baixar um arquivo citado",
+    description=(
+        "Entrega um arquivo citado numa conversa minha. A fonte busca o "
+        "arquivo na hora; o caminho de origem nunca é exposto."
+    ),
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+def baixar_arquivo(
+    reference_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        nome, conteudo = service.baixar_referencia(db, usuario, reference_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    seguro = "".join(c if c.isascii() and (c.isalnum() or c in "._- ") else "_" for c in nome) or "arquivo"
+    return Response(
+        content=conteudo,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{seguro}\"; filename*=UTF-8''{quote(nome)}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+# ============================================================
+# ASSISTENTES (CONFIGURAÇÃO)
+# ============================================================
+
+@router.get(
+    "/admin/capabilities",
+    response_model=AdminCapabilities,
+    summary="O que eu posso configurar",
+)
+def capacidades(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return AdminCapabilities(
+        can_create=usuario_tem_permissao(usuario, db, RESOURCE, "create"),
+        can_manage=service.pode_gerenciar(db, usuario),
+    )
+
+
+@router.get(
+    "/admin/assistants",
+    response_model=list[AssistantAdminItem],
+    summary="Listar assistentes para configurar",
+)
+def listar_assistentes(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [_assistente_admin(db, usuario, a) for a in service.listar_assistentes_admin(db)]
+
+
+@router.post(
+    "/admin/assistants",
+    response_model=AssistantAdminItem,
+    status_code=201,
+    summary="Criar assistente",
+    description="Todo assistente novo nasce não publicado.",
+)
+def criar_assistente(
+    payload: AssistantSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        assistente = service.salvar_assistente(db, usuario, assistant_id=None, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _assistente_admin(db, usuario, assistente)
+
+
+@router.put(
+    "/admin/assistants/{assistant_id}",
+    response_model=AssistantAdminItem,
+    summary="Editar assistente",
+)
+def editar_assistente(
+    assistant_id: int,
+    payload: AssistantSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        assistente = service.salvar_assistente(db, usuario, assistant_id=assistant_id, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _assistente_admin(db, usuario, assistente)
+
+
+@router.put(
+    "/admin/assistants/{assistant_id}/publication",
+    response_model=AssistantAdminItem,
+    summary="Publicar ou despublicar assistente",
+)
+def publicar_assistente(
+    assistant_id: int,
+    payload: AssistantPublish,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        assistente = service.publicar_assistente(db, usuario, assistant_id, payload.published)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _assistente_admin(db, usuario, assistente)
+
+
+@router.delete(
+    "/admin/assistants/{assistant_id}",
+    response_model=ActionResult,
+    summary="Excluir assistente",
+    description="Apaga também as conversas com este assistente.",
+)
+def excluir_assistente(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        service.excluir_assistente(db, usuario, assistant_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Assistente excluído.")
+
+
+@router.get(
+    "/admin/folders",
+    response_model=list[FolderItem],
+    summary="Listar pastas dos assistentes",
+)
+def listar_pastas(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [FolderItem(**service.serializar_pasta(p)) for p in service.listar_pastas(db)]
+
+
+@router.post(
+    "/admin/folders",
+    response_model=FolderItem,
+    status_code=201,
+    summary="Criar pasta de assistentes",
+)
+def criar_pasta(
+    payload: FolderSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        pasta = service.salvar_pasta(db, usuario, folder_id=None, name=payload.name, parent_id=payload.parent_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return FolderItem(**service.serializar_pasta(pasta))
+
+
+@router.put(
+    "/admin/folders/{folder_id}",
+    response_model=FolderItem,
+    summary="Renomear ou mover pasta de assistentes",
+)
+def editar_pasta(
+    folder_id: int,
+    payload: FolderSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        pasta = service.salvar_pasta(
+            db, usuario, folder_id=folder_id, name=payload.name, parent_id=payload.parent_id
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return FolderItem(**service.serializar_pasta(pasta))
+
+
+@router.delete(
+    "/admin/folders/{folder_id}",
+    response_model=ActionResult,
+    summary="Excluir pasta vazia de assistentes",
+)
+def excluir_pasta(
+    folder_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        service.excluir_pasta(db, usuario, folder_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Pasta excluída.")
+
+
+@router.get(
+    "/admin/roles",
+    response_model=list[RoleOption],
+    summary="Listar perfis para escolher quem usa o assistente",
+)
+def listar_perfis(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [RoleOption(id=r.id, name=r.name) for r in db.query(Role).order_by(Role.name).all()]
+
+
+@router.get(
+    "/admin/provider-options",
+    response_model=list[ProviderItem],
+    summary="Listar provedores para escolher no assistente",
+)
+def opcoes_provedores(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [ProviderItem(**service.serializar_provedor(p)) for p in service.listar_provedores(db)]
+
+
+@router.get(
+    "/admin/source-options",
+    response_model=list[SourceItem],
+    summary="Listar fontes para escolher no assistente",
+)
+def opcoes_fontes(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [SourceItem(**service.serializar_fonte(db, f)) for f in service.listar_fontes(db)]
+
+
+# ============================================================
+# FONTES
+# ============================================================
+
+@router.get("/admin/sources", response_model=list[SourceItem], summary="Listar fontes")
+def listar_fontes(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [SourceItem(**service.serializar_fonte(db, f)) for f in service.listar_fontes(db)]
+
+
+@router.post("/admin/sources", response_model=SourceItem, status_code=201, summary="Criar fonte")
+def criar_fonte(
+    payload: SourceSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        fonte = service.salvar_fonte(db, usuario, source_id=None, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return SourceItem(**service.serializar_fonte(db, fonte))
+
+
+@router.put("/admin/sources/{source_id}", response_model=SourceItem, summary="Editar fonte")
+def editar_fonte(
+    source_id: int,
+    payload: SourceSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        fonte = service.salvar_fonte(db, usuario, source_id=source_id, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return SourceItem(**service.serializar_fonte(db, fonte))
+
+
+@router.delete("/admin/sources/{source_id}", response_model=ActionResult, summary="Excluir fonte")
+def excluir_fonte(
+    source_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        service.excluir_fonte(db, usuario, source_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Fonte excluída.")
+
+
+@router.get(
+    "/admin/sources/{source_id}/versions",
+    response_model=list[SourceVersionItem],
+    summary="Versões publicadas de uma fonte",
+)
+def listar_versoes(
+    source_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        versoes = service.listar_versoes(db, source_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return [SourceVersionItem(**service.serializar_versao(v)) for v in versoes]
+
+
+@router.post(
+    "/admin/sources/{source_id}/versions",
+    response_model=SourceVersionItem,
+    status_code=201,
+    summary="Publicar nova versão (ZIP com fonte.py)",
+)
+async def publicar_versao(
+    source_id: int,
+    file: UploadFile = File(...),
+    notes: str | None = Form(default=None),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    conteudo = await file.read(sources.MAX_ZIP_BYTES + 1)
+    try:
+        versao = service.publicar_versao(
+            db, usuario, source_id=source_id, filename=file.filename, content=conteudo, notes=notes,
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return SourceVersionItem(**service.serializar_versao(versao))
+
+
+@router.post(
+    "/admin/sources/{source_id}/test",
+    response_model=SourceTestResult,
+    summary="Testar uma função da fonte",
+    description=(
+        "Roda uma função da versão atual (ou responder) sem chamar o "
+        "provedor de IA."
+    ),
+)
+def testar_busca(
+    source_id: int,
+    payload: SourceTestRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        return SourceTestResult(
+            **service.testar_fonte(db, usuario, source_id, payload.question, payload.function)
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.get(
+    "/admin/vault-credentials",
+    response_model=list[VaultCredentialOption],
+    summary="Credenciais do Vault que uma fonte pode usar",
+    description="Só id e nome de credenciais de automação. Nenhum valor é exposto.",
+)
+def listar_credenciais(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    linhas = (
+        db.query(VaultCredential.id, VaultCredential.name)
+        .filter(VaultCredential.scope == "automation")
+        .order_by(VaultCredential.name)
+        .all()
+    )
+    return [VaultCredentialOption(id=i, name=n) for i, n in linhas]
+
+
+# ============================================================
+# PROVEDORES DE IA
+# ============================================================
+
+@router.get("/admin/providers", response_model=list[ProviderItem], summary="Listar provedores de IA")
+def listar_provedores(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [ProviderItem(**service.serializar_provedor(p)) for p in service.listar_provedores(db)]
+
+
+@router.post("/admin/providers", response_model=ProviderItem, status_code=201, summary="Criar provedor de IA")
+def criar_provedor(
+    payload: ProviderSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        provedor = service.salvar_provedor(db, usuario, provider_id=None, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ProviderItem(**service.serializar_provedor(provedor))
+
+
+@router.put(
+    "/admin/providers/{provider_id}",
+    response_model=ProviderItem,
+    summary="Editar provedor de IA",
+    description="Chave vazia mantém a chave atual.",
+)
+def editar_provedor(
+    provider_id: int,
+    payload: ProviderSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        provedor = service.salvar_provedor(db, usuario, provider_id=provider_id, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ProviderItem(**service.serializar_provedor(provedor))
+
+
+@router.delete("/admin/providers/{provider_id}", response_model=ActionResult, summary="Excluir provedor de IA")
+def excluir_provedor(
+    provider_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        service.excluir_provedor(db, usuario, provider_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Provedor excluído.")
+
+
+@router.post(
+    "/admin/providers/{provider_id}/test",
+    response_model=ActionResult,
+    summary="Testar conexão com o provedor de IA",
+)
+def testar_provedor(
+    provider_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        service.testar_provedor(db, usuario, provider_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Conexão com o provedor confirmada.")
+
+
+# ============================================================
+# AUDITORIA
+# ============================================================
+
+@router.get("/audit", response_model=AssistantAuditPage, summary="Auditoria dos Assistentes")
+def listar_auditoria(
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    event: str | None = Query(default=None, max_length=60),
+    assistant_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "audit")),
+):
+    itens, total = service.listar_auditoria(db, limit=limit, offset=offset, event=event, assistant_id=assistant_id)
+    nomes_assistentes, nomes_fontes = service.nomes_da_auditoria(db, itens)
+    return AssistantAuditPage(
+        items=[
+            AssistantAuditItem(
+                id=i.id,
+                created_at=i.created_at,
+                event=i.event,
+                outcome=i.outcome,
+                actor_user_id=i.actor_user_id,
+                actor_username=i.actor_username,
+                assistant_id=i.assistant_id,
+                assistant_name=nomes_assistentes.get(i.assistant_id) if i.assistant_id else None,
+                source_id=i.source_id,
+                source_name=nomes_fontes.get(i.source_id) if i.source_id else None,
+                detail=i.detail,
+                client_ip=i.client_ip,
+                request_id=i.request_id,
+            )
+            for i in itens
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )

@@ -74,10 +74,15 @@ def test_baboon_page_does_not_shadow_its_admin_api(tmp_path: Path, monkeypatch):
     def listar_tokens():
         return []
 
+    @app.get("/baboon/assistants/available")
+    def listar_assistentes():
+        return []
+
     mount_packaged_frontend(app)
     client = TestClient(app)
     navegador = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
 
-    for rota in ("/baboon", "/baboon/mcp"):
+    for rota in ("/baboon", "/baboon/mcp", "/baboon/assistentes"):
         assert "SAVANNAZ" in client.get(rota, headers=navegador).text, rota
     assert client.get("/baboon/mcp/tokens", headers=navegador).json() == []
+    assert client.get("/baboon/assistants/available", headers=navegador).json() == []

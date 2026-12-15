@@ -1,0 +1,439 @@
+"""Modelos SQLAlchemy dos Assistentes do SAVANNAZ Baboon.
+
+Um Assistente é um chatbot montado por formulário (nome, instruções,
+fontes, provedor de IA e papéis). As respostas usam trechos buscados
+em Fontes: pacotes ZIP com código Python escrito pela TI.
+
+Regras de segurança refletidas nestes modelos:
+
+    - os dados consultados ficam na origem (banco, pasta de rede);
+      o Lion guarda só a pergunta, a resposta e as referências citadas;
+    - a referência usada para baixar um arquivo fica só no servidor;
+      a tela recebe um identificador e o nome de exibição;
+    - a chave de API do provedor é guardada criptografada com a
+      chave mestra do Vault e nunca volta para a tela;
+    - uma versão de Fonte é imutável e tem SHA-256 conferido antes
+      de cada execução;
+    - um Assistente sem papéis ou não publicado não aparece para
+      ninguém na conversa.
+
+As tabelas não usam o nome "agents": no Lion essa palavra
+significa Devices (Cheetah).
+"""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+
+from database import Base
+
+
+# Tipos de provedor aceitos:
+#     anthropic          -> API do Claude;
+#     openai_compatible  -> qualquer API no formato da OpenAI
+#                           (GPT, Gemini, Ollama, LM Studio...).
+AI_PROVIDER_KINDS = ("anthropic", "openai_compatible")
+
+# Profundidade máxima da árvore de pastas dos assistentes.
+ASSISTANT_FOLDER_MAX_DEPTH = 6
+
+
+# ============================================================
+# PROVEDORES DE IA
+# ============================================================
+
+class BaboonAiProvider(Base):
+    """Conexão com um provedor de IA. A chave fica criptografada."""
+
+    __tablename__ = "baboon_ai_providers"
+
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('anthropic', 'openai_compatible')",
+            name="ck_baboon_ai_providers_kind",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    name = Column(String(80), nullable=False, unique=True)
+
+    kind = Column(String(20), nullable=False)
+
+    # Identificador do modelo (ex.: claude-opus-5-5, gpt-5, llama3).
+    model = Column(String(80), nullable=False)
+
+    # Endereço da API, só para openai_compatible
+    # (ex.: https://api.openai.com/v1, http://127.0.0.1:11434/v1).
+    base_url = Column(String(300), nullable=True)
+
+    # Chave de API criptografada (AES-256-GCM, chave mestra do Vault,
+    # associated_data "baboon_provider:{id}"). Nunca exibida.
+    api_key_encrypted = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    updated_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+
+# ============================================================
+# FONTES DE DADOS (CÓDIGO PYTHON DA TI)
+# ============================================================
+
+class BaboonSource(Base):
+    """
+    Fonte de dados. O código fica nas versões; aqui ficam o nome,
+    a configuração sem segredo e a credencial opcional do Vault.
+    """
+
+    __tablename__ = "baboon_sources"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    name = Column(String(80), nullable=False, unique=True)
+
+    description = Column(String(500), nullable=True)
+
+    # JSON entregue ao código da fonte (ex.: caminho da pasta).
+    # Não deve conter segredos: para isso existe a credencial.
+    config_json = Column(Text, nullable=False, default="{}")
+
+    # Credencial opcional do Vault, descriptografada só na hora de
+    # executar e entregue ao código pela entrada padrão.
+    vault_credential_id = Column(
+        Integer,
+        ForeignKey("vault_credentials.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    created_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BaboonSourceVersion(Base):
+    """Versão imutável do pacote ZIP de uma Fonte."""
+
+    __tablename__ = "baboon_source_versions"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "source_id",
+            "version_number",
+            name="uq_baboon_source_versions_number",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    source_id = Column(
+        Integer,
+        ForeignKey("baboon_sources.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    version_number = Column(Integer, nullable=False)
+
+    # SHA-256 do ZIP. Também é o nome do arquivo no armazenamento,
+    # que nunca é exibido.
+    sha256 = Column(String(64), nullable=False)
+
+    size_bytes = Column(Integer, nullable=False)
+
+    original_filename = Column(String(255), nullable=False)
+
+    notes = Column(String(500), nullable=True)
+
+    # O que o fonte.py oferece, lido na publicação (sem executar):
+    # {"tools": [{"name", "description"}], "responder": bool,
+    #  "baixar": bool}. NULL nas versões publicadas antes disso:
+    # valem como só "buscar" + "baixar".
+    capabilities_json = Column(Text, nullable=True)
+
+    published_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    published_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+# ============================================================
+# ASSISTENTES
+# ============================================================
+
+class BaboonAssistantFolder(Base):
+    """
+    Pasta para organizar assistentes. parent_id NULL é raiz.
+
+    Pasta só é apagada vazia (sem subpastas e sem assistentes):
+    as chaves estrangeiras usam RESTRICT para garantir isso
+    também no banco.
+    """
+
+    __tablename__ = "baboon_assistant_folders"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    name = Column(String(80), nullable=False)
+
+    parent_id = Column(
+        Integer,
+        ForeignKey("baboon_assistant_folders.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
+    created_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BaboonAssistant(Base):
+    """Chatbot montado por formulário, sem código."""
+
+    __tablename__ = "baboon_assistants"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    name = Column(String(80), nullable=False, unique=True)
+
+    description = Column(String(500), nullable=True)
+
+    # Instruções de comportamento enviadas à IA.
+    instructions = Column(Text, nullable=False, default="")
+
+    provider_id = Column(
+        Integer,
+        ForeignKey("baboon_ai_providers.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    # Novo assistente nasce não publicado.
+    published = Column(Boolean, nullable=False, default=False)
+
+    # Pasta onde o assistente aparece. NULL = raiz.
+    folder_id = Column(
+        Integer,
+        ForeignKey("baboon_assistant_folders.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+
+    created_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BaboonAssistantRole(Base):
+    """Papel que pode conversar com o assistente."""
+
+    __tablename__ = "baboon_assistant_roles"
+
+    assistant_id = Column(
+        Integer,
+        ForeignKey("baboon_assistants.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    role_id = Column(
+        Integer,
+        ForeignKey("roles.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+
+class BaboonAssistantSource(Base):
+    """Fonte consultada pelo assistente."""
+
+    __tablename__ = "baboon_assistant_sources"
+
+    assistant_id = Column(
+        Integer,
+        ForeignKey("baboon_assistants.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    source_id = Column(
+        Integer,
+        ForeignKey("baboon_sources.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+
+# ============================================================
+# CONVERSAS
+# ============================================================
+
+class BaboonConversation(Base):
+    """Conversa de uma pessoa com um assistente."""
+
+    __tablename__ = "baboon_conversations"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    assistant_id = Column(
+        Integer,
+        ForeignKey("baboon_assistants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    title = Column(String(120), nullable=False)
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    # Usada pela retenção: conversas sem atividade há mais tempo
+    # que o configurado são apagadas.
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+
+class BaboonMessage(Base):
+    """Mensagem de uma conversa."""
+
+    __tablename__ = "baboon_messages"
+
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('user', 'assistant')",
+            name="ck_baboon_messages_role",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    conversation_id = Column(
+        Integer,
+        ForeignKey("baboon_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    role = Column(String(20), nullable=False)
+
+    content = Column(Text, nullable=False)
+
+    # Avisos exibidos com a resposta (ex.: fonte indisponível), em JSON.
+    notices_json = Column(Text, nullable=True)
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BaboonMessageReference(Base):
+    """
+    Arquivo devolvido por uma Fonte durante a conversa.
+
+    Só referências gravadas aqui podem ser baixadas, e só pela
+    dona da conversa. O valor de `reference` vai apenas para o
+    código da Fonte; nunca é exibido.
+    """
+
+    __tablename__ = "baboon_message_references"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    conversation_id = Column(
+        Integer,
+        ForeignKey("baboon_conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    message_id = Column(
+        Integer,
+        ForeignKey("baboon_messages.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    source_id = Column(
+        Integer,
+        ForeignKey("baboon_sources.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    display_name = Column(String(255), nullable=False)
+
+    reference = Column(Text, nullable=False)
+
+    # Verdadeiro quando a IA citou este arquivo na resposta.
+    cited = Column(Boolean, nullable=False, default=False)
+
+
+# ============================================================
+# AUDITORIA
+# ============================================================
+
+class BaboonAssistantAuditEvent(Base):
+    """Evento consultável dos Assistentes (uso e configuração)."""
+
+    __tablename__ = "baboon_assistant_audit_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    event = Column(String(60), nullable=False, index=True)
+
+    # allowed, denied, error, changed.
+    outcome = Column(String(20), nullable=False)
+
+    actor_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    actor_username = Column(String(150), nullable=True)
+
+    assistant_id = Column(Integer, nullable=True, index=True)
+
+    source_id = Column(Integer, nullable=True)
+
+    detail = Column(String(500), nullable=True)
+
+    client_ip = Column(String(64), nullable=True)
+
+    request_id = Column(String(128), nullable=True)

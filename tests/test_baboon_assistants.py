@@ -1,0 +1,779 @@
+"""Regras de acesso e contrato dos Assistentes (SAVANNAZ Baboon).
+
+Cobre: papéis por assistente conferidos em toda pergunta e em todo
+download, assistente não publicado invisível, divisão create/manage,
+download só de referência devolvida na conversa da própria pessoa,
+fonte desligada do assistente, limite por minuto, erro do provedor
+sem detalhe bruto, chave de API nunca serializada, contrato das
+respostas HTTP, pastas (árvore), provedor no formato OpenAI, nomes
+das ferramentas e o modo responder (o código da fonte responde).
+
+Nada aqui chama a API real: provedor, Vault e Fontes são simulados.
+"""
+
+import io
+import json
+import os
+import shutil
+import tempfile
+import unittest
+import zipfile
+from unittest import mock
+
+os.environ.setdefault("DATABASE_URL", "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test")
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+
+from baboon import ai_provider, sources
+from baboon import assistants_service as service
+from models import (
+    BaboonAiProvider,
+    BaboonAssistant,
+    BaboonAssistantAuditEvent,
+    BaboonAssistantFolder,
+    BaboonAssistantRole,
+    BaboonAssistantSource,
+    BaboonConversation,
+    BaboonMessage,
+    BaboonMessageReference,
+    BaboonSource,
+    BaboonSourceVersion,
+    Base,
+    Permission,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+    VaultCredential,
+    VaultFolder,
+)
+from schemas.baboon_assistants import (
+    AskResult,
+    AssistantAdminItem,
+    AssistantAuditItem,
+    AssistantPublicItem,
+    ConversationDetail,
+    FolderItem,
+    ProviderItem,
+    SourceItem,
+    SourceVersionItem,
+)
+
+
+SHA = "a" * 64
+
+
+def _cifrar(valor, associated_data=""):
+    return f"cifrado::{associated_data}::{valor[::-1]}"
+
+
+def _decifrar(valor, associated_data=""):
+    prefixo = f"cifrado::{associated_data}::"
+    if not valor.startswith(prefixo):
+        raise ValueError("associated data diferente")
+    return valor[len(prefixo):][::-1]
+
+
+class AssistantsServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite+pysqlite:///:memory:")
+        # Igual ao PostgreSQL: ON DELETE CASCADE de verdade.
+        event.listen(self.engine, "connect", lambda conexao, _: conexao.execute("PRAGMA foreign_keys=ON"))
+        Base.metadata.create_all(
+            self.engine,
+            tables=[
+                User.__table__,
+                Role.__table__,
+                UserRole.__table__,
+                Permission.__table__,
+                RolePermission.__table__,
+                VaultFolder.__table__,
+                VaultCredential.__table__,
+                BaboonAiProvider.__table__,
+                BaboonSource.__table__,
+                BaboonSourceVersion.__table__,
+                BaboonAssistantFolder.__table__,
+                BaboonAssistant.__table__,
+                BaboonAssistantRole.__table__,
+                BaboonAssistantSource.__table__,
+                BaboonConversation.__table__,
+                BaboonMessage.__table__,
+                BaboonMessageReference.__table__,
+                BaboonAssistantAuditEvent.__table__,
+            ],
+        )
+        self.db = sessionmaker(bind=self.engine)()
+
+        self.patches = [
+            mock.patch.object(service, "criptografar", _cifrar),
+            mock.patch.object(service, "descriptografar", _decifrar),
+        ]
+        for patch in self.patches:
+            patch.start()
+
+        self.rh = self._role("RH", [("Assistants", "use")])
+        self.vendas = self._role("Vendas", [("Assistants", "use")])
+        self.criador_role = self._role("Criador", [("Assistants", "create")])
+        self.ti = self._role("TI", [("Assistants", "manage"), ("Assistants", "use")])
+
+        self.ana = self._user("ana", self.rh)
+        self.bruno = self._user("bruno", self.vendas)
+        self.carla = self._user("carla", self.criador_role)
+        self.dani = self._user("dani", self.criador_role)
+        self.admin = self._user("admin", self.ti)
+
+        self.provedor = service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="Claude", kind="anthropic",
+            model="claude-opus-5-5", api_key="sk-ant-teste-123",
+        )
+        self.fonte = service.salvar_fonte(
+            self.db, self.admin, source_id=None, name="Pasta RH", description=None,
+            config={"pasta": "x"}, vault_credential_id=None,
+        )
+        self.db.add(
+            BaboonSourceVersion(
+                source_id=self.fonte.id, version_number=1, sha256=SHA, size_bytes=10,
+                original_filename="rh.zip", published_by_user_id=self.admin.id,
+                published_at=service._utcnow(),
+            )
+        )
+        self.db.commit()
+        self.assistente = service.salvar_assistente(
+            self.db, self.admin, assistant_id=None, name="Assistente RH", description="Dúvidas de RH",
+            instructions="Responda curto.", provider_id=self.provedor.id,
+            role_ids=[self.rh.id], source_ids=[self.fonte.id],
+        )
+        service.publicar_assistente(self.db, self.admin, self.assistente.id, True)
+
+        self.buscas = []
+        self.downloads = []
+        self.respostas = []
+
+        def fake_ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20):
+            self.buscas.append((sha, texto, config, nome, list(permitidas)))
+            return sources.ToolOutput(
+                resultados=[
+                    sources.SearchResult("Férias: 30 dias.", "Politicas/ferias.pdf", "ref-ferias"),
+                    sources.SearchResult("Outro trecho de férias.", "Politicas/ferias.pdf", "ref-ferias"),
+                    sources.SearchResult("Vale refeição.", "Beneficios/vr.docx", "ref-vr"),
+                ]
+            )
+
+        def fake_baixar(sha, referencia, config, credencial):
+            self.downloads.append(referencia)
+            return ("ferias.pdf", b"%PDF-teste")
+
+        def fake_responder(**kwargs):
+            # Simula a IA chamando a primeira ferramenta e citando o 1º trecho.
+            self.respostas.append(kwargs)
+            trechos = []
+            if kwargs["tools"]:
+                saida = kwargs["executar"](kwargs["tools"][0].name, "férias")
+                trechos = saida.excerpts
+            return ai_provider.Answer(
+                text="São 30 dias de férias.", excerpts=trechos, cited_indexes={0},
+                model=kwargs["model"], tool_calls=1 if kwargs["tools"] else 0,
+            )
+
+        self.patches += [
+            mock.patch.object(service.sources, "executar_ferramenta", fake_ferramenta),
+            mock.patch.object(service.sources, "baixar", fake_baixar),
+            mock.patch.object(service.ai_provider, "responder", fake_responder),
+        ]
+        for patch in self.patches[2:]:
+            patch.start()
+
+    def tearDown(self):
+        for patch in self.patches:
+            patch.stop()
+        self.db.close()
+        self.engine.dispose()
+
+    # ------------------------------------------------------------ auxiliares
+
+    def _role(self, name, permissions):
+        role = Role(name=name)
+        self.db.add(role)
+        self.db.flush()
+        for resource, action in permissions:
+            permission = (
+                self.db.query(Permission)
+                .filter(Permission.resource == resource, Permission.action == action)
+                .first()
+            )
+            if not permission:
+                permission = Permission(resource=resource, action=action)
+                self.db.add(permission)
+                self.db.flush()
+            self.db.add(RolePermission(role_id=role.id, permission_id=permission.id))
+        self.db.commit()
+        return role
+
+    def _user(self, username, role):
+        user = User(username=username, name=username, password_hash="test-only", is_active=1)
+        self.db.add(user)
+        self.db.flush()
+        self.db.add(UserRole(user_id=user.id, role_id=role.id))
+        self.db.commit()
+        return user
+
+    def _status(self, funcao):
+        with self.assertRaises(service.AssistantServiceError) as contexto:
+            funcao()
+        return contexto.exception.status_code
+
+    def _perguntar(self, usuario, conversa=None, pergunta="Quantos dias de férias?"):
+        return service.enviar_pergunta(
+            self.db, usuario, assistant_id=self.assistente.id, conversation_id=conversa, question=pergunta,
+        )
+
+    # ------------------------------------------------------------ acesso
+
+    def test_so_quem_tem_o_papel_ve_e_pergunta(self):
+        self.assertEqual([a.id for a in service.assistentes_disponiveis(self.db, self.ana)], [self.assistente.id])
+        self.assertEqual(service.assistentes_disponiveis(self.db, self.bruno), [])
+        self.assertEqual(self._status(lambda: self._perguntar(self.bruno)), 404)
+        self.assertEqual(self.buscas, [])
+
+    def test_assistente_nao_publicado_fica_invisivel(self):
+        service.publicar_assistente(self.db, self.admin, self.assistente.id, False)
+        self.assertEqual(service.assistentes_disponiveis(self.db, self.ana), [])
+        self.assertEqual(self._status(lambda: self._perguntar(self.ana)), 404)
+
+    def test_novo_assistente_nasce_nao_publicado(self):
+        novo = service.salvar_assistente(
+            self.db, self.carla, assistant_id=None, name="Novo", description=None, instructions="",
+            provider_id=None, role_ids=[], source_ids=[],
+        )
+        self.assertFalse(novo.published)
+
+    def test_tirar_o_papel_vale_na_proxima_pergunta(self):
+        resultado = self._perguntar(self.ana)
+        conversa = resultado["conversation"]["id"]
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.vendas.id], source_ids=[self.fonte.id],
+        )
+        self.assertEqual(self._status(lambda: self._perguntar(self.ana, conversa)), 404)
+        self.assertEqual(self._status(lambda: service.obter_conversa(self.db, self.ana, conversa)), 404)
+
+    # ------------------------------------------------------------ create x manage
+
+    def test_create_edita_so_os_proprios(self):
+        da_carla = service.salvar_assistente(
+            self.db, self.carla, assistant_id=None, name="Da Carla", description=None, instructions="",
+            provider_id=None, role_ids=[], source_ids=[],
+        )
+        self.assertEqual(
+            self._status(
+                lambda: service.salvar_assistente(
+                    self.db, self.dani, assistant_id=da_carla.id, name="Tomado", description=None,
+                    instructions="", provider_id=None, role_ids=[], source_ids=[],
+                )
+            ),
+            403,
+        )
+        # manage edita qualquer um
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=da_carla.id, name="Revisado", description=None,
+            instructions="", provider_id=None, role_ids=[], source_ids=[],
+        )
+
+    def test_publicar_exige_provedor(self):
+        sem_provedor = service.salvar_assistente(
+            self.db, self.admin, assistant_id=None, name="Sem provedor", description=None, instructions="",
+            provider_id=None, role_ids=[self.rh.id], source_ids=[],
+        )
+        self.assertEqual(
+            self._status(lambda: service.publicar_assistente(self.db, self.admin, sem_provedor.id, True)), 422
+        )
+
+    def test_publicar_bloqueia_fonte_sem_versao(self):
+        vazia = service.salvar_fonte(
+            self.db, self.admin, source_id=None, name="Documentos vazios", description=None,
+            config={}, vault_credential_id=None,
+        )
+        assistente = service.salvar_assistente(
+            self.db, self.admin, assistant_id=None, name="Com fonte vazia", description=None, instructions="",
+            provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[self.fonte.id, vazia.id],
+        )
+        with self.assertRaises(service.AssistantServiceError) as contexto:
+            service.publicar_assistente(self.db, self.admin, assistente.id, True)
+        self.assertEqual(contexto.exception.status_code, 422)
+        self.assertIn("Documentos vazios", contexto.exception.message)
+        self.assertFalse(self.db.get(type(assistente), assistente.id).published)
+        # Despublicar continua livre, mesmo com fonte sem versão.
+        service.publicar_assistente(self.db, self.admin, assistente.id, False)
+
+    def test_auditoria_nao_guarda_o_texto_da_pergunta(self):
+        self._perguntar(self.ana, pergunta="Estou doente, posso pedir afastamento?")
+        textos = " ".join((e.detail or "") for e in self.db.query(BaboonAssistantAuditEvent).all())
+        self.assertNotIn("doente", textos)
+        self.assertNotIn("pergunta=", textos)
+
+    def test_auditoria_mostra_nomes_atuais(self):
+        self._perguntar(self.ana)
+        itens, _ = service.listar_auditoria(self.db, event="chat.ask")
+        assistentes, _ = service.nomes_da_auditoria(self.db, itens)
+        self.assertEqual(assistentes, {self.assistente.id: "Assistente RH"})
+        self.assertEqual(service.nomes_da_auditoria(self.db, [])[0], {})
+        item = AssistantAuditItem(
+            id=1, created_at=service._utcnow(), event="x", outcome="ok", actor_user_id=None,
+            actor_username=None, assistant_id=99, assistant_name=None, source_id=None, source_name=None,
+            detail=None, client_ip=None, request_id=None,
+        )
+        self.assertIsNone(item.assistant_name)
+
+    # ------------------------------------------------------------ conversa
+
+    def test_pergunta_usa_so_as_fontes_do_assistente_e_marca_citados(self):
+        resultado = self._perguntar(self.ana)
+        self.assertEqual(len(self.buscas), 1)
+        self.assertEqual(self.buscas[0][0], SHA)
+        self.assertEqual(self.buscas[0][2], {"pasta": "x"})
+        # Versão antiga (sem capacidades gravadas) = só a função buscar.
+        self.assertEqual(self.buscas[0][3:], ("buscar", ["buscar"]))
+        enviado = self.respostas[0]
+        self.assertEqual(enviado["api_key"], "sk-ant-teste-123")
+        self.assertEqual(enviado["kind"], "anthropic")
+        self.assertEqual([t.name for t in enviado["tools"]], [f"s{self.fonte.id}_buscar"])
+        self.assertIn("Pasta RH", enviado["tools"][0].description)
+
+        mensagem = resultado["message"]
+        self.assertEqual(mensagem["content"], "São 30 dias de férias.")
+        # um arquivo por referência, só os citados aparecem
+        self.assertEqual([f["name"] for f in mensagem["files"]], ["Politicas/ferias.pdf"])
+        self.assertEqual(self.db.query(BaboonMessageReference).count(), 2)
+        AskResult(**resultado)
+
+    def test_historico_vai_para_a_proxima_pergunta(self):
+        primeira = self._perguntar(self.ana)
+        self._perguntar(self.ana, primeira["conversation"]["id"], "E se eu vender 10 dias?")
+        historico = self.respostas[1]["history"]
+        self.assertEqual(historico[0], ("user", "Quantos dias de férias?"))
+        self.assertEqual(historico[1], ("assistant", "São 30 dias de férias."))
+
+    def test_conversa_de_outra_pessoa_e_invisivel(self):
+        self._grant_extra(self.bruno, self.rh)
+        conversa = self._perguntar(self.ana)["conversation"]["id"]
+        self.assertEqual(self._status(lambda: service.obter_conversa(self.db, self.bruno, conversa)), 404)
+        self.assertEqual(self._status(lambda: self._perguntar(self.bruno, conversa)), 404)
+
+    def _grant_extra(self, user, role):
+        self.db.add(UserRole(user_id=user.id, role_id=role.id))
+        self.db.commit()
+
+    def test_fonte_com_erro_vira_aviso(self):
+        def falha(*args, **kwargs):
+            raise sources.SourceError("tempo_esgotado")
+
+        with mock.patch.object(service.sources, "executar_ferramenta", falha):
+            resultado = self._perguntar(self.ana)
+        self.assertEqual(len(resultado["message"]["notices"]), 1)
+        self.assertIn("Pasta RH", resultado["message"]["notices"][0])
+
+    def test_erro_do_provedor_sem_detalhe_bruto(self):
+        def falha(**kwargs):
+            raise ai_provider.ProviderError("chave_invalida")
+
+        with mock.patch.object(service.ai_provider, "responder", falha):
+            with self.assertRaises(service.AssistantServiceError) as contexto:
+                self._perguntar(self.ana)
+        self.assertEqual(contexto.exception.status_code, 502)
+        self.assertEqual(contexto.exception.message, service.PROVIDER_ERROR_MESSAGES["chave_invalida"])
+        self.assertEqual(self.db.query(BaboonConversation).count(), 0)
+
+    def test_limite_por_minuto(self):
+        with mock.patch.dict(os.environ, {"SAVANNAZ_ASSISTANTS_QUESTIONS_PER_MINUTE": "2"}):
+            self._perguntar(self.ana)
+            self._perguntar(self.ana)
+            self.assertEqual(self._status(lambda: self._perguntar(self.ana)), 429)
+
+    def test_pergunta_vazia_ou_grande(self):
+        self.assertEqual(self._status(lambda: self._perguntar(self.ana, pergunta="   ")), 422)
+        self.assertEqual(self._status(lambda: self._perguntar(self.ana, pergunta="x" * 4001)), 422)
+
+    # ------------------------------------------------------------ download
+
+    def _referencias(self):
+        self._perguntar(self.ana)
+        return {r.reference: r.id for r in self.db.query(BaboonMessageReference).all()}
+
+    def test_download_da_referencia_citada(self):
+        referencias = self._referencias()
+        nome, conteudo = service.baixar_referencia(self.db, self.ana, referencias["ref-ferias"])
+        self.assertEqual((nome, conteudo), ("ferias.pdf", b"%PDF-teste"))
+        self.assertEqual(self.downloads, ["ref-ferias"])
+
+    def test_download_de_outra_pessoa_negado(self):
+        referencias = self._referencias()
+        self._grant_extra(self.bruno, self.rh)
+        self.assertEqual(
+            self._status(lambda: service.baixar_referencia(self.db, self.bruno, referencias["ref-ferias"])), 404
+        )
+        self.assertEqual(self.downloads, [])
+
+    def test_download_negado_sem_papel_ou_fonte_desligada(self):
+        referencias = self._referencias()
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[],
+        )
+        self.assertEqual(
+            self._status(lambda: service.baixar_referencia(self.db, self.ana, referencias["ref-ferias"])), 404
+        )
+        self.assertEqual(self._status(lambda: service.baixar_referencia(self.db, self.ana, 999)), 404)
+        self.assertEqual(self.downloads, [])
+
+    # ------------------------------------------------------------ segredos e contrato
+
+    def test_chave_de_api_nunca_serializada(self):
+        dados = service.serializar_provedor(self.provedor)
+        self.assertTrue(dados["has_api_key"])
+        self.assertNotIn("sk-ant-teste-123", repr(dados))
+        self.assertNotIn("api_key_encrypted", dados)
+        ProviderItem(**dados)
+        self.assertNotIn("sk-ant-teste-123", self.provedor.api_key_encrypted)
+
+    def test_editar_provedor_sem_chave_mantem_a_atual(self):
+        service.salvar_provedor(
+            self.db, self.admin, provider_id=self.provedor.id, name="Claude", kind="anthropic",
+            model="claude-sonnet-5-5", api_key=None,
+        )
+        self.assertEqual(
+            service._chave_do_provedor(self.db.get(BaboonAiProvider, self.provedor.id)), "sk-ant-teste-123"
+        )
+
+    def test_auditoria_nao_guarda_a_chave(self):
+        self._perguntar(self.ana)
+        textos = " ".join((e.detail or "") for e in self.db.query(BaboonAssistantAuditEvent).all())
+        self.assertNotIn("sk-ant-teste-123", textos)
+        eventos = {e.event for e in self.db.query(BaboonAssistantAuditEvent).all()}
+        self.assertTrue({"provider.create", "assistant.create", "assistant.publish", "chat.ask"} <= eventos)
+
+    def test_contrato_das_respostas(self):
+        SourceItem(**service.serializar_fonte(self.db, self.fonte))
+        AssistantAdminItem(**service.serializar_assistente_admin(self.db, self.assistente), can_edit=True)
+        conversa = self._perguntar(self.ana)["conversation"]["id"]
+        detalhe = ConversationDetail(**service.obter_conversa(self.db, self.ana, conversa))
+        self.assertEqual([m.role for m in detalhe.messages], ["user", "assistant"])
+        # nenhuma referência interna ou caminho no contrato da conversa
+        self.assertNotIn("ref-ferias", detalhe.model_dump_json())
+
+    def test_limpeza_de_conversas_antigas(self):
+        conversa_id = self._perguntar(self.ana)["conversation"]["id"]
+        conversa = self.db.get(BaboonConversation, conversa_id)
+        conversa.updated_at = service._utcnow() - service.timedelta(days=service.retention_days() + 1)
+        self.db.commit()
+        self.assertEqual(service.limpar_conversas_antigas(self.db, forcar=True), 1)
+        self.assertEqual(self.db.query(BaboonMessage).count(), 0)
+
+
+    # ------------------------------------------------------------ pastas
+
+    def _pasta(self, nome, pai=None, usuario=None):
+        return service.salvar_pasta(self.db, usuario or self.admin, folder_id=None, name=nome, parent_id=pai)
+
+    def test_pastas_em_arvore_e_caminho_no_assistente(self):
+        rh = self._pasta("RH")
+        ferias = self._pasta("Férias", rh.id)
+        FolderItem(**service.serializar_pasta(ferias))
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[self.fonte.id],
+            folder_id=ferias.id,
+        )
+        publico = service.serializar_assistente_publico(self.db, self.db.get(BaboonAssistant, self.assistente.id))
+        self.assertEqual(publico["folder_path"], ["RH", "Férias"])
+        self.assertEqual(publico["answered_by"], "lion_ai")
+        AssistantPublicItem(**publico)
+        # Não revela fontes, perfis nem provedor.
+        self.assertNotIn("source_ids", publico)
+        self.assertNotIn("provider_id", publico)
+
+    def test_pasta_nome_repetido_no_mesmo_lugar(self):
+        rh = self._pasta("RH")
+        self._pasta("Férias", rh.id)
+        self.assertEqual(self._status(lambda: self._pasta("férias", rh.id)), 409)
+        # Em outro lugar pode.
+        self._pasta("Férias")
+
+    def test_pasta_nao_entra_nela_mesma(self):
+        a = self._pasta("A")
+        b = self._pasta("B", a.id)
+        self.assertEqual(
+            self._status(lambda: service.salvar_pasta(self.db, self.admin, folder_id=a.id, name="A", parent_id=b.id)),
+            422,
+        )
+        self.assertEqual(
+            self._status(lambda: service.salvar_pasta(self.db, self.admin, folder_id=a.id, name="A", parent_id=a.id)),
+            422,
+        )
+
+    def test_pasta_profundidade_maxima(self):
+        pai = None
+        pastas = []
+        for nivel in range(service.ASSISTANT_FOLDER_MAX_DEPTH):
+            pasta = self._pasta(f"N{nivel}", pai)
+            pastas.append(pasta)
+            pai = pasta.id
+        self.assertEqual(self._status(lambda: self._pasta("Funda demais", pai)), 422)
+        # Mover uma subárvore para baixo também respeita o limite.
+        outra = self._pasta("Outra")
+        self._pasta("Filha", outra.id)
+        self.assertEqual(
+            self._status(
+                lambda: service.salvar_pasta(
+                    self.db, self.admin, folder_id=outra.id, name="Outra", parent_id=pastas[-2].id
+                )
+            ),
+            422,
+        )
+
+    def test_excluir_so_pasta_vazia(self):
+        rh = self._pasta("RH")
+        filha = self._pasta("Filha", rh.id)
+        self.assertEqual(self._status(lambda: service.excluir_pasta(self.db, self.admin, rh.id)), 409)
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[self.fonte.id],
+            folder_id=filha.id,
+        )
+        self.assertEqual(self._status(lambda: service.excluir_pasta(self.db, self.admin, filha.id)), 409)
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[self.fonte.id],
+            folder_id=None,
+        )
+        service.excluir_pasta(self.db, self.admin, filha.id)
+        service.excluir_pasta(self.db, self.admin, rh.id)
+        self.assertEqual(self.db.query(BaboonAssistantFolder).count(), 0)
+
+    def test_assistente_com_pasta_inexistente(self):
+        self.assertEqual(
+            self._status(
+                lambda: service.salvar_assistente(
+                    self.db, self.admin, assistant_id=None, name="X", description=None, instructions="",
+                    provider_id=None, role_ids=[], source_ids=[], folder_id=999,
+                )
+            ),
+            422,
+        )
+
+    # ------------------------------------------------------------ provedor OpenAI
+
+    def test_provedor_openai_local_sem_chave(self):
+        local = service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="Ollama", kind="openai_compatible",
+            model="llama3.1", api_key=None, base_url="http://servidor-ia:11434/v1/",
+        )
+        dados = service.serializar_provedor(local)
+        self.assertEqual(dados["base_url"], "http://servidor-ia:11434/v1")
+        self.assertFalse(dados["runs_in_cloud"])
+        self.assertFalse(dados["has_api_key"])
+        ProviderItem(**dados)
+        self.assertIsNone(service._chave_do_provedor(local))
+
+    def test_provedor_openai_endereco_e_modelo_obrigatorios(self):
+        for base_url in (None, "ftp://x", "http://user:senha@host/v1", "http://host/v1?x=1", "nao e url"):
+            self.assertEqual(
+                self._status(
+                    lambda b=base_url: service.salvar_provedor(
+                        self.db, self.admin, provider_id=None, name="X", kind="openai_compatible",
+                        model="m", api_key=None, base_url=b,
+                    )
+                ),
+                422,
+                base_url,
+            )
+        self.assertEqual(
+            self._status(
+                lambda: service.salvar_provedor(
+                    self.db, self.admin, provider_id=None, name="X", kind="openai_compatible",
+                    model="", api_key=None, base_url="https://api.exemplo.com/v1",
+                )
+            ),
+            422,
+        )
+
+    def test_provedor_na_nuvem(self):
+        self.assertTrue(ai_provider.roda_na_nuvem("anthropic", None))
+        self.assertTrue(ai_provider.roda_na_nuvem("openai_compatible", "https://api.openai.com/v1"))
+        for local in ("http://localhost:11434/v1", "http://127.0.0.1:1234/v1", "http://10.0.0.5/v1",
+                      "http://ia.empresa.local/v1", "http://servidor/v1", "http://192.168.1.2:8000/v1"):
+            self.assertFalse(ai_provider.roda_na_nuvem("openai_compatible", local), local)
+
+    # ------------------------------------------------------------ várias fontes
+
+    def _fonte(self, nome, capacidades=None, sha="b" * 64):
+        fonte = service.salvar_fonte(
+            self.db, self.admin, source_id=None, name=nome, description=None, config={}, vault_credential_id=None,
+        )
+        self.db.add(
+            BaboonSourceVersion(
+                source_id=fonte.id, version_number=1, sha256=sha, size_bytes=10,
+                original_filename="f.zip", published_by_user_id=self.admin.id, published_at=service._utcnow(),
+                capabilities_json=json.dumps(capacidades) if capacidades else None,
+            )
+        )
+        self.db.commit()
+        return fonte
+
+    def test_ferramentas_de_varias_fontes_tem_nomes_unicos(self):
+        outra = self._fonte(
+            "Pasta TI",
+            {"tools": [{"name": "buscar", "description": "TI"}, {"name": "listar", "description": ""}],
+             "responder": False, "baixar": False},
+        )
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id],
+            source_ids=[self.fonte.id, outra.id],
+        )
+        self._perguntar(self.ana)
+        nomes = [t.name for t in self.respostas[0]["tools"]]
+        self.assertEqual(len(nomes), len(set(nomes)))
+        self.assertEqual(
+            sorted(nomes), sorted([f"s{self.fonte.id}_buscar", f"s{outra.id}_buscar", f"s{outra.id}_listar"])
+        )
+
+    def test_download_negado_se_versao_nao_tem_baixar(self):
+        referencias = self._referencias()
+        self.db.add(
+            BaboonSourceVersion(
+                source_id=self.fonte.id, version_number=2, sha256="c" * 64, size_bytes=10,
+                original_filename="v2.zip", published_by_user_id=self.admin.id, published_at=service._utcnow(),
+                capabilities_json=json.dumps(
+                    {"tools": [{"name": "buscar", "description": ""}], "responder": False, "baixar": False}
+                ),
+            )
+        )
+        self.db.commit()
+        self.assertEqual(
+            self._status(lambda: service.baixar_referencia(self.db, self.ana, referencias["ref-ferias"])), 502
+        )
+        self.assertEqual(self.downloads, [])
+
+    def test_resposta_cortada_vira_aviso(self):
+        def cortada(**kwargs):
+            return ai_provider.Answer(text="Parte da resposta", model="m", truncated=True)
+
+        with mock.patch.object(service.ai_provider, "responder", cortada):
+            resultado = self._perguntar(self.ana)
+        self.assertIn("A resposta foi cortada por ser longa demais.", resultado["message"]["notices"])
+
+    # ------------------------------------------------------------ modo responder
+
+    RESPONDER = {"tools": [], "responder": True, "baixar": True}
+
+    def _assistente_responder(self, fonte, provider_id=None):
+        assistente = service.salvar_assistente(
+            self.db, self.admin, assistant_id=None, name="Agente pronto", description=None, instructions="",
+            provider_id=provider_id, role_ids=[self.rh.id], source_ids=[fonte.id],
+        )
+        service.publicar_assistente(self.db, self.admin, assistente.id, True)
+        return assistente
+
+    def test_responder_publica_sem_provedor_e_nao_chama_a_ia_do_lion(self):
+        fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
+        assistente = self._assistente_responder(fonte)
+        self.assertEqual(service.serializar_assistente_admin(self.db, assistente)["mode"], "responder")
+        chamadas = []
+
+        def fake_responder_fonte(sha, pergunta, historico, config, credencial, timeout=150):
+            chamadas.append((sha, pergunta, historico))
+            return sources.ResponderOutput(texto="Resposta do código.", arquivos=[("manual.pdf", "rh/manual.pdf")])
+
+        with mock.patch.object(service.sources, "responder", fake_responder_fonte):
+            primeira = service.enviar_pergunta(
+                self.db, self.ana, assistant_id=assistente.id, conversation_id=None, question="Oi?",
+            )
+            service.enviar_pergunta(
+                self.db, self.ana, assistant_id=assistente.id,
+                conversation_id=primeira["conversation"]["id"], question="E agora?",
+            )
+        self.assertEqual(self.respostas, [])
+        self.assertEqual(primeira["message"]["content"], "Resposta do código.")
+        self.assertEqual([f["name"] for f in primeira["message"]["files"]], ["manual.pdf"])
+        self.assertEqual(chamadas[0][0], "d" * 64)
+        self.assertEqual(
+            chamadas[1][2],
+            [{"papel": "usuario", "texto": "Oi?"}, {"papel": "assistente", "texto": "Resposta do código."}],
+        )
+        publico = service.serializar_assistente_publico(self.db, assistente)
+        self.assertEqual(publico["answered_by"], "source_code")
+        AskResult(**primeira)
+
+        referencia = self.db.query(BaboonMessageReference).filter_by(reference="rh/manual.pdf").first()
+        self.assertTrue(referencia.cited)
+        self.assertEqual(service.baixar_referencia(self.db, self.ana, referencia.id), ("ferias.pdf", b"%PDF-teste"))
+
+    def test_responder_erro_sem_mensagem_bruta(self):
+        fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
+        assistente = self._assistente_responder(fonte)
+
+        def falha(*args, **kwargs):
+            raise sources.SourceError("execucao", "RuntimeError em fonte.py:3")
+
+        with mock.patch.object(service.sources, "responder", falha):
+            with self.assertRaises(service.AssistantServiceError) as contexto:
+                service.enviar_pergunta(
+                    self.db, self.ana, assistant_id=assistente.id, conversation_id=None, question="Oi?",
+                )
+        self.assertEqual(contexto.exception.status_code, 502)
+        self.assertNotIn("fonte.py", contexto.exception.message)
+        self.assertEqual(self.db.query(BaboonConversation).count(), 0)
+
+    def test_fonte_responder_fica_sozinha_no_assistente(self):
+        fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
+        self.assertEqual(
+            self._status(
+                lambda: service.salvar_assistente(
+                    self.db, self.admin, assistant_id=None, name="Misturado", description=None, instructions="",
+                    provider_id=self.provedor.id, role_ids=[], source_ids=[self.fonte.id, fonte.id],
+                )
+            ),
+            422,
+        )
+
+    def test_publicar_versao_responder_bloqueada_se_fonte_esta_com_outras(self):
+        outra = self._fonte("Pasta TI")
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
+            instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id],
+            source_ids=[self.fonte.id, outra.id],
+        )
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as arquivo_zip:
+            arquivo_zip.writestr("fonte.py", "def responder(pergunta):\n    return 'oi'\n")
+        pasta = tempfile.mkdtemp(prefix="savannaz-fontes-")
+        try:
+            with mock.patch.dict(os.environ, {"SAVANNAZ_ASSISTANTS_STORAGE_DIR": pasta}):
+                status = self._status(
+                    lambda: service.publicar_versao(
+                        self.db, self.admin, source_id=self.fonte.id, filename="r.zip",
+                        content=buffer.getvalue(), notes=None,
+                    )
+                )
+                self.assertEqual(status, 422)
+                # Numa fonte sem outros vínculos, publica e mostra o modo.
+                solo = self._fonte("Solo")
+                versao = service.publicar_versao(
+                    self.db, self.admin, source_id=solo.id, filename="r.zip", content=buffer.getvalue(), notes=None,
+                )
+        finally:
+            shutil.rmtree(pasta, ignore_errors=True)
+        self.assertEqual(service.serializar_versao(versao)["mode"], "responder")
+
+    def test_serializar_versao_mostra_modo_e_funcoes(self):
+        versao = self.db.query(BaboonSourceVersion).filter_by(source_id=self.fonte.id).first()
+        dados = service.serializar_versao(versao)
+        self.assertEqual(dados["mode"], "tools")
+        self.assertEqual([t["name"] for t in dados["tools"]], ["buscar"])
+        self.assertTrue(dados["can_download"])
+        SourceVersionItem(**dados)
+
+
+if __name__ == "__main__":
+    unittest.main()

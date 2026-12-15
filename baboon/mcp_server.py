@@ -52,7 +52,7 @@ from core.request_context import (
 
 logger = logging.getLogger(__name__)
 
-SERVER_NAME = "savannaz-baboon"
+SERVER_NAME = "savannaz-mcp"
 
 # Chaves no scope ASGI usadas para levar o contexto da requisição
 # até os handlers do SDK.
@@ -231,7 +231,7 @@ class McpEndpoint:
             (b"cache-control", b"no-store"),
         ]
         if autenticar:
-            headers.append((b"www-authenticate", b'Bearer realm="savannaz-baboon"'))
+            headers.append((b"www-authenticate", b'Bearer realm="savannaz-mcp"'))
         await send({"type": "http.response.start", "status": status, "headers": headers})
         await send({"type": "http.response.body", "body": corpo})
 

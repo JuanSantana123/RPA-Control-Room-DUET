@@ -5,6 +5,7 @@ import { AuthProvider } from "./context/AuthContext";
 import MainLayout from "./layouts/MainLayout";
 import { PageSkeleton } from "./components/ui/Skeletons";
 import InteractionProvider from "./components/ui/InteractionProvider";
+import BaboonHome from "./pages/BaboonHome";
 import Login from "./pages/Login";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -20,6 +21,7 @@ const Roles = lazy(() => import("./pages/Roles"));
 const Users = lazy(() => import("./pages/Users"));
 const Templates = lazy(() => import("./pages/Templates"));
 const Baboon = lazy(() => import("./pages/Baboon"));
+const BaboonAssistants = lazy(() => import("./pages/BaboonAssistants"));
 const ComponentLab = import.meta.env.DEV ? lazy(() => import("./pages/ComponentLab")) : null;
 
 function PageLoading() {
@@ -70,8 +72,9 @@ function App() {
               <Route path="/roles" element={<LazyPage><Roles /></LazyPage>} />
               <Route path="/users" element={<LazyPage><Users /></LazyPage>} />
               <Route path="/templates" element={<LazyPage><Templates /></LazyPage>} />
-              <Route path="/baboon" element={<Navigate replace to="/baboon/mcp" />} />
+              <Route path="/baboon" element={<BaboonHome />} />
               <Route path="/baboon/mcp" element={<LazyPage><Baboon /></LazyPage>} />
+              <Route path="/baboon/assistentes" element={<LazyPage><BaboonAssistants /></LazyPage>} />
               {ComponentLab && <Route path="/component-lab" element={<LazyPage><ComponentLab /></LazyPage>} />}
               <Route path="*" element={<NotFound />} />
             </Route>

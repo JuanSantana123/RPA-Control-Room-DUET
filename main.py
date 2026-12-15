@@ -169,6 +169,8 @@ from api.role_vault_permissions import router as role_vault_permissions_router
 from api.health import router as health_router
 # Administração do servidor MCP do SAVANNAZ Baboon.
 from api.baboon import router as baboon_router
+# Assistentes (chatbots com fontes) do SAVANNAZ Baboon.
+from api.baboon_assistants import router as baboon_assistants_router
 
 # Endpoint /mcp usado por clientes de IA (Claude, Codex).
 from baboon.mcp_server import McpEndpoint, montar_endpoint_mcp
@@ -300,6 +302,8 @@ app.include_router(user_roles_router)
 app.include_router(role_vault_permissions_router)
 # Registra a administração do MCP (tokens, ferramentas, auditoria).
 app.include_router(baboon_router)
+# Registra os Assistentes (conversa, fontes, provedores, auditoria).
+app.include_router(baboon_assistants_router)
 # ============================================================
 
 # ============================================================
