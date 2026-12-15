@@ -59,6 +59,8 @@ from models import (
     Execution,
     AutomationProject,
 )
+from variables.declarations import read_zip_declaration, resolve_declared_variables
+from variables.rules import VariableRuleError
 from packaging.project_packager import (
     build_project_package,
     BUILD_REPOSITORY,
@@ -262,7 +264,20 @@ class _ContextoDespacho:
     robot_path: Any = None
     # Fora do repr: o token do Device nunca deve aparecer em log.
     agent_token: Any = field(default=None, repr=False)
+    # Development: nomes de savannaz-variables.json. Robot: None (a
+    # RobotVersion já guarda os nomes desde a publicação).
+    declared_variables: Any = None
     deploy_response: Any = None
+
+
+def _variaveis_declaradas_pacote(db, package_path) -> list[str]:
+    """Mesma checagem da publicação, para não haver surpresa em produção."""
+
+    return resolve_declared_variables(
+        db,
+        read_zip_declaration(package_path),
+        purpose="executar",
+    )
 
 
 def _carregar_contexto_execucao(contexto: _ContextoDespacho):
@@ -271,6 +286,7 @@ def _carregar_contexto_execucao(contexto: _ContextoDespacho):
 
     agent_id = contexto.agent_id
     request = contexto.request
+    declared_variables = None
 
         # ========================================================
     # 1. ABRE BANCO
@@ -602,6 +618,27 @@ def _carregar_contexto_execucao(contexto: _ContextoDespacho):
                     build_result.package_path
                 )
 
+                # Toda variável declarada precisa existir, como na
+                # publicação. Falha aqui não cria Execution nem
+                # deixa o ZIP desta tentativa para trás.
+                try:
+
+                    declared_variables = _variaveis_declaradas_pacote(
+                        db,
+                        build_result.package_path,
+                    )
+
+                except VariableRuleError as error:
+
+                    Path(build_result.package_path).unlink(missing_ok=True)
+
+                    return {
+                        "status": "error",
+                        "message": str(error),
+                        "project_id": project_id,
+                        "agent_id": agent_id
+                    }
+
         # ========================================================
         # VERIFICA SE É EXECUÇÃO DA FILA
         # ========================================================
@@ -802,6 +839,7 @@ def _carregar_contexto_execucao(contexto: _ContextoDespacho):
     contexto.robot_filename = robot_filename
     contexto.robot_file_path = robot_file_path
     contexto.execution_id = execution_id
+    contexto.declared_variables = declared_variables
 
     return None
 
@@ -1349,6 +1387,7 @@ def _validar_device_execucao(contexto: _ContextoDespacho):
                 robot_name=robot_name,
                 robot_filename=robot_filename,
                 agent_id=agent_id,
+                declared_variables=contexto.declared_variables,
 
                 # Mantém o usuário responsável mesmo enquanto
                 # a execução estiver aguardando na fila.
@@ -1438,6 +1477,7 @@ def _reservar_device_execucao(contexto: _ContextoDespacho):
             robot_name=robot_name,
             robot_filename=robot_filename,
             user_id=request.user_id,
+            declared_variables=contexto.declared_variables,
         )
 
         if reserva["status"] == "busy":
@@ -1459,6 +1499,7 @@ def _reservar_device_execucao(contexto: _ContextoDespacho):
                     robot_name=robot_name,
                     robot_filename=robot_filename,
                     agent_id=agent_id,
+                    declared_variables=contexto.declared_variables,
                     user_id=request.user_id,
                     status="queued",
                     priority="normal",

@@ -19,6 +19,9 @@ LEGACY_RELEASE_MANIFEST = "duet-release.json"
 LEGACY_RUNTIME_MANIFEST = "duet-runtime.json"
 LEGACY_LOCAL_ROOT_NAME = "DUET"
 LEGACY_WORKSPACE_METADATA_NAME = ".duet"
+# Prefixo das variáveis de ambiente anteriores ao SAVANNAZ: reservado
+# para que uma variável global nunca colida com configuração legada.
+LEGACY_ENV_PREFIX = "DUET_"
 
 LEGACY_ENV_NAMES: dict[str, tuple[str, ...]] = {
     "SAVANNAZ_TIMEZONE": ("DUET_TIMEZONE",),

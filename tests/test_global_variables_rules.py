@@ -1,5 +1,6 @@
 import pytest
 
+from core.legacy_compat import LEGACY_ENV_PREFIX
 from variables.rules import (
     DECLARATION_FILE,
     VariableRuleError,
@@ -29,7 +30,7 @@ def test_recusa_nomes_invalidos():
         "x" * 65,
         "rpa_token",
         "Savannaz_X",
-        "DUET_A",
+        LEGACY_ENV_PREFIX + "A",
         "path",
         "TEMP",
         "PythonPath",

@@ -41,6 +41,8 @@ from models import (
 )
 from packaging import project_packager as packager
 from core.requirements_policy import RequirementsPolicyError, validate_package_requirements
+from variables.declarations import resolve_declared_variables
+from variables.rules import VariableRuleError
 from releases.service import (
     MANIFEST,
     lock_publication,
@@ -383,6 +385,18 @@ async def import_robot_package_service(
                 detail=str(error),
             ) from error
 
+        # Toda variável declarada precisa existir em Variáveis.
+        try:
+            declared_variables = resolve_declared_variables(
+                db,
+                contents,
+            )
+        except VariableRuleError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=str(error),
+            ) from None
+
         # ====================================================
         # 6. MANIFESTO DE ORIGEM
         # ====================================================
@@ -556,6 +570,9 @@ async def import_robot_package_service(
 
             "dependencies":
                 dependencies,
+
+            "variables":
+                declared_variables,
         }
 
         # Mantém somente informação de auditoria sobre a origem.
@@ -707,6 +724,9 @@ async def import_robot_package_service(
 
             published_by=usuario.id,
             published_at=imported_at,
+
+            # Nomes de savannaz-variables.json (o Lion confere na execução).
+            declared_variables=declared_variables,
         )
 
         db.add(

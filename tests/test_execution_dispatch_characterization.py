@@ -140,6 +140,7 @@ class Despacho:
         self.finalizar = MagicMock(return_value=True)
         self.devolver = MagicMock(return_value=True)
         self.build = MagicMock(return_value=SimpleNamespace(package_path=self.artefato))
+        self.variaveis = MagicMock(return_value=[])
         self.registros = {}
 
     def _http(self, metodo, url, **kwargs):
@@ -189,6 +190,7 @@ def despacho(tmp_path, monkeypatch):
     monkeypatch.setattr(service, "_finalizar_reserva_execucao", d.finalizar)
     monkeypatch.setattr(service, "_devolver_execucao_para_fila", d.devolver)
     monkeypatch.setattr(service, "build_project_package", d.build)
+    monkeypatch.setattr(service, "_variaveis_declaradas_pacote", d.variaveis)
     monkeypatch.setattr(service.uuid, "uuid4", lambda: SimpleNamespace(hex="abc123"))
 
     for nome in dir(service):
@@ -231,6 +233,7 @@ def test_direct_robot_success_deploys_runs_and_saves_pid(despacho):
         robot_name="Robo Faturas",
         robot_filename="robo_faturas.zip",
         user_id=3,
+        declared_variables=None,
     )
     despacho.claim.assert_not_called()
     despacho.finalizar.assert_not_called()

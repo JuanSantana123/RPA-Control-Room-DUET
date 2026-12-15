@@ -29,6 +29,7 @@ def _reservar_execucao_direta(
     robot_name: str,
     robot_filename: str,
     user_id: int | None,
+    declared_variables: list[str] | None = None,
 ):
     """
     Tenta reservar atomicamente um Agent para uma execução
@@ -150,6 +151,8 @@ def _reservar_execucao_direta(
             robot_filename=robot_filename,
             agent_id=agent_id,
             user_id=user_id,
+            # Development: nomes declarados no pacote; Robot: None.
+            declared_variables=declared_variables,
             status="running",
             started_at=datetime.now(),
         )

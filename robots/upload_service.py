@@ -32,6 +32,8 @@ from models import (
     RobotVersion,
 )
 
+from variables.declarations import read_zip_declaration, resolve_declared_variables
+from variables.rules import VariableRuleError
 from releases.service import (
     lock_publication,
     resolve_robot_version,
@@ -317,6 +319,22 @@ async def upload_robot_service(
 
             ) from error
 
+        # Toda variável declarada precisa existir em Variáveis.
+        try:
+
+            declared_variables = resolve_declared_variables(
+                db,
+                read_zip_declaration(caminho_arquivo),
+            )
+
+        except VariableRuleError as error:
+
+            raise ArtifactSecurityError(
+
+                str(error)
+
+            ) from None
+
         # ====================================================
         # 8. REVALIDA SHA-256 DO FILESYSTEM
         # ====================================================
@@ -566,6 +584,9 @@ async def upload_robot_service(
 
             # Upload direto não nasceu de projeto do Studio.
             source_project_id=None,
+
+            # Nomes de savannaz-variables.json (o Lion confere na execução).
+            declared_variables=declared_variables,
 
             published_by=usuario.id,
 

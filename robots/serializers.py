@@ -22,6 +22,7 @@ def serialize_robot_version_catalog_item(
         ),
         "created_at": version.created_at.isoformat(),
         "is_current": version.version == current_version,
+        "declared_variables": list(getattr(version, "declared_variables", None) or []),
         "publisher": (
             {
                 "id": publisher.id,

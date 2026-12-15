@@ -32,6 +32,8 @@ from models import (
 # utilizados durante o processo de publicação de Releases.
 from packaging import project_packager as packager
 from core.requirements_policy import RequirementsPolicyError, validate_package_requirements
+from variables.declarations import resolve_declared_variables
+from variables.rules import VariableRuleError
 from security.artifacts import (
     MAX_UNCOMPRESSED_SIZE,
     ArtifactSecurityError,
@@ -438,6 +440,11 @@ def prepare_release(db, project, request, user_id, created_paths):
     dependencies, contents = collect_snapshot(db, project)
     if request.preview_token != snapshot_token(project, robot, dependencies, contents):
         raise HTTPException(409, "O projeto mudou depois da prévia. Feche e abra o Release novamente.")
+    # Antes de qualquer alteração: toda variável declarada precisa existir.
+    try:
+        declared_variables = resolve_declared_variables(db, contents)
+    except VariableRuleError as error:
+        raise HTTPException(422, str(error)) from None
     modified = {d['library_id'] for d in dependencies if d['modified']}
     if set(request.library_versions) != modified:
         raise HTTPException(400, "Informe uma nova versão para cada Biblioteca modificada, e somente para elas.")
@@ -757,6 +764,7 @@ def prepare_release(db, project, request, user_id, created_paths):
         'published_by': user_id,
         'published_at': release_published_at.isoformat(),
         'dependencies': dependencies,
+        'variables': declared_variables,
     }
 
 
@@ -972,6 +980,10 @@ def prepare_release(db, project, request, user_id, created_paths):
         # Mesmo instante utilizado no manifesto.
         published_at=
             release_published_at,
+
+        # Nomes de savannaz-variables.json (o Lion confere na execução).
+        declared_variables=
+            declared_variables,
     )
 
 

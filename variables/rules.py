@@ -12,6 +12,8 @@ import json
 import re
 from collections.abc import Mapping
 
+from core.legacy_compat import LEGACY_ENV_PREFIX
+
 DECLARATION_FILE = "savannaz-variables.json"
 DECLARATION_SCHEMA_VERSION = 1
 
@@ -20,7 +22,7 @@ VALUE_MAX_LENGTH = 4000
 COMMENT_MAX_LENGTH = 500
 
 _NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
-RESERVED_PREFIXES = ("rpa_", "savannaz_", "duet_")
+RESERVED_PREFIXES = ("rpa_", "savannaz_", LEGACY_ENV_PREFIX.lower())
 RESERVED_NAMES = frozenset(
     name.lower()
     for name in (
@@ -66,7 +68,7 @@ def validate_name(name: str) -> str:
     normalized = normalize_name(cleaned)
     if normalized.startswith(RESERVED_PREFIXES):
         raise VariableRuleError(
-            f"O nome `{cleaned}` é reservado: não use os prefixos RPA_, SAVANNAZ_ ou DUET_."
+            f"O nome `{cleaned}` é reservado: não use os prefixos RPA_, SAVANNAZ_ ou {LEGACY_ENV_PREFIX}."
         )
     if normalized in RESERVED_NAMES:
         raise VariableRuleError(
