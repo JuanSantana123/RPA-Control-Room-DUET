@@ -78,7 +78,7 @@ export default function BaboonAssistants() {
     return (
         <div className="page-container baboon-page">
             <PageHeader
-                eyebrow="SAVANNAZ BABOON · INTELIGÊNCIA ARTIFICIAL"
+                eyebrow="SAVANNAZ · INTELIGÊNCIA ARTIFICIAL"
                 title="Assistentes"
                 description="Chatbots que respondem com base nos arquivos da empresa e citam de onde tiraram a resposta. Cada pessoa só vê os assistentes liberados para o perfil dela."
             />

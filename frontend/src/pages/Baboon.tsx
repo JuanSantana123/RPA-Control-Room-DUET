@@ -80,7 +80,7 @@ export default function Baboon() {
     return (
         <div className="page-container baboon-page">
             <PageHeader
-                eyebrow="SAVANNAZ BABOON · INTELIGÊNCIA ARTIFICIAL"
+                eyebrow="SAVANNAZ · INTELIGÊNCIA ARTIFICIAL"
                 title="MCP"
                 description="Conecte clientes de IA, como Claude e Codex, ao Lion com segurança: cada pessoa usa o próprio token e só o que o perfil dela permite."
             />
