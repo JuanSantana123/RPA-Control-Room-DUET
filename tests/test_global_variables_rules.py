@@ -40,6 +40,26 @@ def test_recusa_nomes_invalidos():
             validate_name(nome)
 
 
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "PYTHONUTF8",
+        "python_io_encoding",
+        "USERNAME",
+        "userdomain",
+        "COMPUTERNAME",
+        "SystemDrive",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "REQUESTS_CA_BUNDLE",
+        "CURL_CA_BUNDLE",
+    ],
+)
+def test_recusa_variaveis_que_mudam_python_identidade_ou_certificados(nome):
+    with pytest.raises(VariableRuleError):
+        validate_name(nome)
+
+
 def test_recusa_nome_que_nao_e_texto():
     with pytest.raises(VariableRuleError):
         validate_name(None)  # type: ignore[arg-type]

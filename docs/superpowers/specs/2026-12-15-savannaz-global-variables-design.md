@@ -82,7 +82,7 @@ Arquivo na raiz do projeto: `savannaz-variables.json`.
 
 - Só `A-Z`, `a-z`, `0-9` e `_`; começa com letra; até 64 caracteres. Ex.: `financeiro_email`.
 - Único sem diferenciar maiúsculas de minúsculas (`Financeiro_Email` e `financeiro_email` não podem coexistir), porque o Windows também não diferencia.
-- Proibidos os prefixos `RPA_`, `SAVANNAZ_` e `DUET_` (já usados pelo Cheetah, por exemplo `RPA_VAULT_TOKEN`) e nomes de sistema que mudariam o comportamento do processo: `PATH`, `PATHEXT`, `PYTHONPATH`, `PYTHONHOME`, `PYTHONSTARTUP`, `COMSPEC`, `SYSTEMROOT`, `WINDIR`, `TEMP`, `TMP`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `HOMEDRIVE`, `HOMEPATH`.
+- Proibidos os prefixos `RPA_`, `SAVANNAZ_` e `DUET_` (já usados pelo Cheetah, por exemplo `RPA_VAULT_TOKEN`) e nomes de sistema que mudariam o comportamento do processo: `PATH`, `PATHEXT`, `PYTHONPATH`, `PYTHONHOME`, `PYTHONSTARTUP`, `COMSPEC`, `SYSTEMROOT`, `WINDIR`, `TEMP`, `TMP`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `PROGRAMDATA`, `HOMEDRIVE`, `HOMEPATH`, `SYSTEMDRIVE`, `USERNAME`, `USERDOMAIN`, `COMPUTERNAME`, qualquer nome começando por `PYTHON`, e os de certificados confiáveis `SSL_CERT_FILE`, `SSL_CERT_DIR`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` (trocá-los faria o Robot aceitar HTTPS interceptado sem aviso). Proxies (`HTTP_PROXY` e afins) continuam permitidos: o Robot precisa declarar o nome e o TLS continua validado.
 - O nome não muda depois de criado (renomear quebraria Robots publicados). Para "renomear", cria-se outra e exclui-se a antiga.
 
 ### 5.3 Valor e comentário

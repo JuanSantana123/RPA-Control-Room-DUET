@@ -42,8 +42,20 @@ RESERVED_NAMES = frozenset(
         "PROGRAMDATA",
         "HOMEDRIVE",
         "HOMEPATH",
+        "SYSTEMDRIVE",
+        "USERNAME",
+        "USERDOMAIN",
+        "COMPUTERNAME",
+        # Certificados confiáveis: trocar estes faria o Robot aceitar
+        # conexões HTTPS interceptadas sem nenhum aviso.
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "REQUESTS_CA_BUNDLE",
+        "CURL_CA_BUNDLE",
     )
 )
+# Qualquer PYTHON* muda como o interpretador do Robot inicia.
+SYSTEM_PREFIXES = ("python",)
 
 
 class VariableRuleError(ValueError):
@@ -70,7 +82,7 @@ def validate_name(name: str) -> str:
         raise VariableRuleError(
             f"O nome `{cleaned}` é reservado: não use os prefixos RPA_, SAVANNAZ_ ou {LEGACY_ENV_PREFIX}."
         )
-    if normalized in RESERVED_NAMES:
+    if normalized in RESERVED_NAMES or normalized.startswith(SYSTEM_PREFIXES):
         raise VariableRuleError(
             f"O nome `{cleaned}` é uma variável do sistema e não pode ser usado."
         )

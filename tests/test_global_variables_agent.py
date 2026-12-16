@@ -93,6 +93,9 @@ def test_route_returns_only_what_the_service_resolved(client_with):
         {"execution_id": 91, "names": ["a"], "extra": 1},
         {"execution_id": 91, "names": [1]},
         {"execution_id": 91, "names": ["a"] * 201},
+        {"execution_id": 91, "names": ["x" * 65]},
+        {"execution_id": 91, "names": ["a\nb"]},
+        {"execution_id": 91, "names": ["1abc"]},
     ],
 )
 def test_route_rejects_malformed_requests(client_with, body):

@@ -6,7 +6,7 @@ ficam só o formato e os tipos, para a tela e o backend não divergirem.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
@@ -82,13 +82,20 @@ class GlobalVariableHistoryResponse(BaseModel):
     events: list[GlobalVariableEventItem]
 
 
+# Mesmo formato de ``variables/rules.py``: o pedido do Cheetah não aceita
+# textos longos nem quebras de linha, que iriam parar nos logs.
+AgentVariableName = Annotated[
+    StrictStr, Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+]
+
+
 class AgentVariablesRequest(BaseModel):
     """Pedido do Cheetah: nomes declarados pelo Robot de uma execução."""
 
     model_config = ConfigDict(extra="forbid")
 
     execution_id: int = Field(strict=True)
-    names: list[StrictStr] = Field(min_length=1, max_length=200)
+    names: list[AgentVariableName] = Field(min_length=1, max_length=200)
 
 
 class AgentVariablesResponse(BaseModel):
