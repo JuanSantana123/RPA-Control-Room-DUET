@@ -329,6 +329,17 @@ def _carregar_contexto_execucao(contexto: _ContextoDespacho):
         # ou não resolver o segredo.
         # ========================================================
 
+        # Device removido (soft delete) não recebe novas execuções.
+        # Na fila, a execução continua queued, como na reserva.
+        if agent.is_active != 1:
+            return {
+                "status": "queued" if request.execution_id is not None else "error",
+                "message": "O Device foi removido e não aceita novas execuções.",
+                "agent_id": agent_id,
+                "agent_unavailable": True,
+                "reason": "agent_removed",
+            }
+
         if not aceita_robo(agent.workload_role):
             return {
                 "status": "queued" if request.execution_id is not None else "error",

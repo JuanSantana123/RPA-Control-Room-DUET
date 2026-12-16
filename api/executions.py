@@ -16,7 +16,6 @@
 # Assim, a migração não altera o contrato atual da API.
 # ============================================================
 from pathlib import Path
-from datetime import datetime
 
 import requests
 
@@ -74,6 +73,7 @@ from schemas.executions import (
 from core.queue_policy import get_queue_warning_seconds, queue_sort_key
 
 
+from executions.cancellation import cancelar_execucao_na_fila
 from executions.service import (
     _executar_robot,
     encerrar_execucao_nao_rastreada,
@@ -855,18 +855,22 @@ def cancel_execution(
     try:
 
         # ========================================================
-        # 1. BUSCA A EXECUÇÃO
+        # CANCELAMENTO ATÔMICO
+        # ========================================================
+        #
+        # Ler "queued" e depois gravar "cancelled" deixaria uma
+        # janela em que o Worker já despachou o robô. O UPDATE só
+        # acontece com WHERE status = 'queued'. Se o Worker ganhou
+        # a corrida, nada muda e devolvemos o status atual.
         # ========================================================
 
-        execucao = (
-            db.query(Execution)
-            .filter(
-                Execution.id == execution_id
-            )
-            .first()
+        resultado = cancelar_execucao_na_fila(
+            db,
+            execution_id=execution_id,
+            error_message="Execução cancelada pelo usuário.",
         )
 
-        if not execucao:
+        if resultado.resultado == "not_found":
 
             return {
                 "status": "error",
@@ -874,11 +878,7 @@ def cancel_execution(
                 "execution_id": execution_id
             }
 
-        # ========================================================
-        # 2. SÓ PODE CANCELAR SE ESTIVER NA FILA
-        # ========================================================
-
-        if execucao.status != "queued":
+        if resultado.resultado == "not_queued":
 
             return {
                 "status": "error",
@@ -887,22 +887,8 @@ def cancel_execution(
                     "podem ser canceladas."
                 ),
                 "execution_id": execution_id,
-                "status_atual": execucao.status
+                "status_atual": resultado.status_atual
             }
-
-        # ========================================================
-        # 3. CANCELA A EXECUÇÃO
-        # ========================================================
-
-        execucao.status = "cancelled"
-
-        execucao.finished_at = datetime.now()
-
-        execucao.error_message = (
-            "Execução cancelada pelo usuário."
-        )
-
-        db.commit()
 
         return {
             "status": "success",

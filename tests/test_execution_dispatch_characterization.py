@@ -97,6 +97,7 @@ class Despacho:
             host="10.0.0.5",
             port=8443,
             accepting_work=True,
+            is_active=1,
             workload_role="rpa",
             execution_credential_id=None,
             tls_cert_sha256="ab" * 32,
@@ -306,6 +307,42 @@ def test_agent_in_maintenance_keeps_queued_request_queued(despacho):
     assert resultado["status"] == "queued"
     assert resultado["reason"] == "agent_maintenance"
     despacho.claim.assert_not_called()
+
+
+def test_removed_agent_rejects_direct_request(despacho):
+    despacho.agent.is_active = 0
+
+    assert despacho.executar() == {
+        "status": "error",
+        "message": "O Device foi removido e não aceita novas execuções.",
+        "agent_id": AGENT_ID,
+        "agent_unavailable": True,
+        "reason": "agent_removed",
+    }
+    assert despacho.chamadas == []
+    assert despacho.adicionados == []
+
+
+def test_removed_agent_keeps_queued_request_queued(despacho):
+    despacho.agent.is_active = 0
+
+    resultado = despacho.executar(execution_id=QUEUED_ID)
+
+    assert resultado["status"] == "queued"
+    assert resultado["reason"] == "agent_removed"
+    despacho.claim.assert_not_called()
+    assert despacho.chamadas == []
+
+
+def test_removed_busy_agent_does_not_create_queued_execution(despacho):
+    despacho.agent.is_active = 0
+    despacho.respostas[STATUS] = Resposta(payload={"execution_status": "running"})
+
+    resultado = despacho.executar()
+
+    assert resultado["status"] == "error"
+    assert resultado["reason"] == "agent_removed"
+    assert despacho.adicionados == []
 
 
 def test_invalid_source_type(despacho):

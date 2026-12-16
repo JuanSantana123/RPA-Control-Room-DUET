@@ -9,8 +9,8 @@ Por que atômico:
     Worker ganhou a corrida, nenhuma linha muda e quem chamou recebe
     o status atual.
 
-Usado pela ferramenta cancelar_execucao do MCP do Baboon. O endpoint
-POST /executions/{id}/cancel continua com o fluxo dele.
+Usado pela ferramenta cancelar_execucao do MCP do Baboon e pelo
+endpoint POST /executions/{id}/cancel.
 """
 
 from __future__ import annotations
