@@ -84,11 +84,25 @@ def test_route_returns_only_what_the_service_resolved(client_with):
     assert chamadas == [("device-01", 91, ["financeiro_email"])]
 
 
+@pytest.mark.parametrize("body", [{"execution_id": 91}, {"execution_id": 91, "names": None}])
+def test_route_without_names_asks_for_everything_the_execution_uses(client_with, body):
+    chamadas = []
+
+    def service(db, agent, execution_id, names):
+        chamadas.append((execution_id, names))
+        return {}
+
+    response = client_with(service).post("/vault/agent/variables", json=body)
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "variables": {}}
+    assert chamadas == [(91, None)]
+
+
 @pytest.mark.parametrize(
     "body",
     [
         {"execution_id": 91, "names": []},
-        {"execution_id": 91},
         {"execution_id": "91", "names": ["a"]},
         {"execution_id": 91, "names": ["a"], "extra": 1},
         {"execution_id": 91, "names": [1]},
@@ -211,6 +225,31 @@ def test_robot_run_receives_only_the_requested_declared_values(db):
     assert _resolve(db, robot_run, ["FINANCEIRO_EMAIL"]) == {
         "FINANCEIRO_EMAIL": "financeiro@empresa.com"
     }
+
+
+@database
+def test_without_names_robot_run_receives_every_recorded_variable(db):
+    robot_run, _ = _cenario(db, robot_declared=("Financeiro_Email", "erp_url"))
+
+    assert _resolve(db, robot_run, None) == {
+        "Financeiro_Email": "financeiro@empresa.com",
+        "erp_url": "https://erp",
+    }
+
+
+@database
+def test_without_names_and_nothing_recorded_returns_empty(db):
+    robot_run, dev_run = _cenario(db, robot_declared=(), dev_declared=None)
+
+    assert _resolve(db, robot_run, None) == {}
+    assert _resolve(db, dev_run, None) == {}
+
+
+@database
+def test_without_names_still_checks_device_and_status(db):
+    robot_run, _ = _cenario(db, status="success")
+    assert _erro(db, robot_run, None) == (409, "A execução não está em andamento.")
+    assert _erro(db, robot_run, None, agent_id="device-02")[0] == 403
 
 
 @database

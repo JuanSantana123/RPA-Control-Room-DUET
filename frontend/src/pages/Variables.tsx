@@ -4,7 +4,7 @@
 //
 // Valores configurados uma vez no Lion e usados por qualquer
 // automação. Cada robô recebe, no ambiente do processo, só as
-// variáveis que declara em savannaz-variables.json.
+// variáveis que lê no código (os.getenv("nome")).
 //
 // - a lista vem de useGlobalVariables (GET /variables);
 // - criar, editar e excluir aparecem só com a permissão exata;
@@ -132,7 +132,7 @@ export default function Variables() {
                 <PanelHeader
                     icon={<Variable />}
                     title="Variáveis globais"
-                    description="Cada robô recebe só as variáveis que declara em savannaz-variables.json."
+                    description='Cada robô recebe só as variáveis que lê no código, como os.getenv("nome").'
                     actions={(
                         <span className="variables-panel__count">
                             {hasSearch ? `${filtered.length}/${variables.length}` : variables.length}
@@ -158,7 +158,7 @@ export default function Variables() {
                         <EmptyState
                             icon={<Variable />}
                             title="Nenhuma variável cadastrada"
-                            description="Crie uma variável e declare o nome dela no savannaz-variables.json do robô."
+                            description='Crie uma variável e leia no robô com os.getenv("nome").'
                             action={canCreate ? (
                                 <Button size="sm" onClick={() => setEditor({ mode: "create" })}>
                                     <Plus size={15} aria-hidden="true" />

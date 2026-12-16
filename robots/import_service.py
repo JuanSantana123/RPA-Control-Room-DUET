@@ -725,7 +725,7 @@ async def import_robot_package_service(
             published_by=usuario.id,
             published_at=imported_at,
 
-            # Nomes de savannaz-variables.json (o Lion confere na execução).
+            # Nomes lidos no código (o Lion confere na execução).
             declared_variables=declared_variables,
         )
 

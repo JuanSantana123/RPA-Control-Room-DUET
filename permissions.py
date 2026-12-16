@@ -349,9 +349,9 @@ PERMISSOES_INICIAIS = [
     # VARIÁVEIS GLOBAIS
     # ========================================================
     #
-    # Valores não secretos entregues aos Robots que os declaram
-    # em savannaz-variables.json. Não existe ação "use": todo
-    # Robot recebe as variáveis que declarou.
+    # Valores entregues aos Robots que os leem no código
+    # (os.getenv). Não existe ação "use": todo Robot recebe
+    # as variáveis que lê.
     # ========================================================
 
     ("Variables", "view"),

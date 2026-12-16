@@ -2,10 +2,8 @@ import pytest
 
 from core.legacy_compat import LEGACY_ENV_PREFIX
 from variables.rules import (
-    DECLARATION_FILE,
     VariableRuleError,
     normalize_name,
-    read_declaration,
     validate_comment,
     validate_name,
     validate_value,
@@ -80,30 +78,3 @@ def test_valor_e_comentario():
     assert validate_comment("x" * 500) == "x" * 500
     with pytest.raises(VariableRuleError):
         validate_comment("x" * 501)
-
-
-def test_declaracao_ausente_e_valida():
-    assert DECLARATION_FILE == "savannaz-variables.json"
-    assert read_declaration({"main.py": b""}) == []
-    body = b'{"schema_version": 1, "variables": ["financeiro_email", "pasta"]}'
-    assert read_declaration({"savannaz-variables.json": body}) == ["financeiro_email", "pasta"]
-
-
-def test_declaracao_aceita_bom_utf8():
-    body = '\ufeff{"schema_version": 1, "variables": ["a"]}'.encode("utf-8")
-    assert read_declaration({"savannaz-variables.json": body}) == ["a"]
-
-
-def test_declaracao_invalida():
-    for body in (
-        b"{",
-        b"[]",
-        b'{"schema_version": 2, "variables": []}',
-        b'{"schema_version": 1, "variables": "x"}',
-        b'{"schema_version": 1, "variables": [1]}',
-        b'{"schema_version": 1, "variables": ["a", "A"]}',
-        b'{"schema_version": 1, "variables": ["RPA_X"]}',
-        b"\xff\xfe",
-    ):
-        with pytest.raises(VariableRuleError):
-            read_declaration({"savannaz-variables.json": body})

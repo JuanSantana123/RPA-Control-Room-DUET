@@ -1,21 +1,16 @@
-"""Regras de nome, valor, comentário e do arquivo de declaração.
+"""Regras de nome, valor e comentário das variáveis globais.
 
-O Robot declara em ``savannaz-variables.json`` os nomes que usa. Esses nomes
-viram variáveis de ambiente do processo do Robot, por isso não podem colidir
+O Robot lê as variáveis pelo nome no próprio código (``os.getenv("x")``).
+Esses nomes viram variáveis de ambiente do processo do Robot, por isso não podem colidir
 com variáveis internas do SAVANNAZ nem com as do sistema que o Python e o
 Windows precisam para iniciar o processo.
 """
 
 from __future__ import annotations
 
-import json
 import re
-from collections.abc import Mapping
 
 from core.legacy_compat import LEGACY_ENV_PREFIX
-
-DECLARATION_FILE = "savannaz-variables.json"
-DECLARATION_SCHEMA_VERSION = 1
 
 NAME_MAX_LENGTH = 64
 VALUE_MAX_LENGTH = 4000
@@ -111,41 +106,3 @@ def validate_comment(comment: str | None) -> str:
             f"O comentário pode ter no máximo {COMMENT_MAX_LENGTH} caracteres."
         )
     return comment
-
-
-def parse_declaration(body: bytes) -> list[str]:
-    """Lê o conteúdo de ``savannaz-variables.json`` e devolve os nomes."""
-
-    invalid = f"O arquivo {DECLARATION_FILE} é inválido"
-    try:
-        data = json.loads(body.decode("utf-8-sig"))
-    except (UnicodeDecodeError, ValueError):
-        raise VariableRuleError(f"{invalid}: não é um JSON UTF-8 válido.") from None
-    if not isinstance(data, dict):
-        raise VariableRuleError(f"{invalid}: esperado um objeto JSON.")
-    if data.get("schema_version") != DECLARATION_SCHEMA_VERSION:
-        raise VariableRuleError(f"{invalid}: use \"schema_version\": 1.")
-    names = data.get("variables")
-    if not isinstance(names, list):
-        raise VariableRuleError(f"{invalid}: \"variables\" deve ser uma lista de nomes.")
-    declared: list[str] = []
-    seen: set[str] = set()
-    for item in names:
-        if not isinstance(item, str):
-            raise VariableRuleError(f"{invalid}: \"variables\" deve ter só textos.")
-        name = validate_name(item)
-        normalized = normalize_name(name)
-        if normalized in seen:
-            raise VariableRuleError(f"{invalid}: a variável `{name}` aparece duas vezes.")
-        seen.add(normalized)
-        declared.append(name)
-    return declared
-
-
-def read_declaration(contents: Mapping[str, bytes]) -> list[str]:
-    """Lê a declaração de um mapa caminho→bytes; ausente devolve ``[]``."""
-
-    body = contents.get(DECLARATION_FILE)
-    if body is None:
-        return []
-    return parse_declaration(body)

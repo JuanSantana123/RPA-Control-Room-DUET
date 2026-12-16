@@ -90,12 +90,17 @@ AgentVariableName = Annotated[
 
 
 class AgentVariablesRequest(BaseModel):
-    """Pedido do Cheetah: nomes declarados pelo Robot de uma execução."""
+    """Pedido do Cheetah pelas variáveis de uma execução.
+
+    Sem ``names``, o Lion devolve todas as variáveis que o código do Robot
+    lê (lista gravada na publicação ou na execução de Development). Com
+    ``names`` (Cheetah 1.0.11), só esses, que precisam estar na lista.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     execution_id: int = Field(strict=True)
-    names: list[AgentVariableName] = Field(min_length=1, max_length=200)
+    names: list[AgentVariableName] | None = Field(default=None, min_length=1, max_length=200)
 
 
 class AgentVariablesResponse(BaseModel):

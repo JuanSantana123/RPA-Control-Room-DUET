@@ -234,9 +234,9 @@ def variable_history(db: Session, variable_id: int) -> list[dict]:
 # ENTREGA AO CHEETAH
 # ============================================================
 #
-# O Cheetah só recebe os nomes que a execução declarou em
-# savannaz-variables.json: a lista gravada na RobotVersion
-# (Robot publicado) ou na própria Execution (Development).
+# O Cheetah só recebe os nomes que o código do Robot lê: a lista
+# gravada na RobotVersion (Robot publicado) ou na própria
+# Execution (Development). Sem nomes no pedido, recebe a lista toda.
 # A conferência é a mesma nos dois casos, para o Development
 # se comportar como produção. Logs levam só nomes, nunca valores.
 # ============================================================
@@ -258,7 +258,12 @@ def _declared_for_execution(db: Session, execution: Execution) -> list[str]:
     return list(execution.declared_variables or [])
 
 
-def resolve_variables_for_execution(db: Session, agent, execution_id: int, names: list[str]) -> dict[str, str]:
+def resolve_variables_for_execution(
+    db: Session,
+    agent,
+    execution_id: int,
+    names: list[str] | None,
+) -> dict[str, str]:
     agent_id = getattr(agent, "agent_id", None)
     execution = db.query(Execution).filter(Execution.id == execution_id).first()
     if execution is None:
@@ -273,7 +278,12 @@ def resolve_variables_for_execution(db: Session, agent, execution_id: int, names
     if execution.status != EXECUTION_RUNNING:
         raise HTTPException(409, "A execução não está em andamento.")
 
-    declared = {normalize_name(name) for name in _declared_for_execution(db, execution)}
+    recorded = _declared_for_execution(db, execution)
+    if names is None:
+        names = recorded
+        if not names:
+            return {}
+    declared = {normalize_name(name) for name in recorded}
     undeclared = [name for name in names if normalize_name(name) not in declared]
     if undeclared:
         logger.warning(

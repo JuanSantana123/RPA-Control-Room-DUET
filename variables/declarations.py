@@ -1,8 +1,8 @@
-"""Confere a declaração de variáveis de um pacote contra o cadastro.
+"""Confere as variáveis que o código do pacote lê contra o cadastro.
 
 Usado por todo caminho que cria uma RobotVersion (Release, importação,
 upload de ZIP) e pela execução de Development, para que um Robot nunca
-chegue ao Device pedindo uma variável que não existe.
+chegue ao Device lendo uma variável que não existe em Variáveis.
 """
 
 from __future__ import annotations
@@ -12,10 +12,12 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from models import GlobalVariable
-from variables.rules import DECLARATION_FILE, VariableRuleError, normalize_name, read_declaration
+from variables.code_scan import MAX_SCAN_FILE_BYTES, is_python_source, scan_variable_reads
+from variables.rules import VariableRuleError, normalize_name
 
-# A declaração é uma lista curta de nomes; nada legítimo chega perto disso.
-MAX_DECLARATION_BYTES = 64 * 1024
+# Soma dos .py lidos de um ZIP. Código de Robot fica muito abaixo disso;
+# o limite só impede que um pacote enorme seja todo descompactado.
+MAX_SCAN_TOTAL_BYTES = 50 * 1024 * 1024
 
 
 def _existing_names(db, normalized: Iterable[str]) -> set[str]:
@@ -33,13 +35,13 @@ def resolve_declared_variables(
     *,
     purpose: str = "publicar",
 ) -> list[str]:
-    """Nomes declarados, na ordem do arquivo; ``[]`` sem declaração.
+    """Nomes que o código lê, na ordem do código; ``[]`` sem leitura.
 
-    Levanta ``VariableRuleError`` para declaração inválida ou para o
-    primeiro nome que não existe em Variáveis.
+    Levanta ``VariableRuleError`` para código que não pode ser lido ou
+    para o primeiro nome que não existe em Variáveis.
     """
 
-    names = read_declaration(contents)
+    names = scan_variable_reads(contents)
     if not names:
         return []
     existing = _existing_names(db, {normalize_name(name) for name in names})
@@ -51,16 +53,25 @@ def resolve_declared_variables(
     return names
 
 
-def read_zip_declaration(zip_path: Path | str) -> dict[str, bytes]:
-    """Lê só ``savannaz-variables.json`` da raiz de um ZIP já validado."""
+def read_zip_sources(zip_path: Path | str) -> dict[str, bytes]:
+    """Lê só os arquivos ``.py`` do Robot de um ZIP já validado."""
 
+    sources: dict[str, bytes] = {}
+    total = 0
     with zipfile.ZipFile(zip_path, "r") as archive:
-        try:
-            info = archive.getinfo(DECLARATION_FILE)
-        except KeyError:
-            return {}
-        if info.file_size > MAX_DECLARATION_BYTES:
-            raise VariableRuleError(
-                f"{DECLARATION_FILE} é grande demais. O limite é {MAX_DECLARATION_BYTES // 1024} KB."
-            )
-        return {DECLARATION_FILE: archive.read(info)}
+        for info in archive.infolist():
+            if info.is_dir() or not is_python_source(info.filename):
+                continue
+            if info.file_size > MAX_SCAN_FILE_BYTES:
+                raise VariableRuleError(
+                    f"O arquivo {info.filename} é grande demais para conferir as variáveis. "
+                    f"O limite é {MAX_SCAN_FILE_BYTES // (1024 * 1024)} MB."
+                )
+            total += info.file_size
+            if total > MAX_SCAN_TOTAL_BYTES:
+                raise VariableRuleError(
+                    "O código Python do pacote é grande demais para conferir as variáveis. "
+                    f"O limite é {MAX_SCAN_TOTAL_BYTES // (1024 * 1024)} MB."
+                )
+            sources[info.filename] = archive.read(info)
+    return sources

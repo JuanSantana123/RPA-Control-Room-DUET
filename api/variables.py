@@ -151,8 +151,8 @@ variables_agent_router = APIRouter(
     response_model=AgentVariablesResponse,
     summary="Entregar variáveis globais a uma execução",
     description=(
-        "Devolve ao Device os valores das variáveis que a execução declarou "
-        "em savannaz-variables.json. A autenticação é feita pelo agent_token."
+        "Devolve ao Device os valores das variáveis que o código do Robot lê "
+        "(lista gravada na publicação). A autenticação é feita pelo agent_token."
     ),
 )
 def entregar_variaveis_agent(

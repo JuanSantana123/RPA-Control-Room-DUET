@@ -981,7 +981,7 @@ def prepare_release(db, project, request, user_id, created_paths):
         published_at=
             release_published_at,
 
-        # Nomes de savannaz-variables.json (o Lion confere na execução).
+        # Nomes lidos no código (o Lion confere na execução).
         declared_variables=
             declared_variables,
     )

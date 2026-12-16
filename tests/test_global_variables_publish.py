@@ -1,14 +1,13 @@
-"""Variáveis declaradas: publicação, importação, upload e Development.
+"""Variáveis usadas pelo código: publicação, importação, upload e Development.
 
-Cada caminho que cria uma RobotVersion grava os nomes declarados em
-``savannaz-variables.json`` e recusa o pacote quando uma variável não
+Cada caminho que cria uma RobotVersion grava os nomes que o código Python
+lê (``os.getenv("x")`` e afins) e recusa o pacote quando uma variável não
 existe. A execução de Development faz a mesma checagem antes de criar a
 Execution, para não haver surpresa em produção.
 """
 
 import asyncio
 import io
-import json
 import os
 import tempfile
 import unittest
@@ -20,15 +19,16 @@ from unittest import mock
 import pytest
 from fastapi import HTTPException, UploadFile
 
-from variables.declarations import read_zip_declaration, resolve_declared_variables
-from variables.rules import DECLARATION_FILE, VariableRuleError
+from variables.code_scan import MAX_SCAN_FILE_BYTES
+from variables.declarations import MAX_SCAN_TOTAL_BYTES, read_zip_sources, resolve_declared_variables
+from variables.rules import VariableRuleError
 
 RUN_DATABASE_TESTS = os.getenv("SAVANNAZ_RUN_DATABASE_TESTS") == "true"
 PINNED = b"requests==2.32.3\n"
 
 
-def _declaration(*names: str) -> bytes:
-    return json.dumps({"schema_version": 1, "variables": list(names)}).encode()
+def _reads(*names: str) -> bytes:
+    return ("import os\n" + "".join(f'os.getenv("{name}")\n' for name in names)).encode()
 
 
 def _zip_bytes(files: dict[str, bytes]) -> bytes:
@@ -40,11 +40,11 @@ def _zip_bytes(files: dict[str, bytes]) -> bytes:
 
 
 class ResolveDeclaredVariablesTests(unittest.TestCase):
-    def test_sem_arquivo_nao_consulta_o_banco(self):
-        self.assertEqual(resolve_declared_variables(None, {"main.py": b""}), [])
+    def test_codigo_sem_leitura_nao_consulta_o_banco(self):
+        self.assertEqual(resolve_declared_variables(None, {"main.py": b"print(1)\n"}), [])
 
     def test_nome_inexistente_usa_a_copy_de_publicacao(self):
-        contents = {DECLARATION_FILE: _declaration("financeiro_email", "pasta_saida")}
+        contents = {"main.py": _reads("financeiro_email", "pasta_saida")}
         with mock.patch("variables.declarations._existing_names", return_value={"financeiro_email"}):
             with self.assertRaises(VariableRuleError) as erro:
                 resolve_declared_variables(object(), contents)
@@ -54,7 +54,7 @@ class ResolveDeclaredVariablesTests(unittest.TestCase):
         )
 
     def test_execucao_de_development_diz_executar(self):
-        contents = {DECLARATION_FILE: _declaration("pasta_saida")}
+        contents = {"main.py": _reads("pasta_saida")}
         with mock.patch("variables.declarations._existing_names", return_value=set()):
             with self.assertRaises(VariableRuleError) as erro:
                 resolve_declared_variables(object(), contents, purpose="executar")
@@ -63,8 +63,8 @@ class ResolveDeclaredVariablesTests(unittest.TestCase):
             "A variável `pasta_saida` não existe. Crie em Variáveis antes de executar.",
         )
 
-    def test_nomes_existentes_voltam_na_ordem_do_arquivo(self):
-        contents = {DECLARATION_FILE: _declaration("Pasta_Saida", "financeiro_email")}
+    def test_nomes_existentes_voltam_na_ordem_do_codigo(self):
+        contents = {"main.py": _reads("Pasta_Saida", "financeiro_email")}
         with mock.patch(
             "variables.declarations._existing_names",
             return_value={"pasta_saida", "financeiro_email"},
@@ -74,20 +74,39 @@ class ResolveDeclaredVariablesTests(unittest.TestCase):
                 ["Pasta_Saida", "financeiro_email"],
             )
 
-    def test_le_so_a_declaracao_do_zip(self):
+    def test_le_so_os_arquivos_python_do_zip(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "p.zip"
-            path.write_bytes(_zip_bytes({"main.py": b"x", DECLARATION_FILE: _declaration("a")}))
-            self.assertEqual(read_zip_declaration(path), {DECLARATION_FILE: _declaration("a")})
-            path.write_bytes(_zip_bytes({"main.py": b"x", "sub/" + DECLARATION_FILE: b"{}"}))
-            self.assertEqual(read_zip_declaration(path), {})
+            path.write_bytes(
+                _zip_bytes(
+                    {
+                        "main.py": _reads("a"),
+                        "robo/etapa.py": _reads("b"),
+                        "dados.csv": b"x",
+                        "venv/Lib/site-packages/m.py": _reads("HOME"),
+                    }
+                )
+            )
+            self.assertEqual(
+                read_zip_sources(path),
+                {"main.py": _reads("a"), "robo/etapa.py": _reads("b")},
+            )
 
-    def test_declaracao_grande_demais_e_recusada(self):
+    def test_arquivo_python_grande_demais_no_zip_e_recusado(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "p.zip"
-            path.write_bytes(_zip_bytes({DECLARATION_FILE: b" " * (64 * 1024 + 1)}))
+            path.write_bytes(_zip_bytes({"main.py": b"#" * (MAX_SCAN_FILE_BYTES + 1)}))
             with self.assertRaises(VariableRuleError):
-                read_zip_declaration(path)
+                read_zip_sources(path)
+
+    def test_codigo_python_grande_demais_no_total_e_recusado(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.zip"
+            parte = b"#" * MAX_SCAN_FILE_BYTES
+            arquivos = {f"m{i}.py": parte for i in range(MAX_SCAN_TOTAL_BYTES // MAX_SCAN_FILE_BYTES + 1)}
+            path.write_bytes(_zip_bytes(arquivos))
+            with self.assertRaises(VariableRuleError):
+                read_zip_sources(path)
 
 
 class CatalogTests(unittest.TestCase):
@@ -129,7 +148,7 @@ class PublishPathTests(unittest.TestCase):
         from releases import service
 
         db = mock.MagicMock()
-        contents = {"main.py": b"x", DECLARATION_FILE: _declaration("pasta_saida")}
+        contents = {"main.py": _reads("pasta_saida")}
         request = SimpleNamespace(preview_token="t", library_versions={})
         with mock.patch.object(service, "resolve_existing", return_value=None), \
                 mock.patch.object(service, "collect_snapshot", return_value=([], contents)), \
@@ -146,7 +165,7 @@ class PublishPathTests(unittest.TestCase):
 
         session = mock.MagicMock()
         upload = UploadFile(
-            file=io.BytesIO(_zip_bytes({"main.py": b"x", "requirements.txt": PINNED, DECLARATION_FILE: _declaration("pasta_saida")})),
+            file=io.BytesIO(_zip_bytes({"main.py": _reads("pasta_saida"), "requirements.txt": PINNED})),
             filename="robo.zip",
         )
         with mock.patch.object(import_service, "SessionLocal", return_value=session), \
@@ -166,7 +185,7 @@ class PublishPathTests(unittest.TestCase):
         session = mock.MagicMock()
         session.query.return_value.filter.return_value.first.return_value = None
         upload = UploadFile(
-            file=io.BytesIO(_zip_bytes({"main.py": b"x", DECLARATION_FILE: _declaration("pasta_saida")})),
+            file=io.BytesIO(_zip_bytes({"main.py": _reads("pasta_saida")})),
             filename="robo.zip",
         )
         with mock.patch.object(upload_service, "SessionLocal", return_value=session), \
@@ -265,10 +284,10 @@ def test_resolve_confere_no_banco_sem_diferenciar_maiusculas():
     try:
         db.add(GlobalVariable(name="Financeiro_Email", name_normalized="financeiro_email", value="x", comment=""))
         db.commit()
-        contents = {DECLARATION_FILE: _declaration("financeiro_EMAIL")}
+        contents = {"main.py": _reads("financeiro_EMAIL")}
         assert resolve_declared_variables(db, contents) == ["financeiro_EMAIL"]
         with pytest.raises(VariableRuleError):
-            resolve_declared_variables(db, {DECLARATION_FILE: _declaration("outra")})
+            resolve_declared_variables(db, {"main.py": _reads("outra")})
     finally:
         db.close()
         engine.dispose()

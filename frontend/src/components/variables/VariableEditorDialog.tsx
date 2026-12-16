@@ -5,7 +5,7 @@
 // Modal de criação e edição de uma variável global.
 //
 // - o nome só é escolhido na criação: depois ele fica travado,
-//   porque os Robots o declaram em savannaz-variables.json;
+//   porque os Robots o leem no código (os.getenv);
 // - o comentário explica para que a variável serve;
 // - o erro do servidor (nome inválido, nome repetido, valor
 //   grande demais) aparece dentro do modal, que continua aberto.
@@ -104,7 +104,7 @@ export default function VariableEditorDialog({ variable, onSubmit, onCancel }: V
                         <h2 id={`${ID_PREFIX}-title`}>{isCreate ? "Nova variável" : "Editar variável"}</h2>
                         <p id={`${ID_PREFIX}-description`}>
                             {isCreate
-                                ? "O nome é o mesmo que o robô declara em savannaz-variables.json."
+                                ? 'O nome é o mesmo que o robô lê no código: os.getenv("nome").'
                                 : "A mudança vale para as próximas execuções de todos os robôs que usam esta variável."}
                         </p>
                     </div>

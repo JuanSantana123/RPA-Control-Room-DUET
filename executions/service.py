@@ -59,7 +59,7 @@ from models import (
     Execution,
     AutomationProject,
 )
-from variables.declarations import read_zip_declaration, resolve_declared_variables
+from variables.declarations import read_zip_sources, resolve_declared_variables
 from variables.rules import VariableRuleError
 from packaging.project_packager import (
     build_project_package,
@@ -264,7 +264,7 @@ class _ContextoDespacho:
     robot_path: Any = None
     # Fora do repr: o token do Device nunca deve aparecer em log.
     agent_token: Any = field(default=None, repr=False)
-    # Development: nomes de savannaz-variables.json. Robot: None (a
+    # Development: nomes lidos no código (os.getenv). Robot: None (a
     # RobotVersion já guarda os nomes desde a publicação).
     declared_variables: Any = None
     deploy_response: Any = None
@@ -275,7 +275,7 @@ def _variaveis_declaradas_pacote(db, package_path) -> list[str]:
 
     return resolve_declared_variables(
         db,
-        read_zip_declaration(package_path),
+        read_zip_sources(package_path),
         purpose="executar",
     )
 

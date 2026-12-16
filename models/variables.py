@@ -2,7 +2,7 @@
 
 Uma variável global é um valor de configuração (não secreto) cadastrado
 uma vez no Lion e entregue, como variável de ambiente, só aos Robots que
-a declaram em ``savannaz-variables.json``. Senhas e tokens ficam no Vault.
+leem no código (``os.getenv("nome")``). Senhas e tokens ficam no Vault.
 """
 
 from datetime import datetime

@@ -32,7 +32,7 @@ from models import (
     RobotVersion,
 )
 
-from variables.declarations import read_zip_declaration, resolve_declared_variables
+from variables.declarations import read_zip_sources, resolve_declared_variables
 from variables.rules import VariableRuleError
 from releases.service import (
     lock_publication,
@@ -324,7 +324,7 @@ async def upload_robot_service(
 
             declared_variables = resolve_declared_variables(
                 db,
-                read_zip_declaration(caminho_arquivo),
+                read_zip_sources(caminho_arquivo),
             )
 
         except VariableRuleError as error:
@@ -585,7 +585,7 @@ async def upload_robot_service(
             # Upload direto não nasceu de projeto do Studio.
             source_project_id=None,
 
-            # Nomes de savannaz-variables.json (o Lion confere na execução).
+            # Nomes lidos no código (o Lion confere na execução).
             declared_variables=declared_variables,
 
             published_by=usuario.id,

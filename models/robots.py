@@ -236,8 +236,8 @@ class RobotVersion(Base):
         index=True
     )
 
-    # Nomes das variáveis globais que este Release declarou em
-    # savannaz-variables.json. Gravado na publicação e nunca alterado:
+    # Nomes das variáveis globais que o código deste Release lê
+    # (os.getenv e afins). Gravado na publicação e nunca alterado:
     # o Cheetah só recebe valores de nomes que estão nesta lista.
     declared_variables = Column(
         JSONB,

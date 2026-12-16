@@ -51,7 +51,7 @@ class RobotVersionCatalogItem(BaseModel):
     is_current: bool
     publisher: RobotVersionPublisher | None
     source_project: RobotVersionSourceProject | None
-    # Nomes de savannaz-variables.json nesta versão (nunca os valores).
+    # Nomes que o código desta versão lê (nunca os valores).
     declared_variables: list[str]
 
 
