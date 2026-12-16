@@ -516,6 +516,31 @@ class QueryPathTests(unittest.TestCase):
         )
         self.assertEqual(pedidos[0][0], "https://ia.exemplo/v1/chat/completions?api-version=1&key=k%2Bfalsa%2F1")
 
+    def test_queda_de_conexao_com_chave_no_endereco_nao_carrega_o_endereco(self):
+        import logging
+
+        molde = _com_caminho("/chat/completions?key={chave}")
+        molde["pedido"]["cabecalhos"] = {}
+
+        def cair(pedido):
+            raise httpx2.ConnectError("falhou em " + str(pedido.url), request=pedido)
+
+        with self.assertLogs(level=logging.DEBUG) as logs, mock.patch.object(ai_provider, "log_event") as log:
+            logging.getLogger("teste").debug("inicio")
+            with self.assertRaises(ai_provider.ProviderError) as contexto:
+                ai_provider.responder(
+                    template=molde, api_key="k-falsa-123", model="m", base_url="https://ia.exemplo/v1",
+                    instructions="", history=[], question="Oi?", tools=[], executar=None,
+                    transport=httpx2.MockTransport(cair),
+                )
+        erro = contexto.exception
+        self.assertEqual(erro.code, "sem_conexao")
+        self.assertIsNone(erro.__cause__)
+        self.assertTrue(erro.__suppress_context__)
+        self.assertNotIn("k-falsa-123", str(erro) + repr(erro) + str(erro.detalhe))
+        self.assertNotIn("k-falsa-123", "\n".join(logs.output))
+        self.assertNotIn("k-falsa-123", str(log.call_args_list))
+
     def test_sem_chave_o_parametro_da_chave_nao_vai(self):
         molde = _com_caminho("/chat/completions?api-version=1&key={chave}")
         pedidos = []
