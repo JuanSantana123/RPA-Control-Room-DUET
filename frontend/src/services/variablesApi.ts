@@ -15,6 +15,7 @@ import type {
     GlobalVariableEvent,
     GlobalVariableHistoryResponse,
     GlobalVariableMutationResponse,
+    GlobalVariableRevealResponse,
     GlobalVariablesResponse,
     GlobalVariableUpdateRequest,
 } from "../types/variables";
@@ -40,6 +41,12 @@ export const variablesApi = {
     async remove(id: number, payload: GlobalVariableDeleteRequest): Promise<string> {
         const response = await api.delete<GlobalVariableDeleteResponse>(`${BASE}/${id}`, { data: payload });
         return response.data.deleted_name;
+    },
+
+    /** Valor de variável escondida; o Lion registra quem viu. */
+    async reveal(id: number): Promise<string> {
+        const response = await api.post<GlobalVariableRevealResponse>(`${BASE}/${id}/reveal`);
+        return response.data.value;
     },
 
     async history(id: number, signal?: AbortSignal): Promise<GlobalVariableEvent[]> {

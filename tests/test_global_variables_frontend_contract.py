@@ -39,6 +39,7 @@ MODELS = {
     "GlobalVariableDeleteRequest": schemas.GlobalVariableDeleteRequest,
     "GlobalVariableEvent": schemas.GlobalVariableEventItem,
     "GlobalVariableHistoryResponse": schemas.GlobalVariableHistoryResponse,
+    "GlobalVariableRevealResponse": schemas.GlobalVariableRevealResponse,
 }
 
 INTERFACE_RE = re.compile(
@@ -86,7 +87,7 @@ def test_frontend_service_paths_exist_in_backend():
             backend.add((method.lower(), path))
 
     calls = CALL_RE.findall(SERVICE_FILE.read_text(encoding="utf-8"))
-    assert len(calls) == 5, "o teste deixou de encontrar as chamadas do serviço"
+    assert len(calls) == 6, "o teste deixou de encontrar as chamadas do serviço"
     for method, suffix in calls:
         path = re.sub(r"\$\{[^}]+\}", "{}", f"/variables{suffix}")
         assert (method, path) in backend, f"{method.upper()} {path} não existe no backend"

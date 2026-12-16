@@ -75,6 +75,7 @@ const allCases = [
   { name: "variables-320-light", route: "/variables", width: 320, height: 760, colorScheme: "light", authenticated: true, variableData: true },
   { name: "variables-390-dark", route: "/variables", width: 390, height: 844, colorScheme: "dark", authenticated: true, variableData: false },
   { name: "variables-1440-dark", route: "/variables", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, variableData: true },
+  { name: "variables-hidden-1440-light", route: "/variables", width: 1440, height: 1000, colorScheme: "light", authenticated: true, variableData: true, interaction: "variable-hidden" },
   { name: "variables-readonly-1440-light", route: "/variables", width: 1440, height: 1000, colorScheme: "light", authenticated: true, variableData: true, readOnlyDomain: "Variables", interaction: "capability-readonly" },
   { name: "roles-390-light", route: "/roles", width: 390, height: 844, colorScheme: "light", authenticated: true },
   { name: "roles-1440-dark", route: "/roles", width: 1440, height: 1000, colorScheme: "dark", authenticated: true },
@@ -164,14 +165,14 @@ try {
           "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
           "MCP:access", "MCP:manage", "MCP:audit",
           "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit",
-          "Variables:view", "Variables:create", "Variables:edit", "Variables:delete",
+          "Variables:view", "Variables:create", "Variables:edit", "Variables:delete", "Variables:reveal",
         ].filter((permission) => {
           // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
           if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
           if (/^Assistants:/.test(permission) && !testCase.assistantData) return false;
           // Variáveis só nos casos da tela /variables, para não mudar o menu dos demais.
           if (/^Variables:/.test(permission) && testCase.variableData === undefined) return false;
-          if (testCase.readOnlyDomain === "Variables" && /^Variables:(?:create|edit|delete)$/.test(permission)) return false;
+          if (testCase.readOnlyDomain === "Variables" && /^Variables:(?:create|edit|delete|reveal)$/.test(permission)) return false;
           if (testCase.baboonAccessOnly && /^MCP:(?:manage|audit)$/.test(permission)) return false;
           if (testCase.limitedPermissions && !testCase.limitedPermissions.includes(permission)) return false;
           if (testCase.readOnly && /^(?:Vault|DeviceCredentials):(?:create|edit|delete)$/.test(permission)) return false;
@@ -266,15 +267,23 @@ try {
               }, {
                 type: "folder", id: 33, name: "Documentos", parent_id: null, created_by: 1, created_at: "2026-08-13T12:00:00Z", updated_at: "2026-09-23T09:00:00Z", is_active: true, children: [],
               }] : [] }
+          : pathname === "/variables/3/reveal" && method === "POST"
+            ? { status: "success", name: "Portal_Fornecedor_Codigo", value: "FORN-2026-8841" }
+          : pathname === "/variables/3/history"
+            ? { status: "success", events: [
+                { action: "revealed", hidden: true, old_value: null, new_value: null, old_comment: null, new_comment: null, username: "marina", created_at: "2026-12-04T08:00:00Z" },
+                { action: "created", hidden: true, old_value: null, new_value: null, old_comment: null, new_comment: "Código de acesso do portal de fornecedores.", username: "operador", created_at: "2026-12-03T09:00:00Z" },
+              ] }
           : /^\/variables\/\d+\/history$/.test(pathname)
             ? { status: "success", events: [
-                { action: "updated", old_value: "financas@empresa.com", new_value: "financeiro@empresa.com", old_comment: "Caixa que recebe os relatórios de conciliação.", new_comment: "Caixa que recebe os relatórios de conciliação.", username: "marina", created_at: "2026-12-10T14:30:00Z" },
-                { action: "created", old_value: null, new_value: "financas@empresa.com", old_comment: null, new_comment: "Caixa que recebe os relatórios de conciliação.", username: "operador", created_at: "2026-12-01T10:00:00Z" },
+                { action: "updated", hidden: false, old_value: "financas@empresa.com", new_value: "financeiro@empresa.com", old_comment: "Caixa que recebe os relatórios de conciliação.", new_comment: "Caixa que recebe os relatórios de conciliação.", username: "marina", created_at: "2026-12-10T14:30:00Z" },
+                { action: "created", hidden: false, old_value: null, new_value: "financas@empresa.com", old_comment: null, new_comment: "Caixa que recebe os relatórios de conciliação.", username: "operador", created_at: "2026-12-01T10:00:00Z" },
               ] }
           : pathname === "/variables"
             ? { status: "success", variables: testCase.variableData ? [
-                { id: 1, name: "Financeiro_Email", value: "financeiro@empresa.com", comment: "Caixa que recebe os relatórios de conciliação.", created_at: "2026-12-01T10:00:00Z", created_by_username: "operador", updated_at: "2026-12-10T14:30:00Z", updated_by_username: "marina", used_by: [{ robot_id: 12, robot_name: "Conciliação financeira", versions: [3, 4] }] },
-                { id: 2, name: "Pasta_Notas_Fiscais_Processadas_Unidade_Sudeste_2026", value: "\\\\arquivos-corporativos\\fiscal\\notas\\processadas\\unidade-sudeste\\2026\\dezembro", comment: "", created_at: "2026-12-02T09:00:00Z", created_by_username: "operador", updated_at: "2026-12-02T09:00:00Z", updated_by_username: "operador", used_by: [] },
+                { id: 1, name: "Financeiro_Email", value: "financeiro@empresa.com", hidden: false, comment: "Caixa que recebe os relatórios de conciliação.", created_at: "2026-12-01T10:00:00Z", created_by_username: "operador", updated_at: "2026-12-10T14:30:00Z", updated_by_username: "marina", used_by: [{ robot_id: 12, robot_name: "Conciliação financeira", versions: [3, 4] }] },
+                { id: 2, name: "Pasta_Notas_Fiscais_Processadas_Unidade_Sudeste_2026", value: "\\\\arquivos-corporativos\\fiscal\\notas\\processadas\\unidade-sudeste\\2026\\dezembro", hidden: false, comment: "", created_at: "2026-12-02T09:00:00Z", created_by_username: "operador", updated_at: "2026-12-02T09:00:00Z", updated_by_username: "operador", used_by: [] },
+                { id: 3, name: "Portal_Fornecedor_Codigo", value: null, hidden: true, comment: "Código de acesso do portal de fornecedores.", created_at: "2026-12-03T09:00:00Z", created_by_username: "operador", updated_at: "2026-12-03T09:00:00Z", updated_by_username: "operador", used_by: [{ robot_id: 12, robot_name: "Conciliação financeira", versions: [4] }] },
               ] : [] }
           : pathname === "/vault/folders"
             ? { status: "success", folders: testCase.vaultData ? [
@@ -711,6 +720,39 @@ try {
         && await card.locator(".agent-maintenance-badge").isVisible();
       await page.waitForTimeout(180);
     }
+    let variableHiddenWorks = null;
+    if (testCase.interaction === "variable-hidden") {
+      const row = page.locator("tr").filter({ hasText: "Portal_Fornecedor_Codigo" });
+      await row.waitFor();
+      const masked = await row.getByLabel("Valor escondido").isVisible()
+        && await row.getByText("FORN-2026-8841").count() === 0;
+      await row.getByRole("button", { name: "Revelar valor de Portal_Fornecedor_Codigo" }).click();
+      await row.getByText("FORN-2026-8841", { exact: true }).waitFor();
+      const hideButton = row.getByRole("button", { name: "Esconder valor de Portal_Fornecedor_Codigo" });
+      const revealWorks = await hideButton.getAttribute("aria-pressed") === "true";
+      await hideButton.click();
+      await row.getByLabel("Valor escondido").waitFor();
+      const hidesAgain = await row.getByText("FORN-2026-8841").count() === 0;
+      await row.getByRole("button", { name: "Editar Portal_Fornecedor_Codigo" }).click();
+      const editor = page.getByRole("dialog", { name: "Editar variável" });
+      await editor.waitFor();
+      const hiddenSwitch = editor.getByRole("switch", { name: /Esconder valor/ });
+      const editorWorks = await editor.getByRole("textbox", { name: /Valor/ }).inputValue() === ""
+        && await hiddenSwitch.isChecked()
+        && await hiddenSwitch.isEnabled()
+        && await editor.getByText(/Deixe em branco para mantê-lo/).isVisible();
+      await page.keyboard.press("Escape");
+      await editor.waitFor({ state: "detached" });
+      await row.getByRole("button", { name: "Ver histórico de Portal_Fornecedor_Codigo" }).click();
+      const history = page.getByRole("dialog", { name: /Portal_Fornecedor_Codigo/ });
+      await history.waitFor();
+      const historyWorks = await history.getByText("Valor revelado").isVisible()
+        && await history.getByText("•••••• escondido").count() === 1
+        && await history.getByText("FORN-2026-8841").count() === 0;
+      variableHiddenWorks = masked && revealWorks && hidesAgain && editorWorks && historyWorks;
+      if (!variableHiddenWorks) console.error(JSON.stringify({ masked, revealWorks, hidesAgain, editorWorks, historyWorks }));
+      await page.waitForTimeout(180);
+    }
     let agentHealthAttentionWorks = null;
     if (testCase.interaction === "agent-health-attention") {
       await page.getByRole("combobox", { name: "Disponibilidade" }).click();
@@ -888,7 +930,8 @@ try {
         capabilityReadOnlyWorks = variableFilterWorks
           && historyOpens
           && await page.getByText("Somente leitura", { exact: true }).count() >= 1
-          && await page.getByRole("button", { name: /Nova variável|Editar |Excluir / }).count() === 0;
+          && await page.getByRole("button", { name: /Nova variável|Editar |Excluir |Revelar valor/ }).count() === 0
+          && await page.getByLabel("Valor escondido").isVisible();
       }
       if (testCase.readOnlyDomain === "Users") {
         await page.getByText("Ana Operação", { exact: true }).waitFor();
@@ -1142,14 +1185,14 @@ try {
       : null;
 
     await page.screenshot({ path: path.join(outputDir, `${testCase.name}.png`), fullPage: true });
-    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, agentAiSettingsWorks, historyFilterWorks, baboonAccessOnlyWorks, consoleErrors, pageErrors, unavailableApiRequests });
+    results.push({ ...testCase, ...metrics, rendered: true, expectedProduct, activeProduct, productContextMatches, navigationPermissionWorks, longShellLabelsFit, rootUploadAvailable, schedulePolicyWorks, mobileNavigation, scheduleRecoveryWorks, robotFolderCreateWorks, robotFolderHitAreaWorks, robotFolderHitAreaDetails, robotFolderHierarchyWorks, robotVersionsWorks, kanbanSpacingWorks, activityTimelineWorks, vaultAutomationWorks, vaultReadOnlyWorks, libraryFolderHierarchyWorks, capabilityReadOnlyWorks, filterNavigationWorks, executionDetailsWorks, executionQueueDetailsWorks, logsExplorerWorks, agentMaintenanceWorks, agentMaintenanceEditorWorks, agentHealthAttentionWorks, agentCreateErrorPersists, agentProvisioningWorks, agentDisplayEditorWorks, agentAiSettingsWorks, historyFilterWorks, baboonAccessOnlyWorks, variableHiddenWorks, consoleErrors, pageErrors, unavailableApiRequests });
     await context.close();
   }
 } finally {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false || result.variableHiddenWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

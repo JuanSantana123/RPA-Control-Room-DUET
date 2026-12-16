@@ -7,6 +7,10 @@
 // - o nome só é escolhido na criação: depois ele fica travado,
 //   porque os Robots o leem no código (os.getenv);
 // - o comentário explica para que a variável serve;
+// - "Esconder valor" guarda o valor criptografado e a lista mostra
+//   ••••••. Editando uma variável escondida, o campo vem vazio e,
+//   se continuar vazio, o valor gravado fica. Mostrar de novo exige
+//   a permissão Variables:reveal;
 // - o erro do servidor (nome inválido, nome repetido, valor
 //   grande demais) aparece dentro do modal, que continua aberto.
 // ============================================================
@@ -26,29 +30,36 @@ import {
 } from "../../types/variables";
 import { Button, IconButton } from "../ui/Button";
 import FeedbackBanner from "../ui/FeedbackBanner";
+import { Switch } from "../ui/Switch";
 import { TextAreaField } from "../ui/TextAreaField";
 import { TextField } from "../ui/TextField";
 
 export interface VariableEditorValues {
     name: string;
-    value: string;
+    /** undefined: manter o valor gravado (variável escondida sem valor novo). */
+    value: string | undefined;
     comment: string;
+    hidden: boolean;
 }
 
 interface VariableEditorDialogProps {
     /** Variável em edição; ausente quando é uma criação. */
     variable?: GlobalVariable;
+    /** Variables:reveal: só assim uma variável escondida pode ser mostrada de novo. */
+    canReveal: boolean;
     onSubmit: (values: VariableEditorValues) => Promise<void>;
     onCancel: () => void;
 }
 
 const ID_PREFIX = "variable-editor";
 
-export default function VariableEditorDialog({ variable, onSubmit, onCancel }: VariableEditorDialogProps) {
+export default function VariableEditorDialog({ variable, canReveal, onSubmit, onCancel }: VariableEditorDialogProps) {
     const isCreate = !variable;
+    const wasHidden = Boolean(variable?.hidden);
     const [name, setName] = useState(variable?.name ?? "");
     const [value, setValue] = useState(variable?.value ?? "");
     const [comment, setComment] = useState(variable?.comment ?? "");
+    const [hidden, setHidden] = useState(wasHidden);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [nameTouched, setNameTouched] = useState(false);
@@ -72,7 +83,8 @@ export default function VariableEditorDialog({ variable, onSubmit, onCancel }: V
         setBusy(true);
         setError("");
         try {
-            await onSubmit({ name: trimmedName, value, comment });
+            const keepValue = wasHidden && value === "";
+            await onSubmit({ name: trimmedName, value: keepValue ? undefined : value, comment, hidden });
         } catch (err) {
             setError(getApiErrorMessage(err, "Não foi possível salvar a variável."));
             setBusy(false);
@@ -141,7 +153,10 @@ export default function VariableEditorDialog({ variable, onSubmit, onCancel }: V
                         <TextField
                             id={`${ID_PREFIX}-value`}
                             label="Valor"
-                            description="Não guarde senhas aqui — use o Vault."
+                            description={wasHidden
+                                ? "O valor atual está escondido. Deixe em branco para mantê-lo ou digite um valor novo."
+                                : "Não guarde senhas aqui — use o Vault."}
+                            placeholder={wasHidden ? "••••••" : undefined}
                             value={value}
                             disabled={busy}
                             maxLength={VARIABLE_VALUE_MAX_LENGTH}
@@ -150,6 +165,17 @@ export default function VariableEditorDialog({ variable, onSubmit, onCancel }: V
                             className="variable-dialog__mono"
                             data-autofocus={isCreate ? undefined : true}
                             onChange={(event) => setValue(event.target.value)}
+                        />
+
+                        <Switch
+                            id={`${ID_PREFIX}-hidden`}
+                            label="Esconder valor"
+                            description={wasHidden && !canReveal
+                                ? "Só quem pode revelar valores pode mostrar esta variável de novo."
+                                : "A lista mostra •••••• e o valor fica criptografado. Os robôs recebem o valor normal."}
+                            checked={hidden}
+                            disabled={busy || (wasHidden && !canReveal)}
+                            onChange={(event) => setHidden(event.target.checked)}
                         />
 
                         <TextAreaField

@@ -3,7 +3,8 @@
 // ============================================================
 //
 // Modal somente leitura com quem criou, mudou ou excluiu a
-// variável, e o valor/comentário de antes e de depois.
+// variável, e o valor/comentário de antes e de depois. Valor de
+// variável escondida aparece como ••••••; revelações também entram.
 // ============================================================
 
 import { History, RefreshCw, X } from "lucide-react";
@@ -30,6 +31,7 @@ const ACTION_LABELS: Record<GlobalVariableAction, string> = {
     created: "Criada",
     updated: "Alterada",
     deleted: "Excluída",
+    revealed: "Valor revelado",
 };
 
 function ChangeLine({ label, before, after }: { label: string; before: string | null; after: string | null }) {
@@ -133,7 +135,16 @@ export default function VariableHistoryDialog({ variable, onClose }: VariableHis
                                         <span>{event.username || "Usuário não identificado"}</span>
                                         <time dateTime={event.created_at}>{formatVariableDate(event.created_at)}</time>
                                     </div>
-                                    <ChangeLine label="Valor" before={event.old_value} after={event.new_value} />
+                                    {event.hidden ? (
+                                        event.action !== "revealed" && (
+                                            <div className="variable-history__change">
+                                                <span className="variable-history__change-label">Valor</span>
+                                                <span className="variable-history__hidden">•••••• escondido</span>
+                                            </div>
+                                        )
+                                    ) : (
+                                        <ChangeLine label="Valor" before={event.old_value} after={event.new_value} />
+                                    )}
                                     <ChangeLine label="Comentário" before={event.old_comment} after={event.new_comment} />
                                 </li>
                             ))}

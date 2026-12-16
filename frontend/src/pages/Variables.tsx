@@ -11,7 +11,7 @@
 // - excluir pede o nome digitado e mostra quem usa a variável.
 // ============================================================
 
-import { History, Pencil, Plus, Trash2, Variable } from "lucide-react";
+import { Eye, EyeOff, History, Pencil, Plus, Trash2, Variable } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import VariableEditorDialog, { type VariableEditorValues } from "../components/variables/VariableEditorDialog";
@@ -28,6 +28,7 @@ import { TableSkeleton } from "../components/ui/Skeletons";
 import { useAuth } from "../context/useAuth";
 import { useInteraction } from "../context/useInteraction";
 import { useGlobalVariables } from "../hooks/variables/useGlobalVariables";
+import { variablesApi } from "../services/variablesApi";
 import type { GlobalVariable } from "../types/variables";
 import { getApiErrorMessage } from "../utils/apiErrors";
 
@@ -41,6 +42,7 @@ export default function Variables() {
     const canCreate = can("Variables:create");
     const canEdit = can("Variables:edit");
     const canDelete = can("Variables:delete");
+    const canReveal = can("Variables:reveal");
     const readOnly = !canCreate && !canEdit && !canDelete;
 
     const { variables, loading, refreshing, loaded, error, reload, create, update, remove } = useGlobalVariables();
@@ -48,6 +50,37 @@ export default function Variables() {
     const [editor, setEditor] = useState<EditorState>(null);
     const [historyOf, setHistoryOf] = useState<GlobalVariable | null>(null);
     const [deletingId, setDeletingId] = useState<number | null>(null);
+    // Valores revelados ficam só aqui, fora dos dados atualizados pelo polling.
+    const [revealed, setRevealed] = useState<Record<number, string>>({});
+    const [revealingId, setRevealingId] = useState<number | null>(null);
+
+    const forget = (id: number) => setRevealed((current) => {
+        if (!(id in current)) return current;
+        const next = { ...current };
+        delete next[id];
+        return next;
+    });
+
+    const toggleReveal = async (variable: GlobalVariable) => {
+        if (variable.id in revealed) {
+            forget(variable.id);
+            return;
+        }
+        setRevealingId(variable.id);
+        try {
+            const value = await variablesApi.reveal(variable.id);
+            setRevealed((current) => ({ ...current, [variable.id]: value }));
+        } catch (err) {
+            notify({
+                tone: "danger",
+                title: "O valor não foi revelado",
+                message: getApiErrorMessage(err, "Não foi possível revelar o valor."),
+                timeoutMs: null,
+            });
+        } finally {
+            setRevealingId(null);
+        }
+    };
 
     const filtered = useMemo(() => {
         const term = search.trim().toLocaleLowerCase("pt-BR");
@@ -58,11 +91,21 @@ export default function Variables() {
 
     const saveEditor = async (values: VariableEditorValues) => {
         if (editor?.mode === "edit") {
-            await update(editor.variable.id, { value: values.value, comment: values.comment });
+            await update(editor.variable.id, {
+                comment: values.comment,
+                hidden: values.hidden,
+                ...(values.value === undefined ? {} : { value: values.value }),
+            });
+            forget(editor.variable.id);
             notify({ tone: "success", title: "Variável salva", message: `${editor.variable.name} já vale para as próximas execuções.` });
         } else {
-            const created = await create(values);
-            notify({ tone: "success", title: "Variável criada", message: `${created.name} está pronta para ser declarada pelos robôs.` });
+            const created = await create({
+                name: values.name,
+                value: values.value ?? "",
+                comment: values.comment,
+                hidden: values.hidden,
+            });
+            notify({ tone: "success", title: "Variável criada", message: `${created.name} está pronta para ser lida pelos robôs.` });
         }
         setEditor(null);
     };
@@ -72,8 +115,8 @@ export default function Variables() {
         const accepted = await confirm({
             title: `Excluir ${variable.name}?`,
             description: users.length > 0
-                ? "Os robôs abaixo declaram esta variável. Enquanto ela não existir, as execuções deles vão falhar antes de começar."
-                : "Nenhum robô publicado declara esta variável. A exclusão não pode ser desfeita.",
+                ? "Os robôs abaixo leem esta variável. Enquanto ela não existir, as execuções deles vão falhar antes de começar."
+                : "Nenhum robô publicado lê esta variável. A exclusão não pode ser desfeita.",
             detail: users.length > 0 ? `Usada por: ${users.join("; ")}` : undefined,
             tone: "danger",
             confirmLabel: "Excluir variável",
@@ -87,6 +130,7 @@ export default function Variables() {
         setDeletingId(variable.id);
         try {
             await remove(variable);
+            forget(variable.id);
             notify({ tone: "success", title: "Variável excluída", message: `${variable.name} foi removida.` });
         } catch (err) {
             notify({
@@ -194,9 +238,37 @@ export default function Variables() {
                                             <code className="variables-table__name">{variable.name}</code>
                                         </td>
                                         <td data-label="Valor">
-                                            <code className="variables-table__value" title={variable.value}>
-                                                {variable.value || "(vazio)"}
-                                            </code>
+                                            {variable.hidden ? (
+                                                <span className="variables-table__hidden">
+                                                    {variable.id in revealed ? (
+                                                        <code className="variables-table__value" title={revealed[variable.id]}>
+                                                            {revealed[variable.id] || "(vazio)"}
+                                                        </code>
+                                                    ) : (
+                                                        <code className="variables-table__value" aria-label="Valor escondido">
+                                                            ••••••
+                                                        </code>
+                                                    )}
+                                                    {canReveal && (
+                                                        <IconButton
+                                                            size="sm"
+                                                            label={variable.id in revealed
+                                                                ? `Esconder valor de ${variable.name}`
+                                                                : `Revelar valor de ${variable.name}`}
+                                                            icon={variable.id in revealed
+                                                                ? <EyeOff size={15} aria-hidden="true" />
+                                                                : <Eye size={15} aria-hidden="true" />}
+                                                            aria-pressed={variable.id in revealed}
+                                                            disabled={revealingId === variable.id}
+                                                            onClick={() => void toggleReveal(variable)}
+                                                        />
+                                                    )}
+                                                </span>
+                                            ) : (
+                                                <code className="variables-table__value" title={variable.value ?? ""}>
+                                                    {variable.value || "(vazio)"}
+                                                </code>
+                                            )}
                                         </td>
                                         <td data-label="Comentário">
                                             {variable.comment
@@ -254,6 +326,7 @@ export default function Variables() {
             {editor && (
                 <VariableEditorDialog
                     variable={editor.mode === "edit" ? editor.variable : undefined}
+                    canReveal={canReveal}
                     onSubmit={saveEditor}
                     onCancel={() => setEditor(null)}
                 />

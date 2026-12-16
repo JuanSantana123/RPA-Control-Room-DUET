@@ -16,7 +16,9 @@ export interface GlobalVariableUsage {
 export interface GlobalVariable {
     id: number;
     name: string;
-    value: string;
+    /** null quando hidden: o valor só vem por variablesApi.reveal. */
+    value: string | null;
+    hidden: boolean;
     comment: string;
     created_at: string;
     created_by_username: string | null;
@@ -44,21 +46,32 @@ export interface GlobalVariableCreateRequest {
     name: string;
     value: string;
     comment: string;
+    hidden: boolean;
 }
 
+/** value/hidden ausentes mantêm o que está gravado. */
 export interface GlobalVariableUpdateRequest {
-    value: string;
+    value?: string;
     comment: string;
+    hidden?: boolean;
+}
+
+export interface GlobalVariableRevealResponse {
+    status: "success";
+    name: string;
+    value: string;
 }
 
 export interface GlobalVariableDeleteRequest {
     confirm_name: string;
 }
 
-export type GlobalVariableAction = "created" | "updated" | "deleted";
+export type GlobalVariableAction = "created" | "updated" | "deleted" | "revealed";
 
 export interface GlobalVariableEvent {
     action: GlobalVariableAction;
+    /** true: old_value/new_value vêm null, o valor estava escondido. */
+    hidden: boolean;
     old_value: string | null;
     new_value: string | null;
     old_comment: string | null;
