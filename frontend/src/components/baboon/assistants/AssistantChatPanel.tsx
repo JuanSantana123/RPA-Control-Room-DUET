@@ -188,7 +188,7 @@ export default function AssistantChatPanel() {
             const result = await baboonAssistantsApi.ask(selectedId, {
                 question: text,
                 conversation_id: conversation?.id ?? null,
-            });
+            }, selected?.answer_deadline_seconds);
             // A resposta traz a pergunta já gravada; recarregamos a conversa
             // para mostrar as duas mensagens na ordem do servidor.
             const detail = await baboonAssistantsApi.getConversation(result.conversation.id);

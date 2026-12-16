@@ -28,12 +28,13 @@ import os
 import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit
 
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from auth.permissions import usuario_tem_permissao
-from baboon import ai_provider, source_remote, sources
+from baboon import ai_provider, provider_template, source_remote, sources
 from core.event_logger import log_event
 from core.request_context import get_client_ip, get_request_id, mark_domain_audit_event
 from models import (
@@ -42,6 +43,7 @@ from models import (
     BaboonAssistantAuditEvent,
     BaboonAssistantFolder,
     BaboonAssistantRole,
+    BaboonAssistantSettings,
     BaboonAssistantSource,
     BaboonConversation,
     BaboonMessage,
@@ -92,6 +94,154 @@ class AssistantServiceError(Exception):
         super().__init__(message)
         self.status_code = status_code
         self.message = message
+
+
+# ============================================================
+# CONFIGURAÇÕES (LIMITES PADRÃO E TETOS)
+# ============================================================
+
+CONFIRMACAO_TETOS = "ALTERAR LIMITES"
+CONFIRMACAO_CHAVE_NO_ENDERECO = "CHAVE NO ENDEREÇO"
+
+CAMPOS_DA_CONFIGURACAO = (
+    "max_tool_calls",
+    "call_timeout_seconds",
+    "answer_deadline_seconds",
+    "max_response_mb",
+    "questions_per_minute",
+    "ceiling_tool_calls",
+    "ceiling_deadline_seconds",
+    "ceiling_response_mb",
+)
+
+CAMPOS_DOS_TETOS = ("ceiling_tool_calls", "ceiling_deadline_seconds", "ceiling_response_mb")
+
+# Faixas que nem um teto liberado pode passar: protegem o servidor
+# de um valor digitado errado (ex.: 100000 consultas).
+FAIXA_CONSULTAS = (1, 1000)
+FAIXA_TEMPO_TOTAL = (10, 86400)
+FAIXA_TEMPO_CHAMADA = (5, 86400)
+FAIXA_RESPOSTA_MB = (1, 1024)
+FAIXA_PERGUNTAS_POR_MINUTO = (1, 600)
+
+TETO_PADRAO_CONSULTAS = 50
+TETO_PADRAO_TEMPO_TOTAL = 1800
+TETO_PADRAO_RESPOSTA_MB = 50
+
+
+def _configuracao_padrao() -> dict:
+    return {
+        "max_tool_calls": ai_provider.MAX_TOOL_CALLS,
+        "call_timeout_seconds": ai_provider.REQUEST_TIMEOUT_SECONDS,
+        "answer_deadline_seconds": ai_provider.ANSWER_DEADLINE_SECONDS,
+        "max_response_mb": ai_provider.MAX_RESPONSE_BYTES // (1024 * 1024),
+        "questions_per_minute": questions_per_minute(),
+        "ceiling_tool_calls": TETO_PADRAO_CONSULTAS,
+        "ceiling_deadline_seconds": TETO_PADRAO_TEMPO_TOTAL,
+        "ceiling_response_mb": TETO_PADRAO_RESPOSTA_MB,
+    }
+
+
+def _valores_configurados(db: Session) -> dict:
+    linha = db.get(BaboonAssistantSettings, 1)
+    if linha is None:
+        return _configuracao_padrao()
+    return {campo: getattr(linha, campo) for campo in CAMPOS_DA_CONFIGURACAO}
+
+
+def obter_configuracoes(db: Session) -> dict:
+    linha = db.get(BaboonAssistantSettings, 1)
+    dados = _valores_configurados(db)
+    dados["updated_at"] = linha.updated_at.isoformat() if linha and linha.updated_at else None
+    return dados
+
+
+def _inteiro(valor, nome: str, faixa: tuple[int, int]) -> int:
+    if isinstance(valor, bool) or not isinstance(valor, int):
+        raise AssistantServiceError(422, f"{nome}: informe um número inteiro.")
+    minimo, maximo = faixa
+    if not minimo <= valor <= maximo:
+        raise AssistantServiceError(422, f"{nome}: use um valor entre {minimo} e {maximo}.")
+    return valor
+
+
+def _conferir_configuracao(dados: dict) -> None:
+    _inteiro(dados["ceiling_tool_calls"], "Teto de consultas às Fontes", FAIXA_CONSULTAS)
+    _inteiro(dados["ceiling_deadline_seconds"], "Teto de tempo total", FAIXA_TEMPO_TOTAL)
+    _inteiro(dados["ceiling_response_mb"], "Teto do tamanho da resposta", FAIXA_RESPOSTA_MB)
+    _inteiro(dados["max_tool_calls"], "Consultas às Fontes por pergunta", (1, dados["ceiling_tool_calls"]))
+    _inteiro(
+        dados["answer_deadline_seconds"], "Tempo total da pergunta",
+        (FAIXA_TEMPO_TOTAL[0], dados["ceiling_deadline_seconds"]),
+    )
+    _inteiro(dados["max_response_mb"], "Tamanho da resposta", (1, dados["ceiling_response_mb"]))
+    _inteiro(
+        dados["call_timeout_seconds"], "Tempo por chamada",
+        (FAIXA_TEMPO_CHAMADA[0], dados["answer_deadline_seconds"]),
+    )
+    _inteiro(dados["questions_per_minute"], "Perguntas por minuto por pessoa", FAIXA_PERGUNTAS_POR_MINUTO)
+
+
+def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None = None, **campos) -> dict:
+    atuais = _valores_configurados(db)
+    novos = {campo: campos[campo] for campo in CAMPOS_DA_CONFIGURACAO}
+    _conferir_configuracao(novos)
+    tetos_mudaram = any(novos[c] != atuais[c] for c in CAMPOS_DOS_TETOS)
+    if tetos_mudaram and (confirmation or "").strip() != CONFIRMACAO_TETOS:
+        raise AssistantServiceError(422, f'Para mudar os tetos, digite "{CONFIRMACAO_TETOS}" para confirmar.')
+
+    linha = db.get(BaboonAssistantSettings, 1)
+    if linha is None:
+        linha = BaboonAssistantSettings(id=1)
+        db.add(linha)
+    for campo, valor in novos.items():
+        setattr(linha, campo, valor)
+    linha.updated_at = _utcnow()
+    linha.updated_by_user_id = actor.id
+
+    mudancas = "; ".join(f"{c}: {atuais[c]} -> {novos[c]}" for c in CAMPOS_DA_CONFIGURACAO if atuais[c] != novos[c])
+    if tetos_mudaram:
+        registrar_auditoria(
+            db, event="settings.ceilings", outcome="changed",
+            message="Tetos dos Assistentes alterados com confirmação.", actor=actor, detail=mudancas,
+        )
+    else:
+        registrar_auditoria(
+            db, event="settings.update", outcome="changed",
+            message="Configurações dos Assistentes salvas.", actor=actor, detail=mudancas or "sem mudança",
+        )
+    db.commit()
+    return obter_configuracoes(db)
+
+
+def _limites_efetivos(db: Session, assistente: BaboonAssistant) -> ai_provider.Limites:
+    """Exceção do assistente ou padrão, sem passar dos tetos atuais."""
+
+    dados = _valores_configurados(db)
+    consultas = min(assistente.max_tool_calls or dados["max_tool_calls"], dados["ceiling_tool_calls"])
+    prazo = min(
+        assistente.answer_deadline_seconds or dados["answer_deadline_seconds"], dados["ceiling_deadline_seconds"]
+    )
+    resposta_mb = min(dados["max_response_mb"], dados["ceiling_response_mb"])
+    return ai_provider.Limites(
+        max_tool_calls=consultas,
+        call_timeout_seconds=min(dados["call_timeout_seconds"], prazo),
+        answer_deadline_seconds=prazo,
+        max_response_bytes=resposta_mb * 1024 * 1024,
+    )
+
+
+def _excecoes_do_assistente(db: Session, max_tool_calls, answer_deadline_seconds) -> tuple[int | None, int | None]:
+    dados = _valores_configurados(db)
+    consultas = prazo = None
+    if max_tool_calls is not None:
+        consultas = _inteiro(max_tool_calls, "Consultas às Fontes por pergunta", (1, dados["ceiling_tool_calls"]))
+    if answer_deadline_seconds is not None:
+        prazo = _inteiro(
+            answer_deadline_seconds, "Tempo total da pergunta",
+            (FAIXA_TEMPO_TOTAL[0], dados["ceiling_deadline_seconds"]),
+        )
+    return consultas, prazo
 
 
 # Mensagens exibidas para os códigos das Fontes e do provedor.
@@ -184,7 +334,7 @@ PROVIDER_ERROR_MESSAGES = {
     "sem_permissao": "A chave de API não tem permissão para este modelo.",
     "modelo_inexistente": "O modelo informado não existe ou não está disponível para esta chave.",
     "limite_provedor": "O provedor de IA está limitando as chamadas. Tente de novo em instantes.",
-    "pedido_recusado": "O provedor recusou o pedido. Confira o modelo configurado.",
+    "pedido_recusado": "O provedor recusou o pedido. Confira o modelo e os campos do corpo no molde.",
     "provedor_indisponivel": "O provedor de IA está indisponível no momento.",
     "sem_conexao": "Não foi possível conectar ao provedor de IA a partir deste servidor.",
     "resposta_vazia": "O provedor de IA não devolveu resposta.",
@@ -193,7 +343,24 @@ PROVIDER_ERROR_MESSAGES = {
         "O modelo respondeu, mas não chamou funções. Ele precisa suportar chamada de "
         "funções (tool calling) para funcionar nos Assistentes."
     ),
+    "molde_incompleto": (
+        "Este assistente usa Fontes, mas o molde do provedor não tem os campos de funções "
+        "(ferramenta, mensagens e resposta). Complete o molde do provedor."
+    ),
+    "molde_sem_pedido": (
+        "O provedor respondeu, mas não veio pedido de função em {detalhe}. Confira "
+        "resposta.pedidos_de_fonte no molde e se o modelo aceita chamada de funções."
+    ),
+    "molde_campo": "O pedido de função veio, mas o campo {detalhe} não foi encontrado nele. Confira o molde.",
+    "molde_sem_texto": "O provedor respondeu, mas não veio texto em {detalhe}. Confira resposta.texto no molde.",
 }
+
+
+def mensagem_do_provedor(erro: "ai_provider.ProviderError") -> str:
+    """Mensagem segura para a tela. `detalhe` é um lugar do molde, nunca um valor."""
+
+    modelo = PROVIDER_ERROR_MESSAGES.get(erro.code, "Falha no provedor de IA.")
+    return modelo.replace("{detalhe}", erro.detalhe or "o caminho do molde")
 
 ANSWERED_BY_LION_AI = "lion_ai"
 ANSWERED_BY_SOURCE = "source_code"
@@ -333,17 +500,62 @@ def _nome_duplicado(db: Session, modelo, nome: str, ignorar_id: int | None = Non
 # PROVEDORES DE IA
 # ============================================================
 
+KIND_ANTHROPIC = "anthropic"
+KIND_OPENAI = "openai_compatible"
+ANTHROPIC_BASE_URL = "https://api.anthropic.com/v1"
+
+# Modelos que aceitam a reserva automática do servidor (beta
+# server-side-fallback-2026-07-01). Só usada ao montar o molde pronto
+# do Claude para um pedido antigo, sem molde.
+_MODELOS_COM_RESERVA = (
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5-5",
+    "claude-fable-5-2",
+    "claude-fable-5-1",
+    "claude-fable-5",
+)
+
+
+def molde_claude_para(modelo: str) -> dict:
+    """Molde pronto do Claude; sem a reserva automática se o modelo não aceita."""
+
+    molde = provider_template.molde_pronto("claude")
+    if modelo not in _MODELOS_COM_RESERVA:
+        molde["pedido"]["cabecalhos"].pop("anthropic-beta", None)
+        molde["pedido"]["corpo"].pop("fallbacks", None)
+    return molde
+
+
+def _tipo_pelo_endereco(base_url: str) -> str:
+    """Só informativo (coluna kind): o comportamento vem do molde."""
+
+    host = (urlsplit(base_url).hostname or "").lower()
+    return KIND_ANTHROPIC if host == "anthropic.com" or host.endswith(".anthropic.com") else KIND_OPENAI
+
+
 def serializar_provedor(provedor: BaboonAiProvider) -> dict:
     return {
         "id": provedor.id,
         "name": provedor.name,
         "kind": provedor.kind,
         "model": provedor.model,
-        "base_url": provedor.base_url if provedor.kind == ai_provider.KIND_OPENAI else None,
+        "base_url": provedor.base_url,
+        "template": provedor.template,
         "has_api_key": bool(provedor.api_key_encrypted),
-        "runs_in_cloud": ai_provider.roda_na_nuvem(provedor.kind, provedor.base_url),
+        "key_in_url": bool(provedor.key_in_url),
+        "runs_in_cloud": ai_provider.roda_na_nuvem(provedor.base_url),
         "updated_at": provedor.updated_at.isoformat() if provedor.updated_at else None,
     }
+
+
+def moldes_prontos() -> list[dict]:
+    return [
+        {"id": "claude", "name": "Claude (Anthropic)", "base_url": ANTHROPIC_BASE_URL,
+         "template": provider_template.molde_pronto("claude")},
+        {"id": "openai", "name": "OpenAI (/chat/completions)", "base_url": "https://api.openai.com/v1",
+         "template": provider_template.molde_pronto("openai")},
+    ]
 
 
 def listar_provedores(db: Session) -> list[BaboonAiProvider]:
@@ -357,10 +569,10 @@ def _obter_provedor(db: Session, provider_id: int) -> BaboonAiProvider:
     return provedor
 
 
-def _modelo(valor: str | None, kind: str) -> str:
+def _modelo(valor: str | None, kind: str | None) -> str:
     texto = (valor or "").strip()
     if not texto:
-        if kind != ai_provider.KIND_ANTHROPIC:
+        if kind != KIND_ANTHROPIC:
             raise AssistantServiceError(422, "Informe o modelo.")
         texto = ai_provider.DEFAULT_MODEL
     if len(texto) > 80 or any(c.isspace() for c in texto):
@@ -374,38 +586,71 @@ def salvar_provedor(
     *,
     provider_id: int | None,
     name: str,
-    kind: str,
     model: str | None,
     api_key: str | None,
     base_url: str | None = None,
+    template: dict | None = None,
+    kind: str | None = None,
+    key_in_url: bool = False,
+    confirmation: str | None = None,
 ) -> BaboonAiProvider:
+    """
+    O molde manda. `kind` só é lido em pedidos antigos, sem molde: aí o
+    molde pronto do tipo é usado (Claude ou formato OpenAI).
+    """
+
     nome = _nome(name)
-    if kind not in AI_PROVIDER_KINDS:
+    if kind is not None and kind not in AI_PROVIDER_KINDS:
         raise AssistantServiceError(422, "Tipo de provedor não suportado.")
-    endereco = None
-    if kind == ai_provider.KIND_OPENAI:
-        try:
-            endereco = ai_provider.validar_base_url(base_url)
-        except ValueError as erro:
-            raise AssistantServiceError(
-                422, "Endereço da API inválido: use http:// ou https://, sem usuário, senha ou parâmetros."
-            ) from erro
+    modelo = _modelo(model, kind if template is None else None)
+    if kind == KIND_ANTHROPIC and template is None and not (base_url or "").strip():
+        base_url = ANTHROPIC_BASE_URL
+    try:
+        endereco = ai_provider.validar_base_url(base_url)
+    except ValueError as erro:
+        raise AssistantServiceError(
+            422, "Endereço base inválido: use http:// ou https://, sem usuário, senha ou parâmetros."
+        ) from erro
+    provedor = _obter_provedor(db, provider_id) if provider_id else None
+    if template is None:
+        if kind == KIND_ANTHROPIC:
+            template = molde_claude_para(modelo)
+        elif kind == KIND_OPENAI:
+            template = provider_template.molde_pronto("openai")
+        elif provedor is not None:
+            template = provedor.template
+        else:
+            raise AssistantServiceError(422, "Informe o molde do provedor.")
+    chave_no_endereco = bool(key_in_url)
+    liberando = chave_no_endereco and not (provedor is not None and provedor.key_in_url)
+    if liberando and (confirmation or "").strip() != CONFIRMACAO_CHAVE_NO_ENDERECO:
+        raise AssistantServiceError(
+            422,
+            f'Para permitir a chave no endereço, digite "{CONFIRMACAO_CHAVE_NO_ENDERECO}" para confirmar. '
+            "A chave pode ficar gravada em logs e proxies.",
+        )
+    try:
+        provider_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
+    except provider_template.MoldeInvalido as erro:
+        raise AssistantServiceError(422, f"Molde inválido: {erro}") from erro
     if _nome_duplicado(db, BaboonAiProvider, nome, provider_id):
         raise AssistantServiceError(409, "Já existe um provedor com esse nome.")
 
     agora = _utcnow()
-    if provider_id:
-        provedor = _obter_provedor(db, provider_id)
+    if provedor is not None:
         evento = "provider.update"
     else:
         provedor = BaboonAiProvider(created_at=agora)
         db.add(provedor)
         evento = "provider.create"
 
+    tipo = _tipo_pelo_endereco(endereco)
     provedor.name = nome
-    provedor.kind = kind
-    provedor.model = _modelo(model, kind)
+    provedor.kind = tipo
+    provedor.model = modelo
     provedor.base_url = endereco
+    provedor.template = template
+    provedor.key_in_url = chave_no_endereco
     provedor.updated_at = agora
     provedor.updated_by_user_id = actor.id
     db.flush()
@@ -432,8 +677,17 @@ def salvar_provedor(
         outcome="changed",
         message="Provedor de IA dos Assistentes salvo.",
         actor=actor,
-        detail=f"{nome} ({kind}, {provedor.model}); chave {'alterada' if chave else 'mantida'}",
+        detail=f"{nome} ({tipo}, {provedor.model}); chave {'alterada' if chave else 'mantida'}",
     )
+    if liberando:
+        registrar_auditoria(
+            db,
+            event="provider.key_in_url",
+            outcome="changed",
+            message="Chave no endereço liberada com confirmação.",
+            actor=actor,
+            detail=f"{nome}: a chave pode ficar gravada em logs e proxies",
+        )
     db.commit()
     db.refresh(provedor)
     return provedor
@@ -454,12 +708,10 @@ def excluir_provedor(db: Session, actor: User, provider_id: int) -> None:
 
 
 def _chave_do_provedor(provedor: BaboonAiProvider) -> str | None:
-    """A chave é obrigatória no Claude; no formato OpenAI é opcional (ex.: Ollama)."""
+    """Sem chave (ex.: IA local), os cabeçalhos com {chave} não vão no pedido."""
 
     if not provedor.api_key_encrypted:
-        if provedor.kind == ai_provider.KIND_OPENAI:
-            return None
-        raise ai_provider.ProviderError("sem_chave")
+        return None
     try:
         return descriptografar(provedor.api_key_encrypted, associated_data=f"baboon_provider:{provedor.id}")
     except Exception as erro:
@@ -476,14 +728,14 @@ def _chave_do_provedor(provedor: BaboonAiProvider) -> str | None:
 def testar_provedor(db: Session, actor: User, provider_id: int) -> None:
     provedor = _obter_provedor(db, provider_id)
     try:
-        ai_provider.testar_conexao(provedor.kind, _chave_do_provedor(provedor), provedor.model, provedor.base_url)
+        ai_provider.testar_conexao(provedor.template, _chave_do_provedor(provedor), provedor.model, provedor.base_url)
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
             db, event="provider.test", outcome="error", message="Teste de provedor falhou.",
-            actor=actor, detail=f"{provedor.name}: {erro.code}",
+            actor=actor, detail=f"{provedor.name}: {erro.code}" + (f" ({erro.detalhe})" if erro.detalhe else ""),
         )
         db.commit()
-        raise AssistantServiceError(502, PROVIDER_ERROR_MESSAGES.get(erro.code, "Falha no provedor de IA.")) from erro
+        raise AssistantServiceError(502, mensagem_do_provedor(erro)) from erro
     registrar_auditoria(
         db, event="provider.test", outcome="allowed", message="Teste de provedor concluído.",
         actor=actor, detail=provedor.name,
@@ -1034,6 +1286,7 @@ def _assistentes_com_outras_fontes(db: Session, source_id: int) -> list[str]:
 def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dict:
     role_ids = _ids_ligados(db, BaboonAssistantRole, BaboonAssistantRole.role_id, assistente.id)
     source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
+    limites = _limites_efetivos(db, assistente)
     return {
         "id": assistente.id,
         "name": assistente.name,
@@ -1045,6 +1298,10 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "published": bool(assistente.published),
         "role_ids": role_ids,
         "source_ids": source_ids,
+        "max_tool_calls": assistente.max_tool_calls,
+        "answer_deadline_seconds": assistente.answer_deadline_seconds,
+        "effective_max_tool_calls": limites.max_tool_calls,
+        "effective_answer_deadline_seconds": limites.answer_deadline_seconds,
         "created_by_user_id": assistente.created_by_user_id,
         "updated_at": assistente.updated_at.isoformat() if assistente.updated_at else None,
     }
@@ -1079,6 +1336,8 @@ def salvar_assistente(
     role_ids: list[int],
     source_ids: list[int],
     folder_id: int | None = None,
+    max_tool_calls: int | None = None,
+    answer_deadline_seconds: int | None = None,
 ) -> BaboonAssistant:
     nome = _nome(name)
     if _nome_duplicado(db, BaboonAssistant, nome, assistant_id):
@@ -1092,6 +1351,7 @@ def salvar_assistente(
         raise AssistantServiceError(422, "Pasta inexistente.")
     papeis = _ids_existentes(db, Role, role_ids, "Perfil")
     fontes = _ids_existentes(db, BaboonSource, source_ids, "Fonte")
+    consultas, prazo = _excecoes_do_assistente(db, max_tool_calls, answer_deadline_seconds)
     if len(fontes) > 1 and any(_fonte_responde_sozinha(db, i) for i in fontes):
         raise AssistantServiceError(
             422,
@@ -1115,6 +1375,8 @@ def salvar_assistente(
     assistente.instructions = instrucoes
     assistente.provider_id = provider_id or None
     assistente.folder_id = folder_id or None
+    assistente.max_tool_calls = consultas
+    assistente.answer_deadline_seconds = prazo
     assistente.updated_at = agora
     db.flush()
 
@@ -1130,7 +1392,7 @@ def salvar_assistente(
         assistant_id=assistente.id,
         detail=(
             f"{nome}; perfis={papeis}; fontes={fontes}; provedor={provider_id or '-'}; "
-            f"pasta={folder_id or '-'}"
+            f"pasta={folder_id or '-'}; consultas={consultas or 'padrão'}; tempo={prazo or 'padrão'}"
         ),
     )
     db.commit()
@@ -1230,12 +1492,20 @@ def serializar_assistente_publico(
 
     mapa = mapa_pastas(db) if mapa is None else mapa
     source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
+    responde_sozinha = _modo(db, source_ids) == "responder"
+    # A tela espera a pergunta por esse tempo (mais uma folga). Uma
+    # fonte que responde sozinha tem o próprio prazo, fora dos limites.
+    prazo = (
+        sources.RESPONDER_TIMEOUT_SECONDS if responde_sozinha
+        else _limites_efetivos(db, assistente).answer_deadline_seconds
+    )
     return {
         "id": assistente.id,
         "name": assistente.name,
         "description": assistente.description,
         "folder_path": caminho_da_pasta(mapa, assistente.folder_id),
-        "answered_by": ANSWERED_BY_SOURCE if _modo(db, source_ids) == "responder" else ANSWERED_BY_LION_AI,
+        "answered_by": ANSWERED_BY_SOURCE if responde_sozinha else ANSWERED_BY_LION_AI,
+        "answer_deadline_seconds": int(prazo),
     }
 
 
@@ -1366,7 +1636,7 @@ def _verificar_limite(db: Session, usuario: User) -> None:
         )
         .scalar()
     )
-    if usadas >= questions_per_minute():
+    if usadas >= _valores_configurados(db)["questions_per_minute"]:
         raise AssistantServiceError(429, "Muitas perguntas em pouco tempo. Aguarde um minuto e tente de novo.")
 
 
@@ -1614,7 +1884,7 @@ def enviar_pergunta(
     fontes_texto = ", ".join(str(f.id) for f in fontes) or "-"
     try:
         resposta = ai_provider.responder(
-            kind=provedor.kind,
+            template=provedor.template,
             api_key=_chave_do_provedor(provedor),
             model=provedor.model,
             base_url=provedor.base_url,
@@ -1623,6 +1893,7 @@ def enviar_pergunta(
             question=pergunta,
             tools=ferramentas,
             executar=executar,
+            limites=_limites_efetivos(db, assistente),
         )
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
@@ -1631,7 +1902,7 @@ def enviar_pergunta(
             detail=f"modo=ferramentas; provedor={erro.code}; fontes={fontes_texto}; chamadas={len(usadas)}",
         )
         db.commit()
-        raise AssistantServiceError(502, PROVIDER_ERROR_MESSAGES.get(erro.code, "Falha no provedor de IA.")) from erro
+        raise AssistantServiceError(502, mensagem_do_provedor(erro)) from erro
 
     texto = resposta.text
     if resposta.refused:

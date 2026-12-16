@@ -30,25 +30,44 @@ AnsweredBy = Literal["lion_ai", "source_code"]
 
 class ProviderSave(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
-    kind: ProviderKind = "anthropic"
-    # Vazio no Claude usa o modelo padrão; obrigatório no formato OpenAI.
     model: str | None = Field(default=None, max_length=80)
-    # Opcional na edição: vazio mantém a chave atual. Opcional no
-    # formato OpenAI (servidores locais costumam não pedir chave).
+    # Opcional na edição: vazio mantém a chave atual. Opcional quando o
+    # provedor não pede chave (ex.: IA local).
     api_key: str | None = Field(default=None, max_length=400)
-    # Só no formato OpenAI, ex.: http://servidor-ia:11434/v1
+    # Endereço base, ex.: https://api.anthropic.com/v1 ou
+    # http://servidor-ia:11434/v1. O molde diz o caminho depois dele.
     base_url: str | None = Field(default=None, max_length=300)
+    # Molde do provedor (baboon/provider_template.py). Validado no
+    # servidor; até 256 KB.
+    template: dict[str, Any] | None = None
+    # Compatibilidade por uma versão: pedido antigo, sem molde, recebe o
+    # molde pronto deste tipo. Com molde, é ignorado.
+    kind: ProviderKind | None = None
+    # Permite {chave} depois do "?" em pedido.caminho. Ligar exige
+    # confirmation = "CHAVE NO ENDEREÇO" e fica na auditoria.
+    key_in_url: bool = False
+    confirmation: str | None = Field(default=None, max_length=40)
 
 
 class ProviderItem(BaseModel):
     id: int
     name: str
+    # Só informativo (derivado do endereço); o comportamento vem do molde.
     kind: ProviderKind
     model: str
     base_url: str | None
+    template: dict[str, Any]
     has_api_key: bool
+    key_in_url: bool
     runs_in_cloud: bool
     updated_at: datetime | None
+
+
+class ProviderTemplatePreset(BaseModel):
+    id: str
+    name: str
+    base_url: str
+    template: dict[str, Any]
 
 
 class ActionResult(BaseModel):
@@ -138,6 +157,9 @@ class AssistantSave(BaseModel):
     folder_id: int | None = None
     role_ids: list[int] = Field(default_factory=list)
     source_ids: list[int] = Field(default_factory=list)
+    # Exceções opcionais. Vazio usa as Configurações dos Assistentes.
+    max_tool_calls: int | None = None
+    answer_deadline_seconds: int | None = None
 
 
 class AssistantPublish(BaseModel):
@@ -155,9 +177,43 @@ class AssistantAdminItem(BaseModel):
     published: bool
     role_ids: list[int]
     source_ids: list[int]
+    max_tool_calls: int | None
+    answer_deadline_seconds: int | None
+    # Tempo total que vale hoje (exceção ou padrão, até o teto).
+    effective_max_tool_calls: int
+    effective_answer_deadline_seconds: int
     created_by_user_id: int | None
     updated_at: datetime | None
     can_edit: bool
+
+
+# ------------------------------------------------------------
+# Configurações (limites padrão e tetos)
+# ------------------------------------------------------------
+
+class AssistantSettings(BaseModel):
+    max_tool_calls: int
+    call_timeout_seconds: int
+    answer_deadline_seconds: int
+    max_response_mb: int
+    questions_per_minute: int
+    ceiling_tool_calls: int
+    ceiling_deadline_seconds: int
+    ceiling_response_mb: int
+    updated_at: datetime | None
+
+
+class AssistantSettingsSave(BaseModel):
+    max_tool_calls: int
+    call_timeout_seconds: int
+    answer_deadline_seconds: int
+    max_response_mb: int
+    questions_per_minute: int
+    ceiling_tool_calls: int
+    ceiling_deadline_seconds: int
+    ceiling_response_mb: int
+    # Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
+    confirmation: str | None = Field(default=None, max_length=40)
 
 
 class FolderSave(BaseModel):
@@ -193,6 +249,8 @@ class AssistantPublicItem(BaseModel):
     # Nomes das pastas, da raiz até a pasta do assistente.
     folder_path: list[str] = Field(default_factory=list)
     answered_by: AnsweredBy = "lion_ai"
+    # Tempo total da pergunta neste assistente, em segundos.
+    answer_deadline_seconds: int = 150
 
 
 class ConversationSummary(BaseModel):

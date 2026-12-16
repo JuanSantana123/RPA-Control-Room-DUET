@@ -18,23 +18,43 @@ export type SourceMode = "tools" | "responder";
 // Quem escreve a resposta que o usuário recebe.
 export type AnsweredBy = "lion_ai" | "source_code";
 
+// Molde do provedor: como montar o pedido e onde ler a resposta.
+// O servidor valida; a tela só confere se é um objeto JSON.
+export type ProviderTemplate = Record<string, unknown>;
+
 export interface ProviderSave {
     name: string;
-    kind: ProviderKind;
     model: string | null;
     api_key?: string | null;
-    base_url?: string | null;
+    base_url: string;
+    template: ProviderTemplate;
+    // Só para clientes antigos, sem molde: a tela nova não envia.
+    kind?: ProviderKind | null;
+    // Permite {chave} depois do "?" em pedido.caminho.
+    key_in_url: boolean;
+    // Obrigatória ("CHAVE NO ENDEREÇO") só ao ligar key_in_url.
+    confirmation?: string | null;
 }
 
 export interface ProviderItem {
     id: number;
     name: string;
+    // Só informativo (derivado do endereço); quem manda é o molde.
     kind: ProviderKind;
     model: string;
     base_url: string | null;
+    template: ProviderTemplate;
     has_api_key: boolean;
+    key_in_url: boolean;
     runs_in_cloud: boolean;
     updated_at: string | null;
+}
+
+export interface ProviderTemplatePreset {
+    id: string;
+    name: string;
+    base_url: string;
+    template: ProviderTemplate;
 }
 
 export interface ActionResult {
@@ -112,6 +132,9 @@ export interface AssistantSave {
     folder_id: number | null;
     role_ids: number[];
     source_ids: number[];
+    // Exceções opcionais. null usa as Configurações.
+    max_tool_calls: number | null;
+    answer_deadline_seconds: number | null;
 }
 
 export interface AssistantPublish {
@@ -129,9 +152,40 @@ export interface AssistantAdminItem {
     published: boolean;
     role_ids: number[];
     source_ids: number[];
+    max_tool_calls: number | null;
+    answer_deadline_seconds: number | null;
+    // Tempo total que vale hoje (exceção ou padrão, até o teto).
+    effective_max_tool_calls: number;
+    effective_answer_deadline_seconds: number;
     created_by_user_id: number | null;
     updated_at: string | null;
     can_edit: boolean;
+}
+
+// Limites padrão das perguntas e os tetos.
+export interface AssistantSettings {
+    max_tool_calls: number;
+    call_timeout_seconds: number;
+    answer_deadline_seconds: number;
+    max_response_mb: number;
+    questions_per_minute: number;
+    ceiling_tool_calls: number;
+    ceiling_deadline_seconds: number;
+    ceiling_response_mb: number;
+    updated_at: string | null;
+}
+
+export interface AssistantSettingsSave {
+    max_tool_calls: number;
+    call_timeout_seconds: number;
+    answer_deadline_seconds: number;
+    max_response_mb: number;
+    questions_per_minute: number;
+    ceiling_tool_calls: number;
+    ceiling_deadline_seconds: number;
+    ceiling_response_mb: number;
+    // Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
+    confirmation?: string | null;
 }
 
 export interface FolderSave {
@@ -163,6 +217,8 @@ export interface AssistantPublicItem {
     // Nomes das pastas, da raiz até a pasta do assistente.
     folder_path: string[];
     answered_by: AnsweredBy;
+    // Tempo total da pergunta neste assistente, em segundos.
+    answer_deadline_seconds: number;
 }
 
 export interface ConversationSummary {

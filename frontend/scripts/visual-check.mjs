@@ -104,6 +104,8 @@ const allCases = [
   { name: "assistants-sources-1440-light", route: "/baboon/assistentes?aba=sources", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
   { name: "assistants-sources-320-dark", route: "/baboon/assistentes?aba=sources", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
   { name: "assistants-providers-390-dark", route: "/baboon/assistentes?aba=providers", width: 390, height: 844, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-settings-320-light", route: "/baboon/assistentes?aba=settings", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-settings-1440-dark", route: "/baboon/assistentes?aba=settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
   { name: "assistants-audit-1440-light", route: "/baboon/assistentes?aba=audit", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true },
 ];
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
@@ -389,8 +391,8 @@ try {
                 ? [{ id: 1, name: "Administrador" }, { id: 2, name: "Operação assistida" }, { id: 3, name: "Sustentação de automações corporativas" }]
               : pathname === "/baboon/assistants/admin/provider-options" || pathname === "/baboon/assistants/admin/providers"
                 ? [
-                    { id: 1, name: "Claude", kind: "anthropic", model: "claude-opus-5-5", base_url: null, has_api_key: true, runs_in_cloud: true, updated_at: "2026-12-12T09:00:00" },
-                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, runs_in_cloud: false, updated_at: null },
+                    { id: 1, name: "Claude", kind: "anthropic", model: "claude-opus-5-5", base_url: null, has_api_key: true, key_in_url: false, runs_in_cloud: true, updated_at: "2026-12-12T09:00:00" },
+                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, key_in_url: true, runs_in_cloud: false, updated_at: null },
                   ]
               : pathname === "/baboon/assistants/admin/source-options" || pathname === "/baboon/assistants/admin/sources"
                 ? [
@@ -402,6 +404,8 @@ try {
                     { mode: "tools", tools: [{ name: "buscar", description: "Procura trechos nos documentos da pasta." }, { name: "listar", description: "Lista os arquivos de uma subpasta." }], can_download: true, id: 3, version_number: 2, sha256: "9f2c1a7b4e8d0c3f6a5b2e1d7c9f0a3b6e8d1c4f7a2b5e9d0c3f6a8b1e4d7c2f", size_bytes: 48213, original_filename: "fonte-pasta-rede.zip", notes: "Busca também em CSV.", published_at: "2026-12-12T08:00:00" },
                     { mode: "tools", tools: [{ name: "buscar", description: "" }], can_download: true, id: 2, version_number: 1, sha256: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", size_bytes: 40110, original_filename: "fonte-pasta-rede.zip", notes: null, published_at: "2026-12-01T08:00:00" },
                   ]
+              : pathname === "/baboon/assistants/admin/settings"
+                ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, updated_at: null }
               : pathname === "/baboon/assistants/admin/vault-credentials"
                 ? [{ id: 4, name: "Conta de leitura da rede" }]
               : pathname === "/baboon/assistants/audit"

@@ -34,6 +34,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 
 from database import Base
 
@@ -68,20 +69,69 @@ class BaboonAiProvider(Base):
 
     name = Column(String(80), nullable=False, unique=True)
 
+    # Só informativo, derivado do endereço (mantido por uma versão para
+    # compatibilidade): o comportamento vem do molde.
     kind = Column(String(20), nullable=False)
 
     # Identificador do modelo (ex.: claude-opus-5-5, gpt-5, llama3).
     model = Column(String(80), nullable=False)
 
-    # Endereço da API, só para openai_compatible
-    # (ex.: https://api.openai.com/v1, http://127.0.0.1:11434/v1).
+    # Endereço base da API (ex.: https://api.anthropic.com/v1,
+    # http://127.0.0.1:11434/v1). O molde diz o caminho depois dele.
     base_url = Column(String(300), nullable=True)
+
+    # Molde do provedor (baboon/provider_template.py): como montar o
+    # pedido e onde ler a resposta. Nenhum provedor fica fixo no código.
+    template = Column(JSONB, nullable=False)
 
     # Chave de API criptografada (AES-256-GCM, chave mestra do Vault,
     # associated_data "baboon_provider:{id}"). Nunca exibida.
     api_key_encrypted = Column(Text, nullable=True)
 
+    # Liberado na tela, com confirmação digitada e auditoria: o molde
+    # pode pôr {chave} depois do "?" em pedido.caminho. Desligado, a
+    # chave só vai em cabeçalho.
+    key_in_url = Column(Boolean, nullable=False, default=False, server_default="false")
+
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    updated_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+
+class BaboonAssistantSettings(Base):
+    """
+    Linha única com os limites padrão das perguntas e os tetos.
+
+    Sem esta linha valem os padrões do código (e
+    SAVANNAZ_ASSISTANTS_QUESTIONS_PER_MINUTE como valor inicial).
+    Mudar um teto exige confirmação digitada e fica na auditoria.
+    """
+
+    __tablename__ = "baboon_assistant_settings"
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_baboon_assistant_settings_single_row"),
+    )
+
+    id = Column(Integer, primary_key=True)
+
+    # Padrões de cada pergunta (o assistente pode ter exceção).
+    max_tool_calls = Column(Integer, nullable=False)
+    call_timeout_seconds = Column(Integer, nullable=False)
+    answer_deadline_seconds = Column(Integer, nullable=False)
+    max_response_mb = Column(Integer, nullable=False)
+    questions_per_minute = Column(Integer, nullable=False)
+
+    # Tetos: nenhum padrão ou exceção passa deles.
+    ceiling_tool_calls = Column(Integer, nullable=False)
+    ceiling_deadline_seconds = Column(Integer, nullable=False)
+    ceiling_response_mb = Column(Integer, nullable=False)
+
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     updated_by_user_id = Column(
@@ -238,6 +288,11 @@ class BaboonAssistant(Base):
 
     # Novo assistente nasce não publicado.
     published = Column(Boolean, nullable=False, default=False)
+
+    # Exceções opcionais aos limites da configuração. NULL = usa a
+    # configuração. Na pergunta, nunca passam dos tetos atuais.
+    max_tool_calls = Column(Integer, nullable=True)
+    answer_deadline_seconds = Column(Integer, nullable=True)
 
     # Pasta onde o assistente aparece. NULL = raiz.
     folder_id = Column(

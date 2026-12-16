@@ -126,6 +126,18 @@
   gap: var(--space-2);
 }
 
+/* Botões "Usar molde ..." no cadastro de provedor de IA. */
+.assistant-provider-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.assistant-provider-template textarea {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
 /* ---------- Status e risco ---------- */
 .mcp-status,
 .mcp-risk {
@@ -139,7 +151,8 @@
   white-space: nowrap;
 }
 .mcp-status--active { color: var(--color-success); background: var(--color-success-soft); }
-.mcp-status--expired { color: var(--color-warning); background: var(--color-warning-soft); }
+.mcp-status--expired,
+.mcp-status--warning { color: var(--color-warning); background: var(--color-warning-soft); }
 .mcp-status--revoked { color: var(--color-danger); background: var(--color-danger-soft); }
 .mcp-status--off { color: var(--color-text-muted); background: var(--color-surface-muted); }
 
@@ -829,3 +842,30 @@
   font-size: var(--text-xs);
 }
 .assistant-step__hint { margin: calc(var(--space-2) * -1) 0 0; color: var(--color-text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+/* Exceções de limite no editor do assistente e aba Configurações */
+.assistant-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-3);
+}
+.assistant-settings {
+  display: grid;
+  gap: var(--space-4);
+}
+.assistant-settings__group {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.assistant-settings__group h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+}
+.assistant-settings__group p { margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); }
+.assistant-settings__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+.ui-input.assistant-settings__locked { color: var(--color-text-muted); background: var(--color-surface-muted); }

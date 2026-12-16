@@ -16,12 +16,15 @@ import type {
     AssistantAuditPage,
     AssistantPublicItem,
     AssistantSave,
+    AssistantSettings,
+    AssistantSettingsSave,
     ConversationDetail,
     ConversationSummary,
     FolderItem,
     FolderSave,
     ProviderItem,
     ProviderSave,
+    ProviderTemplatePreset,
     RoleOption,
     SourceItem,
     SourceSave,
@@ -31,6 +34,10 @@ import type {
 } from "../types/baboonAssistants";
 
 const BASE = "/baboon/assistants";
+
+// Folga além do tempo total da pergunta: rede e gravação da resposta.
+const ASK_MARGIN_SECONDS = 50;
+const DEFAULT_ANSWER_DEADLINE_SECONDS = 150;
 
 export interface AssistantAuditQuery {
     limit: number;
@@ -66,8 +73,10 @@ export const baboonAssistantsApi = {
     deleteConversation: async (conversationId: number) =>
         (await api.delete<ActionResult>(`${BASE}/conversations/${conversationId}`)).data,
 
-    ask: async (assistantId: number, payload: AskRequest) =>
-        (await api.post<AskResult>(`${BASE}/available/${assistantId}/ask`, payload, { timeout: 200_000 })).data,
+    ask: async (assistantId: number, payload: AskRequest, answerDeadlineSeconds = DEFAULT_ANSWER_DEADLINE_SECONDS) =>
+        (await api.post<AskResult>(`${BASE}/available/${assistantId}/ask`, payload, {
+            timeout: (answerDeadlineSeconds + ASK_MARGIN_SECONDS) * 1000,
+        })).data,
 
     downloadFile: async (referenceId: number, fallbackName: string) => {
         const response = await api.get<Blob>(`${BASE}/files/${referenceId}`, { responseType: "blob", timeout: 120_000 });
@@ -152,8 +161,18 @@ export const baboonAssistantsApi = {
         (await api.get<VaultCredentialOption[]>(`${BASE}/admin/vault-credentials`, { signal })).data,
 
     // Provedores
+    // Configurações (limites padrão e tetos)
+    getSettings: async (signal?: AbortSignal) =>
+        (await api.get<AssistantSettings>(`${BASE}/admin/settings`, { signal })).data,
+
+    saveSettings: async (payload: AssistantSettingsSave) =>
+        (await api.put<AssistantSettings>(`${BASE}/admin/settings`, payload)).data,
+
     listProviders: async (signal?: AbortSignal) =>
         (await api.get<ProviderItem[]>(`${BASE}/admin/providers`, { signal })).data,
+
+    providerTemplates: async (signal?: AbortSignal) =>
+        (await api.get<ProviderTemplatePreset[]>(`${BASE}/admin/provider-templates`, { signal })).data,
 
     createProvider: async (payload: ProviderSave) =>
         (await api.post<ProviderItem>(`${BASE}/admin/providers`, payload)).data,

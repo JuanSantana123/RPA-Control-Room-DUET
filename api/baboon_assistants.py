@@ -35,12 +35,15 @@ from schemas.baboon_assistants import (
     AssistantPublicItem,
     AssistantPublish,
     AssistantSave,
+    AssistantSettings,
+    AssistantSettingsSave,
     ConversationDetail,
     ConversationSummary,
     FolderItem,
     FolderSave,
     ProviderItem,
     ProviderSave,
+    ProviderTemplatePreset,
     RoleOption,
     SourceItem,
     SourceSave,
@@ -554,6 +557,41 @@ def listar_credenciais(
 
 
 # ============================================================
+# CONFIGURAÇÕES (LIMITES PADRÃO E TETOS)
+# ============================================================
+
+@router.get(
+    "/admin/settings",
+    response_model=AssistantSettings,
+    summary="Configurações dos Assistentes",
+    description="Limites padrão das perguntas e os tetos. Requer 'Assistants:manage'.",
+)
+def obter_configuracoes(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return AssistantSettings(**service.obter_configuracoes(db))
+
+
+@router.put(
+    "/admin/settings",
+    response_model=AssistantSettings,
+    summary="Salvar configurações dos Assistentes",
+    description='Mudar um teto exige confirmation = "ALTERAR LIMITES" e fica na auditoria.',
+)
+def salvar_configuracoes(
+    payload: AssistantSettingsSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        dados = service.salvar_configuracoes(db, usuario, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return AssistantSettings(**dados)
+
+
+# ============================================================
 # PROVEDORES DE IA
 # ============================================================
 
@@ -563,6 +601,18 @@ def listar_provedores(
     usuario=Depends(require_permission(RESOURCE, "manage")),
 ):
     return [ProviderItem(**service.serializar_provedor(p)) for p in service.listar_provedores(db)]
+
+
+@router.get(
+    "/admin/provider-templates",
+    response_model=list[ProviderTemplatePreset],
+    summary="Moldes prontos de provedor de IA",
+    description="Pontos de partida editáveis (Claude e formato OpenAI). Nenhum fica fixo no servidor.",
+)
+def moldes_prontos(
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [ProviderTemplatePreset(**m) for m in service.moldes_prontos()]
 
 
 @router.post("/admin/providers", response_model=ProviderItem, status_code=201, summary="Criar provedor de IA")

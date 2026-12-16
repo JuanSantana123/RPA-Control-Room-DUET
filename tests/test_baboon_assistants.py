@@ -25,7 +25,7 @@ os.environ.setdefault("DATABASE_URL", "postgresql://savannaz_test:savannaz_test@
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from baboon import ai_provider, sources
+from baboon import ai_provider, provider_template, sources
 from baboon import assistants_service as service
 from models import (
     BaboonAiProvider,
@@ -33,6 +33,7 @@ from models import (
     BaboonAssistantAuditEvent,
     BaboonAssistantFolder,
     BaboonAssistantRole,
+    BaboonAssistantSettings,
     BaboonAssistantSource,
     BaboonConversation,
     BaboonMessage,
@@ -53,6 +54,7 @@ from schemas.baboon_assistants import (
     AssistantAdminItem,
     AssistantAuditItem,
     AssistantPublicItem,
+    AssistantSettings,
     ConversationDetail,
     FolderItem,
     ProviderItem,
@@ -101,6 +103,7 @@ class AssistantsServiceTests(unittest.TestCase):
                 BaboonMessage.__table__,
                 BaboonMessageReference.__table__,
                 BaboonAssistantAuditEvent.__table__,
+                BaboonAssistantSettings.__table__,
             ],
         )
         self.db = sessionmaker(bind=self.engine)()
@@ -336,7 +339,8 @@ class AssistantsServiceTests(unittest.TestCase):
         self.assertEqual(self.buscas[0][3:], ("buscar", ["buscar"]))
         enviado = self.respostas[0]
         self.assertEqual(enviado["api_key"], "sk-ant-teste-123")
-        self.assertEqual(enviado["kind"], "anthropic")
+        self.assertEqual(enviado["template"]["pedido"]["caminho"], "/messages")
+        self.assertEqual(enviado["base_url"], "https://api.anthropic.com/v1")
         self.assertEqual([t.name for t in enviado["tools"]], [f"s{self.fonte.id}_buscar"])
         self.assertIn("Pasta RH", enviado["tools"][0].description)
 
@@ -598,11 +602,208 @@ class AssistantsServiceTests(unittest.TestCase):
         )
 
     def test_provedor_na_nuvem(self):
-        self.assertTrue(ai_provider.roda_na_nuvem("anthropic", None))
-        self.assertTrue(ai_provider.roda_na_nuvem("openai_compatible", "https://api.openai.com/v1"))
+        self.assertTrue(ai_provider.roda_na_nuvem(None))
+        self.assertTrue(ai_provider.roda_na_nuvem("https://api.openai.com/v1"))
         for local in ("http://localhost:11434/v1", "http://127.0.0.1:1234/v1", "http://10.0.0.5/v1",
                       "http://ia.empresa.local/v1", "http://servidor/v1", "http://192.168.1.2:8000/v1"):
-            self.assertFalse(ai_provider.roda_na_nuvem("openai_compatible", local), local)
+            self.assertFalse(ai_provider.roda_na_nuvem(local), local)
+
+    # ------------------------------------------------------------ molde do provedor
+
+    def test_pedido_antigo_sem_molde_recebe_o_molde_pronto(self):
+        dados = service.serializar_provedor(self.provedor)
+        self.assertEqual(dados["template"]["pedido"]["caminho"], "/messages")
+        self.assertIn("anthropic-beta", dados["template"]["pedido"]["cabecalhos"])
+        self.assertEqual(dados["base_url"], "https://api.anthropic.com/v1")
+        self.assertEqual(dados["kind"], "anthropic")
+        antigo = service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="Claude antigo", kind="anthropic",
+            model="claude-modelo-antigo", api_key=None,
+        )
+        self.assertNotIn("anthropic-beta", antigo.template["pedido"]["cabecalhos"])
+        self.assertNotIn("fallbacks", antigo.template["pedido"]["corpo"])
+
+    def test_molde_proprio_e_tipo_pelo_endereco(self):
+        molde = provider_template.molde_pronto("openai")
+        molde["pedido"]["corpo"]["max_completion_tokens"] = 4000
+        del molde["pedido"]["corpo"]["max_tokens"]
+        provedor = service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="DeepSeek", model="deepseek-chat",
+            api_key=None, base_url="https://api.deepseek.com/v1", template=molde,
+        )
+        dados = service.serializar_provedor(provedor)
+        self.assertEqual(dados["kind"], "openai_compatible")
+        self.assertEqual(dados["template"], molde)
+        self.assertTrue(dados["runs_in_cloud"])
+        ProviderItem(**dados)
+
+        # Editar sem mandar molde mantém o molde salvo.
+        service.salvar_provedor(
+            self.db, self.admin, provider_id=provedor.id, name="DeepSeek", model="deepseek-chat",
+            api_key=None, base_url="https://api.deepseek.com/v1",
+        )
+        self.assertEqual(self.db.get(BaboonAiProvider, provedor.id).template, molde)
+
+    def test_molde_invalido_vira_422_sem_repetir_valores(self):
+        molde = provider_template.molde_pronto("openai")
+        molde["pedido"]["cabecalhos"]["Authorization"] = "Bearer sk-colado-no-molde"
+        with self.assertRaises(service.AssistantServiceError) as contexto:
+            service.salvar_provedor(
+                self.db, self.admin, provider_id=None, name="X", model="m", api_key=None,
+                base_url="https://api.exemplo.com/v1", template=molde,
+            )
+        self.assertEqual(contexto.exception.status_code, 422)
+        self.assertTrue(contexto.exception.message.startswith("Molde inválido:"))
+        self.assertNotIn("sk-colado-no-molde", contexto.exception.message)
+        self.assertEqual(self._status(lambda: service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="X", model="m", api_key=None,
+            base_url="https://api.exemplo.com/v1",
+        )), 422)
+
+    def test_claude_sem_chave_vai_sem_cabecalho_de_chave(self):
+        provedor = service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="Sem chave", kind="anthropic", model=None, api_key=None,
+        )
+        self.assertIsNone(service._chave_do_provedor(provedor))
+
+    def test_erro_do_molde_diz_o_caminho(self):
+        erro = ai_provider.ProviderError("molde_sem_pedido", "choices[0].message.tool_calls")
+        self.assertIn("choices[0].message.tool_calls", service.mensagem_do_provedor(erro))
+        self.assertNotIn("{detalhe}", service.mensagem_do_provedor(ai_provider.ProviderError("molde_sem_texto")))
+        for preset in service.moldes_prontos():
+            provider_template.validar_molde(preset["template"])
+
+    # ------------------------------------------------------------ configurações e limites
+
+    def _salvar_config(self, confirmation=None, **mudancas):
+        dados = service.obter_configuracoes(self.db)
+        campos = {k: dados[k] for k in service.CAMPOS_DA_CONFIGURACAO}
+        campos.update(mudancas)
+        return service.salvar_configuracoes(self.db, self.admin, confirmation=confirmation, **campos)
+
+    def _eventos(self, evento):
+        return self.db.query(BaboonAssistantAuditEvent).filter(BaboonAssistantAuditEvent.event == evento).count()
+
+    def test_configuracao_padrao_e_os_valores_de_antes(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            dados = service.obter_configuracoes(self.db)
+        AssistantSettings(**dados)
+        self.assertEqual(
+            [dados[k] for k in service.CAMPOS_DA_CONFIGURACAO],
+            [5, 120, 150, 5, 10, 50, 1800, 50],
+        )
+        self._perguntar(self.ana)
+        self.assertEqual(self.respostas[-1]["limites"], ai_provider.Limites())
+
+    def test_limites_da_configuracao_chegam_na_pergunta(self):
+        self._salvar_config(
+            max_tool_calls=3, call_timeout_seconds=60, answer_deadline_seconds=90, max_response_mb=2,
+        )
+        self.assertEqual(self._eventos("settings.update"), 1)
+        self._perguntar(self.ana)
+        self.assertEqual(
+            self.respostas[-1]["limites"],
+            ai_provider.Limites(
+                max_tool_calls=3, call_timeout_seconds=60, answer_deadline_seconds=90,
+                max_response_bytes=2 * 1024 * 1024,
+            ),
+        )
+
+    def test_limite_acima_do_teto_ou_invalido(self):
+        for mudanca in (
+            {"max_tool_calls": 51},
+            {"answer_deadline_seconds": 1801},
+            {"max_response_mb": 51},
+            {"max_tool_calls": 0},
+            {"call_timeout_seconds": 200, "answer_deadline_seconds": 150},
+            {"questions_per_minute": 601},
+        ):
+            self.assertEqual(self._status(lambda: self._salvar_config(**mudanca)), 422, mudanca)
+
+    def test_tetos_exigem_confirmacao_digitada(self):
+        self.assertEqual(self._status(lambda: self._salvar_config(ceiling_tool_calls=80)), 422)
+        self.assertEqual(self._status(lambda: self._salvar_config("alterar", ceiling_tool_calls=80)), 422)
+        dados = self._salvar_config(service.CONFIRMACAO_TETOS, ceiling_tool_calls=80, max_tool_calls=70)
+        self.assertEqual((dados["ceiling_tool_calls"], dados["max_tool_calls"]), (80, 70))
+        self.assertEqual(self._eventos("settings.ceilings"), 1)
+        # Valor absurdo continua recusado, mesmo confirmado.
+        self.assertEqual(
+            self._status(lambda: self._salvar_config(service.CONFIRMACAO_TETOS, ceiling_tool_calls=100000)), 422
+        )
+
+    def test_perguntas_por_minuto_vem_da_configuracao(self):
+        self._salvar_config(questions_per_minute=2)
+        self._perguntar(self.ana)
+        self._perguntar(self.ana)
+        self.assertEqual(self._status(lambda: self._perguntar(self.ana)), 429)
+
+    def _assistente_com(self, usuario=None, **limites):
+        return service.salvar_assistente(
+            self.db, usuario or self.admin, assistant_id=self.assistente.id, name="Assistente RH",
+            description=None, instructions="", provider_id=self.provedor.id,
+            role_ids=[self.rh.id], source_ids=[self.fonte.id], **limites,
+        )
+
+    def test_excecao_do_assistente(self):
+        assistente = self._assistente_com(max_tool_calls=8, answer_deadline_seconds=300)
+        dados = service.serializar_assistente_admin(self.db, assistente)
+        self.assertEqual((dados["max_tool_calls"], dados["answer_deadline_seconds"]), (8, 300))
+        self.assertEqual(
+            (dados["effective_max_tool_calls"], dados["effective_answer_deadline_seconds"]), (8, 300)
+        )
+        publico = service.serializar_assistente_publico(self.db, assistente)
+        self.assertEqual(publico["answer_deadline_seconds"], 300)
+        self._perguntar(self.ana)
+        limites = self.respostas[-1]["limites"]
+        self.assertEqual((limites.max_tool_calls, limites.answer_deadline_seconds), (8, 300))
+
+        self.assertEqual(self._status(lambda: self._assistente_com(max_tool_calls=51)), 422)
+        self.assertEqual(self._status(lambda: self._assistente_com(answer_deadline_seconds=5)), 422)
+
+        # Teto baixado depois: vale o teto.
+        self._salvar_config(service.CONFIRMACAO_TETOS, ceiling_tool_calls=6, max_tool_calls=5)
+        self._perguntar(self.ana)
+        self.assertEqual(self.respostas[-1]["limites"].max_tool_calls, 6)
+
+        # Vazio volta a usar a configuração.
+        self._assistente_com()
+        self._perguntar(self.ana)
+        self.assertEqual(self.respostas[-1]["limites"].max_tool_calls, 5)
+
+    def test_chave_no_endereco_exige_confirmacao(self):
+        molde = provider_template.molde_pronto("openai")
+        molde["pedido"]["caminho"] = "/chat/completions?key={chave}"
+        molde["pedido"]["cabecalhos"] = {}
+
+        def salvar(provider_id=None, **extra):
+            return service.salvar_provedor(
+                self.db, self.admin, provider_id=provider_id, name="Chave no link", model="m",
+                api_key="k-falsa", base_url="https://ia.exemplo/v1", template=molde, **extra,
+            )
+
+        self.assertEqual(self._status(lambda: salvar()), 422)
+        self.assertEqual(self._status(lambda: salvar(key_in_url=True)), 422)
+        self.assertEqual(self._status(lambda: salvar(key_in_url=True, confirmation="sim")), 422)
+        provedor = salvar(key_in_url=True, confirmation=service.CONFIRMACAO_CHAVE_NO_ENDERECO)
+        dados = service.serializar_provedor(provedor)
+        self.assertTrue(dados["key_in_url"])
+        ProviderItem(**dados)
+        self.assertEqual(self._eventos("provider.key_in_url"), 1)
+        # Já liberada: editar não pede de novo.
+        salvar(provider_id=provedor.id, key_in_url=True)
+        self.assertEqual(self._eventos("provider.key_in_url"), 1)
+        # Desligar com o molde ainda usando a chave no caminho: recusado.
+        self.assertEqual(self._status(lambda: salvar(provider_id=provedor.id, key_in_url=False)), 422)
+
+    def test_interrogacao_com_valor_fixo_no_caminho(self):
+        molde = provider_template.molde_pronto("openai")
+        molde["pedido"]["caminho"] = "/openai/deployments/gpt/chat/completions?api-version=2024-10-21"
+        molde["pedido"]["cabecalhos"] = {"api-key": "{chave}"}
+        provedor = service.salvar_provedor(
+            self.db, self.admin, provider_id=None, name="Azure antigo", model="gpt",
+            api_key="k-falsa", base_url="https://recurso.openai.azure.com", template=molde,
+        )
+        self.assertFalse(service.serializar_provedor(provedor)["key_in_url"])
 
     # ------------------------------------------------------------ várias fontes
 
@@ -685,6 +886,16 @@ class AssistantsServiceTests(unittest.TestCase):
                 )
         self.assertEqual(erro.exception.status_code, 502)
         self.assertIn("Nenhuma máquina de IA disponível", str(erro.exception))
+
+    def test_tela_espera_o_prazo_da_fonte_que_responde_sozinha(self):
+        # Os limites valem só para a IA do Lion; um tempo total baixo
+        # não pode cortar a espera de uma fonte que responde sozinha.
+        self._salvar_config(answer_deadline_seconds=30, call_timeout_seconds=20)
+        fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)
+        assistente = self._assistente_responder(fonte)
+        publico = service.serializar_assistente_publico(self.db, assistente)
+        self.assertEqual(publico["answer_deadline_seconds"], sources.RESPONDER_TIMEOUT_SECONDS)
+        self.assertEqual(service.serializar_assistente_publico(self.db, self.assistente)["answer_deadline_seconds"], 30)
 
     def test_codigo_desconhecido_da_maquina_vira_mensagem_generica(self):
         fonte = self._fonte("Agente", self.RESPONDER, sha="d" * 64)

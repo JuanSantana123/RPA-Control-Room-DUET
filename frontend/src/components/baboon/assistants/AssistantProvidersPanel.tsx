@@ -3,18 +3,23 @@
 // ============================================================
 //
 // Somente Assistants:manage. Cadastro da IA que escreve as
-// respostas no modo ferramentas:
-// - Claude (Anthropic, na nuvem, chave obrigatória);
-// - Compatível com OpenAI: qualquer servidor que fale o formato
-//   /chat/completions com tool calling (Ollama, vLLM, LM Studio,
-//   OpenAI...). Endereço obrigatório; chave opcional. O servidor
-//   do Lion diz se o endereço sai da rede (runs_in_cloud).
+// respostas no modo ferramentas. Nenhum provedor fica fixo no
+// código: cada um tem um molde (JSON) que diz como montar o
+// pedido e onde ler a resposta. Claude e OpenAI são moldes
+// prontos, editáveis; qualquer outro (DeepSeek, IA local...) é
+// só escrever o molde. O servidor valida o molde e diz se o
+// endereço sai da rede (runs_in_cloud).
 //
 // Fontes com a função responder não usam provedor.
 //
 // A chave é só de escrita: vai criptografada para o servidor e
 // nunca volta para a tela; a lista mostra apenas se há chave.
-// Deixar o campo vazio ao editar mantém a chave atual.
+// Deixar o campo vazio ao editar mantém a chave atual. Sem
+// chave, os cabeçalhos do molde que usam {chave} não são enviados.
+//
+// A chave vai em cabeçalho. Só com "Permitir chave no endereço"
+// ligado (confirmação digitada e auditoria) o molde pode usar
+// {chave} depois do "?" em pedido.caminho.
 // ============================================================
 
 import { Cloud, PlugZap, Plus, RefreshCw, Server } from "lucide-react";
@@ -23,44 +28,87 @@ import { useState } from "react";
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
-import type { ProviderItem, ProviderKind, ProviderSave } from "../../../types/baboonAssistants";
+import type {
+    ProviderItem,
+    ProviderSave,
+    ProviderTemplate,
+    ProviderTemplatePreset,
+} from "../../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
 import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
-import PremiumSelect from "../../ui/PremiumSelect";
+import { TextAreaField } from "../../ui/TextAreaField";
+import { Switch } from "../../ui/Switch";
 import { TextField } from "../../ui/TextField";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { formatAssistantDate } from "./assistantFormat";
 
 const DEFAULT_MODEL = "claude-opus-5-5";
+const TEMPLATE_MAX_BYTES = 256 * 1024;
+const KEY_IN_URL_CONFIRMATION = "CHAVE NO ENDEREÇO";
 
-const KIND_LABELS: Record<ProviderKind, string> = {
-    anthropic: "Claude (Anthropic)",
-    openai_compatible: "Compatível com OpenAI",
-};
+function formatTemplate(template: ProviderTemplate | undefined): string {
+    return template ? JSON.stringify(template, null, 2) : "";
+}
+
+function parseTemplate(text: string): { template: ProviderTemplate | null; error: string } {
+    if (!text.trim()) return { template: null, error: "" };
+    if (new TextEncoder().encode(text).length > TEMPLATE_MAX_BYTES) {
+        return { template: null, error: "O molde passa de 256 KB." };
+    }
+    try {
+        const parsed: unknown = JSON.parse(text);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            return { template: null, error: "O molde precisa ser um objeto JSON: { ... }." };
+        }
+        return { template: parsed as ProviderTemplate, error: "" };
+    } catch {
+        return { template: null, error: "O molde não é um JSON válido. Confira vírgulas, aspas e chaves." };
+    }
+}
 
 function ProviderDialog({
     current,
+    presets,
+    presetsError,
     onSave,
     onClose,
 }: {
     current: ProviderItem | null;
+    presets: ProviderTemplatePreset[];
+    presetsError: string;
     onSave: (payload: ProviderSave) => Promise<void>;
     onClose: () => void;
 }) {
-    const [kind, setKind] = useState<ProviderKind>(current?.kind ?? "anthropic");
-    const [name, setName] = useState(current?.name ?? "Claude");
-    const [model, setModel] = useState(current?.model ?? DEFAULT_MODEL);
-    const [baseUrl, setBaseUrl] = useState(current?.base_url ?? "");
+    const first = presets[0];
+    const [name, setName] = useState(current?.name ?? first?.name.split(" ")[0] ?? "");
+    const [model, setModel] = useState(current?.model ?? (first?.id === "claude" ? DEFAULT_MODEL : ""));
+    const [baseUrl, setBaseUrl] = useState(current?.base_url ?? first?.base_url ?? "");
+    const [templateText, setTemplateText] = useState(formatTemplate(current?.template ?? first?.template));
     const [apiKey, setApiKey] = useState("");
-    const openai = kind === "openai_compatible";
-    const hasKey = Boolean(current?.has_api_key) && current?.kind === kind;
-    const urlError = openai && baseUrl.trim() && !/^https?:\/\/[^\s]+$/i.test(baseUrl.trim())
+    const [keyInUrl, setKeyInUrl] = useState(Boolean(current?.key_in_url));
+    const [keyInUrlConfirmation, setKeyInUrlConfirmation] = useState("");
+    const hasKey = Boolean(current?.has_api_key);
+    // Já liberada antes: editar não pede de novo.
+    const unlocking = keyInUrl && !current?.key_in_url;
+    const keyInUrlConfirmed = !unlocking || keyInUrlConfirmation.trim() === KEY_IN_URL_CONFIRMATION;
+    const urlError = baseUrl.trim() && !/^https?:\/\/[^\s]+$/i.test(baseUrl.trim())
         ? "Use um endereço que comece com http:// ou https://."
         : "";
-    const incomplete = !name.trim() || (openai && (!model.trim() || !baseUrl.trim())) || Boolean(urlError);
+    const parsed = parseTemplate(templateText);
+    const templateError = parsed.error;
+    const incomplete = !name.trim() || !model.trim() || !baseUrl.trim() || Boolean(urlError) || !parsed.template
+        || !keyInUrlConfirmed;
+
+    const applyPreset = (preset: ProviderTemplatePreset) => {
+        setTemplateText(formatTemplate(preset.template));
+        const knownUrls = presets.map((entry) => entry.base_url);
+        if (!baseUrl.trim() || knownUrls.includes(baseUrl.trim())) setBaseUrl(preset.base_url);
+        if (preset.id === "claude" && !model.trim()) setModel(DEFAULT_MODEL);
+        if (preset.id !== "claude" && model === DEFAULT_MODEL) setModel("");
+    };
 
     return (
         <AssistantFormDialog
@@ -74,81 +122,48 @@ function ProviderDialog({
             onClose={onClose}
             onSubmit={() => onSave({
                 name: name.trim(),
-                kind,
                 model: model.trim() || null,
                 api_key: apiKey.trim() || null,
-                base_url: openai ? baseUrl.trim() : null,
+                base_url: baseUrl.trim(),
+                template: parsed.template ?? {},
+                key_in_url: keyInUrl,
+                confirmation: unlocking ? keyInUrlConfirmation.trim() : null,
             })}
         >
-            <div className="ui-field">
-                <label className="ui-field__label" htmlFor="assistant-provider-kind">Tipo</label>
-                <PremiumSelect
-                    id="assistant-provider-kind"
-                    aria-label="Tipo"
-                    value={kind}
-                    onChange={(event) => {
-                        const next = event.target.value as ProviderKind;
-                        setKind(next);
-                        if (next === "anthropic" && !model.trim()) setModel(DEFAULT_MODEL);
-                        if (next === "openai_compatible" && model === DEFAULT_MODEL) setModel("");
-                    }}
-                >
-                    {(Object.keys(KIND_LABELS) as ProviderKind[]).map((value) => (
-                        <option key={value} value={value}>{KIND_LABELS[value]}</option>
-                    ))}
-                </PremiumSelect>
-                <p className="ui-field__description">
-                    {openai
-                        ? "Qualquer servidor no formato da OpenAI com chamada de funções (tool calling): Ollama, vLLM, LM Studio, a própria OpenAI. Pode rodar dentro da empresa."
-                        : "Claude, da Anthropic, pela chave de API."}
-                </p>
-            </div>
-            {openai ? (
-                <FeedbackBanner
-                    tone="info"
-                    title="Dentro ou fora da empresa"
-                    message="Se o endereço for de um servidor da sua rede, os dados não saem da empresa. Se for da internet, as perguntas e os trechos das fontes são enviados a esse serviço. Depois de salvar, a lista mostra qual é o caso."
-                />
-            ) : (
-                <FeedbackBanner
-                    tone="warning"
-                    title="Roda na nuvem"
-                    message="As perguntas e trechos dos arquivos das fontes são enviados à Anthropic para gerar as respostas."
-                />
-            )}
+            <FeedbackBanner
+                tone="info"
+                title="Dentro ou fora da empresa"
+                message="Se o endereço for de um servidor da sua rede, os dados não saem da empresa. Se for da internet, as perguntas e os trechos das fontes são enviados a esse serviço. Depois de salvar, a lista mostra qual é o caso."
+            />
             <TextField id="assistant-provider-name" label="Nome" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
-            {openai && (
-                <TextField
-                    id="assistant-provider-url"
-                    label="Endereço da API"
-                    description="Até o /v1, sem /chat/completions. Ex.: http://servidor-ia:11434/v1"
-                    maxLength={300}
-                    required
-                    spellCheck={false}
-                    autoComplete="off"
-                    value={baseUrl}
-                    error={urlError}
-                    onChange={(event) => setBaseUrl(event.target.value)}
-                />
-            )}
+            <TextField
+                id="assistant-provider-url"
+                label="Endereço base"
+                description="O começo do endereço da API. O molde diz o caminho depois dele. Ex.: https://api.anthropic.com/v1 ou http://servidor-ia:11434/v1"
+                maxLength={300}
+                required
+                spellCheck={false}
+                autoComplete="off"
+                value={baseUrl}
+                error={urlError}
+                onChange={(event) => setBaseUrl(event.target.value)}
+            />
             <TextField
                 id="assistant-provider-model"
                 label="Modelo"
-                description={openai ? "Nome do modelo no servidor. Ex.: llama3.1" : `Vazio usa o padrão: ${DEFAULT_MODEL}.`}
+                description="Nome do modelo no provedor. Ex.: claude-opus-5-5, gpt-5, llama3.1"
                 maxLength={80}
-                required={openai}
+                required
                 spellCheck={false}
                 value={model}
                 onChange={(event) => setModel(event.target.value)}
             />
             <TextField
                 id="assistant-provider-key"
-                label={openai ? "Chave de API (opcional)" : "Chave de API"}
+                label="Chave de API (opcional)"
                 description={hasKey
                     ? "Há uma chave salva. Deixe vazio para manter; preencha só para trocar."
-                    : openai
-                        ? "Só se o servidor pedir. Servidores locais costumam não pedir."
-                        : "Cole a chave criada no Console da Anthropic. Sem chave, o provedor não responde."}
+                    : "Só se o provedor pedir. Servidores locais costumam não pedir. No molde, ela entra onde estiver escrito {chave}."}
                 type="password"
                 autoComplete="new-password"
                 spellCheck={false}
@@ -156,6 +171,64 @@ function ProviderDialog({
                 value={apiKey}
                 onChange={(event) => setApiKey(event.target.value)}
             />
+            <div className="ui-field">
+                <span className="ui-field__label" id="assistant-provider-presets-label">Molde pronto</span>
+                <p className="ui-field__description">
+                    Troca o molde abaixo por um ponto de partida. Depois você pode editar qualquer campo.
+                </p>
+                {presetsError ? (
+                    <p className="ui-field__description">{presetsError}</p>
+                ) : (
+                    <div role="group" aria-labelledby="assistant-provider-presets-label" className="assistant-provider-presets">
+                        {presets.map((preset) => (
+                            <Button key={preset.id} variant="secondary" size="sm" onClick={() => applyPreset(preset)}>
+                                {`Usar molde ${preset.name}`}
+                            </Button>
+                        ))}
+                    </div>
+                )}
+            </div>
+            <TextAreaField
+                id="assistant-provider-template"
+                containerClassName="assistant-provider-template"
+                label="Molde (JSON)"
+                description="Como montar o pedido (pedido, mensagens, ferramenta) e onde ler a resposta (resposta). Variáveis como {{modelo}} e {{mensagens}} são preenchidas pelo Lion. {chave} vai nos cabeçalhos; depois do ? em pedido.caminho só com a opção abaixo ligada. Valores fixos depois do ? são aceitos, ex.: /chat/completions?api-version=2024-10-21"
+                required
+                rows={18}
+                spellCheck={false}
+                autoComplete="off"
+                value={templateText}
+                error={templateError}
+                onChange={(event) => setTemplateText(event.target.value)}
+            />
+            <Switch
+                label="Permitir chave no endereço"
+                description="Só para provedores que não aceitam a chave em cabeçalho. Deixe desligado sempre que possível."
+                checked={keyInUrl}
+                onChange={(event) => {
+                    setKeyInUrl(event.target.checked);
+                    setKeyInUrlConfirmation("");
+                }}
+            />
+            {unlocking && (
+                <>
+                    <FeedbackBanner
+                        tone="warning"
+                        title="A chave pode ficar gravada em logs e proxies"
+                        message="No endereço, a chave pode aparecer em logs de proxies, firewalls e do próprio provedor. O Lion esconde a chave nos logs dele, mas não controla os outros. A liberação fica registrada na auditoria."
+                    />
+                    <TextField
+                        id="assistant-provider-key-in-url-confirmation"
+                        label={`Digite ${KEY_IN_URL_CONFIRMATION} para confirmar`}
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={40}
+                        required
+                        value={keyInUrlConfirmation}
+                        onChange={(event) => setKeyInUrlConfirmation(event.target.value)}
+                    />
+                </>
+            )}
         </AssistantFormDialog>
     );
 }
@@ -169,6 +242,10 @@ export default function AssistantProvidersPanel() {
     const [editing, setEditing] = useState<ProviderItem | "new" | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
+    const presets = useMcpResource(baboonAssistantsApi.providerTemplates, {
+        enabled: true,
+        errorMessage: "Não foi possível carregar os moldes prontos.",
+    });
     const list = providers.data ?? [];
 
     const test = async (item: ProviderItem) => {
@@ -216,7 +293,7 @@ export default function AssistantProvidersPanel() {
                         <Button variant="ghost" size="sm" busy={providers.loading} loadingLabel="Atualizando" onClick={() => void providers.reload()}>
                             <RefreshCw size={15} aria-hidden="true" />Atualizar
                         </Button>
-                        <Button variant="primary" size="sm" onClick={() => setEditing("new")}>
+                        <Button variant="primary" size="sm" disabled={presets.loading && !presets.data} onClick={() => setEditing("new")}>
                             <Plus size={15} aria-hidden="true" />Novo provedor
                         </Button>
                     </>
@@ -241,13 +318,16 @@ export default function AssistantProvidersPanel() {
                             <div className="mcp-tool-row__identity">
                                 <strong>{item.name}</strong>
                                 <code>{item.model}</code>
-                                <p>{item.base_url ? `${KIND_LABELS[item.kind]} · ${item.base_url}` : KIND_LABELS[item.kind]}</p>
+                                {item.base_url && <p>{item.base_url}</p>}
                                 <p>{`Atualizado em ${formatAssistantDate(item.updated_at)}`}</p>
                             </div>
                             <div className="mcp-tool-row__meta">
-                                <span className={`mcp-status mcp-status--${item.has_api_key ? "active" : item.kind === "anthropic" ? "expired" : "off"}`}>
+                                <span className={`mcp-status mcp-status--${item.has_api_key ? "active" : "off"}`}>
                                     {item.has_api_key ? "Chave salva" : "Sem chave"}
                                 </span>
+                                {item.key_in_url && (
+                                    <span className="mcp-status mcp-status--warning">Chave no endereço</span>
+                                )}
                                 {item.runs_in_cloud ? (
                                     <span className="mcp-tool-row__roles"><Cloud size={14} aria-hidden="true" />Roda na nuvem</span>
                                 ) : (
@@ -260,7 +340,6 @@ export default function AssistantProvidersPanel() {
                                     size="sm"
                                     busy={testingId === item.id}
                                     loadingLabel="Testando"
-                                    disabled={item.kind === "anthropic" && !item.has_api_key}
                                     onClick={() => void test(item)}
                                 >
                                     Testar conexão
@@ -276,6 +355,8 @@ export default function AssistantProvidersPanel() {
             {editing && (
                 <ProviderDialog
                     current={editing === "new" ? null : editing}
+                    presets={presets.data ?? []}
+                    presetsError={presets.error}
                     onClose={() => setEditing(null)}
                     onSave={async (payload) => {
                         const saved = editing === "new"

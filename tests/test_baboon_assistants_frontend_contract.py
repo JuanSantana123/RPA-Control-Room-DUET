@@ -23,6 +23,7 @@ SERVICE_FILE = ROOT / "frontend" / "src" / "services" / "baboonAssistantsApi.ts"
 MODELS = [
     "ProviderSave",
     "ProviderItem",
+    "ProviderTemplatePreset",
     "ActionResult",
     "SourceSave",
     "SourceToolItem",
@@ -35,6 +36,8 @@ MODELS = [
     "AssistantSave",
     "AssistantPublish",
     "AssistantAdminItem",
+    "AssistantSettings",
+    "AssistantSettingsSave",
     "FolderSave",
     "FolderItem",
     "RoleOption",

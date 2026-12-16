@@ -119,6 +119,18 @@ function FormStep({ number, title, hint, children }: { number: number; title: st
     );
 }
 
+// Campo opcional de número: vazio = usa a aba Configurações.
+function optionalNumber(text: string): number | null {
+    const trimmed = text.trim();
+    return trimmed ? Number(trimmed) : null;
+}
+
+function optionalNumberError(text: string, min: number): string {
+    const trimmed = text.trim();
+    if (!trimmed) return "";
+    return /^\d+$/.test(trimmed) && Number(trimmed) >= min ? "" : `Use um número inteiro a partir de ${min}, ou deixe vazio.`;
+}
+
 function AssistantDialog({
     current,
     initialFolderId,
@@ -145,6 +157,10 @@ function AssistantDialog({
     const [roleIds, setRoleIds] = useState<number[]>(current?.role_ids ?? []);
     const [sourceIds, setSourceIds] = useState<number[]>(current?.source_ids ?? []);
     const [folderId, setFolderId] = useState<number | null>(current ? current.folder_id : initialFolderId);
+    const [maxToolCalls, setMaxToolCalls] = useState(current?.max_tool_calls != null ? String(current.max_tool_calls) : "");
+    const [deadline, setDeadline] = useState(current?.answer_deadline_seconds != null ? String(current.answer_deadline_seconds) : "");
+    const maxToolCallsError = optionalNumberError(maxToolCalls, 1);
+    const deadlineError = optionalNumberError(deadline, 10);
     const provider = providers.find((item) => item.id === providerId) ?? null;
     const nameError = name.trim() ? "" : "Informe o nome.";
     const sourcesById = new Map(sources.map((source) => [source.id, source]));
@@ -161,7 +177,7 @@ function AssistantDialog({
             description="Preencha os 5 passos. Para publicar, use o botão Publicar na lista."
             submitLabel={current ? "Salvar assistente" : "Criar assistente"}
             errorTitle="Assistente não salvo"
-            submitDisabled={Boolean(nameError)}
+            submitDisabled={Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError)}
             wide
             onClose={onClose}
             onSubmit={() => onSave({
@@ -172,6 +188,8 @@ function AssistantDialog({
                 folder_id: folderId,
                 role_ids: roleIds,
                 source_ids: sourceIds,
+                max_tool_calls: optionalNumber(maxToolCalls),
+                answer_deadline_seconds: optionalNumber(deadline),
             })}
         >
             <FormStep number={1} title="Nome e pasta">
@@ -293,6 +311,30 @@ function AssistantDialog({
                         value={instructions}
                         onChange={(event) => setInstructions(event.target.value)}
                     />
+                )}
+                {!responderSource && (
+                    <div className="assistant-limits">
+                        <TextField
+                            id="assistant-edit-max-tool-calls"
+                            label="Consultas às fontes por pergunta (opcional)"
+                            description={`Vazio: usa o valor da aba Configurações.${current ? ` Hoje vale ${current.effective_max_tool_calls}.` : ""}`}
+                            inputMode="numeric"
+                            maxLength={4}
+                            value={maxToolCalls}
+                            error={maxToolCallsError}
+                            onChange={(event) => setMaxToolCalls(event.target.value)}
+                        />
+                        <TextField
+                            id="assistant-edit-deadline"
+                            label="Tempo total da pergunta, em segundos (opcional)"
+                            description={`Vazio: usa o valor da aba Configurações.${current ? ` Hoje vale ${current.effective_answer_deadline_seconds} s.` : ""}`}
+                            inputMode="numeric"
+                            maxLength={5}
+                            value={deadline}
+                            error={deadlineError}
+                            onChange={(event) => setDeadline(event.target.value)}
+                        />
+                    </div>
                 )}
             </FormStep>
 

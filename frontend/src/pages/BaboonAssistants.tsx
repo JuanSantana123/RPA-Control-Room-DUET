@@ -11,29 +11,32 @@
 // - Assistentes -> Assistants:create ou Assistants:manage;
 // - Fontes de conhecimento -> Assistants:manage;
 // - Provedores  -> Assistants:manage;
+// - Configurações -> Assistants:manage;
 // - Auditoria   -> Assistants:audit.
 // ============================================================
 
-import { Bot, Database, MessagesSquare, PlugZap, ScrollText, type LucideIcon } from "lucide-react";
+import { Bot, Database, MessagesSquare, PlugZap, ScrollText, Settings2, type LucideIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import AssistantAuditPanel from "../components/baboon/assistants/AssistantAuditPanel";
 import AssistantChatPanel from "../components/baboon/assistants/AssistantChatPanel";
 import AssistantProvidersPanel from "../components/baboon/assistants/AssistantProvidersPanel";
+import AssistantSettingsPanel from "../components/baboon/assistants/AssistantSettingsPanel";
 import AssistantSourcesPanel from "../components/baboon/assistants/AssistantSourcesPanel";
 import AssistantsAdminPanel from "../components/baboon/assistants/AssistantsAdminPanel";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import PageHeader from "../components/ui/PageHeader";
 import { useAuth } from "../context/useAuth";
 
-type AssistantTab = "chat" | "assistants" | "sources" | "providers" | "audit";
+type AssistantTab = "chat" | "assistants" | "sources" | "providers" | "settings" | "audit";
 
 const TABS: Array<{ id: AssistantTab; label: string; description: string; icon: LucideIcon }> = [
     { id: "chat", label: "Conversar", description: "Perguntar aos assistentes", icon: MessagesSquare },
     { id: "assistants", label: "Assistentes", description: "Criar e publicar", icon: Bot },
     { id: "sources", label: "Fontes de conhecimento", description: "ZIP da TI: busca ou responde", icon: Database },
     { id: "providers", label: "Provedores de IA", description: "A IA do Lion e a chave dela", icon: PlugZap },
+    { id: "settings", label: "Configurações", description: "Limites e tetos das perguntas", icon: Settings2 },
     { id: "audit", label: "Auditoria", description: "Quem fez o quê", icon: ScrollText },
 ];
 
@@ -50,6 +53,7 @@ export default function BaboonAssistants() {
         assistants: canCreate || canManage,
         sources: canManage,
         providers: canManage,
+        settings: canManage,
         audit: canAudit,
     };
     const visibleTabs = TABS.filter((tab) => allowed[tab.id]);
@@ -128,6 +132,7 @@ export default function BaboonAssistants() {
                         {active === "assistants" && <AssistantsAdminPanel canManage={canManage} />}
                         {active === "sources" && <AssistantSourcesPanel />}
                         {active === "providers" && <AssistantProvidersPanel />}
+                        {active === "settings" && <AssistantSettingsPanel />}
                         {active === "audit" && <AssistantAuditPanel />}
                     </div>
                 </>

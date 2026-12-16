@@ -170,6 +170,96 @@ class DatabaseMigrationTests(unittest.TestCase):
         self.assertNotIn("last_activity_at", session_columns)
         self.assertNotIn("revoked_reason", session_columns)
 
+    def test_ai_provider_templates_are_backfilled_and_downgrade_guarded(self):
+        self._alembic(command.upgrade, "b7d2e4a91c36")
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO baboon_ai_providers (name, kind, model, base_url, created_at, updated_at) VALUES "
+                    "('Com reserva', 'anthropic', 'claude-opus-5-5', NULL, now(), now()), "
+                    "('Sem reserva', 'anthropic', 'claude-modelo-antigo', NULL, now(), now()), "
+                    "('Local', 'openai_compatible', 'modelo-local', 'http://servidor-ia:11434/v1', now(), now())"
+                )
+            )
+
+        self._alembic(command.upgrade, "head")
+
+        with engine.connect() as connection:
+            rows = {
+                row.name: row
+                for row in connection.execute(
+                    text("SELECT name, base_url, template FROM baboon_ai_providers")
+                ).all()
+            }
+            nullable = {
+                column["name"]: column["nullable"]
+                for column in inspect(connection).get_columns("baboon_ai_providers")
+            }
+        self.assertFalse(nullable["template"])
+        com, sem, local = rows["Com reserva"], rows["Sem reserva"], rows["Local"]
+        self.assertEqual(com.base_url, "https://api.anthropic.com/v1")
+        self.assertIn("anthropic-beta", com.template["pedido"]["cabecalhos"])
+        self.assertEqual(com.template["pedido"]["corpo"]["fallbacks"], "default")
+        self.assertNotIn("anthropic-beta", sem.template["pedido"]["cabecalhos"])
+        self.assertNotIn("fallbacks", sem.template["pedido"]["corpo"])
+        self.assertEqual(sem.template["pedido"]["caminho"], "/messages")
+        self.assertEqual(local.base_url, "http://servidor-ia:11434/v1")
+        self.assertEqual(local.template["pedido"]["caminho"], "/chat/completions")
+
+        # Moldes prontos: a versão anterior ainda serve, então o downgrade passa.
+        self._alembic(command.downgrade, "b7d2e4a91c36")
+        self._alembic(command.upgrade, "head")
+
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "UPDATE baboon_ai_providers SET template = jsonb_set(template, "
+                    "'{pedido,corpo,max_completion_tokens}', '4000') WHERE name = 'Local'"
+                )
+            )
+        with self.assertRaises(RuntimeError):
+            self._alembic(command.downgrade, "b7d2e4a91c36")
+        with engine.connect() as connection:
+            columns = {
+                column["name"]
+                for column in inspect(connection).get_columns("baboon_ai_providers")
+            }
+        self.assertIn("template", columns)
+
+    def test_assistant_limits_and_key_in_url_downgrade_guarded(self):
+        self._alembic(command.upgrade, "head")
+        with engine.connect() as connection:
+            inspector = inspect(connection)
+            self.assertIn("baboon_assistant_settings", inspector.get_table_names())
+            provider_columns = {c["name"]: c for c in inspector.get_columns("baboon_ai_providers")}
+            assistant_columns = {c["name"] for c in inspector.get_columns("baboon_assistants")}
+        self.assertFalse(provider_columns["key_in_url"]["nullable"])
+        self.assertTrue({"max_tool_calls", "answer_deadline_seconds"} <= assistant_columns)
+
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO baboon_ai_providers (name, kind, model, base_url, template, created_at, updated_at) "
+                    "VALUES ('Azure', 'openai_compatible', 'gpt', 'https://recurso.exemplo/openai', "
+                    "'{\"pedido\": {\"caminho\": \"/chat/completions?api-version=2024-10-21\"}}', now(), now())"
+                )
+            )
+            self.assertFalse(
+                connection.execute(text("SELECT key_in_url FROM baboon_ai_providers")).scalar()
+            )
+        with self.assertRaises(RuntimeError):
+            self._alembic(command.downgrade, "c4e8a2f61d57")
+
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM baboon_ai_providers"))
+        self._alembic(command.downgrade, "c4e8a2f61d57")
+        with engine.connect() as connection:
+            inspector = inspect(connection)
+            self.assertNotIn("baboon_assistant_settings", inspector.get_table_names())
+            self.assertNotIn(
+                "key_in_url", {c["name"] for c in inspector.get_columns("baboon_ai_providers")}
+            )
+
     def test_postgresql_challenge_serializes_consumption(self):
         criar_banco()
         with Session(engine) as owner, Session(engine) as contender:
