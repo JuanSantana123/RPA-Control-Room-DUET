@@ -275,14 +275,16 @@ def resolve_variables_for_execution(
             agent_id,
         )
         raise HTTPException(403, "A execução não pertence a este Agent.")
-    if execution.status != EXECUTION_RUNNING:
-        raise HTTPException(409, "A execução não está em andamento.")
 
     recorded = _declared_for_execution(db, execution)
     if names is None:
-        names = recorded
-        if not names:
+        # O Cheetah pergunta em toda execução. Um Robot que não lê
+        # variáveis recebe {} sem depender do status da execução.
+        if not recorded:
             return {}
+        names = recorded
+    if execution.status != EXECUTION_RUNNING:
+        raise HTTPException(409, "A execução não está em andamento.")
     declared = {normalize_name(name) for name in recorded}
     undeclared = [name for name in names if normalize_name(name) not in declared]
     if undeclared:

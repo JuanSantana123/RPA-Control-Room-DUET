@@ -246,6 +246,17 @@ def test_without_names_and_nothing_recorded_returns_empty(db):
 
 
 @database
+def test_robot_that_reads_nothing_is_never_blocked_by_status(db):
+    # O Cheetah pergunta em toda execução; um Robot sem variáveis
+    # não pode falhar por causa do status da execução.
+    robot_run, dev_run = _cenario(db, robot_declared=(), dev_declared=None, status="queued")
+
+    assert _resolve(db, robot_run, None) == {}
+    assert _resolve(db, dev_run, None) == {}
+    assert _erro(db, robot_run, None, agent_id="device-02")[0] == 403
+
+
+@database
 def test_without_names_still_checks_device_and_status(db):
     robot_run, _ = _cenario(db, status="success")
     assert _erro(db, robot_run, None) == (409, "A execução não está em andamento.")
