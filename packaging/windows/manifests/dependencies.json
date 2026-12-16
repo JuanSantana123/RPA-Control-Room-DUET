@@ -20,18 +20,18 @@
     },
     {
       "name": "savannaz-cheetah-runner",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "source": "repository://agent/SAVANNAZ-Cheetah.exe",
       "license": "Proprietary",
-      "sha256": "c15b78745f0d7ee089f7a00c82de565e89c4e934700306559a5f569815111a6b",
+      "sha256": "854b9c318247dcbf8a9ebd2ade0651e7a2d7db3dd985d513a09107e1de63815e",
       "path": "agent/SAVANNAZ-Cheetah.exe"
     },
     {
       "name": "savannaz-cheetah-service",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "source": "repository://agent/SAVANNAZ-Cheetah-Service.exe",
       "license": "Proprietary",
-      "sha256": "62e36e342c2fff1d2fac7c9b170f2fc388d40d87aa183b7a29f2c8730ff4dfb0",
+      "sha256": "c43a2a2730dfcac2c774ce294e1aff9f023be38675658f9bdda0978dbc10ef49",
       "path": "agent/SAVANNAZ-Cheetah-Service.exe"
     },
     {
