@@ -23,18 +23,20 @@ tela: cada falha vira uma mensagem conhecida em português.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
+import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from auth.permissions import usuario_tem_permissao
-from baboon import ai_provider, provider_template, source_remote, sources
+from baboon import ai_provider, provider_session, provider_template, provider_values, source_remote, sources
 from core.event_logger import log_event
 from core.request_context import get_client_ip, get_request_id, mark_domain_audit_event
 from models import (
@@ -42,6 +44,7 @@ from models import (
     BaboonAssistant,
     BaboonAssistantAuditEvent,
     BaboonAssistantFolder,
+    BaboonAssistantRelease,
     BaboonAssistantRole,
     BaboonAssistantSettings,
     BaboonAssistantSource,
@@ -50,6 +53,7 @@ from models import (
     BaboonMessageReference,
     BaboonSource,
     BaboonSourceVersion,
+    GlobalVariable,
     Role,
     User,
     UserRole,
@@ -102,6 +106,11 @@ class AssistantServiceError(Exception):
 
 CONFIRMACAO_TETOS = "ALTERAR LIMITES"
 CONFIRMACAO_CHAVE_NO_ENDERECO = "CHAVE NO ENDEREÇO"
+CONFIRMACAO_PODE_AGIR = "PODE AGIR"
+# Sem "Pode agir", o Lion nega sozinho cada pedido do provedor; se ele
+# insistir mais que isso, a sessão é encerrada.
+MAX_NEGACOES_AUTOMATICAS = 10
+MAX_IMAGENS_POR_MENSAGEM = 4
 
 CAMPOS_DA_CONFIGURACAO = (
     "max_tool_calls",
@@ -217,11 +226,15 @@ def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None =
 def _limites_efetivos(db: Session, assistente: BaboonAssistant) -> ai_provider.Limites:
     """Exceção do assistente ou padrão, sem passar dos tetos atuais."""
 
+    return _limites(db, assistente.max_tool_calls, assistente.answer_deadline_seconds)
+
+
+def _limites(db: Session, max_tool_calls: int | None, answer_deadline_seconds: int | None) -> ai_provider.Limites:
+    """Exceções (do rascunho ou da versão publicada) limitadas pelos tetos de hoje."""
+
     dados = _valores_configurados(db)
-    consultas = min(assistente.max_tool_calls or dados["max_tool_calls"], dados["ceiling_tool_calls"])
-    prazo = min(
-        assistente.answer_deadline_seconds or dados["answer_deadline_seconds"], dados["ceiling_deadline_seconds"]
-    )
+    consultas = min(max_tool_calls or dados["max_tool_calls"], dados["ceiling_tool_calls"])
+    prazo = min(answer_deadline_seconds or dados["answer_deadline_seconds"], dados["ceiling_deadline_seconds"])
     resposta_mb = min(dados["max_response_mb"], dados["ceiling_response_mb"])
     return ai_provider.Limites(
         max_tool_calls=consultas,
@@ -353,14 +366,26 @@ PROVIDER_ERROR_MESSAGES = {
     ),
     "molde_campo": "O pedido de função veio, mas o campo {detalhe} não foi encontrado nele. Confira o molde.",
     "molde_sem_texto": "O provedor respondeu, mas não veio texto em {detalhe}. Confira resposta.texto no molde.",
+    "molde_sem_aprovacao": (
+        "O provedor avisou que quer agir, mas o pedido não foi encontrado em {detalhe}. Confira buscar e lista no molde."
+    ),
+    "aprovacao_invalida": "Esta ação não pode ser aprovada por aqui. O molde do provedor só sabe negar este pedido.",
 }
 
 
-def mensagem_do_provedor(erro: "ai_provider.ProviderError") -> str:
-    """Mensagem segura para a tela. `detalhe` é um lugar do molde, nunca um valor."""
+def mensagem_do_provedor(erro: "ai_provider.ProviderError", *, para_quem_configura: bool = False) -> str:
+    """Mensagem segura para a tela. `detalhe` é um lugar do molde, nunca um valor.
+
+    Quem configura também vê o que o provedor disse (curto, sem chave e
+    sem a pergunta): sem isso não dá para corrigir o molde. Quem só
+    conversa nunca vê."""
 
     modelo = PROVIDER_ERROR_MESSAGES.get(erro.code, "Falha no provedor de IA.")
-    return modelo.replace("{detalhe}", erro.detalhe or "o caminho do molde")
+    texto = modelo.replace("{detalhe}", erro.detalhe or "o caminho do molde")
+    if para_quem_configura and erro.mensagem:
+        texto += f" Detalhe: {erro.mensagem}"
+    return texto
+
 
 ANSWERED_BY_LION_AI = "lion_ai"
 ANSWERED_BY_SOURCE = "source_code"
@@ -534,7 +559,29 @@ def _tipo_pelo_endereco(base_url: str) -> str:
     return KIND_ANTHROPIC if host == "anthropic.com" or host.endswith(".anthropic.com") else KIND_OPENAI
 
 
-def serializar_provedor(provedor: BaboonAiProvider) -> dict:
+def _problema_do_provedor(db: Session, provedor: BaboonAiProvider) -> tuple[str | None, str | None]:
+    """(endereço de verdade, o que impede o uso agora). Não abre a chave."""
+
+    try:
+        resolvido = _resolver_provedor(db, provedor)
+    except AssistantServiceError as erro:
+        return None, erro.message
+    try:
+        if provedor.vault_field_name:
+            _campo_da_chave(db, provedor)
+    except AssistantServiceError as erro:
+        return resolvido.base_url, erro.message
+    return resolvido.base_url, None
+
+
+def serializar_provedor(provedor: BaboonAiProvider, *, para_quem_configura: bool = True) -> dict:
+    """Quem só escolhe o provedor num assistente não vê a credencial nem o problema."""
+
+    db = object_session(provedor)
+    endereco, problema = _problema_do_provedor(db, provedor)
+    credencial = None
+    if para_quem_configura and provedor.vault_credential_id:
+        credencial = db.get(VaultCredential, provedor.vault_credential_id)
     return {
         "id": provedor.id,
         "name": provedor.name,
@@ -542,9 +589,14 @@ def serializar_provedor(provedor: BaboonAiProvider) -> dict:
         "model": provedor.model,
         "base_url": provedor.base_url,
         "template": provedor.template,
-        "has_api_key": bool(provedor.api_key_encrypted),
+        "has_api_key": bool(provedor.api_key_encrypted or provedor.vault_field_name),
+        "vault_credential_id": credencial.id if credencial else None,
+        "vault_credential_name": credencial.name if credencial else None,
+        "vault_field_name": provedor.vault_field_name if para_quem_configura else None,
+        "config_error": problema if para_quem_configura else None,
         "key_in_url": bool(provedor.key_in_url),
-        "runs_in_cloud": ai_provider.roda_na_nuvem(provedor.base_url),
+        "acts": bool(provedor.acts),
+        "runs_in_cloud": ai_provider.roda_na_nuvem(endereco),
         "updated_at": provedor.updated_at.isoformat() if provedor.updated_at else None,
     }
 
@@ -555,6 +607,8 @@ def moldes_prontos() -> list[dict]:
          "template": provider_template.molde_pronto("claude")},
         {"id": "openai", "name": "OpenAI (/chat/completions)", "base_url": "https://api.openai.com/v1",
          "template": provider_template.molde_pronto("openai")},
+        {"id": "openai_agents", "name": "ChatGPT Agents (computer use)", "base_url": "https://api.openai.com/v1",
+         "template": provider_template.molde_pronto("openai_agents")},
     ]
 
 
@@ -569,8 +623,10 @@ def _obter_provedor(db: Session, provider_id: int) -> BaboonAiProvider:
     return provedor
 
 
-def _modelo(valor: str | None, kind: str | None) -> str:
+def _modelo(valor: str | None, kind: str | None, *, com_variavel: bool = False) -> str:
     texto = (valor or "").strip()
+    if com_variavel and provider_values.usa_variavel(texto) and len(texto) <= 80:
+        return texto
     if not texto:
         if kind != KIND_ANTHROPIC:
             raise AssistantServiceError(422, "Informe o modelo.")
@@ -578,6 +634,81 @@ def _modelo(valor: str | None, kind: str | None) -> str:
     if len(texto) > 80 or any(c.isspace() for c in texto):
         raise AssistantServiceError(422, "Modelo inválido.")
     return texto
+
+
+def _endereco(valor: str | None) -> str:
+    try:
+        return ai_provider.validar_base_url(valor)
+    except ValueError as erro:
+        raise AssistantServiceError(
+            422, "Endereço base inválido: use http:// ou https://, sem usuário, senha ou parâmetros."
+        ) from erro
+
+
+def _trocar_variaveis(db: Session, valor, onde: str):
+    """O valor de verdade de um campo que aceita {{global:NOME}}."""
+
+    try:
+        return provider_values.resolver(db, valor)
+    except provider_values.ValorIndisponivel as erro:
+        raise AssistantServiceError(422, f"{onde}: {erro}") from erro
+
+
+def _molde_conferido(template, *, chave_no_endereco: bool) -> None:
+    try:
+        provider_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
+    except provider_template.MoldeInvalido as erro:
+        raise AssistantServiceError(422, ai_provider.sem_valores_escondidos(f"Molde inválido: {erro}")) from erro
+
+
+def opcoes_de_credencial(db: Session) -> list[dict]:
+    """Credenciais de automação e os nomes dos campos. Nunca um valor."""
+
+    campos: dict[int, list[str]] = {}
+    for credential_id, nome in db.query(VaultField.credential_id, VaultField.name).order_by(VaultField.id).all():
+        nomes = campos.setdefault(credential_id, [])
+        if nome not in nomes:
+            nomes.append(nome)
+    return [
+        {"id": i, "name": n, "fields": campos.get(i, [])}
+        for i, n in db.query(VaultCredential.id, VaultCredential.name)
+        .filter(VaultCredential.scope == "automation")
+        .order_by(VaultCredential.name)
+        .all()
+    ]
+
+
+def opcoes_de_variavel(db: Session) -> list[dict]:
+    """Nomes das variáveis globais. Nunca um valor."""
+
+    linhas = db.query(GlobalVariable.name, GlobalVariable.hidden).order_by(GlobalVariable.name_normalized).all()
+    return [{"name": nome, "hidden": bool(escondida)} for nome, escondida in linhas]
+
+
+def _escolher_origem_da_chave(
+    db: Session, provedor: BaboonAiProvider, key_source: str | None,
+    vault_credential_id: int | None, vault_field_name: str | None, chave: str,
+) -> str:
+    """Grava de onde vem a chave e devolve o texto da auditoria (sem valor)."""
+
+    if key_source == "credential":
+        credencial = db.get(VaultCredential, _validar_credencial(db, vault_credential_id) or 0)
+        campo = vault_field_name or ""
+        existe = credencial is not None and db.query(VaultField.id).filter(
+            VaultField.credential_id == credencial.id, VaultField.name == campo
+        ).first()
+        if not existe:
+            raise AssistantServiceError(422, "Escolha a credencial e o campo dela que guarda a chave.")
+        provedor.vault_credential_id = credencial.id
+        provedor.vault_field_name = campo
+        provedor.api_key_encrypted = None
+        return f'da credencial "{credencial.name}", campo "{campo}"'
+    if key_source == "typed" or chave:
+        provedor.vault_credential_id = None
+        provedor.vault_field_name = None
+        if not chave and not provedor.api_key_encrypted:
+            return "sem chave"
+    return "alterada" if chave else "mantida"
 
 
 def salvar_provedor(
@@ -593,8 +724,15 @@ def salvar_provedor(
     kind: str | None = None,
     key_in_url: bool = False,
     confirmation: str | None = None,
+    acts: bool | None = None,
+    key_source: str | None = None,
+    vault_credential_id: int | None = None,
+    vault_field_name: str | None = None,
 ) -> BaboonAiProvider:
     """
+    Modelo, endereço e molde são guardados como foram escritos, com
+    {{global:NOME}} se houver; as conferências usam o valor de hoje.
+
     O molde manda. `kind` só é lido em pedidos antigos, sem molde: aí o
     molde pronto do tipo é usado (Claude ou formato OpenAI).
     """
@@ -602,15 +740,13 @@ def salvar_provedor(
     nome = _nome(name)
     if kind is not None and kind not in AI_PROVIDER_KINDS:
         raise AssistantServiceError(422, "Tipo de provedor não suportado.")
-    modelo = _modelo(model, kind if template is None else None)
+    texto_modelo = _modelo(model, kind if template is None else None, com_variavel=True)
+    modelo = _modelo(_trocar_variaveis(db, texto_modelo, "Modelo"), None)
     if kind == KIND_ANTHROPIC and template is None and not (base_url or "").strip():
         base_url = ANTHROPIC_BASE_URL
-    try:
-        endereco = ai_provider.validar_base_url(base_url)
-    except ValueError as erro:
-        raise AssistantServiceError(
-            422, "Endereço base inválido: use http:// ou https://, sem usuário, senha ou parâmetros."
-        ) from erro
+    texto_endereco = (base_url or "").strip().rstrip("/")
+    endereco = _endereco(_trocar_variaveis(db, texto_endereco, "Endereço base"))
+    endereco_com_variavel = provider_values.usa_variavel(texto_endereco)
     provedor = _obter_provedor(db, provider_id) if provider_id else None
     if template is None:
         if kind == KIND_ANTHROPIC:
@@ -629,12 +765,19 @@ def salvar_provedor(
             f'Para permitir a chave no endereço, digite "{CONFIRMACAO_CHAVE_NO_ENDERECO}" para confirmar. '
             "A chave pode ficar gravada em logs e proxies.",
         )
-    try:
-        provider_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
-    except provider_template.MoldeInvalido as erro:
-        raise AssistantServiceError(422, f"Molde inválido: {erro}") from erro
+    _molde_conferido(_trocar_variaveis(db, template, "Molde"), chave_no_endereco=chave_no_endereco)
     if _nome_duplicado(db, BaboonAiProvider, nome, provider_id):
         raise AssistantServiceError(409, "Já existe um provedor com esse nome.")
+    age = bool(provedor.acts) if acts is None and provedor is not None else bool(acts)
+    if age and provedor is not None and not provedor.acts:
+        sem_pode_agir = _assistentes_sem_pode_agir_com(db, provedor.id)
+        if sem_pode_agir:
+            raise AssistantServiceError(
+                409,
+                "Estes assistentes usam o provedor e estão sem \"Pode agir\": "
+                + ", ".join(f'"{n}"' for n in sem_pode_agir)
+                + ". Ligue \"Pode agir\" neles (e publique) ou troque o provedor antes de marcar que ele age.",
+            )
 
     agora = _utcnow()
     if provedor is not None:
@@ -647,15 +790,20 @@ def salvar_provedor(
     tipo = _tipo_pelo_endereco(endereco)
     provedor.name = nome
     provedor.kind = tipo
-    provedor.model = modelo
-    provedor.base_url = endereco
+    provedor.model = texto_modelo
+    provedor.base_url = texto_endereco if endereco_com_variavel else endereco
+    provedor.confirmed_origin = _texto_da_origem(endereco) if endereco_com_variavel else None
     provedor.template = template
     provedor.key_in_url = chave_no_endereco
+    provedor.acts = age
     provedor.updated_at = agora
     provedor.updated_by_user_id = actor.id
     db.flush()
 
-    chave = (api_key or "").strip()
+    chave = (api_key or "").strip() if key_source != "credential" else ""
+    origem_da_chave = _escolher_origem_da_chave(
+        db, provedor, key_source, vault_credential_id, vault_field_name, chave
+    )
     if chave:
         if len(chave) > 400:
             raise AssistantServiceError(422, "Chave de API inválida.")
@@ -677,7 +825,10 @@ def salvar_provedor(
         outcome="changed",
         message="Provedor de IA dos Assistentes salvo.",
         actor=actor,
-        detail=f"{nome} ({tipo}, {provedor.model}); chave {'alterada' if chave else 'mantida'}",
+        detail=(
+            f"{nome} ({tipo}, {provedor.model}); chave {origem_da_chave}"
+            + ("; age" if age else "")
+        ),
     )
     if liberando:
         registrar_auditoria(
@@ -695,6 +846,13 @@ def salvar_provedor(
 
 def excluir_provedor(db: Session, actor: User, provider_id: int) -> None:
     provedor = _obter_provedor(db, provider_id)
+    for assistente, snapshot in _versoes_no_ar(db):
+        if (snapshot.get("provider") or {}).get("id") == provedor.id:
+            raise AssistantServiceError(
+                409,
+                f'O provedor está em uso na versão publicada do assistente "{assistente.name}". '
+                "Publique o assistente com outro provedor ou despublique antes de excluir.",
+            )
     registrar_auditoria(
         db,
         event="provider.delete",
@@ -707,9 +865,57 @@ def excluir_provedor(db: Session, actor: User, provider_id: int) -> None:
     db.commit()
 
 
+def _campo_da_chave(db: Session, provedor: BaboonAiProvider) -> VaultField:
+    credencial = db.get(VaultCredential, provedor.vault_credential_id) if provedor.vault_credential_id else None
+    if credencial is None or credencial.scope != "automation":
+        raise AssistantServiceError(
+            409, "A credencial que guardava a chave deste provedor não existe mais. Escolha outra no provedor."
+        )
+    campo = (
+        db.query(VaultField)
+        .filter(VaultField.credential_id == credencial.id, VaultField.name == provedor.vault_field_name)
+        .order_by(VaultField.id)
+        .first()
+    )
+    if campo is None:
+        raise AssistantServiceError(
+            409,
+            f'A credencial "{credencial.name}" não tem mais o campo "{provedor.vault_field_name}". '
+            "Escolha o campo da chave no provedor.",
+        )
+    return campo
+
+
+def _chave_da_credencial(db: Session, provedor: BaboonAiProvider) -> str:
+    """Lida do Cofre só na hora de usar: trocar a senha lá vale na próxima pergunta."""
+
+    campo = _campo_da_chave(db, provedor)
+    valor = campo.value or ""
+    if campo.is_secret:
+        try:
+            valor = descriptografar(valor, associated_data=f"vault_field:{campo.credential_id}")
+        except Exception as erro:
+            log_event(
+                f"Falha ao abrir a credencial do provedor de IA ({type(erro).__name__}).",
+                event="provider.credential_failed",
+                category="SECURITY",
+                component=_COMPONENT,
+                status="error",
+            )
+            raise AssistantServiceError(503, "Não foi possível abrir a credencial do provedor com o Vault deste servidor.") from erro
+    valor = valor.strip()
+    if not valor or any(ord(c) < 32 for c in valor):
+        raise AssistantServiceError(
+            409, f'O campo "{campo.name}" da credencial está vazio ou tem quebra de linha. Corrija no Cofre.'
+        )
+    return valor
+
+
 def _chave_do_provedor(provedor: BaboonAiProvider) -> str | None:
     """Sem chave (ex.: IA local), os cabeçalhos com {chave} não vão no pedido."""
 
+    if provedor.vault_field_name:
+        return _chave_da_credencial(object_session(provedor), provedor)
     if not provedor.api_key_encrypted:
         return None
     try:
@@ -725,17 +931,33 @@ def _chave_do_provedor(provedor: BaboonAiProvider) -> str | None:
         raise AssistantServiceError(503, "Não foi possível abrir a chave do provedor com o Vault deste servidor.") from erro
 
 
+def _assistentes_sem_pode_agir_com(db: Session, provider_id: int) -> list[str]:
+    """Rascunhos e versões no ar que usam o provedor sem "Pode agir"."""
+
+    nomes = set()
+    for assistente in db.query(BaboonAssistant).filter(BaboonAssistant.provider_id == provider_id).all():
+        if not assistente.can_act:
+            nomes.add(assistente.name)
+    for assistente, copia in _versoes_no_ar(db):
+        if (copia.get("provider") or {}).get("id") == provider_id and not copia.get("can_act"):
+            nomes.add(assistente.name)
+    return sorted(nomes)
+
+
 def testar_provedor(db: Session, actor: User, provider_id: int) -> None:
     provedor = _obter_provedor(db, provider_id)
+    usado = _provedor_com_chave(db, provedor)
+    # Molde de sessão: o teste nega todo pedido de agir e fecha a sessão.
+    testar = provider_session.testar_conexao if provider_template.e_sessao(usado.template) else ai_provider.testar_conexao
     try:
-        ai_provider.testar_conexao(provedor.template, _chave_do_provedor(provedor), provedor.model, provedor.base_url)
+        testar(usado.template, usado.api_key, usado.model, usado.base_url)
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
             db, event="provider.test", outcome="error", message="Teste de provedor falhou.",
             actor=actor, detail=f"{provedor.name}: {erro.code}" + (f" ({erro.detalhe})" if erro.detalhe else ""),
         )
         db.commit()
-        raise AssistantServiceError(502, mensagem_do_provedor(erro)) from erro
+        raise AssistantServiceError(502, mensagem_do_provedor(erro, para_quem_configura=True)) from erro
     registrar_auditoria(
         db, event="provider.test", outcome="allowed", message="Teste de provedor concluído.",
         actor=actor, detail=provedor.name,
@@ -804,6 +1026,7 @@ def serializar_fonte(db: Session, fonte: BaboonSource) -> dict:
         "vault_credential_id": fonte.vault_credential_id,
         "vault_credential_name": credencial_nome,
         "current_version": serializar_versao(versao) if versao else None,
+        "acting_tools": [n for n in (fonte.acting_tools or []) if isinstance(n, str)],
         "assistant_count": db.query(BaboonAssistantSource)
         .filter(BaboonAssistantSource.source_id == fonte.id)
         .count(),
@@ -840,8 +1063,10 @@ def salvar_fonte(
     description: str | None,
     config: dict | None,
     vault_credential_id: int | None,
+    acting_tools: list[str] | None = None,
 ) -> BaboonSource:
     nome = _nome(name)
+    funcoes_que_agem = _funcoes_que_agem(acting_tools)
     if _nome_duplicado(db, BaboonSource, nome, source_id):
         raise AssistantServiceError(409, "Já existe uma fonte com esse nome.")
     agora = _utcnow()
@@ -856,19 +1081,50 @@ def salvar_fonte(
     fonte.description = _texto_opcional(description, 500)
     fonte.config_json = _config(config)
     fonte.vault_credential_id = _validar_credencial(db, vault_credential_id)
+    if funcoes_que_agem is not None:
+        fonte.acting_tools = funcoes_que_agem
+    elif fonte.acting_tools is None:
+        fonte.acting_tools = []
     fonte.updated_at = agora
     db.flush()
     registrar_auditoria(
         db, event=evento, outcome="changed", message="Fonte dos Assistentes salva.",
-        actor=actor, source_id=fonte.id, detail=nome,
+        actor=actor, source_id=fonte.id,
+        detail=nome + (f"; agem={','.join(fonte.acting_tools)}" if fonte.acting_tools else ""),
     )
     db.commit()
     db.refresh(fonte)
     return fonte
 
 
+_NOME_DE_FUNCAO = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+def _funcoes_que_agem(valor: list[str] | None) -> list[str] | None:
+    """None mantém o que está salvo. Nomes de função do fonte.py, sem repetir."""
+
+    if valor is None:
+        return None
+    if not isinstance(valor, list) or len(valor) > 200:
+        raise AssistantServiceError(422, "Lista de funções que agem inválida.")
+    nomes: list[str] = []
+    for item in valor:
+        if not isinstance(item, str) or not _NOME_DE_FUNCAO.match(item):
+            raise AssistantServiceError(422, "Nome de função inválido: use letras, números e _ (até 64).")
+        if item not in nomes:
+            nomes.append(item)
+    return nomes
+
+
 def excluir_fonte(db: Session, actor: User, source_id: int) -> None:
     fonte = _obter_fonte(db, source_id)
+    for assistente, snapshot in _versoes_no_ar(db):
+        if any(item.get("source_id") == fonte.id for item in snapshot.get("sources") or []):
+            raise AssistantServiceError(
+                409,
+                f'A fonte está em uso na versão publicada do assistente "{assistente.name}". '
+                "Publique o assistente sem ela ou despublique antes de excluir.",
+            )
     registrar_auditoria(
         db, event="source.delete", outcome="changed", message="Fonte dos Assistentes excluída.",
         actor=actor, source_id=fonte.id, detail=fonte.name,
@@ -1001,10 +1257,23 @@ class _FontePronta:
     executor: sources.Executor | None = None
 
 
+_VERSAO_ATUAL = object()
+
+
 def _preparar_execucao(
-    db: Session, fonte: BaboonSource, executor: sources.Executor | None = None
+    db: Session,
+    fonte: BaboonSource,
+    executor: sources.Executor | None = None,
+    version_id=_VERSAO_ATUAL,
 ) -> _FontePronta:
-    versao = _versao_atual(db, fonte.id)
+    """Sem version_id: a versão mais nova. Com: exatamente aquela (versão publicada do assistente)."""
+
+    if version_id is _VERSAO_ATUAL:
+        versao = _versao_atual(db, fonte.id)
+    else:
+        versao = db.get(BaboonSourceVersion, version_id) if version_id else None
+        if versao is not None and versao.source_id != fonte.id:
+            versao = None
     credencial = None
     erro = None if versao else "sem_versao"
     if versao:
@@ -1287,6 +1556,8 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
     role_ids = _ids_ligados(db, BaboonAssistantRole, BaboonAssistantRole.role_id, assistente.id)
     source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
     limites = _limites_efetivos(db, assistente)
+    versao = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
+    mudou = bool(versao) and _normalizar(versao.snapshot) != _snapshot_do_rascunho(db, assistente)
     return {
         "id": assistente.id,
         "name": assistente.name,
@@ -1304,6 +1575,18 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "effective_answer_deadline_seconds": limites.answer_deadline_seconds,
         "created_by_user_id": assistente.created_by_user_id,
         "updated_at": assistente.updated_at.isoformat() if assistente.updated_at else None,
+        "can_act": bool(assistente.can_act),
+        "published_version": versao.version_number if versao else None,
+        "draft_changed": mudou,
+        # Número que "Publicar" põe no ar: o da versão guardada se o
+        # rascunho não mudou (ela é reaproveitada), senão o maior + 1,
+        # mesmo depois de "Voltar para esta versão".
+        "next_version": versao.version_number if versao and not mudou else (
+            db.query(func.max(BaboonAssistantRelease.version_number))
+            .filter(BaboonAssistantRelease.assistant_id == assistente.id)
+            .scalar()
+            or 0
+        ) + 1,
     }
 
 
@@ -1338,15 +1621,18 @@ def salvar_assistente(
     folder_id: int | None = None,
     max_tool_calls: int | None = None,
     answer_deadline_seconds: int | None = None,
+    can_act: bool | None = None,
+    confirmation: str | None = None,
 ) -> BaboonAssistant:
+    """can_act None mantém o que está salvo (novo assistente: desligado)."""
+
     nome = _nome(name)
     if _nome_duplicado(db, BaboonAssistant, nome, assistant_id):
         raise AssistantServiceError(409, "Já existe um assistente com esse nome.")
     instrucoes = (instructions or "").strip()
     if len(instrucoes) > 8000:
         raise AssistantServiceError(422, "As instruções podem ter no máximo 8000 caracteres.")
-    if provider_id:
-        _obter_provedor(db, provider_id)
+    provedor_escolhido = _obter_provedor(db, provider_id) if provider_id else None
     if folder_id and not db.get(BaboonAssistantFolder, folder_id):
         raise AssistantServiceError(422, "Pasta inexistente.")
     papeis = _ids_existentes(db, Role, role_ids, "Perfil")
@@ -1360,9 +1646,28 @@ def salvar_assistente(
         )
 
     agora = _utcnow()
-    if assistant_id:
-        assistente = _obter_assistente(db, assistant_id)
-        _exigir_edicao(db, actor, assistente)
+    anterior = _obter_assistente(db, assistant_id) if assistant_id else None
+    if anterior is not None:
+        _exigir_edicao(db, actor, anterior)
+    ja_age = bool(anterior.can_act) if anterior is not None else False
+    pode_agir = ja_age if can_act is None else bool(can_act)
+    if pode_agir and not ja_age:
+        _exigir_pode_ligar_agir(db, actor)
+        if (confirmation or "").strip() != CONFIRMACAO_PODE_AGIR:
+            raise AssistantServiceError(
+                422,
+                f'Para ligar "Pode agir", digite "{CONFIRMACAO_PODE_AGIR}" para confirmar. '
+                "O provedor poderá agir em sistemas e as funções que agem das Fontes rodarão "
+                "depois de Aprovar no chat.",
+            )
+    if provedor_escolhido is not None and provedor_escolhido.acts and not pode_agir:
+        raise AssistantServiceError(
+            422,
+            f'O provedor "{provedor_escolhido.name}" age em sistemas. Ligue "Pode agir" neste assistente '
+            "ou escolha outro provedor.",
+        )
+    if anterior is not None:
+        assistente = anterior
         evento = "assistant.update"
     else:
         # Novo assistente nasce não publicado.
@@ -1377,6 +1682,7 @@ def salvar_assistente(
     assistente.folder_id = folder_id or None
     assistente.max_tool_calls = consultas
     assistente.answer_deadline_seconds = prazo
+    assistente.can_act = pode_agir
     assistente.updated_at = agora
     db.flush()
 
@@ -1395,9 +1701,20 @@ def salvar_assistente(
             f"pasta={folder_id or '-'}; consultas={consultas or 'padrão'}; tempo={prazo or 'padrão'}"
         ),
     )
+    if pode_agir != ja_age:
+        registrar_auditoria(
+            db, event="assistant.can_act", outcome="changed",
+            message="Pode agir do assistente alterado.", actor=actor, assistant_id=assistente.id,
+            detail=f"{nome}; pode agir {'ligado com confirmação' if pode_agir else 'desligado'} (rascunho)",
+        )
     db.commit()
     db.refresh(assistente)
     return assistente
+
+
+def _exigir_pode_ligar_agir(db: Session, usuario: User) -> None:
+    if not usuario_tem_permissao(usuario, db, RESOURCE, "act"):
+        raise AssistantServiceError(403, 'Só quem tem a permissão "Agir" dos Assistentes liga "Pode agir".')
 
 
 def publicar_assistente(db: Session, actor: User, assistant_id: int, published: bool) -> BaboonAssistant:
@@ -1417,12 +1734,27 @@ def publicar_assistente(db: Session, actor: User, assistant_id: int, published: 
     # No modo responder o código da fonte responde: provedor não é usado.
     if published and not assistente.provider_id and _modo(db, source_ids) != "responder":
         raise AssistantServiceError(422, "Escolha um provedor de IA antes de publicar.")
+    if published:
+        if assistente.can_act:
+            # Pôr no ar uma versão que age é ligar "Pode agir" para quem conversa.
+            _exigir_pode_ligar_agir(db, actor)
+        linha = db.get(BaboonAiProvider, assistente.provider_id) if assistente.provider_id else None
+        if linha is not None and linha.acts and not assistente.can_act:
+            raise AssistantServiceError(
+                422, f'O provedor "{linha.name}" age em sistemas. Ligue "Pode agir" antes de publicar.'
+            )
+    detalhe = assistente.name
+    if published:
+        versao, nova = _congelar_rascunho(db, actor, assistente)
+        assistente.published_release_id = versao.id
+        detalhe = f"{assistente.name}; versão {versao.version_number}" + ("" if nova else " (sem mudança)")
+    # Despublicar guarda a versão: publicar de novo sem mudança a reaproveita.
     assistente.published = bool(published)
     assistente.updated_at = _utcnow()
     registrar_auditoria(
         db, event="assistant.publish" if published else "assistant.unpublish", outcome="changed",
         message="Publicação de assistente alterada.", actor=actor, assistant_id=assistente.id,
-        detail=assistente.name,
+        detail=detalhe,
     )
     db.commit()
     db.refresh(assistente)
@@ -1452,7 +1784,11 @@ def assistentes_disponiveis(db: Session, usuario: User) -> list[BaboonAssistant]
     return (
         db.query(BaboonAssistant)
         .join(BaboonAssistantRole, BaboonAssistantRole.assistant_id == BaboonAssistant.id)
-        .filter(BaboonAssistant.published.is_(True), BaboonAssistantRole.role_id.in_(papeis))
+        .filter(
+            BaboonAssistant.published.is_(True),
+            BaboonAssistant.published_release_id.isnot(None),
+            BaboonAssistantRole.role_id.in_(papeis),
+        )
         .distinct()
         .order_by(BaboonAssistant.name)
         .all()
@@ -1468,7 +1804,7 @@ def autorizar_assistente(db: Session, usuario: User, assistant_id: int) -> Baboo
     """
 
     assistente = db.get(BaboonAssistant, assistant_id)
-    if assistente and assistente.published:
+    if assistente and assistente.published and assistente.published_release_id:
         papeis = _papeis_do_usuario(db, usuario)
         ligado = (
             db.query(BaboonAssistantRole)
@@ -1491,13 +1827,13 @@ def serializar_assistente_publico(
     """Sem ids de fontes, perfis ou provedor: só o que a pessoa precisa ver."""
 
     mapa = mapa_pastas(db) if mapa is None else mapa
-    source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
-    responde_sozinha = _modo(db, source_ids) == "responder"
+    config = _config_publicada(db, assistente)
+    responde_sozinha = _responde_sozinha(db, config)
     # A tela espera a pergunta por esse tempo (mais uma folga). Uma
     # fonte que responde sozinha tem o próprio prazo, fora dos limites.
     prazo = (
         sources.RESPONDER_TIMEOUT_SECONDS if responde_sozinha
-        else _limites_efetivos(db, assistente).answer_deadline_seconds
+        else _limites(db, config.max_tool_calls, config.answer_deadline_seconds).answer_deadline_seconds
     )
     return {
         "id": assistente.id,
@@ -1559,7 +1895,11 @@ def listar_conversas(db: Session, usuario: User, assistant_id: int) -> list[Babo
     limpar_conversas_antigas(db)
     return (
         db.query(BaboonConversation)
-        .filter(BaboonConversation.user_id == usuario.id, BaboonConversation.assistant_id == assistant_id)
+        .filter(
+            BaboonConversation.user_id == usuario.id,
+            BaboonConversation.assistant_id == assistant_id,
+            BaboonConversation.is_draft.is_(False),
+        )
         .order_by(BaboonConversation.updated_at.desc())
         .limit(100)
         .all()
@@ -1595,13 +1935,45 @@ def _serializar_mensagem(db: Session, mensagem: BaboonMessage) -> dict:
         "content": mensagem.content,
         "files": referencias,
         "notices": [str(a) for a in avisos if isinstance(a, str)],
+        "images": _imagens_da_mensagem(mensagem),
         "created_at": mensagem.created_at.isoformat() if mensagem.created_at else None,
+    }
+
+
+def _imagens_da_mensagem(mensagem: BaboonMessage) -> list[str]:
+    """Só imagens embutidas (data:image png/jpeg/webp), conferidas de novo ao ler."""
+
+    try:
+        imagens = json.loads(mensagem.images_json) if mensagem.images_json else []
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(imagens, list):
+        return []
+    seguras = [provider_session.imagem_segura(i) for i in imagens[:MAX_IMAGENS_POR_MENSAGEM]]
+    return [i for i in seguras if i]
+
+
+def _acao_pendente(conversa: BaboonConversation) -> dict | None:
+    pendente = conversa.pending_action
+    if not isinstance(pendente, dict) or not conversa.pending_expires_at:
+        return None
+    return {
+        "kind": "source" if pendente.get("tipo") == "fonte" else "provider",
+        "description": str(pendente.get("descricao") or "")[:500] or "O assistente quer agir.",
+        "name": pendente.get("nome") if isinstance(pendente.get("nome"), str) else None,
+        "expires_at": conversa.pending_expires_at.isoformat(),
+        "can_approve": pendente.get("pode_aprovar", True) is not False,
     }
 
 
 def obter_conversa(db: Session, usuario: User, conversation_id: int) -> dict:
     conversa = _conversa_da_pessoa(db, usuario, conversation_id)
+    if conversa.is_draft:
+        raise AssistantServiceError(404, "Conversa não encontrada.")
     autorizar_assistente(db, usuario, conversa.assistant_id)
+    if conversa.pending_expires_at and conversa.pending_expires_at <= _utcnow():
+        vencer_aprovacoes(db, conversation_id=conversa.id)
+        db.refresh(conversa)
     mensagens = (
         db.query(BaboonMessage)
         .filter(BaboonMessage.conversation_id == conversa.id)
@@ -1611,11 +1983,16 @@ def obter_conversa(db: Session, usuario: User, conversation_id: int) -> dict:
     return {
         **serializar_conversa_resumo(conversa),
         "messages": [_serializar_mensagem(db, m) for m in mensagens],
+        "pending_action": _acao_pendente(conversa),
     }
 
 
 def excluir_conversa(db: Session, usuario: User, conversation_id: int) -> None:
     conversa = _conversa_da_pessoa(db, usuario, conversation_id)
+    estado, pendente = conversa.provider_state, conversa.pending_action
+    if estado:
+        # Fecha a sessão no provedor (negando o que esperava).
+        _cancelar_sessao(db, estado, pendente)
     registrar_auditoria(
         db, event="conversation.delete", outcome="changed", message="Conversa apagada pela pessoa.",
         actor=usuario, assistant_id=conversa.assistant_id,
@@ -1698,11 +2075,13 @@ def _salvar_resposta(
     pergunta: str,
     texto: str,
     avisos: list[str],
+    is_draft: bool = False,
+    imagens: list[str] | None = None,
 ) -> tuple[BaboonConversation, BaboonMessage]:
     agora = _utcnow()
     if not conversa:
         conversa = BaboonConversation(
-            assistant_id=assistente.id, user_id=usuario.id,
+            assistant_id=assistente.id, user_id=usuario.id, is_draft=is_draft,
             title=pergunta[:117] + ("..." if len(pergunta) > 117 else ""),
             created_at=agora, updated_at=agora,
         )
@@ -1713,6 +2092,7 @@ def _salvar_resposta(
     mensagem = BaboonMessage(
         conversation_id=conversa.id, role="assistant", content=texto,
         notices_json=json.dumps(avisos, ensure_ascii=False) if avisos else None,
+        images_json=json.dumps(imagens[:MAX_IMAGENS_POR_MENSAGEM]) if imagens else None,
         created_at=_utcnow(),
     )
     db.add(mensagem)
@@ -1727,6 +2107,7 @@ def _responder_pela_fonte(
     conversa: BaboonConversation | None,
     pergunta: str,
     pronta: _FontePronta,
+    is_draft: bool = False,
 ) -> dict:
     """Modo responder: o código da fonte responde; a IA do Lion não é chamada."""
 
@@ -1768,7 +2149,9 @@ def _responder_pela_fonte(
         avisos.append(f"A fonte \"{fonte.name}\" indicou arquivos, mas não tem a função baixar.")
         arquivos = []
 
-    conversa, mensagem = _salvar_resposta(db, usuario, assistente, conversa, pergunta, saida.texto.strip(), avisos)
+    conversa, mensagem = _salvar_resposta(
+        db, usuario, assistente, conversa, pergunta, saida.texto.strip(), avisos, is_draft=is_draft
+    )
     vistos: set[str] = set()
     for nome, referencia in arquivos:
         if referencia in vistos:
@@ -1799,101 +2182,65 @@ def enviar_pergunta(
     assistant_id: int,
     conversation_id: int | None,
     question: str,
+    draft: bool = False,
 ) -> dict:
-    """Responde uma pergunta usando só as Fontes deste assistente."""
+    """
+    Responde uma pergunta usando só as Fontes deste assistente.
 
-    assistente = autorizar_assistente(db, usuario, assistant_id)
+    Quem conversa usa a versão publicada. Com draft=True, quem edita
+    o assistente testa o rascunho numa conversa separada.
+    """
+
+    if draft:
+        assistente = _assistente_para_testar_rascunho(db, usuario, assistant_id)
+        config = _config_do_rascunho(db, assistente)
+    else:
+        assistente = autorizar_assistente(db, usuario, assistant_id)
+        config = _config_publicada(db, assistente)
     pergunta = _pergunta(question)
     _verificar_limite(db, usuario)
 
     if conversation_id:
         conversa = _conversa_da_pessoa(db, usuario, conversation_id)
-        if conversa.assistant_id != assistente.id:
+        if conversa.assistant_id != assistente.id or bool(conversa.is_draft) != draft:
             raise AssistantServiceError(404, "Conversa não encontrada.")
     else:
         conversa = None
 
-    # Só as Fontes ligadas a ESTE assistente.
-    fontes = (
-        db.query(BaboonSource)
-        .join(BaboonAssistantSource, BaboonAssistantSource.source_id == BaboonSource.id)
-        .filter(BaboonAssistantSource.assistant_id == assistente.id)
-        .order_by(BaboonSource.id)
-        .all()
-    )
-    # Um executor por pergunta: todas as chamadas dela ficam no mesmo Device.
-    executor = source_remote.ExecutorRemoto(db)
-    prontas = [_preparar_execucao(db, fonte, executor) for fonte in fontes]
+    fontes, prontas = _prontas_da_config(db, config)
 
     respondedora = next((p for p in prontas if p.capacidades and p.capacidades["responder"]), None)
     if respondedora:
-        return _responder_pela_fonte(db, usuario, assistente, conversa, pergunta, respondedora)
+        return _responder_pela_fonte(db, usuario, assistente, conversa, pergunta, respondedora, is_draft=draft)
 
-    provedor = db.get(BaboonAiProvider, assistente.provider_id) if assistente.provider_id else None
+    if conversa is not None:
+        _exigir_sem_acao_pendente(db, conversa)
+
+    provedor = _provedor_da_config(db, config)
     if not provedor:
         raise AssistantServiceError(409, "Este assistente está sem provedor de IA. Avise a TI.")
 
     avisos: list[str] = []
-    usaveis = []
-    for pronta in prontas:
-        if pronta.erro:
-            _avisar_falha_fonte(pronta.fonte, pronta.erro, avisos)
-        else:
-            usaveis.append(pronta)
-    mapa = _nomes_das_ferramentas(usaveis)
-    ferramentas = [
-        ai_provider.ToolSpec(
-            name=nome,
-            description=(
-                f"Fonte \"{pronta.fonte.name}\", função {funcao}. "
-                + next(t["description"] for t in pronta.capacidades["tools"] if t["name"] == funcao)
-            ).strip()[:1100],
-        )
-        for nome, (pronta, funcao) in mapa.items()
-    ]
-    usadas: list[str] = []
-
-    def executar(nome: str, texto: str) -> ai_provider.ToolOutcome:
-        pronta, funcao = mapa[nome]
-        usadas.append(nome)
-        permitidas = [t["name"] for t in pronta.capacidades["tools"]]
-        try:
-            saida = sources.executar_ferramenta(
-                pronta.sha256, funcao, permitidas, texto, pronta.config, pronta.credencial,
-                executor=pronta.executor,
-            )
-        except sources.SourceError as falha:
-            _avisar_falha_fonte(pronta.fonte, falha.code, avisos)
-            return ai_provider.ToolOutcome(error=f"A função falhou: {_mensagem_fonte(falha.code)}")
-        except Exception as falha:  # proteção final
-            _avisar_falha_fonte(pronta.fonte, "execucao", avisos)
-            log_event(
-                f"Ferramenta dos Assistentes falhou ({type(falha).__name__}).",
-                event="source.tool_failed", category="APPLICATION", component=_COMPONENT,
-                status="error", resource_name=str(pronta.fonte.id),
-            )
-            return ai_provider.ToolOutcome(error="A função falhou.")
-        return ai_provider.ToolOutcome(
-            excerpts=[
-                ai_provider.Excerpt(texto=r.texto, arquivo=r.arquivo, origem=(pronta.fonte.id, r))
-                for r in saida.resultados
-            ],
-            text=saida.texto,
-        )
-
+    kit = _Ferramentas.montar(config, prontas, avisos)
     fontes_texto = ", ".join(str(f.id) for f in fontes) or "-"
+    if provider_template.e_sessao(provedor.template):
+        return _perguntar_na_sessao(
+            db, usuario, assistente, conversa, config, provedor, kit, pergunta, avisos, fontes_texto, draft
+        )
+    ferramentas, executar, usadas = kit.specs, kit.executar_sem_agir, kit.usadas
+
     try:
         resposta = ai_provider.responder(
             template=provedor.template,
-            api_key=_chave_do_provedor(provedor),
+            api_key=provedor.api_key,
             model=provedor.model,
             base_url=provedor.base_url,
-            instructions=assistente.instructions or "",
+            instructions=config.instructions,
             history=_historico_da_conversa(db, conversa),
             question=pergunta,
             tools=ferramentas,
             executar=executar,
-            limites=_limites_efetivos(db, assistente),
+            limites=_limites(db, config.max_tool_calls, config.answer_deadline_seconds),
         )
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
@@ -1902,14 +2249,14 @@ def enviar_pergunta(
             detail=f"modo=ferramentas; provedor={erro.code}; fontes={fontes_texto}; chamadas={len(usadas)}",
         )
         db.commit()
-        raise AssistantServiceError(502, mensagem_do_provedor(erro)) from erro
+        raise AssistantServiceError(502, mensagem_do_provedor(erro, para_quem_configura=draft)) from erro
 
     texto = resposta.text
     if resposta.refused:
         texto = "O assistente não pode responder a esta pergunta."
     elif resposta.truncated:
         avisos.append("A resposta foi cortada por ser longa demais.")
-    conversa, mensagem = _salvar_resposta(db, usuario, assistente, conversa, pergunta, texto, avisos)
+    conversa, mensagem = _salvar_resposta(db, usuario, assistente, conversa, pergunta, texto, avisos, is_draft=draft)
 
     # Uma referência por arquivo; marcada como citada se algum trecho dele foi citado.
     por_chave: dict[tuple[int, str], BaboonMessageReference] = {}
@@ -1937,7 +2284,7 @@ def enviar_pergunta(
         detail=(
             f"modo=ferramentas; fontes={fontes_texto}; chamadas={resposta.tool_calls}"
             f" ({','.join(usadas) or '-'}); trechos={len(resposta.excerpts)}; citados={len(citados)}; "
-            f"modelo={resposta.model}{'; recusada' if resposta.refused else ''}"
+            f"modelo={ai_provider.sem_valores_escondidos(resposta.model or '')}{'; recusada' if resposta.refused else ''}"
         )[:2000],
     )
     db.commit()
@@ -1945,7 +2292,498 @@ def enviar_pergunta(
     return {
         "conversation": serializar_conversa_resumo(conversa),
         "message": _serializar_mensagem(db, mensagem),
+        "status": "answered",
+        "pending_action": None,
     }
+
+
+# ============================================================
+# ASSISTENTES QUE AGEM (provedor de sessão, Aprovar/Negar)
+# ============================================================
+
+
+def _prontas_da_config(db: Session, config: _Config) -> tuple[list[BaboonSource], list[_FontePronta]]:
+    # Só as Fontes desta versão do assistente, cada uma na versão fixada.
+    pares = _fontes_da_config(db, config)
+    # Um executor por pergunta: todas as chamadas dela ficam no mesmo Device.
+    executor = source_remote.ExecutorRemoto(db)
+    prontas = [_preparar_execucao(db, fonte, executor, version_id) for fonte, version_id in pares]
+    return [fonte for fonte, _ in pares], prontas
+
+
+@dataclass
+class _Ferramentas:
+    """As funções das Fontes como a IA as vê, e quais delas agem."""
+
+    mapa: dict
+    specs: list
+    agem: set
+    usadas: list
+    avisos: list
+
+    @classmethod
+    def montar(cls, config: _Config, prontas: list[_FontePronta], avisos: list[str]) -> "_Ferramentas":
+        usaveis = []
+        for pronta in prontas:
+            if pronta.erro:
+                _avisar_falha_fonte(pronta.fonte, pronta.erro, avisos)
+            else:
+                usaveis.append(pronta)
+        mapa = _nomes_das_ferramentas(usaveis)
+        specs = [
+            ai_provider.ToolSpec(
+                name=nome,
+                description=(
+                    f"Fonte \"{pronta.fonte.name}\", função {funcao}. "
+                    + next(t["description"] for t in pronta.capacidades["tools"] if t["name"] == funcao)
+                ).strip()[:1100],
+            )
+            for nome, (pronta, funcao) in mapa.items()
+        ]
+        # "Age" vale se estava marcada na versão publicada OU está marcada hoje.
+        na_versao = {
+            item.get("source_id"): set(item.get("acting_tools") or [])
+            for item in config.sources
+            if isinstance(item, dict)
+        }
+        agem = {
+            nome
+            for nome, (pronta, funcao) in mapa.items()
+            if funcao in na_versao.get(pronta.fonte.id, set()) or funcao in (pronta.fonte.acting_tools or [])
+        }
+        return cls(mapa=mapa, specs=specs, agem=agem, usadas=[], avisos=avisos)
+
+    def precisa_aprovar(self, nome: str) -> bool:
+        return nome in self.agem
+
+    def executar(self, nome: str, texto: str) -> ai_provider.ToolOutcome:
+        pronta, funcao = self.mapa[nome]
+        self.usadas.append(nome)
+        permitidas = [t["name"] for t in pronta.capacidades["tools"]]
+        try:
+            saida = sources.executar_ferramenta(
+                pronta.sha256, funcao, permitidas, texto, pronta.config, pronta.credencial,
+                executor=pronta.executor,
+            )
+        except sources.SourceError as falha:
+            _avisar_falha_fonte(pronta.fonte, falha.code, self.avisos)
+            return ai_provider.ToolOutcome(error=f"A função falhou: {_mensagem_fonte(falha.code)}")
+        except Exception as falha:  # proteção final
+            _avisar_falha_fonte(pronta.fonte, "execucao", self.avisos)
+            log_event(
+                f"Ferramenta dos Assistentes falhou ({type(falha).__name__}).",
+                event="source.tool_failed", category="APPLICATION", component=_COMPONENT,
+                status="error", resource_name=str(pronta.fonte.id),
+            )
+            return ai_provider.ToolOutcome(error="A função falhou.")
+        return ai_provider.ToolOutcome(
+            excerpts=[
+                ai_provider.Excerpt(texto=r.texto, arquivo=r.arquivo, origem=(pronta.fonte.id, r))
+                for r in saida.resultados
+            ],
+            text=saida.texto,
+        )
+
+    def executar_sem_agir(self, nome: str, texto: str) -> ai_provider.ToolOutcome:
+        """Modo clássico: não há como aprovar, então função que age nunca roda."""
+
+        if nome in self.agem:
+            self.usadas.append(nome)
+            return ai_provider.ToolOutcome(
+                error="Esta função age em sistemas e só roda com aprovação, num provedor que age."
+            )
+        return self.executar(nome, texto)
+
+
+_VINCULO = "vinculo"
+
+
+def _vinculo(config: _Config, provedor: _ProvedorEmUso) -> dict:
+    """A sessão vale só para este provedor nesta versão (ou no rascunho)."""
+
+    return {"provider_id": provedor.linha.id, "release": config.release.id if config.release else "draft"}
+
+
+def _estado_do_provedor(estado) -> dict | None:
+    """O que o motor recebe: o estado sem o vínculo do Lion."""
+
+    if not isinstance(estado, dict):
+        return None
+    limpo = {k: v for k, v in estado.items() if k != _VINCULO}
+    return limpo or None
+
+
+def _guardar_estado(conversa: BaboonConversation, estado, vinculo: dict) -> None:
+    conversa.provider_state = {**estado, _VINCULO: vinculo} if isinstance(estado, dict) and estado else None
+
+
+def _exigir_sem_acao_pendente(db: Session, conversa: BaboonConversation) -> None:
+    if conversa.pending_expires_at and conversa.pending_expires_at <= _utcnow():
+        vencer_aprovacoes(db, conversation_id=conversa.id)
+        db.refresh(conversa)
+    if isinstance(conversa.pending_action, dict):
+        raise AssistantServiceError(409, "Há uma ação esperando sua decisão. Aprove ou negue antes de continuar.")
+
+
+def _provedor_da_sessao(db: Session, estado) -> _ProvedorEmUso | None:
+    """O provedor com que a sessão foi aberta (para negar e fechar)."""
+
+    vinculo = estado.get(_VINCULO) if isinstance(estado, dict) else None
+    if not isinstance(vinculo, dict):
+        return None
+    linha = db.get(BaboonAiProvider, vinculo.get("provider_id"))
+    if not linha:
+        return None
+    release = vinculo.get("release")
+    if isinstance(release, int):
+        versao = db.get(BaboonAssistantRelease, release)
+        if versao is not None:
+            try:
+                provedor = _provedor_da_config(db, _config_de(versao.snapshot or {}, versao))
+            except AssistantServiceError:
+                provedor = None
+            if provedor is not None and provedor.linha.id == linha.id:
+                return provedor
+    return _provedor_com_chave(db, linha)
+
+
+def _cancelar_sessao(db: Session, estado, pendente) -> None:
+    """Nega o que esperava (se houver) e fecha a sessão. Nunca lança."""
+
+    try:
+        provedor = _provedor_da_sessao(db, estado)
+        if provedor is None:
+            return
+        motor_estado = _estado_do_provedor(estado)
+        chave = provedor.api_key
+        if isinstance(pendente, dict):
+            provider_session.cancelar(
+                template=provedor.template, api_key=chave, base_url=provedor.base_url,
+                estado=motor_estado, aprovacao=pendente,
+            )
+        else:
+            provider_session.encerrar(
+                template=provedor.template, api_key=chave, base_url=provedor.base_url, estado=motor_estado,
+            )
+    except Exception as falha:  # fechar é melhor esforço
+        log_event(
+            f"Não foi possível fechar a sessão do provedor ({type(falha).__name__}).",
+            event="chat.session_close_failed", category="APPLICATION", component=_COMPONENT, status="error",
+        )
+
+
+def _texto_da_acao(pendente: dict) -> str:
+    descricao = str(pendente.get("descricao") or "").strip()
+    if not descricao and pendente.get("nome"):
+        descricao = f"função {pendente.get('nome')}"
+    return (descricao or "ação do assistente")[:300]
+
+
+def _concluir_rodada(
+    db: Session,
+    usuario: User,
+    assistente: BaboonAssistant,
+    conversa: BaboonConversation | None,
+    config: _Config,
+    provedor: _ProvedorEmUso,
+    kit: _Ferramentas,
+    texto_da_pessoa: str,
+    rodada: "provider_session.Rodada",
+    vinculo: dict,
+    fontes_texto: str,
+    draft: bool,
+    negada: bool = False,
+) -> dict:
+    """Depois de uma volta do provedor: nega sozinho sem "Pode agir", espera a pessoa ou salva a resposta."""
+
+    chave = provedor.api_key
+    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    imagens: list[str] = []
+
+    def juntar_imagens(volta) -> None:
+        for imagem in list(volta.imagens or []) + ([volta.aprovacao.imagem] if volta.aprovacao else []):
+            segura = provider_session.imagem_segura(imagem)
+            if segura and segura not in imagens:
+                imagens.append(segura)
+
+    juntar_imagens(rodada)
+    negacoes = 0
+    while rodada.aprovacao is not None and not config.can_act:
+        negacoes += 1
+        if negacoes > MAX_NEGACOES_AUTOMATICAS:
+            provider_session.encerrar(
+                template=provedor.template, api_key=chave, base_url=provedor.base_url, estado=rodada.estado,
+            )
+            raise provider_session.ProviderError("negacoes_demais")
+        registrar_auditoria(
+            db, event="chat.action", outcome="denied_auto",
+            message="Pedido de agir negado: o assistente está sem \"Pode agir\".",
+            actor=usuario, assistant_id=assistente.id,
+            detail=f"tipo={rodada.aprovacao.tipo}; nome={rodada.aprovacao.nome or '-'}",
+        )
+        negada = True
+        rodada = provider_session.decidir(
+            template=provedor.template, api_key=chave, model=provedor.model, base_url=provedor.base_url,
+            estado=rodada.estado, aprovacao=rodada.aprovacao.para_guardar(), aprovar=False,
+            tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar, limites=limites,
+        )
+        juntar_imagens(rodada)
+
+    pendente = rodada.aprovacao
+    texto = (rodada.text or "").strip()
+    if not texto:
+        if pendente is not None:
+            texto = f"O assistente quer agir e espera sua decisão: {_texto_da_acao(pendente.para_guardar())}"
+        elif negada:
+            texto = "A ação foi negada. O assistente parou sem fazê-la."
+        else:
+            texto = "O assistente terminou sem mandar texto."
+    conversa, mensagem = _salvar_resposta(
+        db, usuario, assistente, conversa, texto_da_pessoa, texto, kit.avisos, is_draft=draft,
+        imagens=imagens[-MAX_IMAGENS_POR_MENSAGEM:],
+    )
+    _guardar_estado(conversa, rodada.estado, vinculo)
+    if pendente is not None:
+        conversa.pending_action = pendente.para_guardar()
+        conversa.pending_expires_at = _utcnow() + timedelta(
+            minutes=provider_template.prazo_da_aprovacao_minutos(provedor.template)
+        )
+    else:
+        conversa.pending_action = None
+        conversa.pending_expires_at = None
+    registrar_auditoria(
+        db, event="chat.ask", outcome="allowed", message="Pergunta respondida pelo assistente.",
+        actor=usuario, assistant_id=assistente.id,
+        detail=(
+            f"modo=sessao; fontes={fontes_texto}; chamadas={rodada.tool_calls}"
+            f" ({','.join(kit.usadas) or '-'}); imagens={len(imagens)}; modelo={ai_provider.sem_valores_escondidos(rodada.model or provedor.model)}"
+            f"{'; esperando aprovação' if pendente is not None else ''}"
+        )[:2000],
+    )
+    db.commit()
+    db.refresh(mensagem)
+    db.refresh(conversa)
+    return {
+        "conversation": serializar_conversa_resumo(conversa),
+        "message": _serializar_mensagem(db, mensagem),
+        "status": "awaiting_approval" if pendente is not None else "answered",
+        "pending_action": _acao_pendente(conversa),
+    }
+
+
+def _falha_na_sessao(
+    db: Session, usuario: User, assistente: BaboonAssistant, conversa: BaboonConversation | None,
+    erro: "ai_provider.ProviderError", fontes_texto: str, evento: str = "chat.ask", draft: bool = False,
+) -> AssistantServiceError:
+    db.rollback()
+    if conversa is not None:
+        linha = db.get(BaboonConversation, conversa.id)
+        if linha is not None:
+            linha.provider_state = None
+            linha.pending_action = None
+            linha.pending_expires_at = None
+    registrar_auditoria(
+        db, event=evento, outcome="error", message="Pergunta sem resposta do provedor.",
+        actor=usuario, assistant_id=assistente.id, detail=f"modo=sessao; provedor={erro.code}; fontes={fontes_texto}",
+    )
+    db.commit()
+    if erro.code == "negacoes_demais":
+        return AssistantServiceError(
+            502,
+            f"O provedor pediu para agir mais de {MAX_NEGACOES_AUTOMATICAS} vezes e o assistente está sem "
+            "\"Pode agir\". A sessão foi encerrada.",
+        )
+    return AssistantServiceError(502, mensagem_do_provedor(erro, para_quem_configura=draft))
+
+
+def _perguntar_na_sessao(
+    db: Session,
+    usuario: User,
+    assistente: BaboonAssistant,
+    conversa: BaboonConversation | None,
+    config: _Config,
+    provedor: _ProvedorEmUso,
+    kit: _Ferramentas,
+    pergunta: str,
+    avisos: list[str],
+    fontes_texto: str,
+    draft: bool,
+) -> dict:
+    vinculo = _vinculo(config, provedor)
+    estado = None
+    if conversa is not None and isinstance(conversa.provider_state, dict):
+        # Versão, rascunho ou provedor mudou: começa uma sessão nova.
+        if conversa.provider_state.get(_VINCULO) == vinculo:
+            estado = _estado_do_provedor(conversa.provider_state)
+    try:
+        rodada = provider_session.perguntar(
+            template=provedor.template, api_key=provedor.api_key, model=provedor.model,
+            base_url=provedor.base_url, instructions=config.instructions, question=pergunta,
+            tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar, estado=estado,
+            limites=_limites(db, config.max_tool_calls, config.answer_deadline_seconds),
+        )
+        return _concluir_rodada(
+            db, usuario, assistente, conversa, config, provedor, kit, pergunta, rodada, vinculo, fontes_texto, draft
+        )
+    except ai_provider.ProviderError as erro:
+        raise _falha_na_sessao(db, usuario, assistente, conversa, erro, fontes_texto, draft=draft) from erro
+
+
+def decidir_acao(
+    db: Session, usuario: User, conversation_id: int, approve: bool, draft: bool | None = None
+) -> dict:
+    """
+    Aprovar ou Negar a ação que a conversa espera. Só quem conversa, uma vez.
+
+    draft: True só conversa de teste do rascunho; False só conversa normal; None qualquer.
+    """
+
+    conversa = _conversa_da_pessoa(db, usuario, conversation_id)
+    if draft is not None and bool(conversa.is_draft) != draft:
+        raise AssistantServiceError(404, "Conversa não encontrada.")
+    if conversa.is_draft:
+        assistente = _assistente_para_testar_rascunho(db, usuario, conversa.assistant_id)
+        config = _config_do_rascunho(db, assistente)
+    else:
+        assistente = autorizar_assistente(db, usuario, conversa.assistant_id)
+        config = _config_publicada(db, assistente)
+
+    # Trava a linha: dois cliques (ou duas abas) não decidem duas vezes.
+    conversa = (
+        db.query(BaboonConversation).filter(BaboonConversation.id == conversa.id).with_for_update().one()
+    )
+    db.refresh(conversa)
+    pendente = conversa.pending_action
+    if not isinstance(pendente, dict) or not conversa.pending_expires_at:
+        db.rollback()
+        raise AssistantServiceError(409, "Não há ação esperando decisão nesta conversa.")
+    if conversa.pending_expires_at <= _utcnow():
+        db.rollback()
+        raise AssistantServiceError(409, "A ação venceu sem resposta e foi negada.")
+    if approve and pendente.get("pode_aprovar", True) is False:
+        # Antes de gastar a decisão: Negar continua valendo.
+        db.rollback()
+        raise AssistantServiceError(409, PROVIDER_ERROR_MESSAGES["aprovacao_invalida"])
+    pendente = dict(pendente)
+    e_rascunho = bool(conversa.is_draft)
+    estado = conversa.provider_state
+    conversa.pending_action = None
+    conversa.pending_expires_at = None
+    db.commit()
+
+    texto_da_pessoa = f"{'Aprovei' if approve else 'Neguei'} a ação: {_texto_da_acao(pendente)}"
+    try:
+        provedor = _provedor_da_config(db, config)
+    except AssistantServiceError:
+        provedor = None
+    vinculo = _vinculo(config, provedor) if provedor else None
+    ligado = isinstance(estado, dict) and vinculo is not None and estado.get(_VINCULO) == vinculo
+    if not ligado or not config.can_act:
+        # A versão mudou ou "Pode agir" foi desligado: nada é aprovado.
+        _cancelar_sessao(db, estado, pendente)
+        conversa = db.get(BaboonConversation, conversa.id)
+        conversa.provider_state = None
+        _, mensagem = _salvar_resposta(
+            db, usuario, assistente, conversa, texto_da_pessoa,
+            "O assistente mudou enquanto a ação esperava. A ação foi negada e a sessão foi encerrada.",
+            [], is_draft=bool(conversa.is_draft),
+        )
+        registrar_auditoria(
+            db, event="chat.action", outcome="canceled", message="Ação negada: o assistente mudou durante a espera.",
+            actor=usuario, assistant_id=assistente.id,
+            detail=f"tipo={pendente.get('tipo')}; nome={pendente.get('nome') or '-'}",
+        )
+        db.commit()
+        db.refresh(mensagem)
+        return {
+            "conversation": serializar_conversa_resumo(conversa),
+            "message": _serializar_mensagem(db, mensagem),
+            "status": "answered",
+            "pending_action": None,
+        }
+
+    fontes, prontas = _prontas_da_config(db, config)
+    fontes_texto = ", ".join(str(f.id) for f in fontes) or "-"
+    kit = _Ferramentas.montar(config, prontas, [])
+    registrar_auditoria(
+        db, event="chat.action", outcome="approved" if approve else "denied",
+        message="Ação aprovada por quem conversa." if approve else "Ação negada por quem conversa.",
+        actor=usuario, assistant_id=assistente.id,
+        detail=f"tipo={pendente.get('tipo')}; nome={pendente.get('nome') or '-'}",
+    )
+    db.commit()
+    try:
+        rodada = provider_session.decidir(
+            template=provedor.template, api_key=provedor.api_key, model=provedor.model,
+            base_url=provedor.base_url, estado=_estado_do_provedor(estado), aprovacao=pendente, aprovar=approve,
+            tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar,
+            limites=_limites(db, config.max_tool_calls, config.answer_deadline_seconds),
+        )
+        return _concluir_rodada(
+            db, usuario, assistente, conversa, config, provedor, kit, texto_da_pessoa, rodada, vinculo,
+            fontes_texto, bool(conversa.is_draft), negada=not approve,
+        )
+    except ai_provider.ProviderError as erro:
+        raise _falha_na_sessao(
+            db, usuario, assistente, conversa, erro, fontes_texto, evento="chat.action", draft=e_rascunho,
+        ) from erro
+
+
+def vencer_aprovacoes(db: Session, conversation_id: int | None = None) -> int:
+    """
+    Nega as ações que passaram do prazo e fecha as sessões. Roda no
+    monitor e também quando alguém abre a conversa. Nunca lança.
+    """
+
+    consulta = db.query(BaboonConversation.id).filter(
+        BaboonConversation.pending_expires_at.isnot(None), BaboonConversation.pending_expires_at <= _utcnow()
+    )
+    if conversation_id is not None:
+        consulta = consulta.filter(BaboonConversation.id == conversation_id)
+    vencidas = 0
+    for (ident,) in consulta.all():
+        try:
+            conversa = (
+                db.query(BaboonConversation).filter(BaboonConversation.id == ident).with_for_update().one_or_none()
+            )
+            if conversa is None:
+                db.rollback()
+                continue
+            db.refresh(conversa)
+            pendente = conversa.pending_action
+            if not conversa.pending_expires_at or conversa.pending_expires_at > _utcnow():
+                db.rollback()
+                continue
+            estado = conversa.provider_state
+            conversa.pending_action = None
+            conversa.pending_expires_at = None
+            conversa.provider_state = None
+            conversa.updated_at = _utcnow()
+            db.add(BaboonMessage(
+                conversation_id=conversa.id, role="assistant",
+                content="A ação venceu sem resposta e foi negada. A sessão com o provedor foi encerrada.",
+                created_at=_utcnow(),
+            ))
+            dona = db.get(User, conversa.user_id)
+            registrar_auditoria(
+                db, event="chat.action", outcome="expired", message="Ação venceu sem resposta e foi negada.",
+                actor=dona, assistant_id=conversa.assistant_id,
+                detail=(
+                    f"tipo={pendente.get('tipo')}; nome={pendente.get('nome') or '-'}"
+                    if isinstance(pendente, dict) else "sem pedido"
+                ),
+            )
+            db.commit()
+        except Exception as falha:  # o monitor continua com as outras
+            db.rollback()
+            log_event(
+                f"Não foi possível vencer uma ação dos Assistentes ({type(falha).__name__}).",
+                event="chat.action_expire_failed", category="APPLICATION", component=_COMPONENT, status="error",
+            )
+            continue
+        vencidas += 1
+        _cancelar_sessao(db, estado, pendente)
+    return vencidas
 
 
 def baixar_referencia(db: Session, usuario: User, reference_id: int) -> tuple[str, bytes]:
@@ -1958,21 +2796,19 @@ def baixar_referencia(db: Session, usuario: User, reference_id: int) -> tuple[st
     if not referencia:
         raise AssistantServiceError(404, "Arquivo não encontrado.")
     conversa = _conversa_da_pessoa(db, usuario, referencia.conversation_id)
-    assistente = autorizar_assistente(db, usuario, conversa.assistant_id)
+    if conversa.is_draft:
+        assistente = _assistente_para_testar_rascunho(db, usuario, conversa.assistant_id)
+        config = _config_do_rascunho(db, assistente)
+    else:
+        assistente = autorizar_assistente(db, usuario, conversa.assistant_id)
+        config = _config_publicada(db, assistente)
 
-    ligada = (
-        db.query(BaboonAssistantSource)
-        .filter(
-            BaboonAssistantSource.assistant_id == assistente.id,
-            BaboonAssistantSource.source_id == referencia.source_id,
-        )
-        .first()
-    )
+    ligada = next((item for item in config.sources if item.get("source_id") == referencia.source_id), None)
     if not ligada:
         raise AssistantServiceError(404, "Arquivo não encontrado.")
 
     fonte = _obter_fonte(db, referencia.source_id)
-    pronta = _preparar_execucao(db, fonte, source_remote.ExecutorRemoto(db))
+    pronta = _preparar_execucao(db, fonte, source_remote.ExecutorRemoto(db), ligada.get("version_id"))
     try:
         if pronta.erro:
             raise sources.SourceError(pronta.erro)
@@ -1998,3 +2834,347 @@ def baixar_referencia(db: Session, usuario: User, reference_id: int) -> tuple[st
     )
     db.commit()
     return nome, conteudo
+
+
+# ============================================================
+# RASCUNHO E VERSÕES PUBLICADAS
+# ============================================================
+#
+# Editar um assistente muda só o rascunho. Publicar congela uma cópia
+# numerada (v1, v2...) com instruções, limites, "pode agir", o molde,
+# modelo e endereço do provedor e a versão exata de cada Fonte. Quem
+# conversa usa essa cópia: um ZIP novo de Fonte ou uma mudança no
+# molde só valem depois de publicar de novo. A chave de API e os
+# perfis valem na hora (a chave nunca entra na cópia).
+
+SNAPSHOT_FORMAT = 1
+
+
+def _normalizar(valor):
+    """Mesma forma do que volta do banco (JSON), para comparar cópias."""
+
+    return json.loads(json.dumps(valor, ensure_ascii=False, sort_keys=True))
+
+
+def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
+    """Mesma forma da migração e1a7c3f9b254 (versão 1 dos já publicados)."""
+
+    provedor = None
+    linha = db.get(BaboonAiProvider, assistente.provider_id) if assistente.provider_id else None
+    if linha:
+        provedor = {
+            "id": linha.id,
+            "name": linha.name,
+            "kind": linha.kind,
+            "model": linha.model,
+            "base_url": linha.base_url,
+            "template": copy.deepcopy(linha.template),
+            "key_in_url": bool(linha.key_in_url),
+            "acts": bool(linha.acts),
+        }
+    itens = []
+    for source_id in sorted(_ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)):
+        fonte = db.get(BaboonSource, source_id)
+        versao = _versao_atual(db, source_id)
+        itens.append(
+            {
+                "source_id": source_id,
+                "version_id": versao.id if versao else None,
+                "acting_tools": list((fonte.acting_tools if fonte else None) or []),
+            }
+        )
+    return _normalizar(
+        {
+            "format": SNAPSHOT_FORMAT,
+            "instructions": assistente.instructions or "",
+            "max_tool_calls": assistente.max_tool_calls,
+            "answer_deadline_seconds": assistente.answer_deadline_seconds,
+            "can_act": bool(assistente.can_act),
+            "provider": provedor,
+            "sources": itens,
+        }
+    )
+
+
+@dataclass
+class _Config:
+    """O que uma pergunta usa: o rascunho ou uma versão publicada."""
+
+    instructions: str
+    max_tool_calls: int | None
+    answer_deadline_seconds: int | None
+    can_act: bool
+    provider: dict | None
+    sources: list[dict]
+    # None = rascunho.
+    release: BaboonAssistantRelease | None = None
+
+
+def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Config:
+    return _Config(
+        instructions=snapshot.get("instructions") or "",
+        max_tool_calls=snapshot.get("max_tool_calls"),
+        answer_deadline_seconds=snapshot.get("answer_deadline_seconds"),
+        can_act=bool(snapshot.get("can_act")),
+        provider=snapshot.get("provider"),
+        sources=list(snapshot.get("sources") or []),
+        release=release,
+    )
+
+
+def _config_do_rascunho(db: Session, assistente: BaboonAssistant) -> _Config:
+    return _config_de(_snapshot_do_rascunho(db, assistente), None)
+
+
+def _config_publicada(db: Session, assistente: BaboonAssistant) -> _Config:
+    versao = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
+    if not versao or versao.assistant_id != assistente.id:
+        raise AssistantServiceError(404, "Assistente não encontrado.")
+    return _config_de(versao.snapshot or {}, versao)
+
+
+def _fontes_da_config(db: Session, config: _Config) -> list[tuple[BaboonSource, int | None]]:
+    """(fonte, versão fixada), na ordem do id. Fonte excluída fica de fora."""
+
+    pares = []
+    for item in sorted(config.sources, key=lambda i: i.get("source_id") or 0):
+        fonte = db.get(BaboonSource, item.get("source_id"))
+        if fonte:
+            pares.append((fonte, item.get("version_id")))
+    return pares
+
+
+def _responde_sozinha(db: Session, config: _Config) -> bool:
+    for fonte, version_id in _fontes_da_config(db, config):
+        versao = db.get(BaboonSourceVersion, version_id) if version_id else None
+        capacidades = _capacidades(versao) if versao and versao.source_id == fonte.id else None
+        if capacidades and capacidades["responder"]:
+            return True
+    return False
+
+
+@dataclass
+class _ProvedorEmUso:
+    """O que vai no pedido, já com as Variáveis globais trocadas."""
+
+    linha: BaboonAiProvider
+    template: dict
+    model: str
+    base_url: str
+    api_key: str | None = field(default=None, repr=False)
+
+
+def _origem(endereco: str | None) -> tuple[str, str]:
+    partes = urlsplit(endereco or "")
+    return (partes.scheme.lower(), partes.netloc.lower())
+
+
+def _texto_da_origem(endereco: str) -> str:
+    return "://".join(_origem(endereco))
+
+
+class _ServidorMudou(AssistantServiceError):
+    pass
+
+
+def _resolver_provedor(db: Session, linha: BaboonAiProvider, copia: dict | None = None) -> _ProvedorEmUso:
+    """
+    Único lugar que lê modelo, endereço e molde para usar (do provedor
+    ou da cópia de uma versão). Lê as Variáveis globais de hoje.
+
+    Com variável no endereço, quem edita a variável não precisa poder
+    mexer no provedor. Por isso o servidor precisa ser o mesmo de quando
+    o provedor foi salvo: senão a chave iria para onde ninguém confirmou.
+    """
+
+    endereco_da_linha = _endereco(_trocar_variaveis(db, linha.base_url, "Endereço base"))
+    if provider_values.usa_variavel(linha.base_url) and linha.confirmed_origin != _texto_da_origem(endereco_da_linha):
+        raise _ServidorMudou(
+            409,
+            "O endereço deste provedor vem de uma variável global que agora aponta para outro servidor. "
+            "Se estiver certo, abra o provedor e salve de novo para confirmar.",
+        )
+    dados = copia or {
+        "model": linha.model, "base_url": linha.base_url, "template": linha.template,
+        "key_in_url": linha.key_in_url,
+    }
+    endereco = _endereco(_trocar_variaveis(db, dados.get("base_url"), "Endereço base"))
+    if _origem(endereco) != _origem(endereco_da_linha):
+        raise _ServidorMudou(
+            409,
+            "O endereço do provedor de IA mudou depois da publicação. "
+            "Avise a TI para publicar o assistente de novo.",
+        )
+    template = _trocar_variaveis(db, dados.get("template"), "Molde")
+    if copia or template is not dados.get("template"):
+        _molde_conferido(template, chave_no_endereco=bool(dados.get("key_in_url")) and bool(linha.key_in_url))
+    modelo = dados.get("model")
+    if provider_values.usa_variavel(modelo):
+        modelo = _modelo(_trocar_variaveis(db, modelo, "Modelo"), None)
+    return _ProvedorEmUso(linha=linha, template=template, model=modelo, base_url=endereco)
+
+
+def _provedor_com_chave(db: Session, linha: BaboonAiProvider, copia: dict | None = None) -> _ProvedorEmUso:
+    usado = _resolver_provedor(db, linha, copia)
+    usado.api_key = _chave_do_provedor(linha)
+    return usado
+
+
+def _provedor_da_config(db: Session, config: _Config) -> _ProvedorEmUso | None:
+    """
+    Molde, modelo e endereço vêm da versão (com as Variáveis globais de
+    hoje, se usarem); a chave vem do provedor de hoje. Se o endereço do provedor mudou de servidor, ou se a chave no
+    endereço foi desligada, nenhum pedido sai: a chave nunca vai para
+    um servidor que não é o de agora. É preciso publicar de novo.
+    """
+
+    copia = config.provider
+    if not copia:
+        return None
+    linha = db.get(BaboonAiProvider, copia.get("id"))
+    if not linha:
+        raise AssistantServiceError(
+            409, "O provedor de IA desta versão do assistente foi excluído. Avise a TI para publicar de novo."
+        )
+    try:
+        return _provedor_com_chave(db, linha, copia)
+    except AssistantServiceError as erro:
+        # Quem testa o rascunho configura: vê o nome da variável ou da
+        # credencial. Quem só conversa recebe um aviso sem esses nomes.
+        if config.release is None or erro.status_code == 503:
+            raise
+        texto = (
+            "O endereço do provedor de IA mudou depois da publicação. "
+            "Avise a TI para conferir o provedor e publicar o assistente de novo."
+            if isinstance(erro, _ServidorMudou)
+            else "A configuração do provedor de IA deste assistente precisa de ajuste. "
+            "Avise a TI para conferir o provedor e publicar o assistente de novo."
+        )
+        raise AssistantServiceError(409, texto) from erro
+
+
+def _versoes_no_ar(db: Session) -> list[tuple[BaboonAssistant, dict]]:
+    """Assistentes publicados e a cópia que quem conversa usa agora."""
+
+    pares = []
+    publicados = (
+        db.query(BaboonAssistant)
+        .filter(BaboonAssistant.published.is_(True), BaboonAssistant.published_release_id.isnot(None))
+        .all()
+    )
+    for assistente in publicados:
+        versao = db.get(BaboonAssistantRelease, assistente.published_release_id)
+        if versao:
+            pares.append((assistente, versao.snapshot or {}))
+    return pares
+
+
+def _congelar_rascunho(db: Session, actor: User, assistente: BaboonAssistant) -> tuple[BaboonAssistantRelease, bool]:
+    """Nova versão numerada; se nada mudou desde a atual, reaproveita a atual."""
+
+    copia = _snapshot_do_rascunho(db, assistente)
+    atual = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
+    if atual and atual.assistant_id == assistente.id and _normalizar(atual.snapshot) == copia:
+        return atual, False
+    ultimo = (
+        db.query(func.max(BaboonAssistantRelease.version_number))
+        .filter(BaboonAssistantRelease.assistant_id == assistente.id)
+        .scalar()
+    )
+    versao = BaboonAssistantRelease(
+        assistant_id=assistente.id,
+        version_number=(ultimo or 0) + 1,
+        snapshot=copia,
+        published_by_user_id=actor.id,
+        published_at=_utcnow(),
+    )
+    db.add(versao)
+    db.flush()
+    return versao, True
+
+
+def _assistente_para_testar_rascunho(db: Session, usuario: User, assistant_id: int) -> BaboonAssistant:
+    """Só quem edita o assistente testa o rascunho."""
+
+    if not (usuario_tem_permissao(usuario, db, RESOURCE, "create") or pode_gerenciar(db, usuario)):
+        raise AssistantServiceError(403, "Permissão insuficiente")
+    assistente = _obter_assistente(db, assistant_id)
+    _exigir_edicao(db, usuario, assistente)
+    return assistente
+
+
+def listar_versoes_do_assistente(db: Session, usuario: User, assistant_id: int) -> list[dict]:
+    assistente = _assistente_para_testar_rascunho(db, usuario, assistant_id)
+    versoes = (
+        db.query(BaboonAssistantRelease)
+        .filter(BaboonAssistantRelease.assistant_id == assistente.id)
+        .order_by(BaboonAssistantRelease.version_number.desc())
+        .all()
+    )
+    nomes = {}
+    for versao in versoes:
+        if versao.published_by_user_id and versao.published_by_user_id not in nomes:
+            pessoa = db.get(User, versao.published_by_user_id)
+            nomes[versao.published_by_user_id] = pessoa.username if pessoa else None
+    itens = []
+    for versao in versoes:
+        copia = versao.snapshot or {}
+        provedor = copia.get("provider") or {}
+        itens.append(
+            {
+                "id": versao.id,
+                "version_number": versao.version_number,
+                "published_at": versao.published_at.isoformat() if versao.published_at else None,
+                "published_by_username": nomes.get(versao.published_by_user_id),
+                "live": bool(assistente.published) and assistente.published_release_id == versao.id,
+                "provider_name": provedor.get("name"),
+                "model": provedor.get("model"),
+                "instructions": copia.get("instructions") or "",
+            }
+        )
+    return itens
+
+
+def voltar_para_versao(db: Session, actor: User, assistant_id: int, release_id: int) -> BaboonAssistant:
+    """
+    Quem conversa passa a usar uma versão anterior. O rascunho não muda.
+    Recusa se o provedor, a Fonte ou a versão da Fonte daquela cópia
+    já foram excluídos.
+    """
+
+    if not pode_gerenciar(db, actor):
+        raise AssistantServiceError(403, "Só quem gerencia os assistentes publica versões.")
+    assistente = _obter_assistente(db, assistant_id)
+    versao = db.get(BaboonAssistantRelease, release_id)
+    if not versao or versao.assistant_id != assistente.id:
+        raise AssistantServiceError(404, "Versão não encontrada.")
+    copia = versao.snapshot or {}
+    provedor = copia.get("provider")
+    linha = db.get(BaboonAiProvider, provedor.get("id")) if provedor else None
+    if provedor and not linha:
+        raise AssistantServiceError(409, "O provedor de IA desta versão foi excluído. Não dá para voltar para ela.")
+    if copia.get("can_act"):
+        _exigir_pode_ligar_agir(db, actor)
+    elif linha is not None and linha.acts:
+        raise AssistantServiceError(
+            409,
+            f'O provedor "{linha.name}" agora age em sistemas e esta versão está sem "Pode agir". '
+            "Não dá para voltar para ela.",
+        )
+    for item in copia.get("sources") or []:
+        fonte = db.get(BaboonSource, item.get("source_id"))
+        fixada = db.get(BaboonSourceVersion, item.get("version_id")) if item.get("version_id") else None
+        if not fonte or not fixada or fixada.source_id != fonte.id:
+            raise AssistantServiceError(
+                409, "Uma fonte (ou a versão dela) usada nesta versão foi excluída. Não dá para voltar para ela."
+            )
+    assistente.published_release_id = versao.id
+    assistente.published = True
+    assistente.updated_at = _utcnow()
+    registrar_auditoria(
+        db, event="assistant.restore", outcome="changed", message="Assistente voltou para uma versão anterior.",
+        actor=actor, assistant_id=assistente.id, detail=f"{assistente.name}; versão {versao.version_number}",
+    )
+    db.commit()
+    db.refresh(assistente)
+    return assistente

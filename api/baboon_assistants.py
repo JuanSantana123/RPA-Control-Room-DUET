@@ -34,12 +34,15 @@ from schemas.baboon_assistants import (
     AssistantAuditPage,
     AssistantPublicItem,
     AssistantPublish,
+    AssistantReleaseItem,
     AssistantSave,
     AssistantSettings,
     AssistantSettingsSave,
     ConversationDetail,
     ConversationSummary,
+    DecisionRequest,
     FolderItem,
+    GlobalVariableOption,
     FolderSave,
     ProviderItem,
     ProviderSave,
@@ -185,6 +188,30 @@ def perguntar(
         raise _erro(erro) from erro
 
 
+@router.post(
+    "/conversations/{conversation_id}/decision",
+    response_model=AskResult,
+    summary="Aprovar ou negar a ação que o assistente espera",
+    description=(
+        "Só quem conversa, uma vez por pedido. Negar avisa o provedor. Se o "
+        "assistente mudou ou desligou \"Pode agir\" durante a espera, a ação é "
+        "negada e a sessão é encerrada."
+    ),
+)
+def decidir(
+    conversation_id: int,
+    payload: DecisionRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        return AskResult(
+            **service.decidir_acao(db, usuario, conversation_id, approve=payload.approve, draft=False)
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
 @router.get(
     "/files/{reference_id}",
     summary="Baixar um arquivo citado",
@@ -231,6 +258,7 @@ def capacidades(
     return AdminCapabilities(
         can_create=usuario_tem_permissao(usuario, db, RESOURCE, "create"),
         can_manage=service.pode_gerenciar(db, usuario),
+        can_act=usuario_tem_permissao(usuario, db, RESOURCE, "act"),
     )
 
 
@@ -299,6 +327,91 @@ def publicar_assistente(
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
     return _assistente_admin(db, usuario, assistente)
+
+
+@router.get(
+    "/admin/assistants/{assistant_id}/releases",
+    response_model=list[AssistantReleaseItem],
+    summary="Versões publicadas do assistente",
+    description="Cópias congeladas a cada publicação, da mais nova para a mais antiga. Nunca trazem a chave.",
+)
+def listar_versoes_do_assistente(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        return [AssistantReleaseItem(**v) for v in service.listar_versoes_do_assistente(db, usuario, assistant_id)]
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.post(
+    "/admin/assistants/{assistant_id}/releases/{release_id}/restore",
+    response_model=AssistantAdminItem,
+    summary="Voltar para uma versão publicada",
+    description="Quem conversa passa a usar esta versão. O rascunho não muda.",
+)
+def voltar_para_versao(
+    assistant_id: int,
+    release_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        assistente = service.voltar_para_versao(db, usuario, assistant_id, release_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _assistente_admin(db, usuario, assistente)
+
+
+@router.post(
+    "/admin/assistants/{assistant_id}/draft/ask",
+    response_model=AskResult,
+    summary="Testar o rascunho do assistente",
+    description=(
+        "Só quem edita o assistente. Usa o rascunho (não a versão publicada) "
+        "numa conversa de teste que não aparece para quem conversa."
+    ),
+)
+def testar_rascunho(
+    assistant_id: int,
+    payload: AskRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        return AskResult(
+            **service.enviar_pergunta(
+                db,
+                usuario,
+                assistant_id=assistant_id,
+                conversation_id=payload.conversation_id,
+                question=payload.question,
+                draft=True,
+            )
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.post(
+    "/admin/conversations/{conversation_id}/decision",
+    response_model=AskResult,
+    summary="Aprovar ou negar a ação no teste do rascunho",
+)
+def decidir_no_rascunho(
+    conversation_id: int,
+    payload: DecisionRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        return AskResult(
+            **service.decidir_acao(db, usuario, conversation_id, approve=payload.approve, draft=True)
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
 
 
 @router.delete(
@@ -407,7 +520,10 @@ def opcoes_provedores(
     db: Session = Depends(get_db),
     usuario=Depends(_exigir_criar_ou_gerenciar),
 ):
-    return [ProviderItem(**service.serializar_provedor(p)) for p in service.listar_provedores(db)]
+    return [
+        ProviderItem(**service.serializar_provedor(p, para_quem_configura=False))
+        for p in service.listar_provedores(db)
+    ]
 
 
 @router.get(
@@ -540,20 +656,27 @@ def testar_busca(
 @router.get(
     "/admin/vault-credentials",
     response_model=list[VaultCredentialOption],
-    summary="Credenciais do Vault que uma fonte pode usar",
-    description="Só id e nome de credenciais de automação. Nenhum valor é exposto.",
+    summary="Credenciais do Vault que uma fonte ou um provedor pode usar",
+    description="Só id, nome e nomes dos campos de credenciais de automação. Nenhum valor é exposto.",
 )
 def listar_credenciais(
     db: Session = Depends(get_db),
     usuario=Depends(require_permission(RESOURCE, "manage")),
 ):
-    linhas = (
-        db.query(VaultCredential.id, VaultCredential.name)
-        .filter(VaultCredential.scope == "automation")
-        .order_by(VaultCredential.name)
-        .all()
-    )
-    return [VaultCredentialOption(id=i, name=n) for i, n in linhas]
+    return [VaultCredentialOption(**item) for item in service.opcoes_de_credencial(db)]
+
+
+@router.get(
+    "/admin/global-variables",
+    response_model=list[GlobalVariableOption],
+    summary="Variáveis globais que um provedor de IA pode usar",
+    description="Só os nomes, para escrever {{global:NOME}}. Nenhum valor é exposto.",
+)
+def listar_variaveis_globais(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [GlobalVariableOption(**item) for item in service.opcoes_de_variavel(db)]
 
 
 # ============================================================

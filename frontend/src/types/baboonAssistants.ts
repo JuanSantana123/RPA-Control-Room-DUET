@@ -26,6 +26,10 @@ export interface ProviderSave {
     name: string;
     model: string | null;
     api_key?: string | null;
+    // De onde vem a chave. Ausente mantém o que está salvo.
+    key_source?: "typed" | "credential" | null;
+    vault_credential_id?: number | null;
+    vault_field_name?: string | null;
     base_url: string;
     template: ProviderTemplate;
     // Só para clientes antigos, sem molde: a tela nova não envia.
@@ -34,6 +38,8 @@ export interface ProviderSave {
     key_in_url: boolean;
     // Obrigatória ("CHAVE NO ENDEREÇO") só ao ligar key_in_url.
     confirmation?: string | null;
+    // "Este provedor age". Ausente mantém o que está salvo.
+    acts?: boolean | null;
 }
 
 export interface ProviderItem {
@@ -45,7 +51,14 @@ export interface ProviderItem {
     base_url: string | null;
     template: ProviderTemplate;
     has_api_key: boolean;
+    // Só nomes, e só para quem configura provedores.
+    vault_credential_id: number | null;
+    vault_credential_name: string | null;
+    vault_field_name: string | null;
+    // O que impede o provedor de funcionar agora.
+    config_error: string | null;
     key_in_url: boolean;
+    acts: boolean;
     runs_in_cloud: boolean;
     updated_at: string | null;
 }
@@ -67,6 +80,8 @@ export interface SourceSave {
     description: string | null;
     config: Record<string, unknown>;
     vault_credential_id: number | null;
+    // Funções marcadas como "age". Ausente mantém o que está salvo.
+    acting_tools?: string[] | null;
 }
 
 export interface SourceToolItem {
@@ -95,6 +110,7 @@ export interface SourceItem {
     vault_credential_id: number | null;
     vault_credential_name: string | null;
     current_version: SourceVersionItem | null;
+    acting_tools: string[];
     assistant_count: number;
     updated_at: string | null;
 }
@@ -122,6 +138,13 @@ export interface SourceTestResult {
 export interface VaultCredentialOption {
     id: number;
     name: string;
+    // Nomes dos campos, nunca os valores.
+    fields: string[];
+}
+
+export interface GlobalVariableOption {
+    name: string;
+    hidden: boolean;
 }
 
 export interface AssistantSave {
@@ -135,6 +158,9 @@ export interface AssistantSave {
     // Exceções opcionais. null usa as Configurações.
     max_tool_calls: number | null;
     answer_deadline_seconds: number | null;
+    // "Pode agir". Ausente mantém; ligar pede confirmation = "PODE AGIR".
+    can_act?: boolean | null;
+    confirmation?: string | null;
 }
 
 export interface AssistantPublish {
@@ -160,6 +186,26 @@ export interface AssistantAdminItem {
     created_by_user_id: number | null;
     updated_at: string | null;
     can_edit: boolean;
+    can_act: boolean;
+    // Versão que quem conversa usa (null = nunca publicado).
+    published_version: number | null;
+    // O rascunho tem mudanças ainda não publicadas.
+    draft_changed: boolean;
+    // Número que a próxima publicação recebe.
+    next_version: number;
+}
+
+// Versão publicada: cópia congelada do rascunho, sem a chave.
+export interface AssistantReleaseItem {
+    id: number;
+    version_number: number;
+    published_at: string | null;
+    published_by_username: string | null;
+    // É a versão que quem conversa usa agora.
+    live: boolean;
+    provider_name: string | null;
+    model: string | null;
+    instructions: string;
 }
 
 // Limites padrão das perguntas e os tetos.
@@ -208,6 +254,8 @@ export interface RoleOption {
 export interface AdminCapabilities {
     can_create: boolean;
     can_manage: boolean;
+    // Pode ligar "Pode agir" num assistente.
+    can_act: boolean;
 }
 
 export interface AssistantPublicItem {
@@ -239,11 +287,24 @@ export interface MessageItem {
     content: string;
     files: MessageFile[];
     notices: string[];
+    // Só imagens embutidas (data:image png/jpeg/webp), nunca endereço.
+    images: string[];
     created_at: string | null;
+}
+
+// O que o assistente quer fazer e espera Aprovar ou Negar.
+export interface PendingAction {
+    kind: "provider" | "source";
+    description: string;
+    name: string | null;
+    expires_at: string;
+    // Falso quando o molde do provedor só sabe negar este pedido.
+    can_approve: boolean;
 }
 
 export interface ConversationDetail extends ConversationSummary {
     messages: MessageItem[];
+    pending_action: PendingAction | null;
 }
 
 export interface AskRequest {
@@ -254,6 +315,12 @@ export interface AskRequest {
 export interface AskResult {
     conversation: ConversationSummary;
     message: MessageItem;
+    status: "answered" | "awaiting_approval";
+    pending_action: PendingAction | null;
+}
+
+export interface DecisionRequest {
+    approve: boolean;
 }
 
 export interface AssistantAuditItem {

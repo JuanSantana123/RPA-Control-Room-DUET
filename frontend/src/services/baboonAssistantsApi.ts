@@ -12,9 +12,11 @@ import type {
     AdminCapabilities,
     AskRequest,
     AskResult,
+    DecisionRequest,
     AssistantAdminItem,
     AssistantAuditPage,
     AssistantPublicItem,
+    AssistantReleaseItem,
     AssistantSave,
     AssistantSettings,
     AssistantSettingsSave,
@@ -22,6 +24,7 @@ import type {
     ConversationSummary,
     FolderItem,
     FolderSave,
+    GlobalVariableOption,
     ProviderItem,
     ProviderSave,
     ProviderTemplatePreset,
@@ -78,6 +81,11 @@ export const baboonAssistantsApi = {
             timeout: (answerDeadlineSeconds + ASK_MARGIN_SECONDS) * 1000,
         })).data,
 
+    decide: async (conversationId: number, payload: DecisionRequest, answerDeadlineSeconds = DEFAULT_ANSWER_DEADLINE_SECONDS) =>
+        (await api.post<AskResult>(`${BASE}/conversations/${conversationId}/decision`, payload, {
+            timeout: (answerDeadlineSeconds + ASK_MARGIN_SECONDS) * 1000,
+        })).data,
+
     downloadFile: async (referenceId: number, fallbackName: string) => {
         const response = await api.get<Blob>(`${BASE}/files/${referenceId}`, { responseType: "blob", timeout: 120_000 });
         return {
@@ -101,6 +109,22 @@ export const baboonAssistantsApi = {
 
     publishAssistant: async (assistantId: number, published: boolean) =>
         (await api.put<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/publication`, { published })).data,
+
+    listReleases: async (assistantId: number, signal?: AbortSignal) =>
+        (await api.get<AssistantReleaseItem[]>(`${BASE}/admin/assistants/${assistantId}/releases`, { signal })).data,
+
+    restoreRelease: async (assistantId: number, releaseId: number) =>
+        (await api.post<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/releases/${releaseId}/restore`)).data,
+
+    askDraft: async (assistantId: number, payload: AskRequest, answerDeadlineSeconds = DEFAULT_ANSWER_DEADLINE_SECONDS) =>
+        (await api.post<AskResult>(`${BASE}/admin/assistants/${assistantId}/draft/ask`, payload, {
+            timeout: (answerDeadlineSeconds + ASK_MARGIN_SECONDS) * 1000,
+        })).data,
+
+    decideDraft: async (conversationId: number, payload: DecisionRequest, answerDeadlineSeconds = DEFAULT_ANSWER_DEADLINE_SECONDS) =>
+        (await api.post<AskResult>(`${BASE}/admin/conversations/${conversationId}/decision`, payload, {
+            timeout: (answerDeadlineSeconds + ASK_MARGIN_SECONDS) * 1000,
+        })).data,
 
     deleteAssistant: async (assistantId: number) =>
         (await api.delete<ActionResult>(`${BASE}/admin/assistants/${assistantId}`)).data,
@@ -159,6 +183,9 @@ export const baboonAssistantsApi = {
 
     listVaultCredentials: async (signal?: AbortSignal) =>
         (await api.get<VaultCredentialOption[]>(`${BASE}/admin/vault-credentials`, { signal })).data,
+
+    listGlobalVariables: async (signal?: AbortSignal) =>
+        (await api.get<GlobalVariableOption[]>(`${BASE}/admin/global-variables`, { signal })).data,
 
     // Provedores
     // Configurações (limites padrão e tetos)

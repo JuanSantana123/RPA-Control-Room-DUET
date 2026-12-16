@@ -11,6 +11,7 @@ de criar/editar e histórico nunca devolvem esse valor.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
@@ -90,6 +91,26 @@ def _plain_value(variable: GlobalVariable) -> str:
     if variable.hidden:
         return _decrypt(variable.name_normalized, variable.value)
     return variable.value
+
+
+@dataclass(frozen=True)
+class PlainVariable:
+    name: str
+    value: str = field(repr=False)
+    hidden: bool
+
+
+def read_values(db: Session, names_normalized: set[str]) -> dict[str, PlainVariable]:
+    """Valores para uso interno do servidor, pelo nome normalizado.
+
+    Quem chama nunca devolve um valor ``hidden`` para a tela ou o log.
+    """
+
+    rows = db.query(GlobalVariable).filter(GlobalVariable.name_normalized.in_(names_normalized)).all()
+    return {
+        row.name_normalized: PlainVariable(name=row.name, value=_plain_value(row), hidden=bool(row.hidden))
+        for row in rows
+    }
 
 
 def _event(variable: GlobalVariable, *, hidden: bool, old_value=None, new_value=None, **fields) -> GlobalVariableEvent:

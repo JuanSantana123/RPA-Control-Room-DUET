@@ -40,6 +40,7 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import { FilePicker } from "../../ui/FilePicker";
 import PanelHeader from "../../ui/PanelHeader";
 import PremiumSelect from "../../ui/PremiumSelect";
+import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
 import AssistantFormDialog from "./AssistantFormDialog";
@@ -121,7 +122,14 @@ function SourceDialog({
     const [description, setDescription] = useState(current?.description ?? "");
     const [configText, setConfigText] = useState(current ? JSON.stringify(current.config, null, 2) : "{}");
     const [credentialId, setCredentialId] = useState<number | null>(current?.vault_credential_id ?? null);
+    // Funções marcadas como "age". Nomes que a versão atual não tem
+    // continuam guardados: voltam a valer se a função voltar.
+    const [actingTools, setActingTools] = useState<string[]>(current?.acting_tools ?? []);
     const config = parseConfig(configText);
+    const tools = current?.current_version?.mode === "tools" ? current.current_version.tools : [];
+    const setActs = (toolName: string, acts: boolean) => setActingTools((list) => (
+        acts ? [...list.filter((item) => item !== toolName), toolName] : list.filter((item) => item !== toolName)
+    ));
 
     return (
         <AssistantFormDialog
@@ -139,6 +147,7 @@ function SourceDialog({
                 description: description.trim() || null,
                 config: config.value ?? {},
                 vault_credential_id: credentialId,
+                acting_tools: actingTools,
             })}
         >
             <TextField id="assistant-source-name" label="Nome" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
@@ -179,6 +188,33 @@ function SourceDialog({
                     contexto[&quot;credencial&quot;].
                 </p>
             </div>
+            {tools.length > 0 && (
+                <fieldset className="mcp-role-picker">
+                    <legend>O que cada função faz</legend>
+                    <p className="mcp-role-picker__hint">
+                        Lê: só consulta e devolve dados. Age: muda algo em um sistema (envia, apaga, grava). Uma função
+                        que age só roda depois de quem conversa clicar em Aprovar, e só em assistentes com "Pode agir"
+                        ligado e provedor com molde de sessão. Marque como age toda função que muda alguma coisa.
+                    </p>
+                    <div className="assistant-tool-acts">
+                        {tools.map((tool) => (
+                            <Switch
+                                key={tool.name}
+                                compact
+                                label={`${tool.name}: ${actingTools.includes(tool.name) ? "age" : "lê"}`}
+                                description={tool.description || undefined}
+                                checked={actingTools.includes(tool.name)}
+                                onChange={(event) => setActs(tool.name, event.target.checked)}
+                            />
+                        ))}
+                    </div>
+                </fieldset>
+            )}
+            {current && tools.length === 0 && (
+                <p className="assistant-step__hint">
+                    Depois de enviar uma versão com funções, marque aqui quais funções agem (mudam algo em um sistema).
+                </p>
+            )}
         </AssistantFormDialog>
     );
 }

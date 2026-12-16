@@ -32,6 +32,7 @@ from models import (
     BaboonAssistant,
     BaboonAssistantAuditEvent,
     BaboonAssistantFolder,
+    BaboonAssistantRelease,
     BaboonAssistantRole,
     BaboonAssistantSettings,
     BaboonAssistantSource,
@@ -41,12 +42,15 @@ from models import (
     BaboonSource,
     BaboonSourceVersion,
     Base,
+    GlobalVariable,
+    GlobalVariableEvent,
     Permission,
     Role,
     RolePermission,
     User,
     UserRole,
     VaultCredential,
+    VaultField,
     VaultFolder,
 )
 from schemas.baboon_assistants import (
@@ -92,11 +96,15 @@ class AssistantsServiceTests(unittest.TestCase):
                 RolePermission.__table__,
                 VaultFolder.__table__,
                 VaultCredential.__table__,
+                VaultField.__table__,
+                GlobalVariable.__table__,
+                GlobalVariableEvent.__table__,
                 BaboonAiProvider.__table__,
                 BaboonSource.__table__,
                 BaboonSourceVersion.__table__,
                 BaboonAssistantFolder.__table__,
                 BaboonAssistant.__table__,
+                BaboonAssistantRelease.__table__,
                 BaboonAssistantRole.__table__,
                 BaboonAssistantSource.__table__,
                 BaboonConversation.__table__,
@@ -424,6 +432,7 @@ class AssistantsServiceTests(unittest.TestCase):
             self.db, self.admin, assistant_id=self.assistente.id, name="Assistente RH", description=None,
             instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[],
         )
+        self._republicar()
         self.assertEqual(
             self._status(lambda: service.baixar_referencia(self.db, self.ana, referencias["ref-ferias"])), 404
         )
@@ -738,11 +747,16 @@ class AssistantsServiceTests(unittest.TestCase):
         self.assertEqual(self._status(lambda: self._perguntar(self.ana)), 429)
 
     def _assistente_com(self, usuario=None, **limites):
-        return service.salvar_assistente(
+        assistente = service.salvar_assistente(
             self.db, usuario or self.admin, assistant_id=self.assistente.id, name="Assistente RH",
             description=None, instructions="", provider_id=self.provedor.id,
             role_ids=[self.rh.id], source_ids=[self.fonte.id], **limites,
         )
+        # Quem conversa usa a versão publicada: publica a mudança.
+        return self._republicar() or assistente
+
+    def _republicar(self):
+        service.publicar_assistente(self.db, self.admin, self.assistente.id, True)
 
     def test_excecao_do_assistente(self):
         assistente = self._assistente_com(max_tool_calls=8, answer_deadline_seconds=300)
@@ -832,6 +846,7 @@ class AssistantsServiceTests(unittest.TestCase):
             instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id],
             source_ids=[self.fonte.id, outra.id],
         )
+        self._republicar()
         self._perguntar(self.ana)
         nomes = [t.name for t in self.respostas[0]["tools"]]
         self.assertEqual(len(nomes), len(set(nomes)))
@@ -851,6 +866,7 @@ class AssistantsServiceTests(unittest.TestCase):
             )
         )
         self.db.commit()
+        self._republicar()
         self.assertEqual(
             self._status(lambda: service.baixar_referencia(self.db, self.ana, referencias["ref-ferias"])), 502
         )
@@ -921,12 +937,13 @@ class AssistantsServiceTests(unittest.TestCase):
             instructions="", provider_id=self.provedor.id, role_ids=[self.rh.id],
             source_ids=[self.fonte.id, outra.id],
         )
+        self._republicar()
         executores = []
         original = service._preparar_execucao
 
-        def espiar(db, fonte, executor=None):
+        def espiar(db, fonte, executor=None, *versao):
             executores.append(executor)
-            return original(db, fonte, executor)
+            return original(db, fonte, executor, *versao)
 
         with mock.patch.object(service, "_preparar_execucao", espiar):
             self._perguntar(self.ana)

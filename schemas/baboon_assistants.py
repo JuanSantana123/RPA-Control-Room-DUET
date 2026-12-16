@@ -34,6 +34,11 @@ class ProviderSave(BaseModel):
     # Opcional na edição: vazio mantém a chave atual. Opcional quando o
     # provedor não pede chave (ex.: IA local).
     api_key: str | None = Field(default=None, max_length=400)
+    # De onde vem a chave: digitada (api_key) ou de um campo de uma
+    # credencial do Cofre. None mantém o que está salvo (pedido antigo).
+    key_source: Literal["typed", "credential"] | None = None
+    vault_credential_id: int | None = None
+    vault_field_name: str | None = Field(default=None, max_length=1000)
     # Endereço base, ex.: https://api.anthropic.com/v1 ou
     # http://servidor-ia:11434/v1. O molde diz o caminho depois dele.
     base_url: str | None = Field(default=None, max_length=300)
@@ -47,6 +52,9 @@ class ProviderSave(BaseModel):
     # confirmation = "CHAVE NO ENDEREÇO" e fica na auditoria.
     key_in_url: bool = False
     confirmation: str | None = Field(default=None, max_length=40)
+    # "Este provedor age" (computer use, por exemplo). None mantém o
+    # que está salvo; só assistentes com "Pode agir" podem usá-lo.
+    acts: bool | None = None
 
 
 class ProviderItem(BaseModel):
@@ -58,7 +66,15 @@ class ProviderItem(BaseModel):
     base_url: str | None
     template: dict[str, Any]
     has_api_key: bool
+    # Só o nome da credencial e do campo, e só para quem configura.
+    vault_credential_id: int | None = None
+    vault_credential_name: str | None = None
+    vault_field_name: str | None = None
+    # O que impede o provedor de funcionar agora (variável ou credencial
+    # que sumiu, servidor trocado por variável). Só para quem configura.
+    config_error: str | None = None
     key_in_url: bool
+    acts: bool = False
     runs_in_cloud: bool
     updated_at: datetime | None
 
@@ -84,6 +100,8 @@ class SourceSave(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     config: dict[str, Any] = Field(default_factory=dict)
     vault_credential_id: int | None = None
+    # Funções marcadas como "age"; o resto só lê. None mantém o que está salvo.
+    acting_tools: list[str] | None = Field(default=None, max_length=200)
 
 
 class SourceToolItem(BaseModel):
@@ -112,6 +130,7 @@ class SourceItem(BaseModel):
     vault_credential_id: int | None
     vault_credential_name: str | None
     current_version: SourceVersionItem | None
+    acting_tools: list[str] = Field(default_factory=list)
     assistant_count: int
     updated_at: datetime | None
 
@@ -143,6 +162,13 @@ class SourceTestResult(BaseModel):
 class VaultCredentialOption(BaseModel):
     id: int
     name: str
+    # Nomes dos campos. Nunca os valores.
+    fields: list[str] = Field(default_factory=list)
+
+
+class GlobalVariableOption(BaseModel):
+    name: str
+    hidden: bool
 
 
 # ------------------------------------------------------------
@@ -160,6 +186,10 @@ class AssistantSave(BaseModel):
     # Exceções opcionais. Vazio usa as Configurações dos Assistentes.
     max_tool_calls: int | None = None
     answer_deadline_seconds: int | None = None
+    # "Pode agir": None mantém. Ligar exige a permissão Agir e
+    # confirmation = "PODE AGIR".
+    can_act: bool | None = None
+    confirmation: str | None = Field(default=None, max_length=40)
 
 
 class AssistantPublish(BaseModel):
@@ -185,6 +215,27 @@ class AssistantAdminItem(BaseModel):
     created_by_user_id: int | None
     updated_at: datetime | None
     can_edit: bool
+    can_act: bool = False
+    # Número da versão que quem conversa usa (None = nunca publicado).
+    published_version: int | None = None
+    # O rascunho tem mudanças que ainda não foram publicadas.
+    draft_changed: bool = False
+    # Número que a próxima publicação recebe.
+    next_version: int = 1
+
+
+class AssistantReleaseItem(BaseModel):
+    """Versão publicada: cópia congelada do rascunho, sem a chave."""
+
+    id: int
+    version_number: int
+    published_at: datetime | None
+    published_by_username: str | None
+    # É a versão que quem conversa usa agora.
+    live: bool
+    provider_name: str | None
+    model: str | None
+    instructions: str
 
 
 # ------------------------------------------------------------
@@ -236,6 +287,8 @@ class RoleOption(BaseModel):
 class AdminCapabilities(BaseModel):
     can_create: bool
     can_manage: bool
+    # Pode ligar "Pode agir" num assistente.
+    can_act: bool = False
 
 
 # ------------------------------------------------------------
@@ -271,11 +324,26 @@ class MessageItem(BaseModel):
     content: str
     files: list[MessageFile]
     notices: list[str]
+    # Só imagens embutidas (data:image png/jpeg/webp), nunca endereço.
+    images: list[str] = Field(default_factory=list)
     created_at: datetime | None
+
+
+class PendingAction(BaseModel):
+    """O que o assistente quer fazer e espera Aprovar ou Negar."""
+
+    kind: Literal["provider", "source"]
+    description: str
+    # Função da Fonte (kind = "source").
+    name: str | None = None
+    expires_at: datetime
+    # Falso quando o molde do provedor só sabe negar este pedido.
+    can_approve: bool = True
 
 
 class ConversationDetail(ConversationSummary):
     messages: list[MessageItem]
+    pending_action: PendingAction | None = None
 
 
 class AskRequest(BaseModel):
@@ -286,6 +354,12 @@ class AskRequest(BaseModel):
 class AskResult(BaseModel):
     conversation: ConversationSummary
     message: MessageItem
+    status: Literal["answered", "awaiting_approval"] = "answered"
+    pending_action: PendingAction | None = None
+
+
+class DecisionRequest(BaseModel):
+    approve: bool
 
 
 # ------------------------------------------------------------

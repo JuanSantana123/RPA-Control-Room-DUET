@@ -98,12 +98,19 @@ const allCases = [
   { name: "baboon-tool-edit-1440-light", route: "/baboon/mcp?aba=tools", width: 1440, height: 1000, colorScheme: "light", authenticated: true, baboonData: true, interaction: "baboon-tool-edit" },
   { name: "assistants-chat-1440-light", route: "/baboon/assistentes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
   { name: "assistants-chat-320-dark", route: "/baboon/assistentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-admin-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
   { name: "assistants-admin-390-light", route: "/baboon/assistentes?aba=assistants", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true },
   { name: "assistants-edit-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
   { name: "assistants-edit-320-light", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-acting-chat-1440-dark", route: "/baboon/assistentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
+  { name: "assistants-acting-chat-320-light", route: "/baboon/assistentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
+  { name: "assistants-releases-320-dark", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-releases" },
+  { name: "assistants-can-act-1440-light", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-can-act" },
   { name: "assistants-sources-1440-light", route: "/baboon/assistentes?aba=sources", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
   { name: "assistants-sources-320-dark", route: "/baboon/assistentes?aba=sources", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
   { name: "assistants-providers-390-dark", route: "/baboon/assistentes?aba=providers", width: 390, height: 844, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-provider-edit-1440-light", route: "/baboon/assistentes?aba=providers", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
+  { name: "assistants-provider-edit-320-dark", route: "/baboon/assistentes?aba=providers", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
   { name: "assistants-settings-320-light", route: "/baboon/assistentes?aba=settings", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true },
   { name: "assistants-settings-1440-dark", route: "/baboon/assistentes?aba=settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
   { name: "assistants-audit-1440-light", route: "/baboon/assistentes?aba=audit", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true },
@@ -166,7 +173,7 @@ try {
           "Libraries:create", "Libraries:edit", "Libraries:delete", "Libraries:publish", "Libraries:use",
           "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
           "MCP:access", "MCP:manage", "MCP:audit",
-          "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit",
+          "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit", "Assistants:act",
           "Variables:view", "Variables:create", "Variables:edit", "Variables:delete", "Variables:reveal",
         ].filter((permission) => {
           // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
@@ -372,14 +379,26 @@ try {
                     { id: 21, role: "user", content: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", files: [], notices: [], created_at: "2026-12-13T14:19:40" },
                     { id: 22, role: "assistant", content: "Pelo procedimento de compras, o prazo é de 3 dias úteis.\nAcima de R$ 50 mil a aprovação também passa pela diretoria.", files: [{ id: 31, name: "PR-COMPRAS-007 Aprovação de solicitações com nome bem longo.docx" }, { id: 32, name: "Tabela de alçadas.csv" }], notices: ["A fonte Arquivo morto não respondeu a tempo; a resposta usou só as outras fontes."], created_at: "2026-12-13T14:20:00" },
                   ] }
+              : pathname === "/baboon/assistants/available/6/conversations"
+                ? [{ id: 7, assistant_id: 6, title: "Gerar o relatório de vendas", updated_at: "2026-12-16T10:00:00" }]
+              : pathname === "/baboon/assistants/conversations/7"
+                ? { id: 7, assistant_id: 6, title: "Gerar o relatório de vendas", updated_at: "2026-12-16T10:00:00", messages: [
+                    { id: 41, role: "user", content: "Abra o portal e gere o relatório de vendas de novembro.", files: [], notices: [], images: [], created_at: "2026-12-16T09:59:30" },
+                    { id: 42, role: "assistant", content: "Abri o portal. Esta é a tela atual.", files: [], notices: [], images: ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="], created_at: "2026-12-16T10:00:00" },
+                  ], pending_action: { kind: "provider", description: "Clicar no botão \"Gerar relatório\" do portal de vendas.", name: null, expires_at: "2099-12-16T10:05:00", can_approve: true } }
               : /^\/baboon\/assistants\/available\/\d+\/conversations$/.test(pathname)
                 ? []
               : pathname === "/baboon/assistants/admin/capabilities"
-                ? { can_create: true, can_manage: true }
+                ? { can_create: true, can_manage: true, can_act: true }
               : pathname === "/baboon/assistants/admin/assistants"
                 ? [
-                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true },
-                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true },
+                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true, can_act: true, published_version: 2, draft_changed: true, next_version: 3 },
+                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true, can_act: false, published_version: null, draft_changed: false, next_version: 1 },
+                  ]
+              : pathname === "/baboon/assistants/admin/assistants/1/releases"
+                ? [
+                    { id: 12, version_number: 2, published_at: "2026-12-14T10:00:00", published_by_username: "operador", live: true, provider_name: "Claude", model: "claude-opus-5-5", instructions: "Responda em português e cite os arquivos." },
+                    { id: 11, version_number: 1, published_at: "2026-12-10T10:00:00", published_by_username: "operador", live: false, provider_name: "Servidor de IA interno com nome bem longo", model: "llama3.1", instructions: "Responda em português." },
                   ]
               : pathname === "/baboon/assistants/admin/folders"
                 ? [
@@ -391,8 +410,9 @@ try {
                 ? [{ id: 1, name: "Administrador" }, { id: 2, name: "Operação assistida" }, { id: 3, name: "Sustentação de automações corporativas" }]
               : pathname === "/baboon/assistants/admin/provider-options" || pathname === "/baboon/assistants/admin/providers"
                 ? [
-                    { id: 1, name: "Claude", kind: "anthropic", model: "claude-opus-5-5", base_url: null, has_api_key: true, key_in_url: false, runs_in_cloud: true, updated_at: "2026-12-12T09:00:00" },
-                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, key_in_url: true, runs_in_cloud: false, updated_at: null },
+                    { id: 1, name: "Claude", kind: "anthropic", model: "claude-opus-5-5", base_url: "{{global:ENDERECO_IA}}", template: { pedido: { caminho: "/messages" } }, has_api_key: true, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", vault_field_name: "api_key", config_error: "O endereço deste provedor vem de uma variável global que agora aponta para outro servidor. Se estiver certo, abra o provedor e salve de novo para confirmar.", key_in_url: false, acts: false, runs_in_cloud: true, updated_at: "2026-12-12T09:00:00" },
+                    { id: 3, name: "ChatGPT Agents", kind: "template", model: "computer-use-preview", base_url: "https://api.openai.com", has_api_key: true, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: false, acts: true, runs_in_cloud: true, updated_at: "2026-12-16T09:00:00" },
+                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: true, acts: false, runs_in_cloud: false, updated_at: null },
                   ]
               : pathname === "/baboon/assistants/admin/source-options" || pathname === "/baboon/assistants/admin/sources"
                 ? [
@@ -407,7 +427,11 @@ try {
               : pathname === "/baboon/assistants/admin/settings"
                 ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, updated_at: null }
               : pathname === "/baboon/assistants/admin/vault-credentials"
-                ? [{ id: 4, name: "Conta de leitura da rede" }]
+                ? [{ id: 4, name: "Conta de leitura da rede", fields: ["usuario", "api_key"] }]
+              : pathname === "/baboon/assistants/admin/provider-templates"
+                ? [{ id: "anthropic", name: "Claude", base_url: "https://api.anthropic.com/v1", template: { pedido: { caminho: "/messages" } } }]
+              : pathname === "/baboon/assistants/admin/global-variables"
+                ? [{ name: "CONTA_IA", hidden: true }, { name: "ENDERECO_IA", hidden: false }]
               : pathname === "/baboon/assistants/audit"
                 ? { total: 2, limit: 50, offset: 0, items: [
                     { id: 12, created_at: "2026-12-13T14:20:00", event: "chat.ask", outcome: "allowed", actor_user_id: 2, actor_username: "ana.operacao", assistant_id: 1, assistant_name: "Assistente de Normas Internas", source_id: null, source_name: null, detail: "fontes=1; arquivos=2", client_ip: "10.0.0.21", request_id: "req-ast-12" },
@@ -463,6 +487,41 @@ try {
     if (testCase.interaction === "assistant-edit") {
       await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Editar" }).click();
       await page.getByRole("dialog", { name: "Assistente de Normas Internas" }).waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-provider-edit") {
+      await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Editar" }).click();
+      const dialog = page.getByRole("dialog", { name: "Claude" });
+      await dialog.waitFor();
+      // Inserir a variável no Modelo, no ponto do cursor.
+      await dialog.locator("#assistant-provider-model").fill("modelo-");
+      await dialog.getByRole("combobox", { name: "Inserir variável global em Modelo" }).click();
+      await page.getByRole("option", { name: "ENDERECO_IA", exact: true }).click();
+      const model = await dialog.locator("#assistant-provider-model").inputValue();
+      if (model !== "modelo-{{global:ENDERECO_IA}}") throw new Error(`Variável não inserida no Modelo: ${model}`);
+      await dialog.getByRole("combobox", { name: "Campo da credencial com a chave" }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-pending-action") {
+      const search = page.getByRole("searchbox", { name: "Buscar assistente ou pasta" });
+      await search.fill("Dúvidas gerais");
+      await page.locator(".assistant-picker__assistant", { hasText: "Dúvidas gerais" }).first().click();
+      await page.locator(".assistant-conversation__open").first().click();
+      await page.locator(".assistant-pending").first().waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-releases") {
+      await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Versões" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Voltar para esta versão" }).first().click();
+      await page.getByRole("dialog").getByRole("button", { name: "Confirmar: usar v1" }).waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-can-act") {
+      await page.locator(".mcp-tool-row").nth(1).getByRole("button", { name: "Editar" }).click();
+      const dialog = page.getByRole("dialog", { name: "Assistente Fiscal (rascunho)" });
+      await dialog.waitFor();
+      await dialog.getByRole("switch", { name: /Pode agir/ }).click();
+      await dialog.getByLabel("Digite PODE AGIR para confirmar").fill("PODE");
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-source-detail") {

@@ -62,6 +62,10 @@ from agents.monitoring_service import (
     iniciar_monitor_agents,
     parar_monitor_agents,
 )
+from baboon.approval_monitor import (
+    iniciar_monitor_aprovacoes,
+    parar_monitor_aprovacoes,
+)
 # Importa o router responsável exclusivamente
 # pelo heartbeat enviado pelos Agents das VMs.
 from api.agent_heartbeat import router as agent_heartbeat_router
@@ -616,6 +620,7 @@ def startup_scheduler():
         )
 
         iniciar_monitor_agents()
+        iniciar_monitor_aprovacoes()
 
         logger.info(
             "Monitoramento de Agents inicializado",
@@ -656,6 +661,7 @@ def shutdown_background_workers():
         return
 
     parar_monitor_agents()
+    parar_monitor_aprovacoes()
     parar_worker_fila()
     parar_scheduler()
 

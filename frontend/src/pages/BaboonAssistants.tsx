@@ -46,6 +46,7 @@ export default function BaboonAssistants() {
     const canUse = can("Assistants:use");
     const canCreate = can("Assistants:create");
     const canManage = can("Assistants:manage");
+    const canAct = can("Assistants:act");
     const canAudit = can("Assistants:audit");
 
     const allowed: Record<AssistantTab, boolean> = {
@@ -129,7 +130,7 @@ export default function BaboonAssistants() {
                         aria-labelledby={`assistant-tab-${active}`}
                     >
                         {active === "chat" && <AssistantChatPanel />}
-                        {active === "assistants" && <AssistantsAdminPanel canManage={canManage} />}
+                        {active === "assistants" && <AssistantsAdminPanel canManage={canManage} canAct={canAct} />}
                         {active === "sources" && <AssistantSourcesPanel />}
                         {active === "providers" && <AssistantProvidersPanel />}
                         {active === "settings" && <AssistantSettingsPanel />}

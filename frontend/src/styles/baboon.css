@@ -133,6 +133,11 @@
   gap: var(--space-2);
 }
 
+/* "Inserir variável global" logo abaixo do campo. */
+.assistant-variable-insert { display: grid; gap: var(--space-1); max-width: 320px; }
+
+.assistant-provider-problem { color: var(--color-warning); overflow-wrap: anywhere; }
+
 .assistant-provider-template textarea {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
@@ -544,6 +549,33 @@
 .assistant-message__files .ui-button { max-width: 100%; }
 .assistant-message__file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-message__time { color: var(--color-text-muted); font-size: var(--text-xs); }
+.assistant-message__images { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.assistant-message__images img {
+  display: block;
+  max-width: min(100%, 640px);
+  height: auto;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-md);
+}
+
+.assistant-pending {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-warning-soft);
+  min-width: 0;
+}
+.assistant-pending__header { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-warning); }
+.assistant-pending__header h3 { margin: 0; color: var(--color-text-primary); font-size: var(--text-sm); font-weight: var(--font-weight-semibold); }
+.assistant-pending__header p { margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.assistant-pending__description { margin: 0; color: var(--color-text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-pending__expires { margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); }
+.assistant-pending__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+
+.assistant-tool-acts { display: grid; gap: var(--space-2); }
 
 .assistant-chat__composer { display: flex; align-items: flex-end; gap: var(--space-3); }
 .assistant-chat__composer > .ui-field { flex: 1 1 auto; min-width: 0; }
@@ -869,3 +901,21 @@
 .assistant-settings__group p { margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); }
 .assistant-settings__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 .ui-input.assistant-settings__locked { color: var(--color-text-muted); background: var(--color-surface-muted); }
+
+/* Lista de assistentes: selos de versão e até seis botões. As ações
+   ficam numa linha própria para não espremer o nome em telas largas. */
+.assistant-admin__list .mcp-tool-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.assistant-admin__list .mcp-tool-row__actions { grid-column: 1 / -1; justify-content: flex-start; }
+@media (max-width: 960px) {
+  .assistant-admin__list .mcp-tool-row { grid-template-columns: minmax(0, 1fr); }
+  .assistant-admin__list .mcp-tool-row__meta { grid-row: auto; }
+}
+
+/* Conversa do "Testar rascunho": rola dentro do diálogo. */
+.assistant-draft-test__messages {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 50vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}

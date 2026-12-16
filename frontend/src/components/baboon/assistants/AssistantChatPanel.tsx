@@ -15,16 +15,19 @@
 //   e a conversa aberta. Abaixo de 1100 px as colunas empilham.
 // - Cada assistente diz quem escreve a resposta: a IA do Lion ou o
 //   código da fonte.
+// - Assistente que age: a ação espera Aprovar ou Negar. Enquanto
+//   espera, não dá para perguntar de novo. Se a ação já venceu ou
+//   já foi decidida (409), recarregamos a conversa do servidor.
 // ============================================================
 
-import { Bot, Download, MessageSquarePlus, MessagesSquare, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Bot, MessageSquarePlus, MessagesSquare, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
-import type { AssistantPublicItem, ConversationDetail, MessageFile, MessageItem } from "../../../types/baboonAssistants";
-import { getApiErrorMessage } from "../../../utils/apiErrors";
+import type { AssistantPublicItem, ConversationDetail, MessageFile } from "../../../types/baboonAssistants";
+import { getApiErrorMessage, getApiErrorStatus } from "../../../utils/apiErrors";
 import { downloadBlob } from "../../../utils/browserDownload";
 import { Button, IconButton } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
@@ -32,6 +35,7 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { formatAssistantDate } from "./assistantFormat";
+import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
 import AssistantPicker from "./AssistantPicker";
 import { readRecentAssistants, rememberRecentAssistant } from "./assistantRecents";
 
@@ -42,57 +46,6 @@ function answeredByText(item: AssistantPublicItem): string {
     return item.answered_by === "source_code"
         ? "Quem responde: o código da fonte"
         : "Quem responde: a IA do Lion";
-}
-
-function MessageBubble({
-    message,
-    onDownload,
-    downloading,
-}: {
-    message: MessageItem;
-    onDownload: (file: MessageFile) => void;
-    downloading: number | null;
-}) {
-    const mine = message.role === "user";
-    return (
-        <li className={`assistant-message assistant-message--${mine ? "user" : "assistant"}`}>
-            <span className="assistant-message__author">{mine ? "Você" : "Assistente"}</span>
-            <p className="assistant-message__content">{message.content}</p>
-            {message.notices.length > 0 && (
-                <ul className="assistant-message__notices" aria-label="Avisos">
-                    {message.notices.map((notice, index) => (
-                        <li key={`${message.id}-notice-${index}`}>{notice}</li>
-                    ))}
-                </ul>
-            )}
-            {message.files.length > 0 && (
-                <div className="assistant-message__files">
-                    <span>Arquivos citados</span>
-                    <ul>
-                        {message.files.map((file) => (
-                            <li key={file.id}>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    busy={downloading === file.id}
-                                    loadingLabel="Baixando"
-                                    onClick={() => onDownload(file)}
-                                >
-                                    <Download size={14} aria-hidden="true" />
-                                    <span className="assistant-message__file-name" title={file.name}>{file.name}</span>
-                                </Button>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-            {message.created_at && (
-                <time className="assistant-message__time" dateTime={message.created_at}>
-                    {formatAssistantDate(message.created_at)}
-                </time>
-            )}
-        </li>
-    );
 }
 
 export default function AssistantChatPanel() {
@@ -131,6 +84,8 @@ export default function AssistantChatPanel() {
     const [pendingQuestion, setPendingQuestion] = useState("");
     const [downloading, setDownloading] = useState<number | null>(null);
     const [downloadError, setDownloadError] = useState("");
+    const [deciding, setDeciding] = useState<"approve" | "deny" | null>(null);
+    const [decisionError, setDecisionError] = useState("");
     const endRef = useRef<HTMLDivElement | null>(null);
 
     // Trocar de assistente começa uma conversa nova.
@@ -145,7 +100,30 @@ export default function AssistantChatPanel() {
 
     useEffect(() => {
         endRef.current?.scrollIntoView?.({ block: "end" });
-    }, [conversation?.messages.length, pendingQuestion]);
+    }, [conversation?.messages.length, pendingQuestion, conversation?.pending_action]);
+
+    const pendingAction = conversation?.pending_action ?? null;
+
+    // Uma única releitura por pedido, quando ele vence: o servidor nega
+    // sozinho ao ler a conversa. Se o relógio deste computador estiver
+    // adiantado e o pedido ainda valer, não lemos de novo em seguida.
+    const openId = conversation?.id ?? null;
+    const expiresAt = pendingAction?.expires_at ?? null;
+    const refetchedFor = useRef("");
+    useEffect(() => {
+        if (openId === null || expiresAt === null) return undefined;
+        const key = `${openId}:${expiresAt}`;
+        if (refetchedFor.current === key) return undefined;
+        const wait = Date.parse(expiresAt) - Date.now() + 1500;
+        if (!Number.isFinite(wait) || wait > 2_000_000_000) return undefined;
+        const timer = window.setTimeout(() => {
+            refetchedFor.current = key;
+            baboonAssistantsApi.getConversation(openId)
+                .then((detail) => setConversation((current) => (current?.id === openId ? detail : current)))
+                .catch(() => undefined);
+        }, Math.max(wait, 0));
+        return () => window.clearTimeout(timer);
+    }, [openId, expiresAt]);
 
     const openConversation = async (conversationId: number) => {
         setOpeningId(conversationId);
@@ -153,6 +131,7 @@ export default function AssistantChatPanel() {
         try {
             setConversation(await baboonAssistantsApi.getConversation(conversationId));
             setAskError("");
+            setDecisionError("");
         } catch (err) {
             setConversationError(getApiErrorMessage(err, "Não foi possível abrir a conversa."));
         } finally {
@@ -180,7 +159,7 @@ export default function AssistantChatPanel() {
 
     const ask = async () => {
         const text = question.trim();
-        if (!text || sending || selectedId === null) return;
+        if (!text || sending || selectedId === null || pendingAction) return;
         setSending(true);
         setAskError("");
         setPendingQuestion(text);
@@ -203,6 +182,33 @@ export default function AssistantChatPanel() {
         } finally {
             setPendingQuestion("");
             setSending(false);
+        }
+    };
+
+    const decide = async (approve: boolean) => {
+        if (!conversation || deciding) return;
+        const conversationId = conversation.id;
+        setDeciding(approve ? "approve" : "deny");
+        setDecisionError("");
+        try {
+            const result = await baboonAssistantsApi.decide(conversationId, { approve }, selected?.answer_deadline_seconds);
+            setConversation(await baboonAssistantsApi.getConversation(conversationId));
+            conversations.replace((current) => {
+                const others = (current ?? []).filter((item) => item.id !== result.conversation.id);
+                return [result.conversation, ...others];
+            });
+        } catch (err) {
+            setDecisionError(getApiErrorMessage(err, "Não foi possível registrar a decisão."));
+            // 409: a ação já venceu ou já foi decidida. Mostra o estado do servidor.
+            if (getApiErrorStatus(err) === 409) {
+                try {
+                    setConversation(await baboonAssistantsApi.getConversation(conversationId));
+                } catch {
+                    // A mensagem de erro já está na tela.
+                }
+            }
+        } finally {
+            setDeciding(null);
         }
     };
 
@@ -307,7 +313,7 @@ export default function AssistantChatPanel() {
                     variant="primary"
                     size="sm"
                     disabled={selectedId === null || sending}
-                    onClick={() => { setConversation(null); setAskError(""); }}
+                    onClick={() => { setConversation(null); setAskError(""); setDecisionError(""); }}
                 >
                     <MessageSquarePlus size={15} aria-hidden="true" />Nova conversa
                 </Button>
@@ -393,8 +399,15 @@ export default function AssistantChatPanel() {
                             )}
                         </ol>
                     )}
+                    {pendingAction && (
+                        <PendingActionCard action={pendingAction} deciding={deciding} onDecide={(approve) => void decide(approve)} />
+                    )}
                     <div ref={endRef} />
                 </div>
+
+                {decisionError && (
+                    <FeedbackBanner tone="error" title="Decisão não registrada" message={decisionError} onDismiss={() => setDecisionError("")} />
+                )}
 
                 {askError && (
                     <FeedbackBanner
@@ -411,11 +424,13 @@ export default function AssistantChatPanel() {
                         id="assistant-chat-question"
                         label="Sua pergunta"
                         labelHidden
-                        placeholder="Escreva sua pergunta. Enter envia; Shift+Enter quebra a linha."
+                        placeholder={pendingAction
+                            ? "Aprove ou negue a ação acima para continuar."
+                            : "Escreva sua pergunta. Enter envia; Shift+Enter quebra a linha."}
                         rows={3}
                         maxLength={QUESTION_LIMIT}
                         value={question}
-                        disabled={sending || selectedId === null}
+                        disabled={sending || selectedId === null || pendingAction !== null || deciding !== null}
                         onChange={(event) => setQuestion(event.target.value)}
                         onKeyDown={onQuestionKeyDown}
                     />
@@ -424,7 +439,7 @@ export default function AssistantChatPanel() {
                         variant="primary"
                         busy={sending}
                         loadingLabel="Enviando"
-                        disabled={!question.trim() || selectedId === null}
+                        disabled={!question.trim() || selectedId === null || pendingAction !== null || deciding !== null}
                     >
                         <Send size={15} aria-hidden="true" />Enviar
                     </Button>

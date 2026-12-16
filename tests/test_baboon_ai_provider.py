@@ -254,6 +254,23 @@ class OpenAiTemplateTests(unittest.TestCase):
         self.assertLess(len(mensagem), 420)
         self.assertIs(log.call_args.kwargs["ui_visible"], False)
 
+    def test_mensagem_do_provedor_fica_no_erro_curta_e_sem_chave(self):
+        corpo_erro = {"error": {"message": "Unknown parameter: 'model'. Chave chave-falsa " + "x" * 2000}}
+        with mock.patch.object(ai_provider, "log_event"):
+            with self.assertRaises(ai_provider.ProviderError) as contexto:
+                _responder(OPENAI, [(400, corpo_erro)], [])
+        mensagem = contexto.exception.mensagem
+        self.assertIn("HTTP 400: Unknown parameter: 'model'.", mensagem)
+        self.assertNotIn("chave-falsa", mensagem)
+        self.assertLess(len(mensagem), 620)
+        self.assertNotIn("Unknown parameter", str(contexto.exception))
+
+    def test_erro_sem_mensagem_mostra_so_o_status(self):
+        with mock.patch.object(ai_provider, "log_event"):
+            with self.assertRaises(ai_provider.ProviderError) as contexto:
+                _responder(OPENAI, [(400, {"outro": "corpo bruto"})], [])
+        self.assertEqual(contexto.exception.mensagem, "HTTP 400")
+
     def test_erros_http(self):
         for status, codigo in ((401, "chave_invalida"), (403, "sem_permissao"), (404, "modelo_inexistente"),
                                (422, "pedido_recusado"), (418, "provedor_indisponivel")):

@@ -338,12 +338,18 @@ PERMISSOES_INICIAIS = [
     #
     # audit:
     #     Consultar a auditoria dos assistentes.
+    #
+    # act:
+    #     Ligar "Pode agir" num assistente: o provedor pode
+    #     agir em sistemas (clicar, digitar) e as funções
+    #     "age" das Fontes rodam depois de Aprovar no chat.
     # ========================================================
 
     ("Assistants", "use"),
     ("Assistants", "create"),
     ("Assistants", "manage"),
     ("Assistants", "audit"),
+    ("Assistants", "act"),
 
     # ========================================================
     # VARIÁVEIS GLOBAIS

@@ -18,9 +18,17 @@
 //
 // Pastas organizam os assistentes em árvore. Só Assistants:manage
 // cria, renomeia e exclui pastas; o servidor confere.
+//
+// Rascunho e versões: editar muda só o rascunho; Publicar cria a
+// versão nova que quem conversa passa a usar. "Testar rascunho" e
+// "Versões" ficam em diálogos próprios.
+//
+// "Pode agir": desligado por padrão. Ligar pede a permissão
+// Assistants:act e digitar PODE AGIR; desligar é livre. Com ele
+// desligado, um provedor que age é recusado pelo servidor.
 // ============================================================
 
-import { Bot, Database, Folder, FolderPlus, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Bot, Database, FlaskConical, Folder, FolderPlus, History, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -41,14 +49,17 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import { FolderEditorDialog } from "../../ui/FolderEditorDialog";
 import PanelHeader from "../../ui/PanelHeader";
 import PremiumSelect from "../../ui/PremiumSelect";
+import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
 import AssistantFolderTree, { type AssistantTreeItem } from "./AssistantFolderTree";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { folderOptions, folderPath, formatFolderPath } from "./assistantFolders";
 import AssistantGuide from "./AssistantGuide";
+import { AssistantDraftTestDialog, AssistantReleasesDialog } from "./AssistantReleaseDialogs";
 import { SOURCE_MODE_LABELS, formatAssistantDate } from "./assistantFormat";
 
+const CAN_ACT_CONFIRMATION = "PODE AGIR";
 const DATA_WARNING = "O Lion não controla para onde o código da fonte envia os dados; isso é responsabilidade da TI que publicou a fonte.";
 
 function sourceAnswersAlone(source: SourceItem | undefined): boolean {
@@ -138,6 +149,7 @@ function AssistantDialog({
     providers,
     sources,
     folders,
+    canAct,
     onSave,
     onClose,
 }: {
@@ -147,6 +159,7 @@ function AssistantDialog({
     providers: ProviderItem[];
     sources: SourceItem[];
     folders: FolderItem[];
+    canAct: boolean;
     onSave: (payload: AssistantSave) => Promise<void>;
     onClose: () => void;
 }) {
@@ -159,6 +172,12 @@ function AssistantDialog({
     const [folderId, setFolderId] = useState<number | null>(current ? current.folder_id : initialFolderId);
     const [maxToolCalls, setMaxToolCalls] = useState(current?.max_tool_calls != null ? String(current.max_tool_calls) : "");
     const [deadline, setDeadline] = useState(current?.answer_deadline_seconds != null ? String(current.answer_deadline_seconds) : "");
+    const wasActing = Boolean(current?.can_act);
+    const [acting, setActing] = useState(wasActing);
+    const [actingConfirmation, setActingConfirmation] = useState("");
+    // Só pede a confirmação ao ligar; quem já age ou vai desligar não digita nada.
+    const turningOn = acting && !wasActing;
+    const actingConfirmed = !turningOn || actingConfirmation.trim() === CAN_ACT_CONFIRMATION;
     const maxToolCallsError = optionalNumberError(maxToolCalls, 1);
     const deadlineError = optionalNumberError(deadline, 10);
     const provider = providers.find((item) => item.id === providerId) ?? null;
@@ -174,10 +193,10 @@ function AssistantDialog({
             idPrefix="assistant-edit"
             eyebrow={current ? "Editar assistente" : "Novo assistente"}
             title={current ? current.name : "Criar assistente"}
-            description="Preencha os 5 passos. Para publicar, use o botão Publicar na lista."
+            description="Preencha os 6 passos. Salvar muda só o rascunho; para quem conversa usar, clique em Publicar na lista."
             submitLabel={current ? "Salvar assistente" : "Criar assistente"}
             errorTitle="Assistente não salvo"
-            submitDisabled={Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError)}
+            submitDisabled={Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed}
             wide
             onClose={onClose}
             onSubmit={() => onSave({
@@ -190,6 +209,8 @@ function AssistantDialog({
                 source_ids: sourceIds,
                 max_tool_calls: optionalNumber(maxToolCalls),
                 answer_deadline_seconds: optionalNumber(deadline),
+                can_act: acting,
+                confirmation: turningOn ? actingConfirmation.trim() : null,
             })}
         >
             <FormStep number={1} title="Nome e pasta">
@@ -338,7 +359,46 @@ function AssistantDialog({
                 )}
             </FormStep>
 
-            <FormStep number={5} title="Quem pode usar">
+            <FormStep number={5} title="Pode agir" hint="Agir é mudar algo em um sistema: clicar, enviar, gravar.">
+                <Switch
+                    label="Pode agir"
+                    description={canAct || wasActing
+                        ? "Desligado: o assistente só consulta e responde. Ligado: ele pode pedir para agir, e cada ação espera Aprovar ou Negar de quem conversa."
+                        : "Para ligar, é preciso a permissão Agir dos Assistentes. Peça a quem administra o Lion."}
+                    checked={acting}
+                    disabled={!acting && !canAct}
+                    onChange={(event) => {
+                        setActing(event.target.checked);
+                        setActingConfirmation("");
+                    }}
+                />
+                {turningOn && (
+                    <>
+                        <FeedbackBanner
+                            tone="warning"
+                            title="O assistente poderá mudar coisas nos sistemas"
+                            message="Cada ação aparece no chat e só acontece depois de Aprovar. Sem resposta no prazo, a ação é negada. A mudança fica na auditoria."
+                        />
+                        <TextField
+                            id="assistant-edit-can-act-confirmation"
+                            label={`Digite ${CAN_ACT_CONFIRMATION} para confirmar`}
+                            autoComplete="off"
+                            spellCheck={false}
+                            maxLength={40}
+                            required
+                            value={actingConfirmation}
+                            onChange={(event) => setActingConfirmation(event.target.value)}
+                        />
+                    </>
+                )}
+                {!acting && !responderSource && provider?.acts && (
+                    <p className="mcp-role-picker__warning" role="status">
+                        {`O provedor "${provider.name}" age. Ligue Pode agir ou escolha outro provedor; sem isso, o Lion não salva.`}
+                    </p>
+                )}
+            </FormStep>
+
+            <FormStep number={6} title="Quem pode usar">
                 <CheckList
                     legend="Perfis que podem usar"
                     hint="A pessoa também precisa da permissão Assistants:use."
@@ -355,7 +415,7 @@ function AssistantDialog({
     );
 }
 
-export default function AssistantsAdminPanel({ canManage }: { canManage: boolean }) {
+export default function AssistantsAdminPanel({ canManage, canAct = false }: { canManage: boolean; canAct?: boolean }) {
     const { confirm, notify } = useInteraction();
     const assistants = useMcpResource(baboonAssistantsApi.listAssistants, {
         enabled: true,
@@ -378,6 +438,8 @@ export default function AssistantsAdminPanel({ canManage }: { canManage: boolean
         errorMessage: "Não foi possível carregar as pastas.",
     });
     const [editing, setEditing] = useState<AssistantAdminItem | "new" | null>(null);
+    const [releasesOf, setReleasesOf] = useState<AssistantAdminItem | null>(null);
+    const [testingDraft, setTestingDraft] = useState<AssistantAdminItem | null>(null);
     const [busyId, setBusyId] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
     const [selectedFolder, setSelectedFolder] = useState<number | null>(null);
@@ -472,9 +534,32 @@ export default function AssistantsAdminPanel({ canManage }: { canManage: boolean
         try {
             const updated = await baboonAssistantsApi.publishAssistant(item.id, !item.published);
             upsert(updated);
-            notify({ title: updated.published ? "Assistente publicado" : "Assistente despublicado", message: updated.name, tone: "success" });
+            notify({
+                title: updated.published ? "Assistente publicado" : "Assistente despublicado",
+                message: updated.published && updated.published_version ? `${updated.name} · v${updated.published_version}` : updated.name,
+                tone: "success",
+            });
         } catch (err) {
             setActionError(getApiErrorMessage(err, "Não foi possível mudar a publicação."));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    // Já publicado e com rascunho mudado: publica de novo (nova versão).
+    const publishDraft = async (item: AssistantAdminItem) => {
+        setBusyId(item.id);
+        setActionError("");
+        try {
+            const updated = await baboonAssistantsApi.publishAssistant(item.id, true);
+            upsert(updated);
+            notify({
+                title: "Nova versão publicada",
+                message: updated.published_version ? `${updated.name} · v${updated.published_version}` : updated.name,
+                tone: "success",
+            });
+        } catch (err) {
+            setActionError(getApiErrorMessage(err, "Não foi possível publicar as mudanças."));
         } finally {
             setBusyId(null);
         }
@@ -627,11 +712,29 @@ export default function AssistantsAdminPanel({ canManage }: { canManage: boolean
                             </div>
                             <div className="mcp-tool-row__actions">
                                 <span className={`mcp-status mcp-status--${item.published ? "active" : "off"}`}>
-                                    {item.published ? "Publicado" : "Não publicado"}
+                                    {item.published
+                                        ? `Publicado${item.published_version ? ` · v${item.published_version}` : ""}`
+                                        : "Não publicado"}
                                 </span>
+                                {item.draft_changed && (
+                                    <span className="mcp-status mcp-status--warning">Rascunho com mudanças</span>
+                                )}
+                                {item.can_act && (
+                                    <span className="mcp-status mcp-status--warning">Pode agir</span>
+                                )}
                                 {item.can_edit && (
                                     <Button variant="secondary" size="sm" disabled={!optionsReady || busyId === item.id} onClick={() => setEditing(item)}>
                                         Editar
+                                    </Button>
+                                )}
+                                {item.can_edit && (
+                                    <Button variant="secondary" size="sm" disabled={busyId === item.id} onClick={() => setTestingDraft(item)}>
+                                        <FlaskConical size={15} aria-hidden="true" />Testar rascunho
+                                    </Button>
+                                )}
+                                {item.can_edit && (
+                                    <Button variant="ghost" size="sm" disabled={busyId === item.id} onClick={() => setReleasesOf(item)}>
+                                        <History size={15} aria-hidden="true" />Versões
                                     </Button>
                                 )}
                                 {canManage && (
@@ -643,8 +746,19 @@ export default function AssistantsAdminPanel({ canManage }: { canManage: boolean
                                             loadingLabel="Salvando"
                                             onClick={() => void togglePublication(item)}
                                         >
-                                            {item.published ? "Despublicar" : "Publicar"}
+                                            {item.published ? "Despublicar" : `Publicar v${item.next_version}`}
                                         </Button>
+                                        {item.published && item.draft_changed && (
+                                            <Button
+                                                variant="primary"
+                                                size="sm"
+                                                busy={busyId === item.id}
+                                                loadingLabel="Publicando"
+                                                onClick={() => void publishDraft(item)}
+                                            >
+                                                {`Publicar v${item.next_version}`}
+                                            </Button>
+                                        )}
                                         <Button variant="danger" size="sm" disabled={busyId === item.id} onClick={() => void remove(item)}>
                                             Excluir
                                         </Button>
@@ -684,6 +798,7 @@ export default function AssistantsAdminPanel({ canManage }: { canManage: boolean
                     providers={providers.data}
                     sources={sources.data}
                     folders={folders.data}
+                    canAct={canAct}
                     onClose={() => setEditing(null)}
                     onSave={async (payload) => {
                         const saved = editing === "new"
@@ -698,6 +813,22 @@ export default function AssistantsAdminPanel({ canManage }: { canManage: boolean
                         });
                     }}
                 />
+            )}
+
+            {releasesOf && (
+                <AssistantReleasesDialog
+                    assistant={releasesOf}
+                    canManage={canManage}
+                    onClose={() => setReleasesOf(null)}
+                    onRestored={(updated, versionNumber) => {
+                        upsert(updated);
+                        notify({ title: `Agora quem conversa usa a v${versionNumber}`, message: updated.name, tone: "success" });
+                    }}
+                />
+            )}
+
+            {testingDraft && (
+                <AssistantDraftTestDialog assistant={testingDraft} onClose={() => setTestingDraft(null)} />
             )}
         </section>
     );

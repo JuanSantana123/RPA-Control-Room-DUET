@@ -5,6 +5,9 @@
 // Moldura comum dos cadastros (assistente, fonte, provedor,
 // nova versão). Portal em document.body, foco preso e o erro
 // fica visível até nova tentativa ou até fechar o diálogo.
+//
+// Sem onSubmit, é uma janela sem formulário (versões, teste do
+// rascunho): o rodapé vem pronto em footer e busy vem de fora.
 // ============================================================
 
 import { Bot, X } from "lucide-react";
@@ -22,11 +25,14 @@ interface AssistantFormDialogProps {
     title: string;
     description: string;
     children: ReactNode;
-    submitLabel: string;
-    errorTitle: string;
-    onSubmit: () => Promise<void>;
+    submitLabel?: string;
+    errorTitle?: string;
+    onSubmit?: () => Promise<void>;
     submitDisabled?: boolean;
     wide?: boolean;
+    icon?: ReactNode;
+    footer?: ReactNode;
+    busy?: boolean;
     onClose: () => void;
 }
 
@@ -41,15 +47,19 @@ export default function AssistantFormDialog({
     onSubmit,
     submitDisabled = false,
     wide = false,
+    icon,
+    footer,
+    busy: externalBusy = false,
     onClose,
 }: AssistantFormDialogProps) {
-    const [busy, setBusy] = useState(false);
+    const [submitting, setBusy] = useState(false);
+    const busy = submitting || externalBusy;
     const [error, setError] = useState("");
     const dialogRef = useDialogFocus<HTMLDivElement>({ open: true, onClose, closeOnEscape: !busy });
 
     const submit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (busy || submitDisabled) return;
+        if (busy || submitDisabled || !onSubmit) return;
         setBusy(true);
         setError("");
         try {
@@ -80,7 +90,7 @@ export default function AssistantFormDialog({
             >
                 <header className="mcp-dialog__header ui-modal-header">
                     <span className="mcp-dialog__icon" aria-hidden="true">
-                        <Bot size={20} strokeWidth={1.8} />
+                        {icon ?? <Bot size={20} strokeWidth={1.8} />}
                     </span>
                     <div>
                         <span className="mcp-dialog__eyebrow">{eyebrow}</span>
@@ -95,16 +105,23 @@ export default function AssistantFormDialog({
                         onClick={onClose}
                     />
                 </header>
-                <form className="mcp-dialog__body" onSubmit={(event) => void submit(event)}>
-                    {error && <FeedbackBanner tone="error" title={errorTitle} message={error} onDismiss={() => setError("")} />}
-                    {children}
-                    <footer className="mcp-dialog__actions ui-modal-footer">
-                        <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
-                        <Button type="submit" variant="primary" busy={busy} loadingLabel="Salvando" disabled={submitDisabled}>
-                            {submitLabel}
-                        </Button>
-                    </footer>
-                </form>
+                {onSubmit ? (
+                    <form className="mcp-dialog__body" onSubmit={(event) => void submit(event)}>
+                        {error && <FeedbackBanner tone="error" title={errorTitle ?? "Não salvo"} message={error} onDismiss={() => setError("")} />}
+                        {children}
+                        <footer className="mcp-dialog__actions ui-modal-footer">
+                            <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
+                            <Button type="submit" variant="primary" busy={busy} loadingLabel="Salvando" disabled={submitDisabled}>
+                                {submitLabel}
+                            </Button>
+                        </footer>
+                    </form>
+                ) : (
+                    <div className="mcp-dialog__body">
+                        {children}
+                        {footer && <footer className="mcp-dialog__actions ui-modal-footer">{footer}</footer>}
+                    </div>
+                )}
             </div>
         </div>,
         document.body,

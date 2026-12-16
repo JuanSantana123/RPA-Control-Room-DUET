@@ -74,6 +74,8 @@ class BaboonAiProvider(Base):
     kind = Column(String(20), nullable=False)
 
     # Identificador do modelo (ex.: claude-opus-5-5, gpt-5, llama3).
+    # Aceita {{global:NOME}}, como base_url e template: aqui fica o texto
+    # escrito; o valor entra só no uso (baboon/provider_values.py).
     model = Column(String(80), nullable=False)
 
     # Endereço base da API (ex.: https://api.anthropic.com/v1,
@@ -88,10 +90,31 @@ class BaboonAiProvider(Base):
     # associated_data "baboon_provider:{id}"). Nunca exibida.
     api_key_encrypted = Column(Text, nullable=True)
 
+    # Chave vinda do Cofre, no lugar da digitada: credencial + nome do
+    # campo (o Cofre recria os campos ao editar, então o id não serve).
+    # vault_field_name preenchido e credencial nula = a credencial foi
+    # excluída: o uso dá erro, nunca vira um pedido sem chave.
+    vault_credential_id = Column(
+        Integer,
+        ForeignKey("vault_credentials.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    vault_field_name = Column(Text, nullable=True)
+
+    # Só quando base_url usa {{global:NOME}}: o servidor (esquema e host)
+    # que valia quando o provedor foi salvo. Se a variável passar a
+    # apontar para outro, a chave não sai até alguém salvar de novo.
+    confirmed_origin = Column(String(300), nullable=True)
+
     # Liberado na tela, com confirmação digitada e auditoria: o molde
     # pode pôr {chave} depois do "?" em pedido.caminho. Desligado, a
     # chave só vai em cabeçalho.
     key_in_url = Column(Boolean, nullable=False, default=False, server_default="false")
+
+    # "Este provedor age": a IA dele pode agir (ex.: usar um computador
+    # na nuvem do provedor). Ligado na tela com confirmação digitada;
+    # só pode ser usado por assistentes com "Pode agir".
+    acts = Column(Boolean, nullable=False, default=False, server_default="false")
 
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
@@ -162,6 +185,11 @@ class BaboonSource(Base):
     # JSON entregue ao código da fonte (ex.: caminho da pasta).
     # Não deve conter segredos: para isso existe a credencial.
     config_json = Column(Text, nullable=False, default="{}")
+
+    # Funções do fonte.py marcadas como "age" (mudam algo fora do
+    # Lion). As outras só leem. Uma função que age só roda em
+    # assistente com "Pode agir" e com aprovação de quem conversa.
+    acting_tools = Column(JSONB, nullable=False, default=list, server_default="[]")
 
     # Credencial opcional do Vault, descriptografada só na hora de
     # executar e entregue ao código pela entrada padrão.
@@ -289,6 +317,19 @@ class BaboonAssistant(Base):
     # Novo assistente nasce não publicado.
     published = Column(Boolean, nullable=False, default=False)
 
+    # Versão publicada (produção) usada por quem conversa. Os campos
+    # desta tabela são o rascunho: editar não muda a versão publicada.
+    published_release_id = Column(
+        Integer,
+        ForeignKey("baboon_assistant_releases.id", ondelete="SET NULL", use_alter=True,
+                   name="fk_baboon_assistants_published_release"),
+        nullable=True,
+    )
+
+    # "Pode agir": liberado com confirmação digitada. Sem ele, o
+    # assistente não usa provedor que age nem funções que agem.
+    can_act = Column(Boolean, nullable=False, default=False, server_default="false")
+
     # Exceções opcionais aos limites da configuração. NULL = usa a
     # configuração. Na pergunta, nunca passam dos tetos atuais.
     max_tool_calls = Column(Integer, nullable=True)
@@ -310,6 +351,43 @@ class BaboonAssistant(Base):
 
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BaboonAssistantRelease(Base):
+    """
+    Versão publicada de um assistente: cópia congelada do rascunho.
+
+    Guarda instruções, limites, "Pode agir", o provedor (molde,
+    modelo e endereço daquele momento) e a versão exata de cada Fonte.
+    A chave de API e os papéis continuam valendo na hora.
+    """
+
+    __tablename__ = "baboon_assistant_releases"
+
+    __table_args__ = (
+        UniqueConstraint("assistant_id", "version_number", name="uq_baboon_assistant_release_number"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    assistant_id = Column(
+        Integer,
+        ForeignKey("baboon_assistants.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    version_number = Column(Integer, nullable=False)
+
+    snapshot = Column(JSONB, nullable=False)
+
+    published_by_user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    published_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 class BaboonAssistantRole(Base):
@@ -377,6 +455,18 @@ class BaboonConversation(Base):
 
     title = Column(String(120), nullable=False)
 
+    # Conversa de teste do rascunho: só quem edita o assistente vê.
+    is_draft = Column(Boolean, nullable=False, default=False, server_default="false")
+
+    # Sessão aberta no provedor (molde com "sessao"): valores guardados
+    # dos passos, como o id da sessão. Nunca a chave.
+    provider_state = Column(JSONB, nullable=True)
+
+    # Ação esperando Aprovar/Negar de quem conversa. Sobrevive a um
+    # reinício do Lion; vence em pending_expires_at.
+    pending_action = Column(JSONB, nullable=True)
+    pending_expires_at = Column(DateTime, nullable=True, index=True)
+
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     # Usada pela retenção: conversas sem atividade há mais tempo
@@ -411,6 +501,11 @@ class BaboonMessage(Base):
 
     # Avisos exibidos com a resposta (ex.: fonte indisponível), em JSON.
     notices_json = Column(Text, nullable=True)
+
+    # Imagens devolvidas pelo provedor (ex.: tela do computador da IA),
+    # em JSON: lista de data:image/png|jpeg|webp;base64. Nunca um
+    # endereço remoto.
+    images_json = Column(Text, nullable=True)
 
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 

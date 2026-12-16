@@ -28,6 +28,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from urllib.parse import quote, quote_plus, urlsplit
 
@@ -88,12 +89,15 @@ class ProviderError(Exception):
     """Falha controlada do provedor. `code` é seguro para exibir.
 
     `detalhe`, quando existe, é um lugar do molde (nunca um valor).
+    `mensagem` é o que o provedor disse, curta e sem segredos: só vai
+    para quem configura os Assistentes, nunca para quem só conversa.
     """
 
-    def __init__(self, code: str, detalhe: str | None = None):
+    def __init__(self, code: str, detalhe: str | None = None, mensagem: str = ""):
         super().__init__(code)
         self.code = code
         self.detalhe = detalhe
+        self.mensagem = mensagem
 
 
 @dataclass(frozen=True)
@@ -249,6 +253,53 @@ def roda_na_nuvem(base_url: str | None) -> bool:
 # PEDIDO HTTP
 # ============================================================
 
+# Valores de variáveis globais escondidas usadas neste pedido (ver
+# baboon/provider_values.py): saem de todo erro e de todo log.
+_VALORES_ESCONDIDOS: ContextVar[frozenset[str]] = ContextVar("baboon_valores_escondidos", default=frozenset())
+
+
+def esconder_nos_erros(valores) -> None:
+    novos = {v for v in valores if v and len(v) >= 4}
+    if novos:
+        _VALORES_ESCONDIDOS.set(_VALORES_ESCONDIDOS.get() | novos)
+
+
+def esquecer_valores_escondidos() -> None:
+    _VALORES_ESCONDIDOS.set(frozenset())
+
+
+def _servidor_do_endereco(valor: str) -> set[str]:
+    if "://" not in valor:
+        return set()
+    try:
+        partes = urlsplit(valor.strip())
+        nome = partes.hostname or ""
+    except ValueError:
+        return set()
+    como_escrito = partes.netloc.rpartition("@")[2]
+    sem_porta = re.sub(r":\d*$", "", como_escrito)
+    return {f for f in (como_escrito, como_escrito.lower(), sem_porta, nome) if len(f) >= 4}
+
+
+def valores_escondidos() -> list[str]:
+    """Com as formas codificadas, do maior para o menor.
+
+    De um endereço escondido, também só o servidor: é comum o erro do
+    provedor repetir o nome dele sem o resto."""
+
+    valores = set(_VALORES_ESCONDIDOS.get())
+    for valor in tuple(valores):
+        valores.update(_servidor_do_endereco(valor))
+    formas = {f for v in valores for f in (v, quote(v, safe=""), quote_plus(v))}
+    return sorted(formas, key=lambda f: (-len(f), f))
+
+
+def sem_valores_escondidos(texto: str) -> str:
+    for valor in valores_escondidos():
+        texto = texto.replace(valor, "[oculto]")
+    return texto
+
+
 def _erro_http(status: int) -> ProviderError:
     if status == 401:
         return ProviderError("chave_invalida")
@@ -280,8 +331,10 @@ def _cabecalhos(molde: dict, api_key: str | None) -> dict:
     return cabecalhos
 
 
-def _registrar_erro(molde: dict, status: int, resposta, segredos: list[str]) -> None:
-    """Log técnico do servidor: status e mensagem curta, sem segredos."""
+def _registrar_erro(molde: dict, status: int, resposta, segredos: list[str]) -> str:
+    """Log técnico do servidor: status e mensagem curta, sem segredos.
+
+    Devolve o mesmo texto curto, para quem configura o provedor."""
 
     mensagem = ""
     caminho = molde["resposta"].get("erro_mensagem")
@@ -292,7 +345,7 @@ def _registrar_erro(molde: dict, status: int, resposta, segredos: list[str]) -> 
             lida = None
         if isinstance(lida, str):
             mensagem = lida
-    for segredo in segredos:
+    for segredo in [*segredos, *valores_escondidos()]:
         if segredo and len(segredo) >= 4:
             mensagem = mensagem.replace(segredo, "[oculto]")
     mensagem = " ".join(mensagem.split())[:MAX_ERROR_LOG_CHARS]
@@ -309,6 +362,7 @@ def _registrar_erro(molde: dict, status: int, resposta, segredos: list[str]) -> 
         ui_visible=False,
         level=logging.WARNING,
     )
+    return f"HTTP {status}: {mensagem}" if mensagem else f"HTTP {status}"
 
 
 def _url(molde: dict, base_url: str, api_key: str | None) -> str:
@@ -360,8 +414,9 @@ def _enviar(
             time.sleep(min(2.0, 0.5 * (tentativa + 1)))
             continue
         if resposta.status_code != 200:
-            _registrar_erro(molde, resposta.status_code, resposta, segredos)
-            raise _erro_http(resposta.status_code)
+            erro = _erro_http(resposta.status_code)
+            erro.mensagem = _registrar_erro(molde, resposta.status_code, resposta, segredos)
+            raise erro
         if len(resposta.content) > max_bytes:
             raise ProviderError("provedor_indisponivel")
         try:

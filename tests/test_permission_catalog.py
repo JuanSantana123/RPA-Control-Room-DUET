@@ -33,6 +33,14 @@ def test_global_variables_permissions_exist_without_a_use_action():
     assert variables == {"view", "create", "edit", "delete", "reveal"}
 
 
+def test_assistants_act_permission_exists():
+    from permissions import PERMISSOES_INICIAIS
+
+    assistants = {action for resource, action in PERMISSOES_INICIAIS if resource == "Assistants"}
+    # "act" liga "Pode agir" num assistente (o provedor pode agir em sistemas).
+    assert assistants == {"use", "create", "manage", "audit", "act"}
+
+
 def test_global_variable_models_match_the_design():
     from models import Execution, GlobalVariable, GlobalVariableEvent, RobotVersion
 
