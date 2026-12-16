@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from auth.dependencies import get_usuario_atual
-from auth.permissions import require_permission
+from auth.permissions import require_permission, usuario_tem_permissao
 from vault.agent_auth import validar_agent_token
 from database import SessionLocal
 from schemas.variables import (
@@ -25,6 +25,7 @@ from schemas.variables import (
     GlobalVariableDeleteResponse,
     GlobalVariableHistoryResponse,
     GlobalVariableMutationResponse,
+    GlobalVariableRevealResponse,
     GlobalVariablesResponse,
     GlobalVariableUpdateRequest,
 )
@@ -33,6 +34,7 @@ from variables.service import (
     delete_variable,
     list_variables,
     resolve_variables_for_execution,
+    reveal_variable,
     update_variable,
     variable_history,
 )
@@ -57,7 +59,10 @@ router = APIRouter(
     "",
     response_model=GlobalVariablesResponse,
     summary="Listar variáveis globais",
-    description="Lista as variáveis, seus valores e os Robots que as usam. Requer 'Variables:view'.",
+    description=(
+        "Lista as variáveis, seus valores e os Robots que as usam. Valor "
+        "escondido vem como null. Requer 'Variables:view'."
+    ),
     dependencies=[Depends(require_permission("Variables", "view"))],
 )
 def listar_variaveis(db: Session = Depends(get_db)):
@@ -68,7 +73,10 @@ def listar_variaveis(db: Session = Depends(get_db)):
     "",
     response_model=GlobalVariableMutationResponse,
     summary="Criar variável global",
-    description="Cria uma variável com nome, valor e comentário. Requer 'Variables:create'.",
+    description=(
+        "Cria uma variável com nome, valor, comentário e, se pedido, valor "
+        "escondido (criptografado). Requer 'Variables:create'."
+    ),
     dependencies=[Depends(require_permission("Variables", "create"))],
 )
 def criar_variavel(
@@ -84,8 +92,10 @@ def criar_variavel(
     response_model=GlobalVariableMutationResponse,
     summary="Alterar variável global",
     description=(
-        "Altera valor e comentário. O nome não muda. A próxima execução de "
-        "cada Robot já recebe o valor novo. Requer 'Variables:edit'."
+        "Altera valor, comentário e se o valor fica escondido. Sem valor, o "
+        "gravado fica. O nome não muda. A próxima execução de cada Robot já "
+        "recebe o valor novo. Requer 'Variables:edit'; mostrar de novo um "
+        "valor escondido também exige 'Variables:reveal'."
     ),
     dependencies=[Depends(require_permission("Variables", "edit"))],
 )
@@ -95,9 +105,10 @@ def alterar_variavel(
     usuario=Depends(get_usuario_atual),
     db: Session = Depends(get_db),
 ):
+    can_reveal = usuario_tem_permissao(usuario, db, resource="Variables", action="reveal")
     return {
         "status": "success",
-        "variable": update_variable(db, variable_id, request, user_id=usuario.id),
+        "variable": update_variable(db, variable_id, request, user_id=usuario.id, can_reveal=can_reveal),
     }
 
 
@@ -125,11 +136,32 @@ def excluir_variavel(
     "/{variable_id}/history",
     response_model=GlobalVariableHistoryResponse,
     summary="Histórico da variável global",
-    description="Criação, alterações e exclusões com valores anteriores. Requer 'Variables:view'.",
+    description=(
+        "Criação, alterações, exclusões e revelações com valores anteriores. "
+        "Valores de variável escondida vêm como null. Requer 'Variables:view'."
+    ),
     dependencies=[Depends(require_permission("Variables", "view"))],
 )
 def historico_variavel(variable_id: int, db: Session = Depends(get_db)):
     return {"status": "success", "events": variable_history(db, variable_id)}
+
+
+@router.post(
+    "/{variable_id}/reveal",
+    response_model=GlobalVariableRevealResponse,
+    summary="Revelar valor escondido",
+    description=(
+        "Devolve o valor de uma variável escondida e registra no histórico "
+        "quem viu. Requer 'Variables:reveal'."
+    ),
+    dependencies=[Depends(require_permission("Variables", "reveal"))],
+)
+def revelar_variavel(
+    variable_id: int,
+    usuario=Depends(get_usuario_atual),
+    db: Session = Depends(get_db),
+):
+    return {"status": "success", **reveal_variable(db, variable_id, user_id=usuario.id)}
 
 
 # ============================================================

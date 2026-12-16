@@ -1,7 +1,11 @@
 """Regras de negócio das variáveis globais.
 
-Cada criação, edição e exclusão grava um ``GlobalVariableEvent`` na mesma
-transação. Os valores nunca vão para log: só nomes e identificadores.
+Cada criação, edição, exclusão e revelação grava um ``GlobalVariableEvent``
+na mesma transação. Os valores nunca vão para log: só nomes e identificadores.
+
+Variável escondida: o valor e os valores do histórico ficam criptografados
+com a chave mestra do Vault, presos ao nome da variável. Lista, respostas
+de criar/editar e histórico nunca devolvem esse valor.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models import Execution, GlobalVariable, GlobalVariableEvent, Robot, RobotVersion, User
+from vault.crypto import criptografar, descriptografar
 from schemas.variables import GlobalVariableCreateRequest, GlobalVariableUpdateRequest
 from variables.rules import (
     VariableRuleError,
@@ -28,6 +33,11 @@ logger = logging.getLogger("control_room")
 
 DUPLICATE_NAME = "Já existe uma variável com esse nome."
 NOT_FOUND = "Variável não encontrada."
+UNHIDE_FORBIDDEN = "Só quem pode revelar valores pode mostrar esta variável de novo."
+PROTECTION_UNAVAILABLE = (
+    "Não foi possível proteger ou ler o valor escondido agora. "
+    "Confira o Vault do Control Room e tente novamente."
+)
 
 
 def utc_now_naive() -> datetime:
@@ -41,6 +51,77 @@ def _rule(call, *args):
         return call(*args)
     except VariableRuleError as error:
         raise HTTPException(status_code=400, detail=str(error)) from None
+
+
+# ------------------------------------------------------------
+# Valor escondido
+# ------------------------------------------------------------
+
+
+def _associated_data(name_normalized: str) -> str:
+    """Prende o texto criptografado ao nome: não vale em outra variável."""
+
+    return f"global_variable:{name_normalized}"
+
+
+def _encrypt(name_normalized: str, value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        return criptografar(value, associated_data=_associated_data(name_normalized))
+    except Exception:
+        logger.exception("Variável global: falha ao criptografar. name=%s", name_normalized)
+        raise HTTPException(status_code=503, detail=PROTECTION_UNAVAILABLE) from None
+
+
+def _decrypt(name_normalized: str, stored: str | None) -> str | None:
+    if stored is None:
+        return None
+    if stored == "":
+        return ""
+    try:
+        return descriptografar(stored, associated_data=_associated_data(name_normalized))
+    except Exception:
+        logger.exception("Variável global: falha ao descriptografar. name=%s", name_normalized)
+        raise HTTPException(status_code=503, detail=PROTECTION_UNAVAILABLE) from None
+
+
+def _plain_value(variable: GlobalVariable) -> str:
+    if variable.hidden:
+        return _decrypt(variable.name_normalized, variable.value)
+    return variable.value
+
+
+def _event(variable: GlobalVariable, *, hidden: bool, old_value=None, new_value=None, **fields) -> GlobalVariableEvent:
+    """Evento com valores em texto puro: criptografa quando ``hidden``."""
+
+    if hidden:
+        old_value = _encrypt(variable.name_normalized, old_value)
+        new_value = _encrypt(variable.name_normalized, new_value)
+    return GlobalVariableEvent(
+        variable_name=variable.name,
+        hidden=hidden,
+        old_value=old_value,
+        new_value=new_value,
+        **fields,
+    )
+
+
+def _hide_past_events(db: Session, variable: GlobalVariable) -> None:
+    """Ao esconder, o histórico antigo em texto puro também é criptografado."""
+
+    events = (
+        db.query(GlobalVariableEvent)
+        .filter(
+            func.lower(GlobalVariableEvent.variable_name) == variable.name_normalized,
+            GlobalVariableEvent.hidden.is_(False),
+        )
+        .all()
+    )
+    for event in events:
+        event.old_value = _encrypt(variable.name_normalized, event.old_value)
+        event.new_value = _encrypt(variable.name_normalized, event.new_value)
+        event.hidden = True
 
 
 def _usernames(db: Session, ids: set[int]) -> dict[int, str]:
@@ -75,7 +156,8 @@ def _serialize(variable: GlobalVariable, usernames: dict[int, str], usage: dict[
     return {
         "id": variable.id,
         "name": variable.name,
-        "value": variable.value,
+        "value": None if variable.hidden else variable.value,
+        "hidden": bool(variable.hidden),
         "comment": variable.comment or "",
         "created_at": variable.created_at,
         "created_by_username": usernames.get(variable.created_by),
@@ -119,10 +201,12 @@ def create_variable(db: Session, request: GlobalVariableCreateRequest, user_id: 
         raise HTTPException(status_code=409, detail=DUPLICATE_NAME)
 
     now = utc_now_naive()
+    hidden = request.hidden
     variable = GlobalVariable(
         name=name,
         name_normalized=normalized,
-        value=value,
+        value=_encrypt(normalized, value) if hidden else value,
+        hidden=hidden,
         comment=comment,
         created_at=now,
         created_by=user_id,
@@ -130,9 +214,14 @@ def create_variable(db: Session, request: GlobalVariableCreateRequest, user_id: 
         updated_by=user_id,
     )
     db.add(variable)
+    if hidden:
+        # Um histórico antigo com o mesmo nome (variável excluída) passa a
+        # valer para esta: fica escondido junto.
+        _hide_past_events(db, variable)
     db.add(
-        GlobalVariableEvent(
-            variable_name=name,
+        _event(
+            variable,
+            hidden=hidden,
             action="created",
             new_value=value,
             new_comment=comment,
@@ -156,16 +245,33 @@ def update_variable(
     variable_id: int,
     request: GlobalVariableUpdateRequest,
     user_id: int | None,
+    *,
+    can_reveal: bool = False,
 ) -> dict:
+    """Altera valor, comentário e se o valor fica escondido.
+
+    Sem ``value`` o valor gravado fica. Mostrar de novo uma variável
+    escondida exige ``can_reveal`` ('Variables:reveal'): sem isso, quem
+    só edita veria o valor na lista logo depois.
+    """
+
     variable = _get(db, variable_id)
-    value = _rule(validate_value, request.value)
+    was_hidden = bool(variable.hidden)
+    hidden = was_hidden if request.hidden is None else request.hidden
+    if was_hidden and not hidden and not can_reveal:
+        raise HTTPException(status_code=403, detail=UNHIDE_FORBIDDEN)
     comment = _rule(validate_comment, request.comment)
+    old_value = _plain_value(variable)
+    value = old_value if request.value is None else _rule(validate_value, request.value)
     now = utc_now_naive()
+    if hidden and not was_hidden:
+        _hide_past_events(db, variable)
     db.add(
-        GlobalVariableEvent(
-            variable_name=variable.name,
+        _event(
+            variable,
+            hidden=was_hidden or hidden,
             action="updated",
-            old_value=variable.value,
+            old_value=old_value,
             new_value=value,
             old_comment=variable.comment,
             new_comment=comment,
@@ -173,7 +279,8 @@ def update_variable(
             created_at=now,
         )
     )
-    variable.value = value
+    variable.value = _encrypt(variable.name_normalized, value) if hidden else value
+    variable.hidden = hidden
     variable.comment = comment
     variable.updated_at = now
     variable.updated_by = user_id
@@ -192,10 +299,11 @@ def delete_variable(db: Session, variable_id: int, confirm_name: str, user_id: i
         )
     name = variable.name
     db.add(
-        GlobalVariableEvent(
-            variable_name=name,
+        _event(
+            variable,
+            hidden=bool(variable.hidden),
             action="deleted",
-            old_value=variable.value,
+            old_value=_plain_value(variable),
             old_comment=variable.comment,
             user_id=user_id,
             created_at=utc_now_naive(),
@@ -219,8 +327,9 @@ def variable_history(db: Session, variable_id: int) -> list[dict]:
     return [
         {
             "action": event.action,
-            "old_value": event.old_value,
-            "new_value": event.new_value,
+            "hidden": bool(event.hidden),
+            "old_value": None if event.hidden else event.old_value,
+            "new_value": None if event.hidden else event.new_value,
             "old_comment": event.old_comment,
             "new_comment": event.new_comment,
             "username": usernames.get(event.user_id),
@@ -228,6 +337,26 @@ def variable_history(db: Session, variable_id: int) -> list[dict]:
         }
         for event in events
     ]
+
+
+def reveal_variable(db: Session, variable_id: int, user_id: int | None) -> dict:
+    """Devolve o valor a quem tem 'Variables:reveal' e registra quem viu."""
+
+    variable = _get(db, variable_id)
+    value = _plain_value(variable)
+    if variable.hidden:
+        db.add(
+            _event(
+                variable,
+                hidden=True,
+                action="revealed",
+                user_id=user_id,
+                created_at=utc_now_naive(),
+            )
+        )
+        db.commit()
+        logger.info("Variável global revelada: name=%s user_id=%s", variable.name, user_id)
+    return {"name": variable.name, "value": value}
 
 
 # ============================================================
@@ -298,7 +427,7 @@ def resolve_variables_for_execution(
 
     wanted = {normalize_name(name) for name in names}
     values = {
-        row.name_normalized: row.value
+        row.name_normalized: _plain_value(row)
         for row in db.query(GlobalVariable).filter(GlobalVariable.name_normalized.in_(wanted)).all()
     }
     missing = [name for name in names if normalize_name(name) not in values]

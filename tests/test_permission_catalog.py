@@ -28,8 +28,9 @@ def test_global_variables_permissions_exist_without_a_use_action():
     from permissions import PERMISSOES_INICIAIS
 
     variables = {action for resource, action in PERMISSOES_INICIAIS if resource == "Variables"}
-    # Qualquer Robot recebe as variáveis que declarou; não existe "usar".
-    assert variables == {"view", "create", "edit", "delete"}
+    # Qualquer Robot recebe as variáveis que lê; não existe "usar".
+    # "reveal" mostra o valor de uma variável escondida.
+    assert variables == {"view", "create", "edit", "delete", "reveal"}
 
 
 def test_global_variable_models_match_the_design():

@@ -7,7 +7,7 @@ leem no código (``os.getenv("nome")``). Senhas e tokens ficam no Vault.
 
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, false
 
 from database import Base
 
@@ -24,7 +24,10 @@ class GlobalVariable(Base):
     # porque no Windows as variáveis de ambiente não diferenciam maiúsculas.
     name_normalized = Column(String(64), nullable=False, unique=True)
 
+    # Com ``hidden``, ``value`` guarda o texto criptografado com a chave
+    # mestra do Vault; ninguém vê sem a permissão 'Variables:reveal'.
     value = Column(Text, nullable=False)
+    hidden = Column(Boolean, nullable=False, default=False, server_default=false())
     comment = Column(String(500), nullable=False, default="", server_default="")
 
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
@@ -45,6 +48,9 @@ class GlobalVariableEvent(Base):
     id = Column(Integer, primary_key=True, index=True)
     variable_name = Column(String(64), nullable=False, index=True)
     action = Column(String(16), nullable=False)
+    # Evento de variável escondida: valores criptografados e nunca
+    # devolvidos no histórico, mesmo depois de excluir ou mostrar de novo.
+    hidden = Column(Boolean, nullable=False, default=False, server_default=false())
     old_value = Column(Text, nullable=True)
     new_value = Column(Text, nullable=True)
     old_comment = Column(String(500), nullable=True)

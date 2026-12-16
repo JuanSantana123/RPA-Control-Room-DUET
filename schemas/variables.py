@@ -8,7 +8,7 @@ ficam só o formato e os tipos, para a tela e o backend não divergirem.
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 
 class GlobalVariableUsage(BaseModel):
@@ -18,9 +18,12 @@ class GlobalVariableUsage(BaseModel):
 
 
 class GlobalVariableItem(BaseModel):
+    """``value`` é ``None`` quando ``hidden``: o valor só sai pela rota de revelar."""
+
     id: int
     name: str
-    value: str
+    value: str | None
+    hidden: bool
     comment: str
     created_at: datetime
     created_by_username: str | None
@@ -50,15 +53,21 @@ class GlobalVariableCreateRequest(BaseModel):
     name: StrictStr
     value: StrictStr
     comment: StrictStr = ""
+    hidden: StrictBool = False
 
 
 class GlobalVariableUpdateRequest(BaseModel):
-    """O nome não muda depois de criado: os Robots o declaram no código."""
+    """O nome não muda depois de criado: os Robots o leem no código.
+
+    ``value`` e ``hidden`` ausentes mantêm o que está gravado: quem edita
+    uma variável escondida não precisa ver nem redigitar o valor.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    value: StrictStr
+    value: StrictStr | None = None
     comment: StrictStr = ""
+    hidden: StrictBool | None = None
 
 
 class GlobalVariableDeleteRequest(BaseModel):
@@ -67,8 +76,17 @@ class GlobalVariableDeleteRequest(BaseModel):
     confirm_name: StrictStr
 
 
+class GlobalVariableRevealResponse(BaseModel):
+    status: Literal["success"]
+    name: str
+    value: str
+
+
 class GlobalVariableEventItem(BaseModel):
-    action: Literal["created", "updated", "deleted"]
+    """Com ``hidden``, ``old_value`` e ``new_value`` vêm sempre ``None``."""
+
+    action: Literal["created", "updated", "deleted", "revealed"]
+    hidden: bool
     old_value: str | None
     new_value: str | None
     old_comment: str | None

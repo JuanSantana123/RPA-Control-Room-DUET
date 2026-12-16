@@ -358,6 +358,7 @@ PERMISSOES_INICIAIS = [
     ("Variables", "create"),
     ("Variables", "edit"),
     ("Variables", "delete"),
+    ("Variables", "reveal"),
 ]
 
 
