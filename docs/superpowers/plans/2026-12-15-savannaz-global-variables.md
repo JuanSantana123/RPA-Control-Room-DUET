@@ -10,6 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-15-savannaz-global-variables-design.md`
 
+
+> **Revisão de 2026-12-16 (depois da execução das Tasks 1–8).** O operador recusou o arquivo `savannaz-variables.json`: os nomes agora vêm do código do Robot (`os.getenv`/`os.environ`), lidos pelo Lion em `variables/code_scan.py`. Onde este plano fala do arquivo, vale a seção 5.1 da spec. O operador também pediu valor escondido com a permissão nova `Variables`/`reveal` (spec 5.3, 5.6 e 5.8; migração `b7d2e4a91c36`). As decisões estão no ledger, nas linhas `Revision:`.
+
 ## Global Constraints
 
 - Branch Lion: `feat/global-variables` a partir de `main`. Branch Cheetah (`RPA-Agent`): `feat/global-variables` a partir de `main`.

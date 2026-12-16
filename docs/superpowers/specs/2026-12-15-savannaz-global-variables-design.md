@@ -19,7 +19,8 @@ Exemplo: `financeiro_email` = `financeiro@empresa.com`, comentário "Quem recebe
 **Metas**
 
 - Tela "Variáveis" no Lion para criar, editar e excluir variáveis com nome, valor e comentário.
-- Cada Robot declara, **dentro do próprio pacote**, os nomes das variáveis que usa.
+- Cada Robot recebe só as variáveis que o **próprio código** lê (`os.getenv("nome")` / `os.environ["nome"]`). O Lion encontra esses nomes nos `.py` do pacote ao publicar; não existe arquivo de declaração (revisão de 2026-12-16, a pedido do operador: "tinha que ser só no código").
+- Uma variável pode ter o valor **escondido** (revisão de 2026-12-16): a tela mostra ••••••, o valor fica criptografado no banco e só quem tem a permissão `Variables`/`reveal` vê, clicando no olho.
 - O Cheetah entrega ao processo do Robot somente as variáveis declaradas, como variáveis de ambiente do processo, lidas com `os.environ` (ou `$env:` / `%nome%` em programas que o Robot abrir).
 - Mudar o valor no Lion vale para a próxima execução de todos os Robots que declaram a variável.
 - O Lion mostra quais Robots e versões usam cada variável e avisa antes de excluir.
@@ -34,7 +35,7 @@ Exemplo: `financeiro_email` = `financeiro@empresa.com`, comentário "Quem recebe
 
 **Anti-metas (falha mesmo se "funcionar")**
 
-- Um Robot rodar com uma variável declarada faltando ou vazia sem que a execução falhe de forma visível.
+- Um Robot rodar com uma variável que o código lê faltando ou vazia sem que a execução falhe de forma visível.
 - Valores aparecerem em logs de execução, logs técnicos, diagnósticos ou respostas de erro.
 - A lista de variáveis de um Robot publicado mudar depois da publicação (`RobotVersion` é imutável).
 
@@ -62,21 +63,15 @@ Onde declarar, consideradas:
 
 ## 5. Desenho
 
-### 5.1 Declaração no pacote
+### 5.1 Nomes lidos do código (substitui o `savannaz-variables.json`)
 
-Arquivo na raiz do projeto: `savannaz-variables.json`.
+> Revisão de 2026-12-16. A primeira versão usava um arquivo `savannaz-variables.json`; o operador recusou ("pra que eu iria ter um json? tinha que ser só no código"). O texto abaixo vale; o arquivo não existe mais.
 
-```json
-{
-  "schema_version": 1,
-  "variables": ["financeiro_email", "pasta_relatorios"]
-}
-```
-
-- Vale igual para projeto do Development (editor web/Studio) e para pacote importado.
-- O arquivo tem só **nomes**, nunca valores; por isso não precisa de criptografia e pode ir para o Git junto com o código.
-- Arquivo ausente = nenhuma variável (compatível com tudo que existe hoje).
-- Arquivo inválido (JSON errado, `schema_version` diferente de 1, nome fora da regra, nome repetido) bloqueia a publicação e a execução de teste no Development com mensagem clara.
+- O Lion lê os `.py` do pacote (`variables/code_scan.py`) e coleta os nomes literais usados em `os.getenv("x")`, `os.environ["x"]` e `os.environ.get("x")`. `"x" in os.environ` e `setdefault` não contam.
+- **Todo** nome encontrado tem de existir em Variáveis. Se não existir (incluindo nome reservado ou fora da regra), a publicação é bloqueada: "A variável `X` não existe. Crie em Variáveis antes de publicar." No Development: "... antes de executar." Não há lista de nomes "do Windows" ignorados: o operador decidiu que só valem variáveis de Variáveis.
+- Pastas ignoradas: `venv`, `.venv`, `site-packages`, `__pycache__`, `.git`. Código de bibliotecas incluídas no pacote é lido.
+- Um `.py` com erro de sintaxe ou que não seja UTF-8 bloqueia a publicação.
+- Robot que não lê nenhuma variável: publica e roda como antes.
 
 ### 5.2 Regras do nome
 
@@ -90,35 +85,38 @@ Arquivo na raiz do projeto: `savannaz-variables.json`.
 - Valor: texto de 1 linha, até 4.000 caracteres, sem caractere nulo. Pode ser vazio? **Não** — vazio é recusado, para que "faltando" nunca passe como "vazio".
 - Comentário: até 500 caracteres, opcional na API, mas a tela pede preenchimento ("Para que serve esta variável?").
 - Números e sim/não são guardados como texto; o Robot converte se precisar (é assim que variáveis de ambiente funcionam).
+- **Esconder valor** (revisão de 2026-12-16): marcado, o valor é criptografado com a chave mestra do Vault, ligado ao nome (`global_variable:<nome em minúsculas>`). Lista, respostas de criar/editar e histórico devolvem `value: null`. `POST /variables/{id}/reveal` (permissão `reveal`) devolve o valor e grava "Valor revelado" no histórico. Editar sem mandar valor mantém o atual. Mostrar de novo uma escondida exige `reveal` (403 sem ela). Esconder também criptografa o histórico antigo do mesmo nome; mostrar de novo não descriptografa o histórico. O Robot recebe o valor normal. Falha de criptografia: 503 com mensagem PT-BR, sem detalhe técnico. Downgrade da migração recusa enquanto houver variável escondida.
 
 ### 5.4 Lion — banco (Alembic)
 
 - `global_variables`: `id`, `name`, `name_normalized` (minúsculas, único), `value`, `comment`, `created_at`, `created_by`, `updated_at`, `updated_by`.
 - `global_variable_events`: histórico de criar/editar/excluir com usuário, data/hora, nome, valor anterior e valor novo, comentário anterior e novo.
-- `robot_versions.declared_variables`: lista JSON de nomes, gravada na publicação e nunca alterada.
+- `robot_versions.declared_variables`: lista JSON dos nomes encontrados no código, gravada na publicação e nunca alterada.
+- `global_variables.hidden` e `global_variable_events.hidden` (booleano, padrão falso; migração `b7d2e4a91c36`).
 
 ### 5.5 Lion — publicação
 
-- `prepare_release` lê `savannaz-variables.json` do snapshot, valida (5.1/5.2) e confere se todos os nomes existem no Lion. Se faltar algum, a publicação é bloqueada: "A variável `financeiro_email` não existe. Crie em Variáveis antes de publicar."
+- `prepare_release` lê os `.py` do snapshot (5.1), valida (5.2) e confere se todos os nomes existem no Lion. Se faltar algum, a publicação é bloqueada: "A variável `financeiro_email` não existe. Crie em Variáveis antes de publicar."
 - A lista vai para `robot_versions.declared_variables` e para o `savannaz-release.json` (`"variables": [...]`).
 - Importação de pacote: mesma leitura e validação.
 
 ### 5.6 Lion — API
 
-Permissão nova no RBAC: módulo `Variables` com `view`, `create`, `edit`, `delete` (mesmo padrão de `require_permission("Robots", "view")`). Administrador recebe todas por padrão.
+Permissão nova no RBAC: módulo `Variables` com `view`, `create`, `edit`, `delete` e `reveal` (mesmo padrão de `require_permission("Robots", "view")`). Administrador recebe todas por padrão; os outros perfis só recebem `reveal` se marcado.
 
 - `GET /variables` (view): lista com nome, valor, comentário, último a alterar, quando, e "usada por" (Robots/versões que declaram).
 - `POST /variables` (create), `PUT /variables/{id}` (edit — valor e comentário), `DELETE /variables/{id}` (delete).
 - `GET /variables/{id}/history` (view).
 - Exclusão de variável usada por alguma versão de Robot: permitida, mas a resposta de pré-visualização e a tela listam os Robots afetados e exigem confirmação digitada do nome.
-- Para o Cheetah: `GET /vault/agent/variables?execution_id=N` (ou rota irmã equivalente), autenticada por `agent_token`, igual à rota de credenciais. O Lion confere que a execução pertence àquele Device e está em andamento, resolve a lista declarada (versão publicada → `declared_variables`; execução de Development → lista lida do `savannaz-variables.json` no pedido de execução e guardada em `executions.declared_variables`; a conferência é a mesma da produção, a pedido do operador, "para não ter surpresa em produção") e devolve `{nome: valor}` só dessas. Se alguma não existir mais, responde erro de negócio com os nomes faltando.
+- `POST /variables/{id}/reveal` (reveal): valor de uma variável escondida.
+- Para o Cheetah: `POST /vault/agent/variables` com `{"execution_id": N}` (o campo `names` é opcional; ausente = tudo que foi gravado para a execução). Texto original: `GET /vault/agent/variables?execution_id=N` (ou rota irmã equivalente), autenticada por `agent_token`, igual à rota de credenciais. O Lion confere que a execução pertence àquele Device e está em andamento, resolve a lista declarada (versão publicada → `declared_variables`; execução de Development → nomes lidos do código no pedido de execução e guardada em `executions.declared_variables`; a conferência é a mesma da produção, a pedido do operador, "para não ter surpresa em produção") e devolve `{nome: valor}` só dessas. Se alguma não existir mais, responde erro de negócio com os nomes faltando.
 - Modelos Pydantic explícitos e teste de contrato para todas as respostas.
 
 ### 5.7 Cheetah — entrega
 
-- Em `preparar_ambiente_robot` (`execution/robot_environment.py`), antes de iniciar o processo: se o pacote extraído tiver `variables` não vazio no `savannaz-release.json` (ou `savannaz-variables.json` numa execução de Development), o Cheetah chama a rota do Lion e acrescenta os valores à cópia do ambiente (`ambiente_rpa`). O valor do Lion vence uma variável de mesmo nome que já exista na máquina, só nesse processo.
+- Em `preparar_ambiente_robot` (`execution/robot_environment.py`), antes de iniciar o processo, o Cheetah chama a rota do Lion uma vez por execução (o Lion é a única fonte da lista) e acrescenta os valores à cópia do ambiente (`ambiente_rpa`). O valor do Lion vence uma variável de mesmo nome que já exista na máquina, só nesse processo.
 - Se a chamada falhar ou faltar alguma variável, o Robot **não é iniciado** e a execução termina como falha com: "Não foi possível carregar as variáveis globais: …" (motivo em PT-BR, sem valores).
-- Se o pacote não declarar nada, o Cheetah não chama o Lion (Robots antigos e Lion antigo seguem iguais).
+- Robot que não lê nenhuma variável: o Lion devolve `{}` antes de conferir o estado da execução. Lion antigo sem a rota (404 "Not Found"): o Cheetah segue com `{}`. Cheetah antigo (1.0.11) com Lion novo: o Robot recebe `None` em `os.getenv` sem aviso — reinstalar o Cheetah junto com o Lion.
 - Logs do Cheetah: só os **nomes** entregues ("[VARIÁVEIS] Entregues: financeiro_email, pasta_relatorios"), nunca os valores. Se o código do Robot imprimir um valor no próprio log, é escolha de quem escreveu o Robot (confirmado pelo operador). O print atual de URL do `vault_client` não pode ser copiado para valores.
 - As variáveis somem quando o processo termina; programas abertos pelo Robot herdam durante a execução.
 
@@ -126,7 +124,8 @@ Permissão nova no RBAC: módulo `Variables` com `view`, `create`, `edit`, `dele
 
 - Rota nova `/variables`, item no menu perto do Vault, `PageHeader` "Variáveis", descrição "Valores usados pelas automações. Não guarde senhas aqui — use o Vault."
 - Tabela com `SearchField` (busca em nome e comentário), colunas Nome, Valor, Comentário, Usada por, Alterada por/em.
-- Criar/editar em modal (`TextField`): nome (só na criação), valor, comentário.
+- Criar/editar em modal (`TextField`): nome (só na criação), valor, comentário e o interruptor "Esconder valor".
+- Variável escondida: ••••••; olho para revelar só com `reveal`. O valor revelado fica só no estado da tela, nunca nos dados atualizados a cada 60 s.
 - Excluir com `useInteraction` e confirmação digitada, mostrando os Robots afetados.
 - Histórico por variável.
 - Botões aparecem conforme a permissão do usuário.
@@ -140,13 +139,13 @@ Permissão nova no RBAC: módulo `Variables` com `view`, `create`, `edit`, `dele
 
 ## 6. Decisões tomadas por mim (operador confirmou 2 a 7 e 9 em 2026-12-15; 1 esclarecido; 8 mantido só com view/create/edit/delete — o operador retirou o pedido de "usar")
 
-- Nome do arquivo `savannaz-variables.json` na raiz do projeto.
+- ~~Nome do arquivo `savannaz-variables.json` na raiz do projeto.~~ Substituído pela leitura do código (5.1).
 - Regras de nome e lista de nomes proibidos (5.2); nome não pode ser renomeado.
 - Valor vazio recusado; limite de 4.000 caracteres; comentário até 500.
 - Publicação **bloqueada** (não só avisada) quando falta variável.
 - Exclusão permitida mesmo em uso, com confirmação digitada e lista de afetados.
 - Falha da busca = Robot não inicia.
-- Módulo RBAC `Variables` com view/create/edit/delete.
+- Módulo RBAC `Variables` com view/create/edit/delete; `reveal` acrescentado em 2026-12-16 (escolha do operador: "Permissão nova").
 - Execuções de teste do Development também recebem as variáveis (confirmado pelo operador: "se não, como vai testar").
 
 ## 7. Deixado para quem for construir
