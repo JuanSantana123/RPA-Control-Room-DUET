@@ -161,6 +161,8 @@ export interface AssistantSave {
     // "Pode agir". Ausente mantém; ligar pede confirmation = "PODE AGIR".
     can_act?: boolean | null;
     confirmation?: string | null;
+    // Máquinas de IA (agent_id). Ausente mantém as salvas; [] tira todas.
+    ai_device_ids?: string[] | null;
 }
 
 export interface AssistantPublish {
@@ -178,6 +180,10 @@ export interface AssistantAdminItem {
     published: boolean;
     role_ids: number[];
     source_ids: number[];
+    // Máquinas de IA escolhidas no rascunho.
+    ai_device_ids: string[];
+    // Publicado numa versão sem máquina de IA: não responde.
+    live_without_ai_devices: boolean;
     max_tool_calls: number | null;
     answer_deadline_seconds: number | null;
     // Tempo total que vale hoje (exceção ou padrão, até o teto).
@@ -218,6 +224,9 @@ export interface AssistantSettings {
     ceiling_tool_calls: number;
     ceiling_deadline_seconds: number;
     ceiling_response_mb: number;
+    source_tool_timeout_seconds: number;
+    source_answer_timeout_seconds: number;
+    source_download_timeout_seconds: number;
     updated_at: string | null;
 }
 
@@ -230,6 +239,9 @@ export interface AssistantSettingsSave {
     ceiling_tool_calls: number;
     ceiling_deadline_seconds: number;
     ceiling_response_mb: number;
+    source_tool_timeout_seconds: number;
+    source_answer_timeout_seconds: number;
+    source_download_timeout_seconds: number;
     // Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation?: string | null;
 }
@@ -249,6 +261,15 @@ export interface FolderItem {
 export interface RoleOption {
     id: number;
     name: string;
+}
+
+// Device com Função IA ou RPA e IA para escolher no assistente.
+export interface AiDeviceOption {
+    agent_id: string;
+    name: string;
+    workload_role: "ai" | "rpa_ai";
+    // Online e aceitando trabalho agora.
+    available: boolean;
 }
 
 export interface AdminCapabilities {

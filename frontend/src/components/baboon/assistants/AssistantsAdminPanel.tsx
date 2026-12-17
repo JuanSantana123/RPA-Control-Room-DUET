@@ -23,18 +23,24 @@
 // versão nova que quem conversa passa a usar. "Testar rascunho" e
 // "Versões" ficam em diálogos próprios.
 //
+// Máquinas de IA: o assistente escolhe em quais Devices (Função IA
+// ou RPA e IA) o chat e as fontes dele rodam. Nada vem marcado e
+// máquina nova não entra sozinha; "Marcar todas" só marca as que
+// estão na lista. Sem ao menos uma, o servidor não publica.
+//
 // "Pode agir": desligado por padrão. Ligar pede a permissão
 // Assistants:act e digitar PODE AGIR; desligar é livre. Com ele
 // desligado, um provedor que age é recusado pelo servidor.
 // ============================================================
 
-import { Bot, Database, FlaskConical, Folder, FolderPlus, History, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
+import { Bot, Database, FlaskConical, Folder, FolderPlus, History, Pencil, Plus, RefreshCw, Server, ShieldCheck, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
 import type {
+    AiDeviceOption,
     AssistantAdminItem,
     AssistantSave,
     FolderItem,
@@ -66,7 +72,12 @@ function sourceAnswersAlone(source: SourceItem | undefined): boolean {
     return source?.current_version?.mode === "responder";
 }
 
-function CheckList<T extends { id: number; name: string }>({
+const AI_ROLE_LABELS: Record<AiDeviceOption["workload_role"], string> = {
+    ai: "Função IA",
+    rpa_ai: "Função RPA e IA",
+};
+
+function CheckList<K extends number | string, T extends { id: K; name: string }>({
     legend,
     hint,
     empty,
@@ -80,8 +91,8 @@ function CheckList<T extends { id: number; name: string }>({
     hint: string;
     empty: string;
     items: T[];
-    selected: number[];
-    onChange: (next: number[]) => void;
+    selected: K[];
+    onChange: (next: K[]) => void;
     isDisabled?: (item: T) => boolean;
     noteFor?: (item: T) => string;
 }) {
@@ -149,6 +160,7 @@ function AssistantDialog({
     providers,
     sources,
     folders,
+    aiDevices,
     canAct,
     onSave,
     onClose,
@@ -159,6 +171,7 @@ function AssistantDialog({
     providers: ProviderItem[];
     sources: SourceItem[];
     folders: FolderItem[];
+    aiDevices: AiDeviceOption[];
     canAct: boolean;
     onSave: (payload: AssistantSave) => Promise<void>;
     onClose: () => void;
@@ -170,6 +183,7 @@ function AssistantDialog({
     const [roleIds, setRoleIds] = useState<number[]>(current?.role_ids ?? []);
     const [sourceIds, setSourceIds] = useState<number[]>(current?.source_ids ?? []);
     const [folderId, setFolderId] = useState<number | null>(current ? current.folder_id : initialFolderId);
+    const [aiDeviceIds, setAiDeviceIds] = useState<string[]>(current?.ai_device_ids ?? []);
     const [maxToolCalls, setMaxToolCalls] = useState(current?.max_tool_calls != null ? String(current.max_tool_calls) : "");
     const [deadline, setDeadline] = useState(current?.answer_deadline_seconds != null ? String(current.answer_deadline_seconds) : "");
     const wasActing = Boolean(current?.can_act);
@@ -187,13 +201,21 @@ function AssistantDialog({
     const responderSource = selectedSources.find(sourceAnswersAlone) ?? null;
     const toolNames = selectedSources.flatMap((source) => source.current_version?.tools.map((tool) => tool.name) ?? []);
     const options = folderOptions(folders);
+    const aiDevicesById = new Map(aiDevices.map((device) => [device.agent_id, device]));
+    // Marcadas que saíram da lista (excluídas ou sem Função IA): aparecem para desmarcar.
+    const missingAiDeviceIds = aiDeviceIds.filter((id) => !aiDevicesById.has(id));
+    const aiDeviceItems = [
+        ...aiDevices.map((device) => ({ id: device.agent_id, name: device.name })),
+        ...missingAiDeviceIds.map((id) => ({ id, name: id })),
+    ];
+    const allAiDevicesMarked = aiDevices.every((device) => aiDeviceIds.includes(device.agent_id));
 
     return (
         <AssistantFormDialog
             idPrefix="assistant-edit"
             eyebrow={current ? "Editar assistente" : "Novo assistente"}
             title={current ? current.name : "Criar assistente"}
-            description="Preencha os 6 passos. Salvar muda só o rascunho; para quem conversa usar, clique em Publicar na lista."
+            description="Preencha os 7 passos. Salvar muda só o rascunho; para quem conversa usar, clique em Publicar na lista."
             submitLabel={current ? "Salvar assistente" : "Criar assistente"}
             errorTitle="Assistente não salvo"
             submitDisabled={Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed}
@@ -211,6 +233,7 @@ function AssistantDialog({
                 answer_deadline_seconds: optionalNumber(deadline),
                 can_act: acting,
                 confirmation: turningOn ? actingConfirmation.trim() : null,
+                ai_device_ids: aiDeviceIds,
             })}
         >
             <FormStep number={1} title="Nome e pasta">
@@ -398,7 +421,43 @@ function AssistantDialog({
                 )}
             </FormStep>
 
-            <FormStep number={6} title="Quem pode usar">
+            <FormStep
+                number={6}
+                title="Em quais máquinas de IA roda"
+                hint="O chat e as fontes deste assistente rodam só nas máquinas marcadas. Máquina nova não entra sozinha: marque aqui."
+            >
+                <CheckList
+                    legend="Máquinas de IA"
+                    hint="Só aparecem Devices com Função IA ou RPA e IA. Com mais de uma marcada, o Lion usa a menos ocupada."
+                    empty="Nenhum Device com Função IA ou RPA e IA. Quem administra muda a Função em Devices."
+                    items={aiDeviceItems}
+                    selected={aiDeviceIds}
+                    onChange={setAiDeviceIds}
+                    noteFor={(item) => {
+                        const device = aiDevicesById.get(item.id);
+                        if (!device) return "Não é mais máquina de IA ou foi excluída. Desmarque para salvar.";
+                        const role = AI_ROLE_LABELS[device.workload_role];
+                        return device.available ? `${role} · disponível agora.` : `${role} · fora do ar agora: não atende até voltar.`;
+                    }}
+                />
+                {aiDevices.length > 0 && (
+                    <div>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={allAiDevicesMarked}
+                            onClick={() => setAiDeviceIds([...missingAiDeviceIds.filter((id) => aiDeviceIds.includes(id)), ...aiDevices.map((device) => device.agent_id)])}
+                        >
+                            Marcar todas
+                        </Button>
+                    </div>
+                )}
+                {aiDeviceIds.length === 0 && (
+                    <p className="mcp-role-picker__warning" role="status">Sem máquina marcada, o assistente não pode ser testado nem publicado.</p>
+                )}
+            </FormStep>
+
+            <FormStep number={7} title="Quem pode usar">
                 <CheckList
                     legend="Perfis que podem usar"
                     hint="A pessoa também precisa da permissão Assistants:use."
@@ -437,6 +496,10 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
         enabled: true,
         errorMessage: "Não foi possível carregar as pastas.",
     });
+    const aiDevices = useMcpResource(baboonAssistantsApi.aiDeviceOptions, {
+        enabled: true,
+        errorMessage: "Não foi possível carregar as máquinas de IA.",
+    });
     const [editing, setEditing] = useState<AssistantAdminItem | "new" | null>(null);
     const [releasesOf, setReleasesOf] = useState<AssistantAdminItem | null>(null);
     const [testingDraft, setTestingDraft] = useState<AssistantAdminItem | null>(null);
@@ -451,13 +514,15 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
     const roleNames = new Map((roles.data ?? []).map((role) => [role.id, role.name]));
     const sourceNames = new Map((sources.data ?? []).map((source) => [source.id, source.name]));
     const providerNames = new Map((providers.data ?? []).map((provider) => [provider.id, provider.name]));
+    const aiDeviceNames = new Map((aiDevices.data ?? []).map((device) => [device.agent_id, device.name]));
     const allAssistants = assistants.data ?? [];
     const folderList = folders.data ?? [];
     const folderIds = new Set(folderList.map((folder) => folder.id));
     const currentFolder = selectedFolder !== null && folderIds.has(selectedFolder) ? selectedFolder : null;
     const list = currentFolder === null ? allAssistants : allAssistants.filter((item) => item.folder_id === currentFolder);
-    const optionsReady = Boolean(roles.data && providers.data && sources.data && folders.data);
-    const loadError = assistants.error || roles.error || providers.error || sources.error || folders.error;
+    const optionsReady = Boolean(roles.data && providers.data && sources.data && folders.data && aiDevices.data);
+    const loadError = assistants.error || roles.error || providers.error || sources.error || folders.error || aiDevices.error;
+    const liveWithoutAiDevices = allAssistants.filter((item) => item.live_without_ai_devices).length;
 
     const treeItems = useMemo<AssistantTreeItem[]>(() => {
         const counts = new Map<number, number>();
@@ -473,7 +538,7 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
     }, [assistants.data, folders.data]);
 
     const reloadAll = async () => {
-        await Promise.all([assistants.reload(), roles.reload(), providers.reload(), sources.reload(), folders.reload()]);
+        await Promise.all([assistants.reload(), roles.reload(), providers.reload(), sources.reload(), folders.reload(), aiDevices.reload()]);
     };
 
     const saveFolder = async () => {
@@ -621,6 +686,14 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                 <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />
             )}
 
+            {liveWithoutAiDevices > 0 && (
+                <FeedbackBanner
+                    tone="warning"
+                    title={liveWithoutAiDevices === 1 ? "1 assistente publicado não responde" : `${liveWithoutAiDevices} assistentes publicados não respondem`}
+                    message="A versão publicada não tem máquina de IA escolhida. Quem conversa vê um aviso. Clique em Editar, marque as máquinas e publique de novo."
+                />
+            )}
+
             <AssistantGuide />
 
             <div className="assistant-admin">
@@ -709,6 +782,12 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                                         ? item.role_ids.map((id) => roleNames.get(id) ?? `Perfil #${id}`).join(", ")
                                         : "Nenhum perfil"}
                                 </span>
+                                <span className="mcp-tool-row__roles">
+                                    <Server size={14} aria-hidden="true" />
+                                    {item.ai_device_ids.length
+                                        ? item.ai_device_ids.map((id) => aiDeviceNames.get(id) ?? id).join(", ")
+                                        : "Nenhuma máquina de IA"}
+                                </span>
                             </div>
                             <div className="mcp-tool-row__actions">
                                 <span className={`mcp-status mcp-status--${item.published ? "active" : "off"}`}>
@@ -718,6 +797,9 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                                 </span>
                                 {item.draft_changed && (
                                     <span className="mcp-status mcp-status--warning">Rascunho com mudanças</span>
+                                )}
+                                {item.live_without_ai_devices && (
+                                    <span className="mcp-status mcp-status--warning">Publicado sem máquina de IA</span>
                                 )}
                                 {item.can_act && (
                                     <span className="mcp-status mcp-status--warning">Pode agir</span>
@@ -790,7 +872,7 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                 />
             )}
 
-            {editing && roles.data && providers.data && sources.data && folders.data && (
+            {editing && roles.data && providers.data && sources.data && folders.data && aiDevices.data && (
                 <AssistantDialog
                     current={editing === "new" ? null : editing}
                     initialFolderId={currentFolder}
@@ -798,6 +880,7 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                     providers={providers.data}
                     sources={sources.data}
                     folders={folders.data}
+                    aiDevices={aiDevices.data}
                     canAct={canAct}
                     onClose={() => setEditing(null)}
                     onSave={async (payload) => {

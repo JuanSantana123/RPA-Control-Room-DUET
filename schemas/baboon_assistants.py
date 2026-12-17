@@ -190,6 +190,9 @@ class AssistantSave(BaseModel):
     # confirmation = "PODE AGIR".
     can_act: bool | None = None
     confirmation: str | None = Field(default=None, max_length=40)
+    # Máquinas de IA (agent_id) por onde o assistente roda. None mantém
+    # as salvas (cliente antigo); [] tira todas. Nada vem marcado.
+    ai_device_ids: list[str] | None = Field(default=None, max_length=500)
 
 
 class AssistantPublish(BaseModel):
@@ -207,6 +210,11 @@ class AssistantAdminItem(BaseModel):
     published: bool
     role_ids: list[int]
     source_ids: list[int]
+    # Máquinas de IA escolhidas no rascunho.
+    ai_device_ids: list[str] = Field(default_factory=list)
+    # Publicado numa versão sem máquina de IA: não responde até alguém
+    # escolher as máquinas e publicar de novo.
+    live_without_ai_devices: bool = False
     max_tool_calls: int | None
     answer_deadline_seconds: int | None
     # Tempo total que vale hoje (exceção ou padrão, até o teto).
@@ -251,6 +259,9 @@ class AssistantSettings(BaseModel):
     ceiling_tool_calls: int
     ceiling_deadline_seconds: int
     ceiling_response_mb: int
+    source_tool_timeout_seconds: int
+    source_answer_timeout_seconds: int
+    source_download_timeout_seconds: int
     updated_at: datetime | None
 
 
@@ -263,6 +274,10 @@ class AssistantSettingsSave(BaseModel):
     ceiling_tool_calls: int
     ceiling_deadline_seconds: int
     ceiling_response_mb: int
+    # Sem estes campos (cliente antigo), valem os valores salvos.
+    source_tool_timeout_seconds: int | None = None
+    source_answer_timeout_seconds: int | None = None
+    source_download_timeout_seconds: int | None = None
     # Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation: str | None = Field(default=None, max_length=40)
 
@@ -282,6 +297,17 @@ class FolderItem(BaseModel):
 class RoleOption(BaseModel):
     id: int
     name: str
+
+
+class AiDeviceOption(BaseModel):
+    """Device com Função IA ou RPA e IA para escolher no assistente.
+    Sem endereço, certificado ou token."""
+
+    agent_id: str
+    name: str
+    workload_role: Literal["ai", "rpa_ai"]
+    # Online e aceitando trabalho agora.
+    available: bool
 
 
 class AdminCapabilities(BaseModel):

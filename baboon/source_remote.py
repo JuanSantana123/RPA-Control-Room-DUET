@@ -52,6 +52,7 @@ from baboon.sources import SourceError, caminho_pacote
 from core.agent_health import describe_agent_health
 from core.tls_pinning import TlsPinningError
 from core.agent_transport import AgentTlsNotConfiguredError, agent_post, agent_put, agent_url
+from core.db_wait import soltar_banco
 from core.event_logger import log_event
 from core.request_context import get_request_id
 from models import Agent
@@ -331,6 +332,9 @@ class _Conversa:
                 )
             except DeviceExecutionCredentialError:
                 raise _Falha("device_sem_conta") from None
+            finally:
+                # A chamada ao Cheetah demora: não prende o banco.
+                soltar_banco(self.db)
             self._conta = {
                 "usuario": credencial.username,
                 "dominio": credencial.domain or "",
@@ -438,15 +442,30 @@ class ExecutorRemoto:
     chamadas da pergunta usam o mesmo Device.
     """
 
-    def __init__(self, db: Session, *, devices: list[DeviceIa] | None = None):
+    def __init__(
+        self,
+        db: Session,
+        *,
+        devices: list[DeviceIa] | None = None,
+        permitidos: list[str] | None = None,
+    ):
+        """permitidos: as máquinas escolhidas no assistente (None = qualquer
+        uma, como em Testar conexão e Testar Fonte)."""
+
         self.db = db
         self._devices = devices
+        self._permitidos = None if permitidos is None else frozenset(permitidos)
         self._fixo: _Conversa | None = None
         self.device_usado: str | None = None
 
     def _candidatos(self) -> list[DeviceIa]:
         if self._devices is None:
             self._devices = listar_devices_ia(self.db)
+            # A chamada ao Cheetah demora: não prende o banco.
+            soltar_banco(self.db)
+        devices = self._devices
+        if self._permitidos is not None:
+            devices = [device for device in devices if device.agent_id in self._permitidos]
         # Menos ocupado em proporção ao limite do Device ("Perguntas ao
         # mesmo tempo"); empate pela ordem estável do banco. Um Device
         # cheio pela conta do Lion ainda entra no fim: a conta pode
@@ -455,7 +474,18 @@ class ExecutorRemoto:
             em_uso = ocupacao(device.agent_id)
             return (em_uso >= device.max_concurrent, em_uso / device.max_concurrent)
 
-        return sorted(self._devices, key=chave)
+        return sorted(devices, key=chave)
+
+    def todos_cheios(self) -> bool:
+        """Todos os Devices de IA estão no limite pela conta deste Lion.
+
+        Sem Device nenhum não é "cheio": a chamada segue e o erro
+        sem_maquina_ia aparece na hora, sem esperar na fila.
+        """
+        candidatos = self._candidatos()
+        return bool(candidatos) and all(
+            ocupacao(device.agent_id) >= device.max_concurrent for device in candidatos
+        )
 
     def __call__(self, sha256: str, pedido: dict, timeout: float, limite_saida: int) -> bytes:
         pedido = {chave: valor for chave, valor in pedido.items() if chave != "pasta_fonte"}

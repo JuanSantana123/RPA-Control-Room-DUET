@@ -184,6 +184,7 @@ class AssistantReleasesTests(unittest.TestCase):
         outro = service.salvar_assistente(
             self.db, self.admin, assistant_id=None, name="Outro", description=None, instructions="x",
             provider_id=self.provedor.id, role_ids=[self.rh.id], source_ids=[self.fonte.id],
+            ai_device_ids=[base.MAQUINA],
         )
         service.publicar_assistente(self.db, self.admin, outro.id, True)
         do_outro = service.listar_versoes_do_assistente(self.db, self.admin, outro.id)[0]["id"]
@@ -238,7 +239,7 @@ class AssistantReleasesTests(unittest.TestCase):
     def test_rascunho_de_assistente_nunca_publicado(self):
         novo = service.salvar_assistente(
             self.db, self.carla, assistant_id=None, name="Da Carla", description=None, instructions="Oi.",
-            provider_id=self.provedor.id, role_ids=[], source_ids=[self.fonte.id],
+            provider_id=self.provedor.id, role_ids=[], source_ids=[self.fonte.id], ai_device_ids=[base.MAQUINA],
         )
         service.enviar_pergunta(
             self.db, self.carla, assistant_id=novo.id, conversation_id=None, question="Teste", draft=True,

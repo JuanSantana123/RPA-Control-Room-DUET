@@ -35,14 +35,18 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, text
 from sqlalchemy.orm import Session, object_session
 
+from agents.workload import AI_ROLES
 from auth.permissions import usuario_tem_permissao
-from baboon import ai_provider, provider_session, provider_template, provider_values, source_remote, sources
+from baboon import ai_provider, ai_remote, provider_session, provider_template, provider_values, source_remote, sources
+from core.db_wait import soltar_banco
 from core.event_logger import log_event
 from core.request_context import get_client_ip, get_request_id, mark_domain_audit_event
 from models import (
+    Agent,
     BaboonAiProvider,
     BaboonAssistant,
     BaboonAssistantAuditEvent,
+    BaboonAssistantDevice,
     BaboonAssistantFolder,
     BaboonAssistantRelease,
     BaboonAssistantRole,
@@ -121,6 +125,17 @@ CAMPOS_DA_CONFIGURACAO = (
     "ceiling_tool_calls",
     "ceiling_deadline_seconds",
     "ceiling_response_mb",
+    "source_tool_timeout_seconds",
+    "source_answer_timeout_seconds",
+    "source_download_timeout_seconds",
+)
+
+# Tempos das Fontes: um cliente antigo que não manda estes campos
+# mantém os valores salvos.
+CAMPOS_DOS_TEMPOS_DAS_FONTES = (
+    "source_tool_timeout_seconds",
+    "source_answer_timeout_seconds",
+    "source_download_timeout_seconds",
 )
 
 CAMPOS_DOS_TETOS = ("ceiling_tool_calls", "ceiling_deadline_seconds", "ceiling_response_mb")
@@ -132,6 +147,7 @@ FAIXA_TEMPO_TOTAL = (10, 86400)
 FAIXA_TEMPO_CHAMADA = (5, 86400)
 FAIXA_RESPOSTA_MB = (1, 1024)
 FAIXA_PERGUNTAS_POR_MINUTO = (1, 600)
+FAIXA_TEMPO_FONTE = (5, 86400)
 
 TETO_PADRAO_CONSULTAS = 50
 TETO_PADRAO_TEMPO_TOTAL = 1800
@@ -148,6 +164,9 @@ def _configuracao_padrao() -> dict:
         "ceiling_tool_calls": TETO_PADRAO_CONSULTAS,
         "ceiling_deadline_seconds": TETO_PADRAO_TEMPO_TOTAL,
         "ceiling_response_mb": TETO_PADRAO_RESPOSTA_MB,
+        "source_tool_timeout_seconds": sources.SEARCH_TIMEOUT_SECONDS,
+        "source_answer_timeout_seconds": sources.RESPONDER_TIMEOUT_SECONDS,
+        "source_download_timeout_seconds": sources.DOWNLOAD_TIMEOUT_SECONDS,
     }
 
 
@@ -189,11 +208,17 @@ def _conferir_configuracao(dados: dict) -> None:
         (FAIXA_TEMPO_CHAMADA[0], dados["answer_deadline_seconds"]),
     )
     _inteiro(dados["questions_per_minute"], "Perguntas por minuto por pessoa", FAIXA_PERGUNTAS_POR_MINUTO)
+    _inteiro(dados["source_tool_timeout_seconds"], "Tempo de uma função da Fonte", FAIXA_TEMPO_FONTE)
+    _inteiro(dados["source_answer_timeout_seconds"], "Tempo da Fonte que responde", FAIXA_TEMPO_FONTE)
+    _inteiro(dados["source_download_timeout_seconds"], "Tempo para baixar arquivo da Fonte", FAIXA_TEMPO_FONTE)
 
 
 def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None = None, **campos) -> dict:
     atuais = _valores_configurados(db)
-    novos = {campo: campos[campo] for campo in CAMPOS_DA_CONFIGURACAO}
+    novos = {
+        campo: atuais[campo] if campo in CAMPOS_DOS_TEMPOS_DAS_FONTES and campos.get(campo) is None else campos[campo]
+        for campo in CAMPOS_DA_CONFIGURACAO
+    }
     _conferir_configuracao(novos)
     tetos_mudaram = any(novos[c] != atuais[c] for c in CAMPOS_DOS_TETOS)
     if tetos_mudaram and (confirmation or "").strip() != CONFIRMACAO_TETOS:
@@ -370,6 +395,31 @@ PROVIDER_ERROR_MESSAGES = {
         "O provedor avisou que quer agir, mas o pedido não foi encontrado em {detalhe}. Confira buscar e lista no molde."
     ),
     "aprovacao_invalida": "Esta ação não pode ser aprovada por aqui. O molde do provedor só sabe negar este pedido.",
+    # A chamada à IA sai da máquina de IA (Cheetah), não do Lion.
+    "sem_maquina_ia": (
+        "Nenhuma máquina de IA disponível. Em Devices, confira se há um Device online "
+        "com Função IA ou RPA e IA."
+    ),
+    "maquinas_ia_ocupadas": (
+        "As máquinas de IA estão ocupadas com outras perguntas. Tente de novo em instantes "
+        "ou aumente \"Perguntas ao mesmo tempo\" no Device."
+    ),
+    "maquina_ia_conta": "A conta de execução da máquina de IA foi recusada pelo Windows. Confira a conta do Device.",
+    "maquina_ia_falhou": "A máquina de IA não conseguiu fazer a chamada ao provedor.",
+    "sem_conexao_maquina": (
+        "A máquina de IA não conseguiu conectar ao provedor. Confira se ela alcança o "
+        "endereço do provedor (rede, firewall ou proxy)."
+    ),
+    "certificado_maquina": (
+        "A máquina de IA não confiou no certificado do provedor. Confira os certificados "
+        "do Windows nessa máquina."
+    ),
+    "tempo_ia": (
+        "O provedor de IA não respondeu a tempo. Se acontecer sempre, confira se a máquina "
+        "de IA alcança o endereço do provedor."
+    ),
+    "resposta_grande": "A resposta do provedor passou do tamanho permitido.",
+    "pedido_grande_ia": "A pergunta ficou grande demais para enviar à máquina de IA. Comece uma nova conversa.",
 }
 
 
@@ -948,9 +998,17 @@ def testar_provedor(db: Session, actor: User, provider_id: int) -> None:
     provedor = _obter_provedor(db, provider_id)
     usado = _provedor_com_chave(db, provedor)
     # Molde de sessão: o teste nega todo pedido de agir e fecha a sessão.
-    testar = provider_session.testar_conexao if provider_template.e_sessao(usado.template) else ai_provider.testar_conexao
+    if provider_template.e_sessao(usado.template):
+        # Sessão (ChatGPT Agents): roda no provedor, a chamada sai do Lion.
+        testar = provider_session.testar_conexao
+        extras = {}
+    else:
+        # A chamada sai da máquina de IA, como numa pergunta.
+        testar = ai_provider.testar_conexao
+        extras = {"transport": ai_remote.criar_transporte(db)}
+    soltar_banco(db)
     try:
-        testar(usado.template, usado.api_key, usado.model, usado.base_url)
+        testar(usado.template, usado.api_key, usado.model, usado.base_url, **extras)
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
             db, event="provider.test", outcome="error", message="Teste de provedor falhou.",
@@ -1255,6 +1313,12 @@ class _FontePronta:
     erro: str | None = None
     # Roda a Fonte numa máquina de IA; o mesmo para a pergunta toda.
     executor: sources.Executor | None = None
+    # Segundos de cada operação (configuração dos Assistentes).
+    tempos: dict = field(default_factory=lambda: {
+        "ferramenta": sources.SEARCH_TIMEOUT_SECONDS,
+        "responder": sources.RESPONDER_TIMEOUT_SECONDS,
+        "baixar": sources.DOWNLOAD_TIMEOUT_SECONDS,
+    })
 
 
 _VERSAO_ATUAL = object()
@@ -1276,6 +1340,12 @@ def _preparar_execucao(
             versao = None
     credencial = None
     erro = None if versao else "sem_versao"
+    configurados = _valores_configurados(db)
+    tempos = {
+        "ferramenta": configurados["source_tool_timeout_seconds"],
+        "responder": configurados["source_answer_timeout_seconds"],
+        "baixar": configurados["source_download_timeout_seconds"],
+    }
     if versao:
         try:
             credencial = _credencial_da_fonte(db, fonte)
@@ -1289,6 +1359,7 @@ def _preparar_execucao(
         credencial=credencial,
         erro=erro,
         executor=executor,
+        tempos=tempos,
     )
 
 
@@ -1320,17 +1391,19 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
     texto = None
     arquivos: list[str] = []
     if not erro:
+        soltar_banco(db)
         try:
             if escolhida == "responder":
                 saida = sources.responder(
-                    pronta.sha256, pergunta, [], pronta.config, pronta.credencial, executor=pronta.executor
+                    pronta.sha256, pergunta, [], pronta.config, pronta.credencial,
+                    timeout=pronta.tempos["responder"], executor=pronta.executor,
                 )
                 texto = saida.texto
                 arquivos = [nome for nome, _ in saida.arquivos]
             else:
                 saida = sources.executar_ferramenta(
                     pronta.sha256, escolhida, nomes, pergunta, pronta.config, pronta.credencial,
-                    executor=pronta.executor,
+                    timeout=pronta.tempos["ferramenta"], executor=pronta.executor,
                 )
                 resultados, texto = saida.resultados, saida.texto
         except sources.SourceError as falha:
@@ -1526,6 +1599,80 @@ def _ids_ligados(db: Session, modelo, coluna, assistant_id: int) -> list[int]:
     return sorted(linha[0] for linha in db.query(coluna).filter(modelo.assistant_id == assistant_id).all())
 
 
+def _maquinas_ligadas(db: Session, assistant_id: int) -> list[str]:
+    return sorted(
+        linha[0]
+        for linha in db.query(BaboonAssistantDevice.agent_id)
+        .filter(BaboonAssistantDevice.assistant_id == assistant_id)
+        .all()
+    )
+
+
+def _maquinas_de_ia_atuais(db: Session, agent_ids: list[str]) -> list[str]:
+    """As que ainda são Device ativo com Função IA ou RPA e IA (online ou não)."""
+
+    if not agent_ids:
+        return []
+    linhas = (
+        db.query(Agent.agent_id)
+        .filter(Agent.agent_id.in_(agent_ids), Agent.is_active == 1, Agent.workload_role.in_(AI_ROLES))
+        .all()
+    )
+    return sorted(linha[0] for linha in linhas)
+
+
+def _maquinas_de_ia_validas(db: Session, agent_ids: list[str]) -> list[str]:
+    unicos = sorted({str(i).strip() for i in agent_ids if str(i).strip()})
+    validas = set(_maquinas_de_ia_atuais(db, unicos))
+    recusadas = [i for i in unicos if i not in validas]
+    if recusadas:
+        nomes = []
+        for agent_id in recusadas:
+            agente = db.get(Agent, agent_id)
+            nomes.append(agente.name if agente and agente.is_active == 1 and agente.name else agent_id)
+        raise AssistantServiceError(
+            422,
+            f"Estas máquinas não são de IA ou foram excluídas: {', '.join(nomes)}. "
+            "Escolha Devices com Função IA ou RPA e IA.",
+        )
+    return unicos
+
+
+def _exigir_maquinas(config: "_Config") -> None:
+    if config.ai_devices:
+        return
+    if config.release is None:
+        raise AssistantServiceError(409, "Escolha ao menos uma máquina de IA neste assistente para testar.")
+    raise AssistantServiceError(
+        409, "Este assistente ainda não tem máquina de IA escolhida. Fale com o administrador."
+    )
+
+
+def opcoes_de_maquinas_ia(db: Session) -> list[dict]:
+    """Devices ativos com Função IA ou RPA e IA, para escolher no assistente.
+
+    available: pode receber pedido agora (online e aceitando trabalho).
+    Nunca devolve endereço, certificado ou token.
+    """
+
+    prontas = {device.agent_id for device in source_remote.listar_devices_ia(db)}
+    agentes = (
+        db.query(Agent)
+        .filter(Agent.is_active == 1, Agent.workload_role.in_(AI_ROLES))
+        .order_by(Agent.agent_id)
+        .all()
+    )
+    return [
+        {
+            "agent_id": agente.agent_id,
+            "name": agente.name or agente.agent_id,
+            "workload_role": agente.workload_role,
+            "available": agente.agent_id in prontas,
+        }
+        for agente in agentes
+    ]
+
+
 def _fonte_responde_sozinha(db: Session, source_id: int) -> bool:
     capacidades = _capacidades(_versao_atual(db, source_id))
     return bool(capacidades and capacidades["responder"])
@@ -1557,7 +1704,7 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
     source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
     limites = _limites_efetivos(db, assistente)
     versao = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
-    mudou = bool(versao) and _normalizar(versao.snapshot) != _snapshot_do_rascunho(db, assistente)
+    mudou = bool(versao) and not _mesma_copia(versao.snapshot, _snapshot_do_rascunho(db, assistente))
     return {
         "id": assistente.id,
         "name": assistente.name,
@@ -1569,6 +1716,11 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "published": bool(assistente.published),
         "role_ids": role_ids,
         "source_ids": source_ids,
+        "ai_device_ids": _maquinas_ligadas(db, assistente.id),
+        # Versão no ar sem máquina de IA (publicada antes da escolha de
+        # máquinas): não responde até alguém escolher e publicar de novo.
+        "live_without_ai_devices": bool(assistente.published and versao)
+        and not (versao.snapshot or {}).get("ai_devices"),
         "max_tool_calls": assistente.max_tool_calls,
         "answer_deadline_seconds": assistente.answer_deadline_seconds,
         "effective_max_tool_calls": limites.max_tool_calls,
@@ -1623,8 +1775,10 @@ def salvar_assistente(
     answer_deadline_seconds: int | None = None,
     can_act: bool | None = None,
     confirmation: str | None = None,
+    ai_device_ids: list[str] | None = None,
 ) -> BaboonAssistant:
-    """can_act None mantém o que está salvo (novo assistente: desligado)."""
+    """can_act None mantém o que está salvo (novo assistente: desligado).
+    ai_device_ids None mantém as máquinas salvas (novo assistente: nenhuma)."""
 
     nome = _nome(name)
     if _nome_duplicado(db, BaboonAssistant, nome, assistant_id):
@@ -1638,6 +1792,7 @@ def salvar_assistente(
     papeis = _ids_existentes(db, Role, role_ids, "Perfil")
     fontes = _ids_existentes(db, BaboonSource, source_ids, "Fonte")
     consultas, prazo = _excecoes_do_assistente(db, max_tool_calls, answer_deadline_seconds)
+    maquinas = None if ai_device_ids is None else _maquinas_de_ia_validas(db, ai_device_ids)
     if len(fontes) > 1 and any(_fonte_responde_sozinha(db, i) for i in fontes):
         raise AssistantServiceError(
             422,
@@ -1692,13 +1847,20 @@ def salvar_assistente(
         db.add(BaboonAssistantRole(assistant_id=assistente.id, role_id=role_id))
     for source_id in fontes:
         db.add(BaboonAssistantSource(assistant_id=assistente.id, source_id=source_id))
+    if maquinas is not None:
+        db.query(BaboonAssistantDevice).filter(BaboonAssistantDevice.assistant_id == assistente.id).delete()
+        for agent_id in maquinas:
+            db.add(BaboonAssistantDevice(assistant_id=assistente.id, agent_id=agent_id))
+    db.flush()
+    maquinas_salvas = _maquinas_ligadas(db, assistente.id)
 
     registrar_auditoria(
         db, event=evento, outcome="changed", message="Assistente salvo.", actor=actor,
         assistant_id=assistente.id,
         detail=(
             f"{nome}; perfis={papeis}; fontes={fontes}; provedor={provider_id or '-'}; "
-            f"pasta={folder_id or '-'}; consultas={consultas or 'padrão'}; tempo={prazo or 'padrão'}"
+            f"pasta={folder_id or '-'}; consultas={consultas or 'padrão'}; tempo={prazo or 'padrão'}; "
+            f"maquinas={maquinas_salvas}"
         ),
     )
     if pode_agir != ja_age:
@@ -1742,6 +1904,12 @@ def publicar_assistente(db: Session, actor: User, assistant_id: int, published: 
         if linha is not None and linha.acts and not assistente.can_act:
             raise AssistantServiceError(
                 422, f'O provedor "{linha.name}" age em sistemas. Ligue "Pode agir" antes de publicar.'
+            )
+        if not _maquinas_de_ia_atuais(db, _maquinas_ligadas(db, assistente.id)):
+            raise AssistantServiceError(
+                422,
+                "Escolha ao menos uma máquina de IA antes de publicar. "
+                "Só entram Devices com Função IA ou RPA e IA.",
             )
     detalhe = assistente.name
     if published:
@@ -2078,6 +2246,13 @@ def _salvar_resposta(
     is_draft: bool = False,
     imagens: list[str] | None = None,
 ) -> tuple[BaboonConversation, BaboonMessage]:
+    # A resposta demorou e o banco ficou livre: confere de novo o que ainda existe.
+    if db.get(BaboonAssistant, assistente.id, populate_existing=True) is None:
+        raise AssistantServiceError(409, "O assistente foi excluído enquanto respondia.")
+    if conversa is not None:
+        conversa = db.get(BaboonConversation, conversa.id, populate_existing=True)
+        if conversa is None:
+            raise AssistantServiceError(409, "Esta conversa foi apagada enquanto o assistente respondia.")
     agora = _utcnow()
     if not conversa:
         conversa = BaboonConversation(
@@ -2119,10 +2294,11 @@ def _responder_pela_fonte(
     codigo = pronta.erro
     saida = None
     if not codigo:
+        soltar_banco(db)
         try:
             saida = sources.responder(
                 pronta.sha256, pergunta, historico, pronta.config, pronta.credencial,
-                executor=pronta.executor,
+                timeout=pronta.tempos["responder"], executor=pronta.executor,
             )
         except sources.SourceError as falha:
             codigo = falha.code
@@ -2197,6 +2373,7 @@ def enviar_pergunta(
     else:
         assistente = autorizar_assistente(db, usuario, assistant_id)
         config = _config_publicada(db, assistente)
+    _exigir_maquinas(config)
     pergunta = _pergunta(question)
     _verificar_limite(db, usuario)
 
@@ -2228,6 +2405,11 @@ def enviar_pergunta(
             db, usuario, assistente, conversa, config, provedor, kit, pergunta, avisos, fontes_texto, draft
         )
     ferramentas, executar, usadas = kit.specs, kit.executar_sem_agir, kit.usadas
+    historico = _historico_da_conversa(db, conversa)
+    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    # A chamada à IA sai da máquina de IA (Cheetah), não do Lion.
+    transporte = ai_remote.criar_transporte(db, limites, config.ai_devices)
+    soltar_banco(db)
 
     try:
         resposta = ai_provider.responder(
@@ -2236,11 +2418,12 @@ def enviar_pergunta(
             model=provedor.model,
             base_url=provedor.base_url,
             instructions=config.instructions,
-            history=_historico_da_conversa(db, conversa),
+            history=historico,
             question=pergunta,
             tools=ferramentas,
             executar=executar,
-            limites=_limites(db, config.max_tool_calls, config.answer_deadline_seconds),
+            limites=limites,
+            transport=transporte,
         )
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
@@ -2305,8 +2488,9 @@ def enviar_pergunta(
 def _prontas_da_config(db: Session, config: _Config) -> tuple[list[BaboonSource], list[_FontePronta]]:
     # Só as Fontes desta versão do assistente, cada uma na versão fixada.
     pares = _fontes_da_config(db, config)
-    # Um executor por pergunta: todas as chamadas dela ficam no mesmo Device.
-    executor = source_remote.ExecutorRemoto(db)
+    # Um executor por pergunta: todas as chamadas dela ficam no mesmo
+    # Device, entre as máquinas escolhidas nesta versão do assistente.
+    executor = source_remote.ExecutorRemoto(db, permitidos=config.ai_devices)
     prontas = [_preparar_execucao(db, fonte, executor, version_id) for fonte, version_id in pares]
     return [fonte for fonte, _ in pares], prontas
 
@@ -2363,7 +2547,7 @@ class _Ferramentas:
         try:
             saida = sources.executar_ferramenta(
                 pronta.sha256, funcao, permitidas, texto, pronta.config, pronta.credencial,
-                executor=pronta.executor,
+                timeout=pronta.tempos["ferramenta"], executor=pronta.executor,
             )
         except sources.SourceError as falha:
             _avisar_falha_fonte(pronta.fonte, falha.code, self.avisos)
@@ -2454,22 +2638,36 @@ def _cancelar_sessao(db: Session, estado, pendente) -> None:
         provedor = _provedor_da_sessao(db, estado)
         if provedor is None:
             return
-        motor_estado = _estado_do_provedor(estado)
+    except Exception as falha:
+        _registrar_falha_ao_fechar(falha)
+        return
+    _fechar_no_provedor(db, provedor, _estado_do_provedor(estado), pendente)
+
+
+def _fechar_no_provedor(db: Session, provedor: _ProvedorEmUso, estado: dict | None, pendente: dict | None) -> None:
+    """Fecha a sessão, negando antes o que esperava. Melhor esforço: nunca lança."""
+
+    try:
         chave = provedor.api_key
+        soltar_banco(db)
         if isinstance(pendente, dict):
             provider_session.cancelar(
                 template=provedor.template, api_key=chave, base_url=provedor.base_url,
-                estado=motor_estado, aprovacao=pendente,
+                estado=estado, aprovacao=pendente,
             )
         else:
             provider_session.encerrar(
-                template=provedor.template, api_key=chave, base_url=provedor.base_url, estado=motor_estado,
+                template=provedor.template, api_key=chave, base_url=provedor.base_url, estado=estado,
             )
-    except Exception as falha:  # fechar é melhor esforço
-        log_event(
-            f"Não foi possível fechar a sessão do provedor ({type(falha).__name__}).",
-            event="chat.session_close_failed", category="APPLICATION", component=_COMPONENT, status="error",
-        )
+    except Exception as falha:
+        _registrar_falha_ao_fechar(falha)
+
+
+def _registrar_falha_ao_fechar(falha: Exception) -> None:
+    log_event(
+        f"Não foi possível fechar a sessão do provedor ({type(falha).__name__}).",
+        event="chat.session_close_failed", category="APPLICATION", component=_COMPONENT, status="error",
+    )
 
 
 def _texto_da_acao(pendente: dict) -> str:
@@ -2511,6 +2709,7 @@ def _concluir_rodada(
     while rodada.aprovacao is not None and not config.can_act:
         negacoes += 1
         if negacoes > MAX_NEGACOES_AUTOMATICAS:
+            soltar_banco(db)
             provider_session.encerrar(
                 template=provedor.template, api_key=chave, base_url=provedor.base_url, estado=rodada.estado,
             )
@@ -2522,6 +2721,8 @@ def _concluir_rodada(
             detail=f"tipo={rodada.aprovacao.tipo}; nome={rodada.aprovacao.nome or '-'}",
         )
         negada = True
+        # Grava a negação agora: ela vale mesmo se o provedor cair em seguida.
+        soltar_banco(db)
         rodada = provider_session.decidir(
             template=provedor.template, api_key=chave, model=provedor.model, base_url=provedor.base_url,
             estado=rodada.estado, aprovacao=rodada.aprovacao.para_guardar(), aprovar=False,
@@ -2538,10 +2739,15 @@ def _concluir_rodada(
             texto = "A ação foi negada. O assistente parou sem fazê-la."
         else:
             texto = "O assistente terminou sem mandar texto."
-    conversa, mensagem = _salvar_resposta(
-        db, usuario, assistente, conversa, texto_da_pessoa, texto, kit.avisos, is_draft=draft,
-        imagens=imagens[-MAX_IMAGENS_POR_MENSAGEM:],
-    )
+    try:
+        conversa, mensagem = _salvar_resposta(
+            db, usuario, assistente, conversa, texto_da_pessoa, texto, kit.avisos, is_draft=draft,
+            imagens=imagens[-MAX_IMAGENS_POR_MENSAGEM:],
+        )
+    except AssistantServiceError:
+        # Não sobrou conversa para guardar a sessão: nega o pedido e fecha.
+        _fechar_no_provedor(db, provedor, rodada.estado, pendente.para_guardar() if pendente else None)
+        raise
     _guardar_estado(conversa, rodada.estado, vinculo)
     if pendente is not None:
         conversa.pending_action = pendente.para_guardar()
@@ -2577,7 +2783,7 @@ def _falha_na_sessao(
 ) -> AssistantServiceError:
     db.rollback()
     if conversa is not None:
-        linha = db.get(BaboonConversation, conversa.id)
+        linha = db.get(BaboonConversation, conversa.id, populate_existing=True)
         if linha is not None:
             linha.provider_state = None
             linha.pending_action = None
@@ -2615,12 +2821,14 @@ def _perguntar_na_sessao(
         # Versão, rascunho ou provedor mudou: começa uma sessão nova.
         if conversa.provider_state.get(_VINCULO) == vinculo:
             estado = _estado_do_provedor(conversa.provider_state)
+    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    soltar_banco(db)
     try:
         rodada = provider_session.perguntar(
             template=provedor.template, api_key=provedor.api_key, model=provedor.model,
             base_url=provedor.base_url, instructions=config.instructions, question=pergunta,
             tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar, estado=estado,
-            limites=_limites(db, config.max_tool_calls, config.answer_deadline_seconds),
+            limites=limites,
         )
         return _concluir_rodada(
             db, usuario, assistente, conversa, config, provedor, kit, pergunta, rodada, vinculo, fontes_texto, draft
@@ -2705,19 +2913,20 @@ def decidir_acao(
     fontes, prontas = _prontas_da_config(db, config)
     fontes_texto = ", ".join(str(f.id) for f in fontes) or "-"
     kit = _Ferramentas.montar(config, prontas, [])
+    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
     registrar_auditoria(
         db, event="chat.action", outcome="approved" if approve else "denied",
         message="Ação aprovada por quem conversa." if approve else "Ação negada por quem conversa.",
         actor=usuario, assistant_id=assistente.id,
         detail=f"tipo={pendente.get('tipo')}; nome={pendente.get('nome') or '-'}",
     )
-    db.commit()
+    soltar_banco(db)
     try:
         rodada = provider_session.decidir(
             template=provedor.template, api_key=provedor.api_key, model=provedor.model,
             base_url=provedor.base_url, estado=_estado_do_provedor(estado), aprovacao=pendente, aprovar=approve,
             tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar,
-            limites=_limites(db, config.max_tool_calls, config.answer_deadline_seconds),
+            limites=limites,
         )
         return _concluir_rodada(
             db, usuario, assistente, conversa, config, provedor, kit, texto_da_pessoa, rodada, vinculo,
@@ -2802,21 +3011,24 @@ def baixar_referencia(db: Session, usuario: User, reference_id: int) -> tuple[st
     else:
         assistente = autorizar_assistente(db, usuario, conversa.assistant_id)
         config = _config_publicada(db, assistente)
+    _exigir_maquinas(config)
 
     ligada = next((item for item in config.sources if item.get("source_id") == referencia.source_id), None)
     if not ligada:
         raise AssistantServiceError(404, "Arquivo não encontrado.")
 
     fonte = _obter_fonte(db, referencia.source_id)
-    pronta = _preparar_execucao(db, fonte, source_remote.ExecutorRemoto(db), ligada.get("version_id"))
+    executor = source_remote.ExecutorRemoto(db, permitidos=config.ai_devices)
+    pronta = _preparar_execucao(db, fonte, executor, ligada.get("version_id"))
     try:
         if pronta.erro:
             raise sources.SourceError(pronta.erro)
         if not pronta.capacidades["baixar"]:
             raise sources.SourceError("sem_baixar")
+        soltar_banco(db)
         nome, conteudo = sources.baixar(
             pronta.sha256, referencia.reference, pronta.config, pronta.credencial,
-            executor=pronta.executor,
+            timeout=pronta.tempos["baixar"], executor=pronta.executor,
         )
     except sources.SourceError as falha:
         registrar_auditoria(
@@ -2892,8 +3104,17 @@ def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
             "can_act": bool(assistente.can_act),
             "provider": provedor,
             "sources": itens,
+            "ai_devices": _maquinas_ligadas(db, assistente.id),
         }
     )
+
+
+def _mesma_copia(salva: dict | None, rascunho: dict) -> bool:
+    """Versão de antes da escolha de máquinas não tem "ai_devices": vale []."""
+
+    salva = _normalizar(salva or {})
+    salva.setdefault("ai_devices", [])
+    return salva == rascunho
 
 
 @dataclass
@@ -2908,6 +3129,8 @@ class _Config:
     sources: list[dict]
     # None = rascunho.
     release: BaboonAssistantRelease | None = None
+    # Máquinas de IA escolhidas (agent_id). Vazio: o assistente não roda.
+    ai_devices: list[str] = field(default_factory=list)
 
 
 def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Config:
@@ -2919,6 +3142,7 @@ def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Confi
         provider=snapshot.get("provider"),
         sources=list(snapshot.get("sources") or []),
         release=release,
+        ai_devices=[str(i) for i in snapshot.get("ai_devices") or []],
     )
 
 
@@ -3074,7 +3298,7 @@ def _congelar_rascunho(db: Session, actor: User, assistente: BaboonAssistant) ->
 
     copia = _snapshot_do_rascunho(db, assistente)
     atual = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
-    if atual and atual.assistant_id == assistente.id and _normalizar(atual.snapshot) == copia:
+    if atual and atual.assistant_id == assistente.id and _mesma_copia(atual.snapshot, copia):
         return atual, False
     ultimo = (
         db.query(func.max(BaboonAssistantRelease.version_number))
@@ -3168,6 +3392,12 @@ def voltar_para_versao(db: Session, actor: User, assistant_id: int, release_id: 
             raise AssistantServiceError(
                 409, "Uma fonte (ou a versão dela) usada nesta versão foi excluída. Não dá para voltar para ela."
             )
+    if not _maquinas_de_ia_atuais(db, [str(i) for i in copia.get("ai_devices") or []]):
+        raise AssistantServiceError(
+            409,
+            "Esta versão não tem máquina de IA que ainda seja de IA. Não dá para voltar para ela: "
+            "escolha as máquinas no assistente e publique.",
+        )
     assistente.published_release_id = versao.id
     assistente.published = True
     assistente.updated_at = _utcnow()

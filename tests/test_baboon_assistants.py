@@ -23,14 +23,19 @@ from unittest import mock
 os.environ.setdefault("DATABASE_URL", "postgresql://savannaz_test:savannaz_test@127.0.0.1:1/savannaz_test")
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 
 from baboon import ai_provider, provider_template, sources
 from baboon import assistants_service as service
+from core.timezone import local_now_naive
 from models import (
+    Agent,
     BaboonAiProvider,
     BaboonAssistant,
     BaboonAssistantAuditEvent,
+    BaboonAssistantDevice,
     BaboonAssistantFolder,
     BaboonAssistantRelease,
     BaboonAssistantRole,
@@ -59,6 +64,7 @@ from schemas.baboon_assistants import (
     AssistantAuditItem,
     AssistantPublicItem,
     AssistantSettings,
+    AssistantSettingsSave,
     ConversationDetail,
     FolderItem,
     ProviderItem,
@@ -81,11 +87,38 @@ def _decifrar(valor, associated_data=""):
     return valor[len(prefixo):][::-1]
 
 
+# Máquina de IA falsa (Device com Função IA): publicar exige uma.
+MAQUINA = "ia-teste"
+
+
+def criar_maquina_ia(db, agent_id, **campos):
+    dados = dict(
+        agent_id=agent_id, agent_token_hash=f"h-{agent_id}", agent_token_encrypted="cifrado",
+        name=f"VM {agent_id}", host="10.0.0.1", port=8443, tls_cert_sha256="ab" * 32,
+        rpa_directory="C:/rpa", status="online", accepting_work=True, workload_role="ai",
+        last_heartbeat=local_now_naive(), session_status="unknown", display_supported=[], is_active=1,
+    )
+    dados.update(campos)
+    db.add(Agent(**dados))
+    db.commit()
+
+
+@compiles(JSONB, "sqlite")
+def _jsonb_no_sqlite(_type, _compiler, **_kw):
+    return "JSON"
+
+
+def _preparar_sqlite(conexao, _registro):
+    # Igual ao PostgreSQL: ON DELETE CASCADE de verdade.
+    conexao.execute("PRAGMA foreign_keys=ON")
+    # btrim existe no PostgreSQL (CHECK da tabela de Devices); no SQLite não.
+    conexao.create_function("btrim", 1, lambda v: v.strip() if v else v)
+
+
 class AssistantsServiceTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite+pysqlite:///:memory:")
-        # Igual ao PostgreSQL: ON DELETE CASCADE de verdade.
-        event.listen(self.engine, "connect", lambda conexao, _: conexao.execute("PRAGMA foreign_keys=ON"))
+        event.listen(self.engine, "connect", _preparar_sqlite)
         Base.metadata.create_all(
             self.engine,
             tables=[
@@ -112,6 +145,8 @@ class AssistantsServiceTests(unittest.TestCase):
                 BaboonMessageReference.__table__,
                 BaboonAssistantAuditEvent.__table__,
                 BaboonAssistantSettings.__table__,
+                Agent.__table__,
+                BaboonAssistantDevice.__table__,
             ],
         )
         self.db = sessionmaker(bind=self.engine)()
@@ -150,10 +185,11 @@ class AssistantsServiceTests(unittest.TestCase):
             )
         )
         self.db.commit()
+        criar_maquina_ia(self.db, MAQUINA)
         self.assistente = service.salvar_assistente(
             self.db, self.admin, assistant_id=None, name="Assistente RH", description="Dúvidas de RH",
             instructions="Responda curto.", provider_id=self.provedor.id,
-            role_ids=[self.rh.id], source_ids=[self.fonte.id],
+            role_ids=[self.rh.id], source_ids=[self.fonte.id], ai_device_ids=[MAQUINA],
         )
         service.publicar_assistente(self.db, self.admin, self.assistente.id, True)
 
@@ -161,8 +197,11 @@ class AssistantsServiceTests(unittest.TestCase):
         self.downloads = []
         self.respostas = []
 
+        self.tempos_das_fontes = []
+
         def fake_ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None):
             self.buscas.append((sha, texto, config, nome, list(permitidas)))
+            self.tempos_das_fontes.append(("ferramenta", timeout))
             return sources.ToolOutput(
                 resultados=[
                     sources.SearchResult("Férias: 30 dias.", "Politicas/ferias.pdf", "ref-ferias"),
@@ -171,8 +210,9 @@ class AssistantsServiceTests(unittest.TestCase):
                 ]
             )
 
-        def fake_baixar(sha, referencia, config, credencial, executor=None):
+        def fake_baixar(sha, referencia, config, credencial, timeout=60, executor=None):
             self.downloads.append(referencia)
+            self.tempos_das_fontes.append(("baixar", timeout))
             return ("ferias.pdf", b"%PDF-teste")
 
         def fake_responder(**kwargs):
@@ -699,7 +739,7 @@ class AssistantsServiceTests(unittest.TestCase):
         AssistantSettings(**dados)
         self.assertEqual(
             [dados[k] for k in service.CAMPOS_DA_CONFIGURACAO],
-            [5, 120, 150, 5, 10, 50, 1800, 50],
+            [5, 120, 150, 5, 10, 50, 1800, 50, 20, 150, 60],
         )
         self._perguntar(self.ana)
         self.assertEqual(self.respostas[-1]["limites"], ai_provider.Limites())
@@ -726,8 +766,30 @@ class AssistantsServiceTests(unittest.TestCase):
             {"max_tool_calls": 0},
             {"call_timeout_seconds": 200, "answer_deadline_seconds": 150},
             {"questions_per_minute": 601},
+            {"source_tool_timeout_seconds": 4},
+            {"source_answer_timeout_seconds": 86401},
+            {"source_download_timeout_seconds": 0},
         ):
             self.assertEqual(self._status(lambda: self._salvar_config(**mudanca)), 422, mudanca)
+
+    def test_tempos_das_fontes_vem_da_configuracao(self):
+        self._salvar_config(
+            source_tool_timeout_seconds=45, source_answer_timeout_seconds=400,
+            source_download_timeout_seconds=90,
+        )
+        referencias = self._referencias()
+        service.baixar_referencia(self.db, self.ana, referencias["ref-ferias"])
+        self.assertEqual(self.tempos_das_fontes, [("ferramenta", 45), ("baixar", 90)])
+        pronta = service._preparar_execucao(self.db, self.fonte)
+        self.assertEqual(pronta.tempos, {"ferramenta": 45, "responder": 400, "baixar": 90})
+
+    def test_cliente_antigo_sem_tempos_das_fontes_mantem_os_valores(self):
+        self._salvar_config(source_answer_timeout_seconds=400)
+        dados = service.obter_configuracoes(self.db)
+        campos = {k: dados[k] for k in service.CAMPOS_DA_CONFIGURACAO if not k.startswith("source_")}
+        salvo = service.salvar_configuracoes(self.db, self.admin, **campos)
+        self.assertEqual(salvo["source_answer_timeout_seconds"], 400)
+        AssistantSettingsSave(**campos)
 
     def test_tetos_exigem_confirmacao_digitada(self):
         self.assertEqual(self._status(lambda: self._salvar_config(ceiling_tool_calls=80)), 422)
@@ -887,7 +949,7 @@ class AssistantsServiceTests(unittest.TestCase):
     def _assistente_responder(self, fonte, provider_id=None):
         assistente = service.salvar_assistente(
             self.db, self.admin, assistant_id=None, name="Agente pronto", description=None, instructions="",
-            provider_id=provider_id, role_ids=[self.rh.id], source_ids=[fonte.id],
+            provider_id=provider_id, role_ids=[self.rh.id], source_ids=[fonte.id], ai_device_ids=[MAQUINA],
         )
         service.publicar_assistente(self.db, self.admin, assistente.id, True)
         return assistente
@@ -957,8 +1019,11 @@ class AssistantsServiceTests(unittest.TestCase):
         self.assertEqual(service.serializar_assistente_admin(self.db, assistente)["mode"], "responder")
         chamadas = []
 
+        self._salvar_config(source_answer_timeout_seconds=400)
+
         def fake_responder_fonte(sha, pergunta, historico, config, credencial, timeout=150, executor=None):
             chamadas.append((sha, pergunta, historico))
+            self.assertEqual(timeout, 400)
             return sources.ResponderOutput(texto="Resposta do código.", arquivos=[("manual.pdf", "rh/manual.pdf")])
 
         with mock.patch.object(service.sources, "responder", fake_responder_fonte):

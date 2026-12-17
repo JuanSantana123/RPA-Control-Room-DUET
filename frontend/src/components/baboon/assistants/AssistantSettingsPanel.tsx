@@ -41,7 +41,7 @@ const DEFAULT_FIELDS: Array<{ key: NumberKey; label: string; description: string
     {
         key: "call_timeout_seconds",
         label: "Tempo por chamada à IA (segundos)",
-        description: "Quanto o Lion espera cada resposta do provedor. Não pode passar do tempo total.",
+        description: "Quanto a máquina de IA espera cada resposta do provedor. Não pode passar do tempo total.",
         min: 5,
     },
     {
@@ -64,13 +64,34 @@ const DEFAULT_FIELDS: Array<{ key: NumberKey; label: string; description: string
     },
 ];
 
+const SOURCE_FIELDS: Array<{ key: NumberKey; label: string; description: string; min: number }> = [
+    {
+        key: "source_tool_timeout_seconds",
+        label: "Tempo de uma função da Fonte (segundos)",
+        description: "Quanto a máquina de IA deixa cada função de uma Fonte rodar antes de encerrar.",
+        min: 5,
+    },
+    {
+        key: "source_answer_timeout_seconds",
+        label: "Tempo da Fonte que responde sozinha (segundos)",
+        description: "Para Fontes que respondem a pergunta inteira, sem a IA do provedor.",
+        min: 5,
+    },
+    {
+        key: "source_download_timeout_seconds",
+        label: "Tempo para baixar um arquivo da Fonte (segundos)",
+        description: "Quanto a máquina de IA espera a Fonte entregar um arquivo citado.",
+        min: 5,
+    },
+];
+
 const CEILING_FIELDS: Array<{ key: NumberKey; label: string; min: number }> = [
     { key: "ceiling_tool_calls", label: "Máximo de consultas por pergunta", min: 1 },
     { key: "ceiling_deadline_seconds", label: "Máximo de tempo total (segundos)", min: 10 },
     { key: "ceiling_response_mb", label: "Máximo de tamanho da resposta (MB)", min: 1 },
 ];
 
-const ALL_KEYS: NumberKey[] = [...DEFAULT_FIELDS, ...CEILING_FIELDS].map((field) => field.key);
+const ALL_KEYS: NumberKey[] = [...DEFAULT_FIELDS, ...SOURCE_FIELDS, ...CEILING_FIELDS].map((field) => field.key);
 
 function toForm(settings: AssistantSettings): Record<NumberKey, string> {
     return Object.fromEntries(ALL_KEYS.map((key) => [key, String(settings[key])])) as Record<NumberKey, string>;
@@ -89,7 +110,7 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
 
-    const min = Object.fromEntries([...DEFAULT_FIELDS, ...CEILING_FIELDS].map((field) => [field.key, field.min])) as Record<NumberKey, number>;
+    const min = Object.fromEntries([...DEFAULT_FIELDS, ...SOURCE_FIELDS, ...CEILING_FIELDS].map((field) => [field.key, field.min])) as Record<NumberKey, number>;
     const errors = Object.fromEntries(ALL_KEYS.map((key) => [key, fieldError(form[key], min[key])])) as Record<NumberKey, string>;
     const hasErrors = ALL_KEYS.some((key) => errors[key]);
     const changed = ALL_KEYS.some((key) => form[key].trim() !== String(settings[key]));
@@ -142,6 +163,25 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                 <h3 id="assistant-settings-defaults">Valores padrão</h3>
                 <p>Valem para todos os assistentes do modo ferramentas. No editor de um assistente dá para usar outro número de consultas ou de tempo total.</p>
                 {DEFAULT_FIELDS.map((field) => (
+                    <TextField
+                        key={field.key}
+                        id={`assistant-settings-${field.key}`}
+                        label={field.label}
+                        description={field.description}
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={form[field.key]}
+                        error={errors[field.key]}
+                        onChange={(event) => set(field.key, event.target.value)}
+                    />
+                ))}
+            </section>
+
+            <section className="assistant-settings__group" aria-labelledby="assistant-settings-sources">
+                <h3 id="assistant-settings-sources">Tempos das Fontes</h3>
+                <p>Limite de cada execução de uma Fonte. Ao passar dele, a execução é encerrada e a vaga da máquina fica livre.</p>
+                {SOURCE_FIELDS.map((field) => (
                     <TextField
                         key={field.key}
                         id={`assistant-settings-${field.key}`}

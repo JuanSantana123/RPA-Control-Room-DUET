@@ -89,7 +89,7 @@ class ActingAssistantsTests(unittest.TestCase):
         dados = {
             "name": "Agente", "description": None, "instructions": "Aja com cuidado.",
             "provider_id": self.agentes.id, "role_ids": [self.ti.id, self.agir_role.id], "source_ids": [],
-            "can_act": can_act, "confirmation": CONFIRMAR if can_act else None,
+            "can_act": can_act, "confirmation": CONFIRMAR if can_act else None, "ai_device_ids": [base.MAQUINA],
         }
         dados.update(campos)
         assistente = service.salvar_assistente(self.db, usuario or self.chefe, assistant_id=None, **dados)

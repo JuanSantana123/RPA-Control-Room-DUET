@@ -10,6 +10,7 @@ import api from "./api";
 import type {
     ActionResult,
     AdminCapabilities,
+    AiDeviceOption,
     AskRequest,
     AskResult,
     DecisionRequest,
@@ -131,6 +132,9 @@ export const baboonAssistantsApi = {
 
     listRoles: async (signal?: AbortSignal) =>
         (await api.get<RoleOption[]>(`${BASE}/admin/roles`, { signal })).data,
+
+    aiDeviceOptions: async (signal?: AbortSignal) =>
+        (await api.get<AiDeviceOption[]>(`${BASE}/admin/ai-device-options`, { signal })).data,
 
     providerOptions: async (signal?: AbortSignal) =>
         (await api.get<ProviderItem[]>(`${BASE}/admin/provider-options`, { signal })).data,

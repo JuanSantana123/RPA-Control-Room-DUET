@@ -280,6 +280,8 @@ class VariavelEscondidaTests(_Base):
         original = ai_provider.testar_conexao
 
         def testar(*args, **kwargs):
+            # Troca a máquina de IA por um provedor falso que recusa.
+            kwargs.pop("transport", None)
             return original(*args, transport=httpx2.MockTransport(recusar), **kwargs)
 
         with mock.patch.object(service.ai_provider, "testar_conexao", testar), \

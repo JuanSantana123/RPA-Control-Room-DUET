@@ -155,6 +155,11 @@ class BaboonAssistantSettings(Base):
     ceiling_deadline_seconds = Column(Integer, nullable=False)
     ceiling_response_mb = Column(Integer, nullable=False)
 
+    # Segundos de cada operação de uma Fonte na máquina de IA.
+    source_tool_timeout_seconds = Column(Integer, nullable=False, default=20, server_default="20")
+    source_answer_timeout_seconds = Column(Integer, nullable=False, default=150, server_default="150")
+    source_download_timeout_seconds = Column(Integer, nullable=False, default=60, server_default="60")
+
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     updated_by_user_id = Column(
@@ -423,6 +428,28 @@ class BaboonAssistantSource(Base):
     source_id = Column(
         Integer,
         ForeignKey("baboon_sources.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+
+class BaboonAssistantDevice(Base):
+    """Máquina de IA (Device) por onde o assistente roda.
+
+    Escolhida no assistente; máquina nova nunca entra sozinha.
+    """
+
+    __tablename__ = "baboon_assistant_devices"
+
+    assistant_id = Column(
+        Integer,
+        ForeignKey("baboon_assistants.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    agent_id = Column(
+        String,
+        ForeignKey("agents.agent_id", ondelete="CASCADE"),
         primary_key=True,
         index=True,
     )

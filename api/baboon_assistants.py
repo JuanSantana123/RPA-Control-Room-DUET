@@ -14,8 +14,13 @@
 # As regras ficam em baboon/assistants_service.py.
 # ============================================================
 
+import functools
+import inspect
+import math
 from urllib.parse import quote
 
+import anyio
+import anyio.to_thread
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
@@ -27,6 +32,7 @@ from models import Role, User, VaultCredential
 from schemas.baboon_assistants import (
     ActionResult,
     AdminCapabilities,
+    AiDeviceOption,
     AskRequest,
     AskResult,
     AssistantAdminItem,
@@ -63,6 +69,27 @@ router = APIRouter(
 )
 
 RESOURCE = service.RESOURCE
+
+
+# As rotas comuns dividem 40 threads (telas, robôs e Devices). Uma rota
+# que espera a IA ou o Cheetah usa este grupo separado, sem limite, para
+# uma fila de perguntas nunca parar o resto do Control Room.
+_THREADS_DE_ESPERA = anyio.CapacityLimiter(math.inf)
+
+
+def _fora_da_fila_comum(rota):
+    """Roda a rota numa thread do grupo separado. Contrato e RBAC não mudam."""
+
+    async def executar(**argumentos):
+        return await anyio.to_thread.run_sync(
+            functools.partial(rota, **argumentos), limiter=_THREADS_DE_ESPERA
+        )
+
+    functools.update_wrapper(executar, rota)
+    # O FastAPI lê daqui os parâmetros; sem __wrapped__ para não tratar como síncrona.
+    executar.__signature__ = inspect.signature(rota)
+    del executar.__wrapped__
+    return executar
 
 
 def _erro(error: service.AssistantServiceError) -> HTTPException:
@@ -129,6 +156,7 @@ def listar_conversas(
     response_model=ConversationDetail,
     summary="Abrir uma conversa minha",
 )
+@_fora_da_fila_comum
 def obter_conversa(
     conversation_id: int,
     db: Session = Depends(get_db),
@@ -145,6 +173,7 @@ def obter_conversa(
     response_model=ActionResult,
     summary="Apagar uma conversa minha",
 )
+@_fora_da_fila_comum
 def excluir_conversa(
     conversation_id: int,
     db: Session = Depends(get_db),
@@ -168,6 +197,7 @@ def excluir_conversa(
         "conferido de novo em toda pergunta."
     ),
 )
+@_fora_da_fila_comum
 def perguntar(
     assistant_id: int,
     payload: AskRequest,
@@ -198,6 +228,7 @@ def perguntar(
         "negada e a sessão é encerrada."
     ),
 )
+@_fora_da_fila_comum
 def decidir(
     conversation_id: int,
     payload: DecisionRequest,
@@ -221,6 +252,7 @@ def decidir(
     ),
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
+@_fora_da_fila_comum
 def baixar_arquivo(
     reference_id: int,
     db: Session = Depends(get_db),
@@ -374,6 +406,7 @@ def voltar_para_versao(
         "numa conversa de teste que não aparece para quem conversa."
     ),
 )
+@_fora_da_fila_comum
 def testar_rascunho(
     assistant_id: int,
     payload: AskRequest,
@@ -400,6 +433,7 @@ def testar_rascunho(
     response_model=AskResult,
     summary="Aprovar ou negar a ação no teste do rascunho",
 )
+@_fora_da_fila_comum
 def decidir_no_rascunho(
     conversation_id: int,
     payload: DecisionRequest,
@@ -509,6 +543,18 @@ def listar_perfis(
     usuario=Depends(_exigir_criar_ou_gerenciar),
 ):
     return [RoleOption(id=r.id, name=r.name) for r in db.query(Role).order_by(Role.name).all()]
+
+
+@router.get(
+    "/admin/ai-device-options",
+    response_model=list[AiDeviceOption],
+    summary="Listar máquinas de IA para escolher no assistente",
+)
+def opcoes_maquinas_ia(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [AiDeviceOption(**item) for item in service.opcoes_de_maquinas_ia(db)]
 
 
 @router.get(
@@ -639,6 +685,7 @@ async def publicar_versao(
         "provedor de IA."
     ),
 )
+@_fora_da_fila_comum
 def testar_busca(
     source_id: int,
     payload: SourceTestRequest,
@@ -788,6 +835,7 @@ def excluir_provedor(
     response_model=ActionResult,
     summary="Testar conexão com o provedor de IA",
 )
+@_fora_da_fila_comum
 def testar_provedor(
     provider_id: int,
     db: Session = Depends(get_db),

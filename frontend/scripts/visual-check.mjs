@@ -102,6 +102,8 @@ const allCases = [
   { name: "assistants-admin-390-light", route: "/baboon/assistentes?aba=assistants", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true },
   { name: "assistants-edit-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
   { name: "assistants-edit-320-light", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-edit-machines-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit-machines" },
+  { name: "assistants-edit-machines-320-light", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit-machines" },
   { name: "assistants-acting-chat-1440-dark", route: "/baboon/assistentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
   { name: "assistants-acting-chat-320-light", route: "/baboon/assistentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
   { name: "assistants-releases-320-dark", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-releases" },
@@ -392,8 +394,8 @@ try {
                 ? { can_create: true, can_manage: true, can_act: true }
               : pathname === "/baboon/assistants/admin/assistants"
                 ? [
-                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true, can_act: true, published_version: 2, draft_changed: true, next_version: 3 },
-                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true, can_act: false, published_version: null, draft_changed: false, next_version: 1 },
+                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], ai_device_ids: ["ia-01", "ia-antiga"], live_without_ai_devices: false, max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true, can_act: true, published_version: 2, draft_changed: true, next_version: 3 },
+                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], ai_device_ids: [], live_without_ai_devices: false, max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true, can_act: false, published_version: null, draft_changed: false, next_version: 1 },
                   ]
               : pathname === "/baboon/assistants/admin/assistants/1/releases"
                 ? [
@@ -405,6 +407,11 @@ try {
                     { id: 1, name: "Qualidade", parent_id: null, updated_at: "2026-12-12T10:00:00" },
                     { id: 2, name: "Normas", parent_id: 1, updated_at: "2026-12-12T10:00:00" },
                     { id: 3, name: "RH", parent_id: null, updated_at: "2026-12-12T10:00:00" },
+                  ]
+              : pathname === "/baboon/assistants/admin/ai-device-options"
+                ? [
+                    { agent_id: "ia-01", name: "VM IA 01", workload_role: "ai", available: true },
+                    { agent_id: "ia-02", name: "VM RPA e IA 02 com nome de máquina bem longo", workload_role: "rpa_ai", available: false },
                   ]
               : pathname === "/baboon/assistants/admin/roles"
                 ? [{ id: 1, name: "Administrador" }, { id: 2, name: "Operação assistida" }, { id: 3, name: "Sustentação de automações corporativas" }]
@@ -425,7 +432,7 @@ try {
                     { mode: "tools", tools: [{ name: "buscar", description: "" }], can_download: true, id: 2, version_number: 1, sha256: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", size_bytes: 40110, original_filename: "fonte-pasta-rede.zip", notes: null, published_at: "2026-12-01T08:00:00" },
                   ]
               : pathname === "/baboon/assistants/admin/settings"
-                ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, updated_at: null }
+                ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, source_tool_timeout_seconds: 20, source_answer_timeout_seconds: 150, source_download_timeout_seconds: 60, updated_at: null }
               : pathname === "/baboon/assistants/admin/vault-credentials"
                 ? [{ id: 4, name: "Conta de leitura da rede", fields: ["usuario", "api_key"] }]
               : pathname === "/baboon/assistants/admin/provider-templates"
@@ -487,6 +494,20 @@ try {
     if (testCase.interaction === "assistant-edit") {
       await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Editar" }).click();
       await page.getByRole("dialog", { name: "Assistente de Normas Internas" }).waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-edit-machines") {
+      await page.locator(".mcp-tool-row").first().getByRole("button", { name: "Editar" }).click();
+      const dialog = page.getByRole("dialog", { name: "Assistente de Normas Internas" });
+      await dialog.waitFor();
+      const step = dialog.getByRole("region", { name: "Passo 6: Em quais máquinas de IA roda" });
+      await step.scrollIntoViewIfNeeded();
+      // Uma marcada saiu da lista: aparece com aviso para desmarcar.
+      await step.getByText("Não é mais máquina de IA ou foi excluída. Desmarque para salvar.").waitFor();
+      await step.getByRole("button", { name: "Marcar todas" }).click();
+      if (!(await step.getByRole("checkbox", { name: /VM RPA e IA 02/ }).isChecked())) {
+        throw new Error("Marcar todas não marcou a máquina listada.");
+      }
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-provider-edit") {

@@ -43,6 +43,7 @@ MODELS = [
     "FolderSave",
     "FolderItem",
     "RoleOption",
+    "AiDeviceOption",
     "AdminCapabilities",
     "AssistantPublicItem",
     "ConversationSummary",
@@ -93,10 +94,15 @@ def test_frontend_literals_match_backend():
     annotation = schemas.ProviderItem.model_fields["kind"].annotation
     assert set(re.findall(r'"([^"]+)"', kind.group(1))) == set(typing.get_args(annotation))
 
-    role = re.search(r"role:\s*([^;]+);", source)
+    role = re.search(r"\brole:\s*([^;]+);", source)
     assert role, "MessageItem.role ausente"
     annotation = schemas.MessageItem.model_fields["role"].annotation
     assert set(re.findall(r'"([^"]+)"', role.group(1))) == set(typing.get_args(annotation))
+
+    workload = re.search(r"workload_role:\s*([^;]+);", source)
+    assert workload, "AiDeviceOption.workload_role ausente"
+    annotation = schemas.AiDeviceOption.model_fields["workload_role"].annotation
+    assert set(re.findall(r'"([^"]+)"', workload.group(1))) == set(typing.get_args(annotation))
 
 
 def _backend_routes() -> set[tuple[str, str]]:
