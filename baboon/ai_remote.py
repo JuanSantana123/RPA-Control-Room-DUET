@@ -316,7 +316,7 @@ def criar_transporte(
     permitidos: as máquinas escolhidas no assistente (None = qualquer uma)."""
 
     limites = limites or ai_provider.Limites()
-    executor = source_remote.ExecutorRemoto(db, permitidos=permitidos)
+    executor = source_remote.ExecutorRemoto(db, permitidos=permitidos, papel="ia")
     return TransporteNaMaquina(
         executor,
         prazo_final=time.monotonic() + limites.answer_deadline_seconds,

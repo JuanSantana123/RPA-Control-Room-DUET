@@ -34,6 +34,7 @@ import hashlib
 import logging
 import re
 import threading
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 import requests
@@ -168,6 +169,65 @@ def limpar_estado() -> None:
     with _ocupacao_lock:
         _em_andamento.clear()
         _prontos.clear()
+    _MAQUINAS_USADAS.set(None)
+
+
+# ============================================================
+# MÁQUINAS USADAS (para a Auditoria)
+# ============================================================
+
+# Cada pedido HTTP roda numa cópia do contexto: a lista é só dele.
+# registrar_auditoria tira a lista a cada evento, então cada evento
+# mostra as máquinas usadas desde o evento anterior do mesmo pedido.
+_MAQUINAS_USADAS: ContextVar[list[tuple[str, str, str, bool]] | None] = ContextVar(
+    "baboon_maquinas_usadas", default=None
+)
+
+# Nomes longos ou listas grandes não podem empurrar o resto do detalhe
+# para fora do limite da Auditoria.
+MAX_NOME_NA_AUDITORIA = 60
+MAX_MAQUINAS_POR_LISTA = 3
+# O detalhe da Auditoria guarda 500 caracteres: metade para as máquinas.
+MAX_TEXTO_DAS_MAQUINAS = 250
+
+
+def _anotar_maquina(papel: str, device: "DeviceIa", atendeu: bool) -> None:
+    lista = _MAQUINAS_USADAS.get()
+    if lista is None:
+        lista = []
+        _MAQUINAS_USADAS.set(lista)
+    lista.append((papel, device.name, device.agent_id, atendeu))
+
+
+def _nome_seguro(texto: str) -> str:
+    # O detalhe separa campos com "; ": o nome não pode imitar outro campo.
+    limpo = " ".join(str(texto).replace(";", ",").split())
+    return limpo[:MAX_NOME_NA_AUDITORIA]
+
+
+def tirar_maquinas_usadas() -> str:
+    """Texto das máquinas usadas desde o último evento, e limpa a lista.
+
+    Exemplo: "ia=IA-01 (ag-1); fonte=IA-02 (ag-2); falharam=IA-03 (ag-3)".
+    Vazio quando nenhuma máquina foi chamada.
+    """
+
+    lista = _MAQUINAS_USADAS.get() or []
+    _MAQUINAS_USADAS.set(None)
+    grupos: dict[str, list[str]] = {"ia": [], "fonte": [], "falharam": []}
+    for papel, nome, agent_id, atendeu in lista:
+        grupo = grupos.setdefault(papel if atendeu else "falharam", [])
+        texto = f"{_nome_seguro(nome)} ({_nome_seguro(agent_id)})"
+        if texto not in grupo:
+            grupo.append(texto)
+    partes = []
+    for papel, nomes in grupos.items():
+        if not nomes:
+            continue
+        resto = len(nomes) - MAX_MAQUINAS_POR_LISTA
+        texto = ", ".join(nomes[:MAX_MAQUINAS_POR_LISTA]) + (f" e mais {resto}" if resto > 0 else "")
+        partes.append(f"{papel}={texto}")
+    return "; ".join(partes)[:MAX_TEXTO_DAS_MAQUINAS]
 
 
 # ============================================================
@@ -448,15 +508,20 @@ class ExecutorRemoto:
         *,
         devices: list[DeviceIa] | None = None,
         permitidos: list[str] | None = None,
+        papel: str = "fonte",
     ):
         """permitidos: as máquinas escolhidas no assistente (None = qualquer
-        uma, como em Testar conexão e Testar Fonte)."""
+        uma, como em Testar conexão e Testar Fonte).
+
+        papel: como a Auditoria mostra a máquina ("ia" na chamada à IA,
+        "fonte" nas funções das Fontes)."""
 
         self.db = db
         self._devices = devices
         self._permitidos = None if permitidos is None else frozenset(permitidos)
         self._fixo: _Conversa | None = None
         self.device_usado: str | None = None
+        self.papel = papel
 
     def _candidatos(self) -> list[DeviceIa]:
         if self._devices is None:
@@ -529,10 +594,12 @@ class ExecutorRemoto:
                 _liberar(device.agent_id)
             self._fixo = conversa
             self.device_usado = device.agent_id
+            _anotar_maquina(self.papel, device, True)
             return saida
         raise SourceError(ultimo_codigo)
 
     def _registrar_falha(self, device: DeviceIa, codigo: str) -> None:
+        _anotar_maquina(self.papel, device, False)
         log_event(
             f"Device de IA não executou a fonte ({codigo}).",
             event="source.device_failed",
@@ -555,4 +622,5 @@ __all__ = [
     "limpar_estado",
     "listar_devices_ia",
     "ocupacao",
+    "tirar_maquinas_usadas",
 ]

@@ -456,8 +456,15 @@ def registrar_auditoria(
     source_id: int | None = None,
     detail: str | None = None,
 ) -> None:
-    """Grava o evento consultável e o log estruturado. Não faz commit."""
+    """Grava o evento consultável e o log estruturado. Não faz commit.
 
+    Começa o detalhe com as máquinas de IA usadas desde o evento anterior
+    deste pedido (qual atendeu e quais falharam), quando houver.
+    """
+
+    maquinas = source_remote.tirar_maquinas_usadas()
+    if maquinas:
+        detail = f"{maquinas}; {detail}" if detail else maquinas
     client_ip = get_client_ip()
     db.add(
         BaboonAssistantAuditEvent(
@@ -2761,7 +2768,7 @@ def _concluir_rodada(
         db, event="chat.ask", outcome="allowed", message="Pergunta respondida pelo assistente.",
         actor=usuario, assistant_id=assistente.id,
         detail=(
-            f"modo=sessao; fontes={fontes_texto}; chamadas={rodada.tool_calls}"
+            f"ia=Lion (provedor de sessão); modo=sessao; fontes={fontes_texto}; chamadas={rodada.tool_calls}"
             f" ({','.join(kit.usadas) or '-'}); imagens={len(imagens)}; modelo={ai_provider.sem_valores_escondidos(rodada.model or provedor.model)}"
             f"{'; esperando aprovação' if pendente is not None else ''}"
         )[:2000],
@@ -2790,7 +2797,7 @@ def _falha_na_sessao(
             linha.pending_expires_at = None
     registrar_auditoria(
         db, event=evento, outcome="error", message="Pergunta sem resposta do provedor.",
-        actor=usuario, assistant_id=assistente.id, detail=f"modo=sessao; provedor={erro.code}; fontes={fontes_texto}",
+        actor=usuario, assistant_id=assistente.id, detail=f"ia=Lion (provedor de sessão); modo=sessao; provedor={erro.code}; fontes={fontes_texto}",
     )
     db.commit()
     if erro.code == "negacoes_demais":

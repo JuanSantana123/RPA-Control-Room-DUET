@@ -332,6 +332,52 @@ class TrocaDeDeviceTests(_Base):
         self.assertEqual(executor.device_usado, "agent-b")
 
 
+class MaquinasNaAuditoriaTests(_Base):
+    """A Auditoria diz qual máquina atendeu e quais falharam antes."""
+
+    def test_registra_a_maquina_que_atendeu(self):
+        executor = self._executor(_device("a"))
+        executor(self.sha, self._pedido(), 20, 1024)
+        executor(self.sha, self._pedido(), 20, 1024)
+        self.assertEqual(source_remote.tirar_maquinas_usadas(), "fonte=a (agent-a)")
+
+    def test_registra_as_que_falharam_antes(self):
+        self.cheetah.prepare_forcado["a"] = [requests.exceptions.ConnectionError("recusada")]
+        executor = self._executor(_device("a"), _device("b"))
+        executor(self.sha, self._pedido(), 20, 1024)
+        self.assertEqual(
+            source_remote.tirar_maquinas_usadas(), "fonte=b (agent-b); falharam=a (agent-a)"
+        )
+
+    def test_papel_ia_separa_da_fonte(self):
+        ia = source_remote.ExecutorRemoto(db=None, devices=[_device("a")], papel="ia")
+        fonte = self._executor(_device("b"))
+        ia(self.sha, self._pedido(), 20, 1024)
+        fonte(self.sha, self._pedido(), 20, 1024)
+        self.assertEqual(source_remote.tirar_maquinas_usadas(), "ia=a (agent-a); fonte=b (agent-b)")
+
+    def test_tirar_limpa_a_lista(self):
+        self._executor(_device("a"))(self.sha, self._pedido(), 20, 1024)
+        source_remote.tirar_maquinas_usadas()
+        self.assertEqual(source_remote.tirar_maquinas_usadas(), "")
+
+    def test_nome_nao_quebra_o_registro(self):
+        device = source_remote.DeviceIa(
+            agent_id="agent-x", name="IA; 01\nfalso=1", host="x", port=8443, tls_cert_sha256="ab" * 32,
+            token_encrypted="token-x", credential_id=1, modo="sem_tela",
+        )
+        self._executor(device)(self.sha, self._pedido(), 20, 1024)
+        self.assertEqual(source_remote.tirar_maquinas_usadas(), "fonte=IA, 01 falso=1 (agent-x)")
+
+
+    def test_muitas_maquinas_nao_tomam_o_detalhe_todo(self):
+        for indice in range(8):
+            source_remote._anotar_maquina("fonte", _device(f"m{indice}" + "x" * 70), False)
+        texto = source_remote.tirar_maquinas_usadas()
+        self.assertTrue(texto.startswith("falharam="), texto)
+        self.assertLessEqual(len(texto), source_remote.MAX_TEXTO_DAS_MAQUINAS)
+
+
 class SegurancaTests(_Base):
     def test_mensagem_e_corpo_do_cheetah_nunca_sao_repassados(self):
         self.cheetah.prepare_forcado["a"] = [

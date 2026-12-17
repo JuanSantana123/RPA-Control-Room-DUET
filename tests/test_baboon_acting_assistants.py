@@ -268,6 +268,13 @@ class ActingAssistantsTests(unittest.TestCase):
         self.assertEqual(detalhe.messages[1].images, [PNG])
         self.assertIsNone(detalhe.pending_action)
 
+    def test_auditoria_diz_que_a_ia_de_sessao_sai_do_lion(self):
+        assistente = self._agente()
+        self.rodadas = [self._rodada("Pronto.")]
+        self._perguntar(assistente)
+        detalhe = [e for e in self._eventos("chat.ask") if e.outcome == "allowed"][-1].detail
+        self.assertTrue(detalhe.startswith("ia=Lion (provedor de sessão); modo=sessao;"), detalhe)
+
     def test_versao_nova_descarta_a_sessao_antiga(self):
         assistente = self._agente()
         self.rodadas = [self._rodada(), self._rodada()]

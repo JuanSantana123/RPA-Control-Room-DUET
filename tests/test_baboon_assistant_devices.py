@@ -312,6 +312,99 @@ class AssistantDevicesTests(unittest.TestCase):
             usuario["atual"] = self.ana
             self.assertEqual(cliente.get("/baboon/assistants/admin/ai-device-options").status_code, 403)
 
+    # ------------------------------------------------------------ auditoria
+
+    def _maquinas_falsas(self, *devices):
+        """O executor de verdade escolhe o Device; só a ida ao Cheetah é falsa."""
+
+        return [
+            mock.patch.object(source_remote, "listar_devices_ia", lambda _db: list(devices)),
+            mock.patch.object(source_remote, "_executar_no_device", lambda *a: b"saida"),
+            mock.patch.object(source_remote, "descriptografar_agent_token", lambda t: "claro"),
+            mock.patch.object(source_remote, "soltar_banco", lambda db: None),
+        ]
+
+    def _ultimo(self, evento):
+        return (
+            self.db.query(BaboonAssistantAuditEvent)
+            .filter(BaboonAssistantAuditEvent.event == evento)
+            .order_by(BaboonAssistantAuditEvent.id.desc())
+            .first()
+        )
+
+    def test_auditoria_da_pergunta_diz_a_maquina_da_ia_e_da_fonte(self):
+        original = service.ai_provider.responder
+
+        def responder(**kwargs):
+            kwargs["transport"].executor("a" * 64, {}, 20, 1000)
+            return original(**kwargs)
+
+        def ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None):
+            executor(sha, {}, timeout, 1000)
+            return sources.ToolOutput(resultados=[])
+
+        patches = self._maquinas_falsas(_device(base.MAQUINA)) + [
+            mock.patch.object(service.ai_provider, "responder", responder),
+            mock.patch.object(service.sources, "executar_ferramenta", ferramenta),
+        ]
+        for patch in patches:
+            patch.start()
+        try:
+            self._perguntar(self.ana)
+        finally:
+            for patch in patches:
+                patch.stop()
+        detalhe = self._ultimo("chat.ask").detail
+        self.assertTrue(
+            detalhe.startswith(f"ia={base.MAQUINA} ({base.MAQUINA}); fonte={base.MAQUINA} ({base.MAQUINA}); modo="),
+            detalhe,
+        )
+
+    def test_auditoria_da_pergunta_que_falhou_diz_a_maquina(self):
+        def responder(**kwargs):
+            kwargs["transport"].executor("a" * 64, {}, 20, 1000)
+            raise service.ai_provider.ProviderError("http_500")
+
+        patches = self._maquinas_falsas(_device(base.MAQUINA)) + [
+            mock.patch.object(service.ai_provider, "responder", responder),
+        ]
+        for patch in patches:
+            patch.start()
+        try:
+            self._erro(lambda: self._perguntar(self.ana))
+        finally:
+            for patch in patches:
+                patch.stop()
+        evento = self._ultimo("chat.ask")
+        self.assertEqual(evento.outcome, "error")
+        self.assertTrue(evento.detail.startswith(f"ia={base.MAQUINA} ({base.MAQUINA}); modo="), evento.detail)
+
+    def test_auditoria_do_download_diz_a_maquina(self):
+        self._perguntar(self.ana)
+        referencia = self.db.query(BaboonMessageReference).first()
+
+        def baixar(sha, ref, config, credencial, timeout=60, executor=None):
+            executor(sha, {}, timeout, 1000)
+            return ("ferias.pdf", b"%PDF")
+
+        patches = self._maquinas_falsas(_device(base.MAQUINA)) + [
+            mock.patch.object(service.sources, "baixar", baixar),
+        ]
+        for patch in patches:
+            patch.start()
+        try:
+            service.baixar_referencia(self.db, self.ana, referencia.id)
+        finally:
+            for patch in patches:
+                patch.stop()
+        self.assertTrue(
+            self._ultimo("chat.download").detail.startswith(f"fonte={base.MAQUINA} ({base.MAQUINA})"),
+        )
+
+    def test_evento_sem_maquina_fica_como_antes(self):
+        self._salvar(ai_device_ids=["ia-2"])
+        self.assertFalse(self._ultimo("assistant.update").detail.startswith(("ia=", "fonte=")))
+
 
 if __name__ == "__main__":
     unittest.main()
