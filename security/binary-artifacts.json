@@ -4,17 +4,17 @@
   "artifacts": [
     {
       "path": "agent/SAVANNAZ-Cheetah.exe",
-      "sha256": "3254f28bde3fff8d6299a3529024de7ca3394ccb9c939b10784b1be58f6e2513",
+      "sha256": "452840d61fbc67fc644983b46c7f6c142584f0cda5adb4d0b69bd084192f46de",
       "source": "internal upstream build",
-      "version": "1.0.12-source-build",
+      "version": "1.0.13-source-build",
       "license": "repository proprietary",
       "release_status": "blocked-pending-reproducible-build-provenance"
     },
     {
       "path": "agent/SAVANNAZ-Cheetah-Service.exe",
-      "sha256": "63601bda0bcaf72f4e869d758daffaee488db7adafcc7f5c7cf1a53d1b9f1dd6",
+      "sha256": "5ad1d78b5d316e1cb41cd1d88a819efd24bb1c0fdb297b373fd6a75e7f8bac93",
       "source": "internal upstream build",
-      "version": "1.0.12-source-build",
+      "version": "1.0.13-source-build",
       "license": "repository proprietary",
       "release_status": "blocked-pending-reproducible-build-provenance"
     },
