@@ -808,7 +808,7 @@ def update_agent_availability(
     response_model=AgentMutationResponse,
     summary="Alterar a Função do Device",
     description=(
-        "Define se o Device executa robôs (rpa), fontes dos Assistentes (ai) "
+        "Define se o Device executa robôs (rpa), fontes dos Agentes (ai) "
         "ou os dois (rpa_ai). Requer a permissão 'Agents:edit'."
     ),
     dependencies=[Depends(require_permission("Agents", "edit"))],
@@ -831,7 +831,7 @@ def update_agent_workload_role(
     summary="Alterar como o Device roda as fontes de IA",
     description=(
         "Define o modo (sem_tela ou sessao_aberta) e quantas fontes dos "
-        "Assistentes o Device roda ao mesmo tempo (1 a 32). Requer a "
+        "Agentes o Device roda ao mesmo tempo (1 a 32). Requer a "
         "permissão 'Agents:edit'."
     ),
     dependencies=[Depends(require_permission("Agents", "edit"))],

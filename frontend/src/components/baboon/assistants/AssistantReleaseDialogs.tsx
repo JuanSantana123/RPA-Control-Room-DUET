@@ -253,7 +253,7 @@ export function AssistantDraftTestDialog({
                         {messages.map((message) => <MessageBubble key={message.id} message={message} />)}
                         {sending && (
                             <li className="assistant-message assistant-message--assistant assistant-message--pending" role="status">
-                                <span className="assistant-message__author">Assistente</span>
+                                <span className="assistant-message__author">Agente</span>
                                 <p className="assistant-message__content">Escrevendo a resposta…</p>
                             </li>
                         )}

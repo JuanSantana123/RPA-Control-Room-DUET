@@ -193,6 +193,10 @@ class AssistantSave(BaseModel):
     # Máquinas de IA (agent_id) por onde o assistente roda. None mantém
     # as salvas (cliente antigo); [] tira todas. Nada vem marcado.
     ai_device_ids: list[str] | None = Field(default=None, max_length=500)
+    # Versão (updated_at) que a pessoa abriu para editar. Se outra pessoa
+    # alterou o agente depois, salvar dá 409 e nada é sobrescrito. None
+    # (cliente antigo ou criação) salva como antes.
+    expected_updated_at: datetime | None = None
 
 
 class AssistantPublish(BaseModel):
@@ -339,6 +343,10 @@ class ConversationSummary(BaseModel):
     updated_at: datetime | None
 
 
+class ConversationRename(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+
+
 class MessageFile(BaseModel):
     id: int
     name: str
@@ -391,6 +399,17 @@ class DecisionRequest(BaseModel):
 # ------------------------------------------------------------
 # Auditoria
 # ------------------------------------------------------------
+
+# Resultados gravados na auditoria dos Assistentes (filtro da tela e do CSV).
+AuditOutcome = Literal["allowed", "changed", "denied", "error", "approved", "canceled", "denied_auto", "expired"]
+
+
+class AuditAssistantOption(BaseModel):
+    """Agente para o filtro da auditoria: só id e nome."""
+
+    id: int
+    name: str
+
 
 class AssistantAuditItem(BaseModel):
     id: int

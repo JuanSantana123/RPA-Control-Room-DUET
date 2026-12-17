@@ -82,7 +82,17 @@ def test_baboon_page_does_not_shadow_its_admin_api(tmp_path: Path, monkeypatch):
     client = TestClient(app)
     navegador = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
 
-    for rota in ("/baboon", "/baboon/mcp", "/baboon/assistentes"):
+    for rota in ("/baboon", "/baboon/mcp", "/baboon/assistentes", "/agentes"):
         assert "SAVANNAZ" in client.get(rota, headers=navegador).text, rota
     assert client.get("/baboon/mcp/tokens", headers=navegador).json() == []
     assert client.get("/baboon/assistants/available", headers=navegador).json() == []
+
+
+def test_agentes_page_is_a_spa_route_even_if_an_api_shares_the_path():
+    """/agentes é a tela dos Agentes; /baboon/assistentes continua aceito."""
+    from core.frontend_assets import SPA_NAVIGATION_PATHS
+
+    for rota in ("/agentes", "/agentes/", "/baboon/assistentes"):
+        assert SPA_NAVIGATION_PATHS.match(rota), rota
+    for rota in ("/agentes/x", "/baboon/assistants/available"):
+        assert not SPA_NAVIGATION_PATHS.match(rota), rota

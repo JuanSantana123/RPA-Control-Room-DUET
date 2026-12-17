@@ -17,6 +17,7 @@
 import functools
 import inspect
 import math
+from datetime import datetime
 from urllib.parse import quote
 
 import anyio
@@ -44,7 +45,10 @@ from schemas.baboon_assistants import (
     AssistantSave,
     AssistantSettings,
     AssistantSettingsSave,
+    AuditAssistantOption,
+    AuditOutcome,
     ConversationDetail,
+    ConversationRename,
     ConversationSummary,
     DecisionRequest,
     FolderItem,
@@ -65,7 +69,7 @@ from schemas.baboon_assistants import (
 
 router = APIRouter(
     prefix="/baboon/assistants",
-    tags=["Baboon Assistentes"],
+    tags=["Baboon Agentes"],
 )
 
 RESOURCE = service.RESOURCE
@@ -120,8 +124,8 @@ def _assistente_admin(db: Session, usuario: User, assistente) -> AssistantAdminI
 @router.get(
     "/available",
     response_model=list[AssistantPublicItem],
-    summary="Assistentes disponíveis para mim",
-    description="Assistentes publicados ligados a um dos meus perfis. Requer 'Assistants:use'.",
+    summary="Agentes disponíveis para mim",
+    description="Agentes publicados ligados a um dos meus perfis. Requer 'Assistants:use'.",
 )
 def listar_disponiveis(
     db: Session = Depends(get_db),
@@ -137,7 +141,7 @@ def listar_disponiveis(
 @router.get(
     "/available/{assistant_id}/conversations",
     response_model=list[ConversationSummary],
-    summary="Minhas conversas com um assistente",
+    summary="Minhas conversas com um agente",
 )
 def listar_conversas(
     assistant_id: int,
@@ -186,14 +190,32 @@ def excluir_conversa(
     return ActionResult(message="Conversa apagada.")
 
 
+@router.put(
+    "/conversations/{conversation_id}/title",
+    response_model=ConversationSummary,
+    summary="Renomear uma conversa minha",
+)
+def renomear_conversa(
+    conversation_id: int,
+    payload: ConversationRename,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        conversa = service.renomear_conversa(db, usuario, conversation_id, payload.title)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ConversationSummary(**service.serializar_conversa_resumo(conversa))
+
+
 @router.post(
     "/available/{assistant_id}/ask",
     response_model=AskResult,
-    summary="Perguntar a um assistente",
+    summary="Perguntar a um agente",
     description=(
         "Modo ferramentas: a IA do provedor chama as funções das fontes do "
-        "assistente (no máximo 5) e responde. Modo responder: o código da "
-        "fonte responde sozinho, sem o provedor. O acesso ao assistente é "
+        "agente (no máximo 5) e responde. Modo responder: o código da "
+        "fonte responde sozinho, sem o provedor. O acesso ao agente é "
         "conferido de novo em toda pergunta."
     ),
 )
@@ -221,10 +243,10 @@ def perguntar(
 @router.post(
     "/conversations/{conversation_id}/decision",
     response_model=AskResult,
-    summary="Aprovar ou negar a ação que o assistente espera",
+    summary="Aprovar ou negar a ação que o agente espera",
     description=(
         "Só quem conversa, uma vez por pedido. Negar avisa o provedor. Se o "
-        "assistente mudou ou desligou \"Pode agir\" durante a espera, a ação é "
+        "agente mudou ou desligou \"Pode agir\" durante a espera, a ação é "
         "negada e a sessão é encerrada."
     ),
 )
@@ -297,7 +319,7 @@ def capacidades(
 @router.get(
     "/admin/assistants",
     response_model=list[AssistantAdminItem],
-    summary="Listar assistentes para configurar",
+    summary="Listar agentes para configurar",
 )
 def listar_assistentes(
     db: Session = Depends(get_db),
@@ -310,8 +332,8 @@ def listar_assistentes(
     "/admin/assistants",
     response_model=AssistantAdminItem,
     status_code=201,
-    summary="Criar assistente",
-    description="Todo assistente novo nasce não publicado.",
+    summary="Criar agente",
+    description="Todo agente novo nasce não publicado.",
 )
 def criar_assistente(
     payload: AssistantSave,
@@ -328,7 +350,7 @@ def criar_assistente(
 @router.put(
     "/admin/assistants/{assistant_id}",
     response_model=AssistantAdminItem,
-    summary="Editar assistente",
+    summary="Editar agente",
 )
 def editar_assistente(
     assistant_id: int,
@@ -346,7 +368,7 @@ def editar_assistente(
 @router.put(
     "/admin/assistants/{assistant_id}/publication",
     response_model=AssistantAdminItem,
-    summary="Publicar ou despublicar assistente",
+    summary="Publicar ou despublicar agente",
 )
 def publicar_assistente(
     assistant_id: int,
@@ -364,7 +386,7 @@ def publicar_assistente(
 @router.get(
     "/admin/assistants/{assistant_id}/releases",
     response_model=list[AssistantReleaseItem],
-    summary="Versões publicadas do assistente",
+    summary="Versões publicadas do agente",
     description="Cópias congeladas a cada publicação, da mais nova para a mais antiga. Nunca trazem a chave.",
 )
 def listar_versoes_do_assistente(
@@ -400,9 +422,9 @@ def voltar_para_versao(
 @router.post(
     "/admin/assistants/{assistant_id}/draft/ask",
     response_model=AskResult,
-    summary="Testar o rascunho do assistente",
+    summary="Testar o rascunho do agente",
     description=(
-        "Só quem edita o assistente. Usa o rascunho (não a versão publicada) "
+        "Só quem edita o agente. Usa o rascunho (não a versão publicada) "
         "numa conversa de teste que não aparece para quem conversa."
     ),
 )
@@ -451,8 +473,8 @@ def decidir_no_rascunho(
 @router.delete(
     "/admin/assistants/{assistant_id}",
     response_model=ActionResult,
-    summary="Excluir assistente",
-    description="Apaga também as conversas com este assistente.",
+    summary="Excluir agente",
+    description="Apaga também as conversas com este agente.",
 )
 def excluir_assistente(
     assistant_id: int,
@@ -463,13 +485,13 @@ def excluir_assistente(
         service.excluir_assistente(db, usuario, assistant_id)
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    return ActionResult(message="Assistente excluído.")
+    return ActionResult(message="Agente excluído.")
 
 
 @router.get(
     "/admin/folders",
     response_model=list[FolderItem],
-    summary="Listar pastas dos assistentes",
+    summary="Listar pastas dos agentes",
 )
 def listar_pastas(
     db: Session = Depends(get_db),
@@ -482,7 +504,7 @@ def listar_pastas(
     "/admin/folders",
     response_model=FolderItem,
     status_code=201,
-    summary="Criar pasta de assistentes",
+    summary="Criar pasta de agentes",
 )
 def criar_pasta(
     payload: FolderSave,
@@ -499,7 +521,7 @@ def criar_pasta(
 @router.put(
     "/admin/folders/{folder_id}",
     response_model=FolderItem,
-    summary="Renomear ou mover pasta de assistentes",
+    summary="Renomear ou mover pasta de agentes",
 )
 def editar_pasta(
     folder_id: int,
@@ -519,7 +541,7 @@ def editar_pasta(
 @router.delete(
     "/admin/folders/{folder_id}",
     response_model=ActionResult,
-    summary="Excluir pasta vazia de assistentes",
+    summary="Excluir pasta vazia de agentes",
 )
 def excluir_pasta(
     folder_id: int,
@@ -536,7 +558,7 @@ def excluir_pasta(
 @router.get(
     "/admin/roles",
     response_model=list[RoleOption],
-    summary="Listar perfis para escolher quem usa o assistente",
+    summary="Listar perfis para escolher quem usa o agente",
 )
 def listar_perfis(
     db: Session = Depends(get_db),
@@ -548,7 +570,7 @@ def listar_perfis(
 @router.get(
     "/admin/ai-device-options",
     response_model=list[AiDeviceOption],
-    summary="Listar máquinas de IA para escolher no assistente",
+    summary="Listar máquinas de IA para escolher no agente",
 )
 def opcoes_maquinas_ia(
     db: Session = Depends(get_db),
@@ -560,7 +582,7 @@ def opcoes_maquinas_ia(
 @router.get(
     "/admin/provider-options",
     response_model=list[ProviderItem],
-    summary="Listar provedores para escolher no assistente",
+    summary="Listar provedores para escolher no agente",
 )
 def opcoes_provedores(
     db: Session = Depends(get_db),
@@ -575,7 +597,7 @@ def opcoes_provedores(
 @router.get(
     "/admin/source-options",
     response_model=list[SourceItem],
-    summary="Listar fontes para escolher no assistente",
+    summary="Listar fontes para escolher no agente",
 )
 def opcoes_fontes(
     db: Session = Depends(get_db),
@@ -733,7 +755,7 @@ def listar_variaveis_globais(
 @router.get(
     "/admin/settings",
     response_model=AssistantSettings,
-    summary="Configurações dos Assistentes",
+    summary="Configurações dos Agentes",
     description="Limites padrão das perguntas e os tetos. Requer 'Assistants:manage'.",
 )
 def obter_configuracoes(
@@ -746,7 +768,7 @@ def obter_configuracoes(
 @router.put(
     "/admin/settings",
     response_model=AssistantSettings,
-    summary="Salvar configurações dos Assistentes",
+    summary="Salvar configurações dos Agentes",
     description='Mudar um teto exige confirmation = "ALTERAR LIMITES" e fica na auditoria.',
 )
 def salvar_configuracoes(
@@ -852,16 +874,35 @@ def testar_provedor(
 # AUDITORIA
 # ============================================================
 
-@router.get("/audit", response_model=AssistantAuditPage, summary="Auditoria dos Assistentes")
+@router.get(
+    "/audit/assistants",
+    response_model=list[AuditAssistantOption],
+    summary="Agentes para o filtro da auditoria",
+)
+def listar_agentes_da_auditoria(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "audit")),
+):
+    return [AuditAssistantOption(**item) for item in service.agentes_para_filtro_da_auditoria(db)]
+
+
+@router.get("/audit", response_model=AssistantAuditPage, summary="Auditoria dos Agentes")
 def listar_auditoria(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     event: str | None = Query(default=None, max_length=60),
     assistant_id: int | None = Query(default=None, ge=1),
+    start: datetime | None = Query(default=None, description="Início do período (incluído), ISO com fuso."),
+    end: datetime | None = Query(default=None, description="Fim do período (não incluído), ISO com fuso."),
+    actor: str | None = Query(default=None, max_length=150, description="Parte do login da pessoa."),
+    outcome: AuditOutcome | None = Query(default=None),
     db: Session = Depends(get_db),
     usuario=Depends(require_permission(RESOURCE, "audit")),
 ):
-    itens, total = service.listar_auditoria(db, limit=limit, offset=offset, event=event, assistant_id=assistant_id)
+    itens, total = service.listar_auditoria(
+        db, limit=limit, offset=offset, event=event, assistant_id=assistant_id,
+        start=start, end=end, actor=actor, outcome=outcome,
+    )
     nomes_assistentes, nomes_fontes = service.nomes_da_auditoria(db, itens)
     return AssistantAuditPage(
         items=[
@@ -885,4 +926,34 @@ def listar_auditoria(
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get(
+    "/audit/export.csv",
+    summary="Exportar a auditoria dos Agentes em CSV",
+    description="Mesmos filtros da lista; até 10000 linhas, as mais novas. A exportação fica na auditoria.",
+    response_class=Response,
+)
+def exportar_auditoria(
+    event: str | None = Query(default=None, max_length=60),
+    assistant_id: int | None = Query(default=None, ge=1),
+    start: datetime | None = Query(default=None, description="Início do período (incluído), ISO com fuso."),
+    end: datetime | None = Query(default=None, description="Fim do período (não incluído), ISO com fuso."),
+    actor: str | None = Query(default=None, max_length=150, description="Parte do login da pessoa."),
+    outcome: AuditOutcome | None = Query(default=None),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "audit")),
+):
+    texto = service.exportar_auditoria_csv(
+        db, usuario, event=event, assistant_id=assistant_id, start=start, end=end, actor=actor, outcome=outcome,
+    )
+    return Response(
+        content=texto.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="auditoria-agentes.csv"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
     )

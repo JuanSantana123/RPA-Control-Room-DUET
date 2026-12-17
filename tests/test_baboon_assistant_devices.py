@@ -33,8 +33,8 @@ from models import (
 )
 from schemas.baboon_assistants import AiDeviceOption, AssistantAdminItem, AssistantSave
 
-SEM_MAQUINA_PRD = "Este assistente ainda não tem máquina de IA escolhida. Fale com o administrador."
-SEM_MAQUINA_RASCUNHO = "Escolha ao menos uma máquina de IA neste assistente para testar."
+SEM_MAQUINA_PRD = "Este agente ainda não tem máquina de IA escolhida. Fale com o administrador."
+SEM_MAQUINA_RASCUNHO = "Escolha ao menos uma máquina de IA neste agente para testar."
 
 
 def _device(agent_id):

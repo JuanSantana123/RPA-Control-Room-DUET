@@ -5,57 +5,199 @@
 // Somente Assistants:audit. Perguntas, downloads, publicações,
 // versões de fonte e mudanças de provedor. O texto das perguntas
 // e das respostas não aparece aqui; todo conteúdo é texto simples.
+//
+// Filtros (período, agente, pessoa, resultado, evento) valem só
+// depois de "Filtrar"; o CSV usa os mesmos filtros aplicados.
 // ============================================================
 
-import { ChevronLeft, ChevronRight, RefreshCw, ScrollText } from "lucide-react";
-import { useCallback, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, Filter, RefreshCw, ScrollText } from "lucide-react";
+import { useCallback, useState, type FormEvent } from "react";
 
+import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
-import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
+import { baboonAssistantsApi, type AssistantAuditFilters } from "../../../services/baboonAssistantsApi";
+import { getApiErrorMessage } from "../../../utils/apiErrors";
+import { downloadBlob } from "../../../utils/browserDownload";
 import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
 import PremiumSelect from "../../ui/PremiumSelect";
-import { ASSISTANT_AUDIT_EVENT_LABELS, ASSISTANT_AUDIT_OUTCOME_LABELS, formatAssistantDate } from "./assistantFormat";
+import { TextField } from "../../ui/TextField";
+import {
+    ASSISTANT_AUDIT_BAD_OUTCOMES,
+    ASSISTANT_AUDIT_EVENT_LABELS,
+    ASSISTANT_AUDIT_OUTCOME_LABELS,
+    formatAssistantDate,
+} from "./assistantFormat";
 
 const PAGE_SIZE = 50;
 
+interface AuditDraft {
+    from: string;
+    to: string;
+    assistantId: string;
+    actor: string;
+    outcome: string;
+    event: string;
+}
+
+const EMPTY_DRAFT: AuditDraft = { from: "", to: "", assistantId: "", actor: "", outcome: "", event: "" };
+
+// "AAAA-MM-DD" no horário deste computador -> ISO com fuso.
+// O fim do período é o começo do dia seguinte (não incluído).
+function startOfDay(value: string, plusDays = 0): string | undefined {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return undefined;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + plusDays);
+    return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+function toFilters(draft: AuditDraft): AssistantAuditFilters {
+    return {
+        start: startOfDay(draft.from),
+        end: startOfDay(draft.to, 1),
+        assistant_id: draft.assistantId ? Number(draft.assistantId) : undefined,
+        actor: draft.actor.trim() || undefined,
+        outcome: draft.outcome || undefined,
+        event: draft.event || undefined,
+    };
+}
+
 export default function AssistantAuditPanel() {
-    const [event, setEvent] = useState("");
+    const { notify } = useInteraction();
+    const [draft, setDraft] = useState<AuditDraft>(EMPTY_DRAFT);
+    const [applied, setApplied] = useState<AuditDraft>(EMPTY_DRAFT);
     const [offset, setOffset] = useState(0);
+    const [exporting, setExporting] = useState(false);
+
     const load = useCallback(
-        (signal: AbortSignal) => baboonAssistantsApi.listAudit({ limit: PAGE_SIZE, offset, event }, signal),
-        [offset, event],
+        (signal: AbortSignal) => baboonAssistantsApi.listAudit({ limit: PAGE_SIZE, offset, ...toFilters(applied) }, signal),
+        [offset, applied],
     );
     const page = useMcpResource(load, { enabled: true, errorMessage: "Não foi possível carregar a auditoria." });
+    const agents = useMcpResource(baboonAssistantsApi.listAuditAssistants, {
+        enabled: true,
+        errorMessage: "Não foi possível carregar a lista de agentes do filtro.",
+    });
     const items = page.data?.items ?? [];
     const total = page.data?.total ?? 0;
     const firstItem = total === 0 ? 0 : offset + 1;
     const lastItem = Math.min(offset + PAGE_SIZE, total);
 
+    const periodError = draft.from && draft.to && draft.from > draft.to ? "A data final vem antes da inicial." : "";
+    const changed = JSON.stringify(draft) !== JSON.stringify(applied);
+    const hasFilters = JSON.stringify(applied) !== JSON.stringify(EMPTY_DRAFT);
+
+    const set = (field: keyof AuditDraft) => (value: string) => setDraft((current) => ({ ...current, [field]: value }));
+
+    const applyFilters = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (periodError) return;
+        setApplied(draft);
+        setOffset(0);
+    };
+
+    const clearFilters = () => {
+        setDraft(EMPTY_DRAFT);
+        setApplied(EMPTY_DRAFT);
+        setOffset(0);
+    };
+
+    const exportCsv = async () => {
+        setExporting(true);
+        try {
+            const file = await baboonAssistantsApi.exportAudit(toFilters(applied));
+            downloadBlob(file.blob, file.name);
+            notify({ title: "CSV baixado", message: "A exportação também ficou registrada na auditoria.", tone: "success" });
+        } catch (err) {
+            notify({ title: "CSV não baixado", message: getApiErrorMessage(err, "Tente de novo."), tone: "danger" });
+        } finally {
+            setExporting(false);
+        }
+    };
+
     return (
         <section className="mcp-panel" aria-labelledby="assistant-audit-title">
             <PanelHeader
                 titleId="assistant-audit-title"
-                title="Auditoria dos Assistentes"
+                title="Auditoria dos Agentes"
                 description="Quem perguntou, baixou, publicou ou alterou o quê. O texto das conversas não aparece aqui."
                 icon={<ScrollText size={18} strokeWidth={1.8} />}
                 actions={(
-                    <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel="Atualizando">
-                        <RefreshCw size={15} aria-hidden="true" />Atualizar
-                    </Button>
+                    <>
+                        <Button variant="ghost" size="sm" onClick={() => void exportCsv()} busy={exporting} loadingLabel="Exportando" disabled={total === 0 || changed}>
+                            <Download size={15} aria-hidden="true" />Exportar CSV
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel="Atualizando">
+                            <RefreshCw size={15} aria-hidden="true" />Atualizar
+                        </Button>
+                    </>
                 )}
             />
 
-            <div className="mcp-audit-filters">
+            <form className="mcp-audit-filters" aria-label="Filtros da auditoria" onSubmit={applyFilters}>
+                <TextField
+                    id="assistant-audit-from"
+                    label="De"
+                    type="date"
+                    value={draft.from}
+                    max={draft.to || undefined}
+                    onChange={(change) => set("from")(change.target.value)}
+                />
+                <TextField
+                    id="assistant-audit-to"
+                    label="Até (dia incluído)"
+                    type="date"
+                    value={draft.to}
+                    min={draft.from || undefined}
+                    error={periodError || undefined}
+                    onChange={(change) => set("to")(change.target.value)}
+                />
+                <div className="ui-field">
+                    <label className="ui-field__label" htmlFor="assistant-audit-agent">Agente</label>
+                    <PremiumSelect
+                        id="assistant-audit-agent"
+                        aria-label="Agente"
+                        value={draft.assistantId}
+                        onChange={(change) => set("assistantId")(change.target.value)}
+                    >
+                        <option value="">Todos os agentes</option>
+                        {(agents.data ?? []).map((agent) => (
+                            <option key={agent.id} value={String(agent.id)}>{agent.name}</option>
+                        ))}
+                    </PremiumSelect>
+                </div>
+                <TextField
+                    id="assistant-audit-actor"
+                    label="Pessoa"
+                    description="Parte do login."
+                    maxLength={150}
+                    autoComplete="off"
+                    value={draft.actor}
+                    onChange={(change) => set("actor")(change.target.value)}
+                />
+                <div className="ui-field">
+                    <label className="ui-field__label" htmlFor="assistant-audit-outcome">Resultado</label>
+                    <PremiumSelect
+                        id="assistant-audit-outcome"
+                        aria-label="Resultado"
+                        value={draft.outcome}
+                        onChange={(change) => set("outcome")(change.target.value)}
+                    >
+                        <option value="">Todos os resultados</option>
+                        {Object.entries(ASSISTANT_AUDIT_OUTCOME_LABELS).map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                        ))}
+                    </PremiumSelect>
+                </div>
                 <div className="ui-field">
                     <label className="ui-field__label" htmlFor="assistant-audit-event">Evento</label>
                     <PremiumSelect
                         id="assistant-audit-event"
                         aria-label="Evento"
-                        value={event}
-                        onChange={(change) => { setEvent(change.target.value); setOffset(0); }}
+                        value={draft.event}
+                        onChange={(change) => set("event")(change.target.value)}
                     >
                         <option value="">Todos os eventos</option>
                         {Object.entries(ASSISTANT_AUDIT_EVENT_LABELS).map(([value, label]) => (
@@ -63,7 +205,27 @@ export default function AssistantAuditPanel() {
                         ))}
                     </PremiumSelect>
                 </div>
-            </div>
+                <div className="mcp-audit-filters__actions">
+                    <Button type="submit" variant="primary" size="sm" disabled={Boolean(periodError) || !changed}>
+                        <Filter size={15} aria-hidden="true" />Filtrar
+                    </Button>
+                    <Button variant="ghost" size="sm" disabled={!hasFilters && !changed} onClick={clearFilters}>
+                        Limpar
+                    </Button>
+                </div>
+            </form>
+            {changed && !periodError && (
+                <p className="mcp-audit-filters__hint" role="status">Filtros mudados. Clique em Filtrar para ver e exportar.</p>
+            )}
+
+            {agents.error && (
+                <FeedbackBanner
+                    tone="error"
+                    title="Lista de agentes indisponível"
+                    message={agents.error}
+                    action={{ label: "Tentar de novo", onClick: agents.reload, busy: agents.loading }}
+                />
+            )}
 
             {page.error && (
                 <FeedbackBanner
@@ -82,7 +244,7 @@ export default function AssistantAuditPanel() {
                         <li key={item.id} className="mcp-audit-row">
                             <div className="mcp-audit-row__head">
                                 <strong>{ASSISTANT_AUDIT_EVENT_LABELS[item.event] ?? item.event}</strong>
-                                <span className={`mcp-status mcp-status--${item.outcome === "error" || item.outcome === "denied" ? "revoked" : "active"}`}>
+                                <span className={`mcp-status mcp-status--${ASSISTANT_AUDIT_BAD_OUTCOMES.has(item.outcome) ? "revoked" : "active"}`}>
                                     {ASSISTANT_AUDIT_OUTCOME_LABELS[item.outcome] ?? item.outcome}
                                 </span>
                                 <time dateTime={item.created_at}>{formatAssistantDate(item.created_at)}</time>
@@ -90,7 +252,7 @@ export default function AssistantAuditPanel() {
                             <dl className="mcp-audit-row__facts">
                                 <div><dt>Quem</dt><dd>{item.actor_username ?? "—"}</dd></div>
                                 {item.assistant_id !== null && (
-                                    <div><dt>Assistente</dt><dd>{item.assistant_name ?? `#${item.assistant_id} (excluído)`}</dd></div>
+                                    <div><dt>Agente</dt><dd>{item.assistant_name ?? `#${item.assistant_id} (excluído)`}</dd></div>
                                 )}
                                 {item.source_id !== null && (
                                     <div><dt>Fonte</dt><dd>{item.source_name ?? `#${item.source_id} (excluída)`}</dd></div>
@@ -104,7 +266,7 @@ export default function AssistantAuditPanel() {
             )}
 
             {total > 0 && (
-                <nav className="mcp-pagination" aria-label="Páginas da auditoria dos Assistentes">
+                <nav className="mcp-pagination" aria-label="Páginas da auditoria dos Agentes">
                     <span>{`${firstItem}–${lastItem} de ${total}`}</span>
                     <Button variant="ghost" size="sm" disabled={offset === 0 || page.loading} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
                         <ChevronLeft size={15} aria-hidden="true" />Anterior

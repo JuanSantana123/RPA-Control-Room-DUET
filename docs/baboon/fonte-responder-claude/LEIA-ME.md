@@ -29,7 +29,7 @@ A Fonte roda numa máquina de IA (um Device com Função **IA** ou **RPA e IA**,
 
 1. No **Cofre**, crie uma credencial de automação com um campo **secreto** chamado `api_key` e cole a chave da Anthropic. Não cole a chave em nenhum outro lugar. Sem essa credencial, o assistente responde "falta a chave da IA no Cofre".
 2. Monte o ZIP com o `fonte.py` e o `requirements.txt` **na raiz** e uma pasta `documentos` ao lado, com os arquivos do RH (a demo usa os de `exemplo-documentos`).
-3. No SAVANNAZ, abra **Inteligência artificial > Assistentes > Fontes de conhecimento > Nova fonte**. Escolha a credencial do passo 1. A configuração pode ficar `{}`, ou:
+3. No SAVANNAZ, abra **Inteligência artificial > Agentes > Fontes de conhecimento > Nova fonte**. Escolha a credencial do passo 1. A configuração pode ficar `{}`, ou:
 
    ```json
    { "modelo": "claude-opus-5-5", "max_tokens": 2000 }
@@ -37,7 +37,7 @@ A Fonte roda numa máquina de IA (um Device com Função **IA** ou **RPA e IA**,
 
 4. Envie o ZIP em **Nova versão**. Em **Versões e teste**, o Lion deve mostrar: *Tipo: Responde sozinha (função responder)*.
 5. Faça uma pergunta de teste, por exemplo "Quantos dias de férias posso vender?".
-6. Em **Assistentes**, crie um assistente e marque **só** esta Fonte. O campo de provedor some, porque a IA do Lion não é usada. O formulário mostra em qual credencial do Cofre está a chave.
+6. Em **Agentes**, crie um agente e marque **só** esta Fonte. O campo de provedor some, porque a IA do Lion não é usada. O formulário mostra em qual credencial do Cofre está a chave.
 
 > **Onde fica a chave:** a chave do Claude desta Fonte fica na credencial do Cofre ligada à Fonte, e não em **Provedores de IA**. Os provedores são só a IA do Lion, usada pelas Fontes do tipo **Ferramentas da IA do Lion**.
 >

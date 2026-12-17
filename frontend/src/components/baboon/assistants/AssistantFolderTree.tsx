@@ -127,7 +127,7 @@ export default function AssistantFolderTree({
                         {node.selected ? <FolderOpen size={16} aria-hidden="true" /> : <Folder size={16} aria-hidden="true" />}
                         <span className="assistant-tree__name">{item.name}</span>
                         {typeof item.count === "number" && (
-                            <small className="assistant-tree__count" aria-label={`${item.count} assistentes`}>{item.count}</small>
+                            <small className="assistant-tree__count" aria-label={`${item.count} agentes`}>{item.count}</small>
                         )}
                     </button>
                 </div>
@@ -170,7 +170,7 @@ export default function AssistantFolderTree({
                         >
                             <Layers size={16} aria-hidden="true" />
                             <span className="assistant-tree__name">{rootLabel}</span>
-                            <small className="assistant-tree__count" aria-label={`${rootCount} assistentes`}>{rootCount}</small>
+                            <small className="assistant-tree__count" aria-label={`${rootCount} agentes`}>{rootCount}</small>
                         </button>
                     </div>
                 </li>

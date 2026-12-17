@@ -62,7 +62,7 @@ function SourceMode({ version }: { version: SourceVersionItem }) {
                 <p>
                     O fonte.py tem a função responder: ela recebe a pergunta e as últimas mensagens da conversa e
                     devolve a resposta pronta, usando a própria IA. A chave dessa IA fica no Cofre: ligue a credencial
-                    em Editar. A IA do Lion e os provedores não são usados, e um assistente com esta fonte não pode ter
+                    em Editar. A IA do Lion e os provedores não são usados, e um agente com esta fonte não pode ter
                     outras fontes.
                 </p>
                 <p>{version.can_download ? "Arquivos indicados na resposta podem ser baixados (função baixar)." : "Sem a função baixar: a resposta não oferece download de arquivos."}</p>
@@ -78,7 +78,7 @@ function SourceMode({ version }: { version: SourceVersionItem }) {
         <div className="assistant-mode">
             <strong>{sourceModeLabel(version)}</strong>
             <p>
-                A IA do Lion (o provedor do assistente) lê a pergunta, escolhe qual destas funções chamar, chama até 5 vezes
+                A IA do Lion (o provedor do agente) lê a pergunta, escolhe qual destas funções chamar, chama até 5 vezes
                 e escreve a resposta citando os arquivos. Só os trechos que as funções devolvem vão para a IA.
             </p>
             <ul className="assistant-tool-list">
@@ -193,7 +193,7 @@ function SourceDialog({
                     <legend>O que cada função faz</legend>
                     <p className="mcp-role-picker__hint">
                         Lê: só consulta e devolve dados. Age: muda algo em um sistema (envia, apaga, grava). Uma função
-                        que age só roda depois de quem conversa clicar em Aprovar, e só em assistentes com "Pode agir"
+                        que age só roda depois de quem conversa clicar em Aprovar, e só em agentes com "Pode agir"
                         ligado e provedor com molde de sessão. Marque como age toda função que muda alguma coisa.
                     </p>
                     <div className="assistant-tool-acts">
@@ -461,7 +461,7 @@ export default function AssistantSourcesPanel() {
         const accepted = await confirm({
             title: "Excluir fonte?",
             description: item.assistant_count > 0
-                ? `A fonte e as versões dela serão apagadas e ela sai de ${item.assistant_count} assistente(s). Não há como recuperar.`
+                ? `A fonte e as versões dela serão apagadas e ela sai de ${item.assistant_count} agente(s). Não há como recuperar.`
                 : "A fonte e as versões dela serão apagadas. Não há como recuperar.",
             detail: item.name,
             confirmLabel: "Excluir fonte",
@@ -523,7 +523,7 @@ export default function AssistantSourcesPanel() {
                             <div className="mcp-tool-row__identity">
                                 <strong>{item.name}</strong>
                                 {item.description && <p>{item.description}</p>}
-                                <p>{`Credencial: ${item.vault_credential_name ?? "nenhuma"} · Usada por ${item.assistant_count} assistente(s)`}</p>
+                                <p>{`Credencial: ${item.vault_credential_name ?? "nenhuma"} · Usada por ${item.assistant_count} agente(s)`}</p>
                             </div>
                             <div className="mcp-tool-row__meta">
                                 <span className={`mcp-status mcp-status--${item.current_version ? "active" : "off"}`}>

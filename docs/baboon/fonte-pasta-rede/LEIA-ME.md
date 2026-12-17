@@ -22,9 +22,9 @@ O exemplo do modo responder está em `../fonte-responder-claude`.
 
 | Peça | Onde | O que guarda |
 |---|---|---|
-| Provedor de IA | **Inteligência artificial > Assistentes > Provedores de IA** | A IA do Lion e a chave dela |
-| Fonte de conhecimento | **Inteligência artificial > Assistentes > Fontes de conhecimento** | Este ZIP, a configuração e, se precisar, uma credencial do Cofre |
-| Assistente | **Inteligência artificial > Assistentes > Assistentes** | As fontes, o provedor, as **Instruções** e os perfis |
+| Provedor de IA | **Inteligência artificial > Agentes > Provedores de IA** | A IA do Lion e a chave dela |
+| Fonte de conhecimento | **Inteligência artificial > Agentes > Fontes de conhecimento** | Este ZIP, a configuração e, se precisar, uma credencial do Cofre |
+| Agente | **Inteligência artificial > Agentes > Agentes** | As fontes, o provedor, as **Instruções** e os perfis |
 
 O jeito de responder de cada assistente fica no campo **Instruções** dele, não no código da Fonte. Exemplo: "Responda só com o que estiver nos documentos. Se não encontrar, diga que não encontrou e indique o contato do RH." Sem uma regra assim, a IA pode completar com conhecimento geral.
 
@@ -50,7 +50,7 @@ A Fonte roda numa máquina de IA (um Device com Função **IA** ou **RPA e IA**,
 ## Como publicar
 
 1. Crie um ZIP com o `fonte.py` **na raiz** do ZIP, sem pasta em volta.
-2. No SAVANNAZ, abra **Inteligência artificial > Assistentes > Fontes de conhecimento > Nova fonte**.
+2. No SAVANNAZ, abra **Inteligência artificial > Agentes > Fontes de conhecimento > Nova fonte**.
 3. Envie o ZIP e preencha a configuração:
 
    ```json

@@ -17,7 +17,7 @@ const ASSISTANT_PERMISSIONS = ["Assistants:use", "Assistants:create", "Assistant
 export default function BaboonHome() {
     const { can } = useAuth();
     const target = !MCP_PERMISSIONS.some((permission) => can(permission)) && ASSISTANT_PERMISSIONS.some((permission) => can(permission))
-        ? "/baboon/assistentes"
+        ? "/agentes"
         : "/baboon/mcp";
     return <Navigate replace to={target} />;
 }

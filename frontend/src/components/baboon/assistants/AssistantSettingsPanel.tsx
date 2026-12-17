@@ -161,7 +161,7 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
 
             <section className="assistant-settings__group" aria-labelledby="assistant-settings-defaults">
                 <h3 id="assistant-settings-defaults">Valores padrão</h3>
-                <p>Valem para todos os assistentes do modo ferramentas. No editor de um assistente dá para usar outro número de consultas ou de tempo total.</p>
+                <p>Valem para todos os agentes do modo ferramentas. No editor de um agente dá para usar outro número de consultas ou de tempo total.</p>
                 {DEFAULT_FIELDS.map((field) => (
                     <TextField
                         key={field.key}
@@ -199,7 +199,7 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
 
             <section className="assistant-settings__group" aria-labelledby="assistant-settings-ceilings">
                 <h3 id="assistant-settings-ceilings">Tetos</h3>
-                <p>O máximo que qualquer valor pode ter, aqui ou num assistente. Ficam travados para evitar mudança por engano.</p>
+                <p>O máximo que qualquer valor pode ter, aqui ou num agente. Ficam travados para evitar mudança por engano.</p>
                 {unlocked && (
                     <FeedbackBanner
                         tone="warning"
@@ -265,7 +265,7 @@ export default function AssistantSettingsPanel() {
             <PanelHeader
                 titleId="assistant-settings-title"
                 title="Configurações"
-                description="Limites das perguntas aos assistentes que usam a IA do Lion."
+                description="Limites das perguntas aos agentes que usam a IA do Lion."
                 icon={<Settings2 size={18} strokeWidth={1.8} />}
                 actions={(
                     <Button variant="ghost" size="sm" busy={settings.loading} loadingLabel="Atualizando" onClick={() => void settings.reload()}>

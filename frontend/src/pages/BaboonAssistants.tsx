@@ -32,8 +32,8 @@ import { useAuth } from "../context/useAuth";
 type AssistantTab = "chat" | "assistants" | "sources" | "providers" | "settings" | "audit";
 
 const TABS: Array<{ id: AssistantTab; label: string; description: string; icon: LucideIcon }> = [
-    { id: "chat", label: "Conversar", description: "Perguntar aos assistentes", icon: MessagesSquare },
-    { id: "assistants", label: "Assistentes", description: "Criar e publicar", icon: Bot },
+    { id: "chat", label: "Conversar", description: "Perguntar aos agentes", icon: MessagesSquare },
+    { id: "assistants", label: "Agentes", description: "Criar e publicar", icon: Bot },
     { id: "sources", label: "Fontes de conhecimento", description: "ZIP da TI: busca ou responde", icon: Database },
     { id: "providers", label: "Provedores de IA", description: "A IA do Lion e a chave dela", icon: PlugZap },
     { id: "settings", label: "Configurações", description: "Limites e tetos das perguntas", icon: Settings2 },
@@ -84,20 +84,20 @@ export default function BaboonAssistants() {
         <div className="page-container baboon-page">
             <PageHeader
                 eyebrow="SAVANNAZ · INTELIGÊNCIA ARTIFICIAL"
-                title="Assistentes"
-                description="Chatbots que respondem com base nos arquivos da empresa e citam de onde tiraram a resposta. Cada pessoa só vê os assistentes liberados para o perfil dela."
+                title="Agentes"
+                description="Chatbots que respondem com base nos arquivos da empresa e citam de onde tiraram a resposta. Cada pessoa só vê os agentes liberados para o perfil dela."
             />
 
             {!active ? (
                 <FeedbackBanner
                     tone="error"
-                    title="Acesso aos Assistentes restrito"
-                    message="Seu perfil não tem acesso aos Assistentes."
+                    title="Acesso aos Agentes restrito"
+                    message="Seu perfil não tem acesso aos Agentes."
                     hint="Peça a permissão Assistants:use ao administrador do Lion."
                 />
             ) : (
                 <>
-                    <div className="baboon-tabs" role="tablist" aria-label="Áreas dos Assistentes">
+                    <div className="baboon-tabs" role="tablist" aria-label="Áreas dos Agentes">
                         {visibleTabs.map(({ id, label, description, icon: Icon }, index) => (
                             <button
                                 key={id}

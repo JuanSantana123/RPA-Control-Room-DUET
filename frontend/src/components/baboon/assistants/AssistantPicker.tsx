@@ -141,7 +141,7 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
                     className={`assistant-picker__folder${node.matched ? " is-match" : ""}`}
                     data-tree-select="true"
                     disabled={searching}
-                    aria-label={`${open ? "Recolher" : "Abrir"} pasta ${item.name}, ${item.count ?? 0} assistente(s)`}
+                    aria-label={`${open ? "Recolher" : "Abrir"} pasta ${item.name}, ${item.count ?? 0} agente(s)`}
                     onClick={() => toggle(item.id)}
                     onKeyDown={(event) => onTreeKeyDown(event, { open, run: () => toggle(item.id) })}
                 >
@@ -165,11 +165,11 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
         <div className="assistant-picker">
             <SearchField
                 id="assistant-picker-search"
-                label="Buscar assistente ou pasta"
-                placeholder="Buscar assistente ou pasta"
+                label="Buscar agente ou pasta"
+                placeholder="Buscar agente ou pasta"
                 value={query}
                 onValueChange={setQuery}
-                clearLabel="Limpar busca de assistentes"
+                clearLabel="Limpar busca de agentes"
             />
             {!searching && recents.length > 0 && (
                 <section className="assistant-picker__section" aria-labelledby="assistant-picker-recent">
@@ -183,14 +183,14 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
             )}
             <section className="assistant-picker__section" aria-labelledby="assistant-picker-all">
                 <h3 className="assistant-picker__label" id="assistant-picker-all">
-                    {searching ? `Resultado da busca (${[...view.matchedIds].filter((id) => id.startsWith("a:")).length} assistente(s))` : "Por pasta"}
+                    {searching ? `Resultado da busca (${[...view.matchedIds].filter((id) => id.startsWith("a:")).length} agente(s))` : "Por pasta"}
                 </h3>
                 {roots.length > 0 ? (
-                    <ul className="assistant-picker__tree" role="tree" aria-label="Assistentes por pasta">
+                    <ul className="assistant-picker__tree" role="tree" aria-label="Agentes por pasta">
                         {roots.map(renderNode)}
                     </ul>
                 ) : (
-                    <p className="assistant-picker__empty" role="status">Nenhum assistente ou pasta com esse nome.</p>
+                    <p className="assistant-picker__empty" role="status">Nenhum agente ou pasta com esse nome.</p>
                 )}
             </section>
         </div>

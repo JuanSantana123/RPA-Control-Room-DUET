@@ -16,12 +16,14 @@ import type {
     DecisionRequest,
     AssistantAdminItem,
     AssistantAuditPage,
+    AuditAssistantOption,
     AssistantPublicItem,
     AssistantReleaseItem,
     AssistantSave,
     AssistantSettings,
     AssistantSettingsSave,
     ConversationDetail,
+    ConversationRename,
     ConversationSummary,
     FolderItem,
     FolderSave,
@@ -43,10 +45,30 @@ const BASE = "/baboon/assistants";
 const ASK_MARGIN_SECONDS = 50;
 const DEFAULT_ANSWER_DEADLINE_SECONDS = 150;
 
-export interface AssistantAuditQuery {
+// Filtros da auditoria. start/end em ISO com fuso; end não incluído.
+export interface AssistantAuditFilters {
+    event?: string;
+    assistant_id?: number;
+    start?: string;
+    end?: string;
+    actor?: string;
+    outcome?: string;
+}
+
+export interface AssistantAuditQuery extends AssistantAuditFilters {
     limit: number;
     offset: number;
-    event?: string;
+}
+
+function auditParams(filters: AssistantAuditFilters) {
+    return {
+        event: filters.event || undefined,
+        assistant_id: filters.assistant_id || undefined,
+        start: filters.start || undefined,
+        end: filters.end || undefined,
+        actor: filters.actor?.trim() || undefined,
+        outcome: filters.outcome || undefined,
+    };
 }
 
 function fileNameFrom(disposition: unknown, fallback: string): string {
@@ -76,6 +98,9 @@ export const baboonAssistantsApi = {
 
     deleteConversation: async (conversationId: number) =>
         (await api.delete<ActionResult>(`${BASE}/conversations/${conversationId}`)).data,
+
+    renameConversation: async (conversationId: number, payload: ConversationRename) =>
+        (await api.put<ConversationSummary>(`${BASE}/conversations/${conversationId}/title`, payload)).data,
 
     ask: async (assistantId: number, payload: AskRequest, answerDeadlineSeconds = DEFAULT_ANSWER_DEADLINE_SECONDS) =>
         (await api.post<AskResult>(`${BASE}/available/${assistantId}/ask`, payload, {
@@ -220,7 +245,22 @@ export const baboonAssistantsApi = {
     // Auditoria
     listAudit: async (query: AssistantAuditQuery, signal?: AbortSignal) =>
         (await api.get<AssistantAuditPage>(`${BASE}/audit`, {
-            params: { limit: query.limit, offset: query.offset, event: query.event || undefined },
+            params: { limit: query.limit, offset: query.offset, ...auditParams(query) },
             signal,
         })).data,
+
+    listAuditAssistants: async (signal?: AbortSignal) =>
+        (await api.get<AuditAssistantOption[]>(`${BASE}/audit/assistants`, { signal })).data,
+
+    exportAudit: async (filters: AssistantAuditFilters) => {
+        const response = await api.get<Blob>(`${BASE}/audit/export.csv`, {
+            params: auditParams(filters),
+            responseType: "blob",
+            timeout: 120_000,
+        });
+        return {
+            blob: response.data,
+            name: fileNameFrom(response.headers?.["content-disposition"], "auditoria-agentes.csv"),
+        };
+    },
 };

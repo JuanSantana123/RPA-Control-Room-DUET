@@ -96,26 +96,41 @@ const allCases = [
   { name: "baboon-token-create-390-dark", route: "/baboon/mcp", width: 390, height: 844, colorScheme: "dark", authenticated: true, baboonData: true, interaction: "baboon-token-create" },
   { name: "baboon-access-only-390-light", route: "/baboon/mcp?aba=tools", width: 390, height: 844, colorScheme: "light", authenticated: true, baboonData: true, baboonAccessOnly: true },
   { name: "baboon-tool-edit-1440-light", route: "/baboon/mcp?aba=tools", width: 1440, height: 1000, colorScheme: "light", authenticated: true, baboonData: true, interaction: "baboon-tool-edit" },
-  { name: "assistants-chat-1440-light", route: "/baboon/assistentes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
-  { name: "assistants-chat-320-dark", route: "/baboon/assistentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
-  { name: "assistants-admin-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
-  { name: "assistants-admin-390-light", route: "/baboon/assistentes?aba=assistants", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true },
-  { name: "assistants-edit-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
-  { name: "assistants-edit-320-light", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
-  { name: "assistants-edit-machines-1440-dark", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit-machines" },
-  { name: "assistants-edit-machines-320-light", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit-machines" },
-  { name: "assistants-acting-chat-1440-dark", route: "/baboon/assistentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
-  { name: "assistants-acting-chat-320-light", route: "/baboon/assistentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
-  { name: "assistants-releases-320-dark", route: "/baboon/assistentes?aba=assistants", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-releases" },
-  { name: "assistants-can-act-1440-light", route: "/baboon/assistentes?aba=assistants", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-can-act" },
-  { name: "assistants-sources-1440-light", route: "/baboon/assistentes?aba=sources", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
-  { name: "assistants-sources-320-dark", route: "/baboon/assistentes?aba=sources", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
-  { name: "assistants-providers-390-dark", route: "/baboon/assistentes?aba=providers", width: 390, height: 844, colorScheme: "dark", authenticated: true, assistantData: true },
-  { name: "assistants-provider-edit-1440-light", route: "/baboon/assistentes?aba=providers", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
-  { name: "assistants-provider-edit-320-dark", route: "/baboon/assistentes?aba=providers", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
-  { name: "assistants-settings-320-light", route: "/baboon/assistentes?aba=settings", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true },
-  { name: "assistants-settings-1440-dark", route: "/baboon/assistentes?aba=settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
-  { name: "assistants-audit-1440-light", route: "/baboon/assistentes?aba=audit", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-chat-1440-light", route: "/agentes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-chat-320-dark", route: "/agentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-admin-1440-dark", route: "/agentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-admin-390-light", route: "/agentes?aba=assistants", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-edit-1440-dark", route: "/agentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-edit-320-light", route: "/agentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-edit-machines-1440-dark", route: "/agentes?aba=assistants", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit-machines" },
+  { name: "assistants-edit-machines-320-light", route: "/agentes?aba=assistants", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit-machines" },
+  { name: "assistants-acting-chat-1440-dark", route: "/agentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
+  { name: "assistants-acting-chat-320-light", route: "/agentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
+  { name: "assistants-releases-320-dark", route: "/agentes?aba=assistants", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-releases" },
+  { name: "assistants-can-act-1440-light", route: "/agentes?aba=assistants", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-can-act" },
+  { name: "assistants-sources-1440-light", route: "/agentes?aba=sources", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
+  { name: "assistants-sources-320-dark", route: "/agentes?aba=sources", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
+  { name: "assistants-providers-390-dark", route: "/agentes?aba=providers", width: 390, height: 844, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-provider-edit-1440-light", route: "/agentes?aba=providers", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
+  { name: "assistants-provider-edit-320-dark", route: "/agentes?aba=providers", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
+  { name: "assistants-settings-320-light", route: "/agentes?aba=settings", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-settings-1440-dark", route: "/agentes?aba=settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-audit-1440-light", route: "/agentes?aba=audit", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-audit-filter-320-dark", route: "/agentes?aba=audit", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-audit-filter" },
+  { name: "assistants-rename-1440-light", route: "/agentes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-rename-conversation" },
+  { name: "assistants-rename-320-dark", route: "/agentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-rename-conversation" },
+  { name: "assistants-rename-saved-1024-light", route: "/agentes", width: 1024, height: 768, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-rename-saved" },
+  // Endereço antigo: tem que cair em /agentes com a mesma aba.
+  { name: "assistants-legacy-redirect-390-light", route: "/baboon/assistentes?aba=audit", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-legacy-redirect" },
+  // 1024x768 (notebook comum) e zoom de 200% (tela 1280x720 com zoom 200% = 640x360 com escala 2).
+  { name: "assistants-chat-1024-light", route: "/agentes", width: 1024, height: 768, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-admin-1024-dark", route: "/agentes?aba=assistants", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-edit-1024-light", route: "/agentes?aba=assistants", width: 1024, height: 768, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-audit-1024-dark", route: "/agentes?aba=audit", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-chat-zoom200-dark", route: "/agentes", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
+  { name: "assistants-admin-zoom200-light", route: "/agentes?aba=assistants", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "light", authenticated: true, assistantData: true },
+  { name: "assistants-edit-zoom200-dark", route: "/agentes?aba=assistants", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
+  { name: "assistants-audit-zoom200-light", route: "/agentes?aba=audit", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "light", authenticated: true, assistantData: true },
 ];
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
@@ -141,6 +156,7 @@ try {
     console.log(`[visual] ${testCase.name}`);
     const context = await browser.newContext({
       viewport: { width: testCase.width, height: testCase.height },
+      deviceScaleFactor: testCase.deviceScaleFactor ?? 1,
       colorScheme: testCase.colorScheme,
       reducedMotion: testCase.reducedMotion ?? "no-preference",
       locale: "pt-BR",
@@ -439,6 +455,10 @@ try {
                 ? [{ id: "anthropic", name: "Claude", base_url: "https://api.anthropic.com/v1", template: { pedido: { caminho: "/messages" } } }]
               : pathname === "/baboon/assistants/admin/global-variables"
                 ? [{ name: "CONTA_IA", hidden: true }, { name: "ENDERECO_IA", hidden: false }]
+              : pathname === "/baboon/assistants/audit/assistants"
+                ? [{ id: 1, name: "Assistente de Normas Internas" }, { id: 2, name: "Assistente Fiscal (rascunho)" }, { id: 6, name: "Dúvidas gerais" }]
+              : pathname === "/baboon/assistants/conversations/4/title" && method === "PUT"
+                ? { id: 4, assistant_id: 1, title: "Férias 2027", updated_at: "2026-12-10T09:00:00" }
               : pathname === "/baboon/assistants/audit"
                 ? { total: 2, limit: 50, offset: 0, items: [
                     { id: 12, created_at: "2026-12-13T14:20:00", event: "chat.ask", outcome: "allowed", actor_user_id: 2, actor_username: "ana.operacao", assistant_id: 1, assistant_name: "Assistente de Normas Internas", source_id: null, source_name: null, detail: "fontes=1; arquivos=2", client_ip: "10.0.0.21", request_id: "req-ast-12" },
@@ -483,12 +503,53 @@ try {
     if (testCase.interaction === "assistant-open-conversation") {
       // Busca o assistente dentro de Qualidade / Normas, escolhe e limpa a
       // busca: a árvore fica aberta no caminho dele (pastas dentro de pastas).
-      const search = page.getByRole("searchbox", { name: "Buscar assistente ou pasta" });
+      const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
       await search.fill("Normas Internas");
       await page.locator(".assistant-picker__assistant", { hasText: "Assistente de Normas Internas" }).first().click();
       await search.fill("");
       await page.locator(".assistant-conversation__open").first().click();
       await page.locator(".assistant-message--assistant").first().waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-rename-conversation" || testCase.interaction === "assistant-rename-saved") {
+      const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
+      await search.fill("Normas Internas");
+      await page.locator(".assistant-picker__assistant", { hasText: "Assistente de Normas Internas" }).first().click();
+      await search.fill("");
+      await page.getByRole("button", { name: "Renomear conversa Política de férias" }).click();
+      const dialog = page.getByRole("dialog", { name: "Renomear conversa" });
+      await dialog.waitFor();
+      await dialog.getByRole("textbox").fill("Férias 2027");
+      if (testCase.interaction === "assistant-rename-saved") {
+        const saved = page.waitForRequest((request) => request.method() === "PUT"
+          && new URL(request.url()).pathname === "/baboon/assistants/conversations/4/title");
+        await dialog.getByRole("button", { name: "Salvar nome" }).click();
+        const body = (await saved).postDataJSON();
+        if (body?.title !== "Férias 2027") throw new Error(`Título enviado errado: ${JSON.stringify(body)}`);
+        await dialog.waitFor({ state: "detached" });
+        await page.getByRole("button", { name: "Renomear conversa Férias 2027" }).waitFor();
+      }
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-legacy-redirect") {
+      const current = new URL(page.url());
+      if (current.pathname !== "/agentes" || current.search !== "?aba=audit") {
+        throw new Error(`Endereço antigo não levou a /agentes?aba=audit: ${current.pathname}${current.search}`);
+      }
+      await page.locator("#assistant-audit-title").waitFor();
+    }
+    if (testCase.interaction === "assistant-audit-filter") {
+      const filters = page.getByRole("form", { name: "Filtros da auditoria" });
+      await filters.getByRole("combobox", { name: "Agente" }).click();
+      await page.getByRole("option", { name: "Assistente de Normas Internas", exact: true }).click();
+      await filters.getByLabel("Pessoa").fill("ana");
+      const filtered = page.waitForRequest((request) => {
+        const url = new URL(request.url());
+        return url.pathname === "/baboon/assistants/audit"
+          && url.searchParams.get("assistant_id") === "1" && url.searchParams.get("actor") === "ana";
+      });
+      await filters.getByRole("button", { name: "Filtrar" }).click();
+      await filtered;
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-edit") {
@@ -524,7 +585,7 @@ try {
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-pending-action") {
-      const search = page.getByRole("searchbox", { name: "Buscar assistente ou pasta" });
+      const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
       await search.fill("Dúvidas gerais");
       await page.locator(".assistant-picker__assistant", { hasText: "Dúvidas gerais" }).first().click();
       await page.locator(".assistant-conversation__open").first().click();

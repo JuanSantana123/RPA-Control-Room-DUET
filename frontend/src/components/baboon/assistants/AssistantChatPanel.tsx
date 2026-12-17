@@ -20,7 +20,7 @@
 //   já foi decidida (409), recarregamos a conversa do servidor.
 // ============================================================
 
-import { Bot, MessageSquarePlus, MessagesSquare, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Bot, MessageSquarePlus, MessagesSquare, PencilLine, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -34,6 +34,8 @@ import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
 import { TextAreaField } from "../../ui/TextAreaField";
+import { TextField } from "../../ui/TextField";
+import AssistantFormDialog from "./AssistantFormDialog";
 import { formatAssistantDate } from "./assistantFormat";
 import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
 import AssistantPicker from "./AssistantPicker";
@@ -52,7 +54,7 @@ export default function AssistantChatPanel() {
     const { confirm, notify } = useInteraction();
     const assistants = useMcpResource(baboonAssistantsApi.listAvailable, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os assistentes.",
+        errorMessage: "Não foi possível carregar os agentes.",
     });
     const [assistantId, setAssistantId] = useState<number | null>(null);
     const [recentIds, setRecentIds] = useState<number[]>(readRecentAssistants);
@@ -76,6 +78,8 @@ export default function AssistantChatPanel() {
     });
 
     const [conversation, setConversation] = useState<ConversationDetail | null>(null);
+    // Conversa sendo renomeada: id e o nome digitado (ainda não salvo).
+    const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
     const [conversationError, setConversationError] = useState("");
     const [openingId, setOpeningId] = useState<number | null>(null);
     const [question, setQuestion] = useState("");
@@ -137,6 +141,15 @@ export default function AssistantChatPanel() {
         } finally {
             setOpeningId(null);
         }
+    };
+
+    const saveConversationTitle = async () => {
+        if (!renaming) return;
+        const saved = await baboonAssistantsApi.renameConversation(renaming.id, { title: renaming.title.trim() });
+        conversations.replace((current) => (current ?? []).map((item) => (item.id === saved.id ? { ...item, title: saved.title } : item)));
+        setConversation((current) => (current?.id === saved.id ? { ...current, title: saved.title } : current));
+        setRenaming(null);
+        notify({ title: "Conversa renomeada", tone: "success" });
     };
 
     const removeConversation = async (conversationId: number, title: string) => {
@@ -253,8 +266,8 @@ export default function AssistantChatPanel() {
                 <EmptyState
                     compact
                     icon={<MessagesSquare size={20} strokeWidth={1.8} />}
-                    title="Nenhum assistente disponível"
-                    description="Ainda não há assistente publicado para o seu perfil. Fale com o administrador do Lion."
+                    title="Nenhum agente disponível"
+                    description="Ainda não há agente publicado para o seu perfil. Fale com o administrador do Lion."
                     action={(
                         <Button variant="secondary" size="sm" onClick={() => void assistants.reload()}>
                             <RefreshCw size={15} aria-hidden="true" />Atualizar
@@ -273,14 +286,14 @@ export default function AssistantChatPanel() {
             <aside className="mcp-panel assistant-chat__picker" aria-labelledby="assistant-chat-picker-title">
                 <PanelHeader
                     titleId="assistant-chat-picker-title"
-                    title="Assistentes"
+                    title="Agentes"
                     description={assistants.loading && available.length === 0 ? "Carregando…" : `${available.length} disponíve${available.length === 1 ? "l" : "is"}`}
                     icon={<Bot size={18} strokeWidth={1.8} />}
                 />
                 {assistants.error && (
                     <FeedbackBanner
                         tone="error"
-                        title="Assistentes desatualizados"
+                        title="Agentes desatualizados"
                         message={assistants.error}
                         action={{ label: "Tentar de novo", onClick: assistants.reload, busy: assistants.loading }}
                     />
@@ -304,7 +317,7 @@ export default function AssistantChatPanel() {
                 )}
                 <PanelHeader
                     titleId="assistant-chat-list-title"
-                    title={selected?.name ?? "Assistente"}
+                    title={selected?.name ?? "Agente"}
                     icon={<Bot size={18} strokeWidth={1.8} />}
                 />
                 {selected && <p className="assistant-chat__answered">{answeredByText(selected)}</p>}
@@ -317,7 +330,7 @@ export default function AssistantChatPanel() {
                 >
                     <MessageSquarePlus size={15} aria-hidden="true" />Nova conversa
                 </Button>
-                <h3 className="assistant-chat__label">Conversas com este assistente</h3>
+                <h3 className="assistant-chat__label">Conversas com este agente</h3>
                 {conversations.error && (
                     <FeedbackBanner
                         tone="error"
@@ -343,6 +356,12 @@ export default function AssistantChatPanel() {
                                     <small>{formatAssistantDate(item.updated_at)}</small>
                                 </button>
                                 <IconButton
+                                    label={`Renomear conversa ${item.title}`}
+                                    icon={<PencilLine size={15} aria-hidden="true" />}
+                                    disabled={sending}
+                                    onClick={() => setRenaming({ id: item.id, title: item.title })}
+                                />
+                                <IconButton
                                     label={`Apagar conversa ${item.title}`}
                                     icon={<Trash2 size={15} aria-hidden="true" />}
                                     disabled={sending}
@@ -360,7 +379,7 @@ export default function AssistantChatPanel() {
                     title={conversation?.title ?? (selected ? `Nova conversa com ${selected.name}` : "Conversa")}
                     description={selected?.answered_by === "source_code"
                         ? "Respostas escritas pelo código da fonte. Confira os arquivos indicados."
-                        : "Respostas baseadas nas fontes do assistente. Confira os arquivos citados."}
+                        : "Respostas baseadas nas fontes do agente. Confira os arquivos citados."}
                     icon={<MessagesSquare size={18} strokeWidth={1.8} />}
                 />
                 {conversationError && (
@@ -376,7 +395,7 @@ export default function AssistantChatPanel() {
                             fill
                             icon={<MessagesSquare size={20} strokeWidth={1.8} />}
                             title="Faça uma pergunta"
-                            description="O assistente busca nas fontes dele e responde citando os arquivos."
+                            description="O agente busca nas fontes dele e responde citando os arquivos."
                         />
                     ) : (
                         <ol className="assistant-message-list">
@@ -390,7 +409,7 @@ export default function AssistantChatPanel() {
                                         <p className="assistant-message__content">{pendingQuestion}</p>
                                     </li>
                                     <li className="assistant-message assistant-message--assistant assistant-message--pending" role="status">
-                                        <span className="assistant-message__author">Assistente</span>
+                                        <span className="assistant-message__author">Agente</span>
                                         <p className="assistant-message__content">
                                             {selected?.answered_by === "source_code" ? "A fonte está preparando a resposta…" : "Buscando nas fontes e escrevendo a resposta…"}
                                         </p>
@@ -445,6 +464,31 @@ export default function AssistantChatPanel() {
                     </Button>
                 </form>
             </section>
+
+            {renaming && (
+                <AssistantFormDialog
+                    idPrefix="conversation-rename"
+                    eyebrow="Conversa"
+                    title="Renomear conversa"
+                    description="Só você vê suas conversas. O nome novo aparece na lista ao lado."
+                    icon={<PencilLine size={20} strokeWidth={1.8} />}
+                    submitLabel="Salvar nome"
+                    errorTitle="Nome não salvo"
+                    submitDisabled={!renaming.title.trim()}
+                    onSubmit={saveConversationTitle}
+                    onClose={() => setRenaming(null)}
+                >
+                    <TextField
+                        id="conversation-rename-title"
+                        label="Nome da conversa"
+                        maxLength={120}
+                        required
+                        autoFocus
+                        value={renaming.title}
+                        onChange={(event) => setRenaming((current) => (current ? { ...current, title: event.target.value } : current))}
+                    />
+                </AssistantFormDialog>
+            )}
         </div>
     );
 }

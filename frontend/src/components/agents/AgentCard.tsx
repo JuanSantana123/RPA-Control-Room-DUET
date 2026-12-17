@@ -133,8 +133,8 @@ interface AgentCardProps {
 
 const workloadRoleHints: Record<AgentWorkloadRole, string> = {
     rpa: "Executa robôs.",
-    ai: "Roda só as fontes dos Assistentes. Não executa robôs.",
-    rpa_ai: "Executa robôs e as fontes dos Assistentes.",
+    ai: "Roda só as fontes dos Agentes. Não executa robôs.",
+    rpa_ai: "Executa robôs e as fontes dos Agentes.",
 };
 
 const workloadRoleOrder: AgentWorkloadRole[] = ["rpa", "ai", "rpa_ai"];

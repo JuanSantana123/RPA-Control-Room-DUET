@@ -28,7 +28,7 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
   // Baboon reúne a IA do Lion (hoje o MCP; depois chatbots e modelos).
   { label: "Inteligência artificial", items: [
     { to: "/baboon/mcp", label: "MCP", permissions: ["MCP:access", "MCP:manage", "MCP:audit"], icon: Sparkles },
-    { to: "/baboon/assistentes", label: "Assistentes", permissions: ["Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit"], icon: MessagesSquare },
+    { to: "/agentes", label: "Agentes", permissions: ["Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit"], icon: MessagesSquare },
   ]},
   { label: "Administração", items: [
     { to: "/variables", label: "Variáveis", permissions: ["Variables:view"], icon: Variable },

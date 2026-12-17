@@ -51,7 +51,7 @@ export function MessageBubble({
     downloading?: number | null;
 }) {
     const mine = message.role === "user";
-    const author = mine ? "Você" : "Assistente";
+    const author = mine ? "Você" : "Agente";
     return (
         <li className={`assistant-message assistant-message--${mine ? "user" : "assistant"}`}>
             <span className="assistant-message__author">{author}</span>
@@ -115,7 +115,7 @@ export function PendingActionCard({
             <header className="assistant-pending__header">
                 <ShieldAlert size={18} aria-hidden="true" />
                 <div>
-                    <h3 id="assistant-pending-title">O assistente quer agir</h3>
+                    <h3 id="assistant-pending-title">O agente quer agir</h3>
                     <p>{origin}</p>
                 </div>
             </header>

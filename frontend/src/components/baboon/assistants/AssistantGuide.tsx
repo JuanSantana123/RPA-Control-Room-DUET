@@ -13,7 +13,7 @@ import { SOURCE_MODE_LABELS } from "./assistantFormat";
 export default function AssistantGuide() {
     return (
         <details className="assistant-guide" open>
-            <summary>Como funciona: provedor, fonte e assistente</summary>
+            <summary>Como funciona: provedor, fonte e agente</summary>
             <ol className="assistant-guide__steps">
                 <li>
                     <PlugZap size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -30,7 +30,7 @@ export default function AssistantGuide() {
                         <ul>
                             <li>
                                 <strong>{SOURCE_MODE_LABELS.tools}:</strong> o código busca nos arquivos e a IA do Lion
-                                escreve a resposta. O assistente precisa de um provedor.
+                                escreve a resposta. O agente precisa de um provedor.
                             </li>
                             <li>
                                 <strong>{SOURCE_MODE_LABELS.responder}:</strong> o código já traz a própria IA e escreve a
@@ -42,7 +42,7 @@ export default function AssistantGuide() {
                 <li>
                     <Bot size={18} strokeWidth={1.8} aria-hidden="true" />
                     <div>
-                        <strong>Assistente</strong>
+                        <strong>Agente</strong>
                         <p>Junta tudo: as fontes que ele consulta, quem escreve a resposta, como responder e quem pode usar.</p>
                     </div>
                 </li>

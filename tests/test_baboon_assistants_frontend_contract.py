@@ -47,6 +47,8 @@ MODELS = [
     "AdminCapabilities",
     "AssistantPublicItem",
     "ConversationSummary",
+    "ConversationRename",
+    "AuditAssistantOption",
     "MessageFile",
     "MessageItem",
     "ConversationDetail",

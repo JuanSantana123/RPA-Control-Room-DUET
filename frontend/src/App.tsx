@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import MainLayout from "./layouts/MainLayout";
@@ -23,6 +23,12 @@ const Users = lazy(() => import("./pages/Users"));
 const Templates = lazy(() => import("./pages/Templates"));
 const Baboon = lazy(() => import("./pages/Baboon"));
 const BaboonAssistants = lazy(() => import("./pages/BaboonAssistants"));
+
+// <Navigate> sozinho perde ?aba=...; este mantém a busca e o #.
+function RedirectKeepingQuery({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={`${to}${search}${hash}`} />;
+}
 const ComponentLab = import.meta.env.DEV ? lazy(() => import("./pages/ComponentLab")) : null;
 
 function PageLoading() {
@@ -76,7 +82,9 @@ function App() {
               <Route path="/templates" element={<LazyPage><Templates /></LazyPage>} />
               <Route path="/baboon" element={<BaboonHome />} />
               <Route path="/baboon/mcp" element={<LazyPage><Baboon /></LazyPage>} />
-              <Route path="/baboon/assistentes" element={<LazyPage><BaboonAssistants /></LazyPage>} />
+              <Route path="/agentes" element={<LazyPage><BaboonAssistants /></LazyPage>} />
+              {/* Endereço antigo: favoritos e links continuam abrindo a mesma aba. */}
+              <Route path="/baboon/assistentes" element={<RedirectKeepingQuery to="/agentes" />} />
               {ComponentLab && <Route path="/component-lab" element={<LazyPage><ComponentLab /></LazyPage>} />}
               <Route path="*" element={<NotFound />} />
             </Route>

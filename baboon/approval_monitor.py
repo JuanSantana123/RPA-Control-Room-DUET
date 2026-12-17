@@ -33,7 +33,7 @@ def verificar_aprovacoes_vencidas(session_factory=SessionLocal) -> int:
     except Exception:
         db.rollback()
         logger.exception(
-            "Falha ao vencer aprovações dos assistentes",
+            "Falha ao vencer aprovações dos agentes",
             extra={"event": "assistant_approval_monitor_failed", "status": "error"},
         )
         return 0
@@ -49,7 +49,7 @@ def monitorar_aprovacoes():
         approval_monitor_stop_event.wait(APPROVAL_MONITOR_POLL_SECONDS)
 
     logger.info(
-        "Monitor de aprovações dos assistentes finalizado",
+        "Monitor de aprovações dos agentes finalizado",
         extra={"event": "assistant_approval_monitor_stopped", "status": "stopped"},
     )
 

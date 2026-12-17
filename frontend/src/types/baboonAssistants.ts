@@ -163,6 +163,9 @@ export interface AssistantSave {
     confirmation?: string | null;
     // Máquinas de IA (agent_id). Ausente mantém as salvas; [] tira todas.
     ai_device_ids?: string[] | null;
+    // updated_at que a pessoa abriu, igual veio da API (sem converter).
+    // Se outra pessoa alterou depois, salvar dá 409 e nada é sobrescrito.
+    expected_updated_at?: string | null;
 }
 
 export interface AssistantPublish {
@@ -297,6 +300,10 @@ export interface ConversationSummary {
     updated_at: string | null;
 }
 
+export interface ConversationRename {
+    title: string;
+}
+
 export interface MessageFile {
     id: number;
     name: string;
@@ -342,6 +349,12 @@ export interface AskResult {
 
 export interface DecisionRequest {
     approve: boolean;
+}
+
+// Agente no filtro da auditoria: só id e nome.
+export interface AuditAssistantOption {
+    id: number;
+    name: string;
 }
 
 export interface AssistantAuditItem {

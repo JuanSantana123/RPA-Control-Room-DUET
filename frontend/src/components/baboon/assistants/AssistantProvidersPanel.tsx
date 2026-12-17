@@ -286,7 +286,7 @@ function ProviderDialog({
             />
             <Switch
                 label="Este provedor age"
-                description="Ligue se o provedor pode pedir para fazer ações (clicar, digitar, enviar). Só assistentes com Pode agir ligado usam este provedor, e cada ação espera Aprovar ou Negar de quem conversa."
+                description="Ligue se o provedor pode pedir para fazer ações (clicar, digitar, enviar). Só agentes com Pode agir ligado usam este provedor, e cada ação espera Aprovar ou Negar de quem conversa."
                 checked={acts}
                 onChange={(event) => setActs(event.target.checked)}
             />
@@ -294,7 +294,7 @@ function ProviderDialog({
                 <FeedbackBanner
                     tone="info"
                     title="Molde sem a seção sessao"
-                    message="Aprovar e Negar só aparecem com molde de sessão (por exemplo, o molde pronto de agentes). Com este molde, o assistente só responde."
+                    message="Aprovar e Negar só aparecem com molde de sessão (por exemplo, o molde pronto de agentes). Com este molde, o agente só responde."
                 />
             )}
             <Switch
@@ -375,7 +375,7 @@ export default function AssistantProvidersPanel() {
     const remove = async (item: ProviderItem) => {
         const accepted = await confirm({
             title: "Excluir provedor?",
-            description: "A chave salva será apagada. Assistentes que usam este provedor ficam sem IA e deixam de responder até você escolher outro.",
+            description: "A chave salva será apagada. Agentes que usam este provedor ficam sem IA e deixam de responder até você escolher outro.",
             detail: item.name,
             confirmLabel: "Excluir provedor",
             tone: "danger",
@@ -421,7 +421,7 @@ export default function AssistantProvidersPanel() {
             {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
 
             {!providers.loading && !providers.error && list.length === 0 ? (
-                <EmptyState compact icon={<PlugZap size={20} strokeWidth={1.8} />} title="Nenhum provedor" description="Cadastre um provedor para poder publicar assistentes." />
+                <EmptyState compact icon={<PlugZap size={20} strokeWidth={1.8} />} title="Nenhum provedor" description="Cadastre um provedor para poder publicar agentes." />
             ) : (
                 <ul className="mcp-tool-list" aria-busy={providers.loading}>
                     {list.map((item) => (
