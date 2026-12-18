@@ -1,92 +1,138 @@
 // ============================================================
-// SAVANNAZ BABOON - PÁGINA DOS ASSISTENTES
+// SAVANNAZ BABOON - PÁGINAS DOS AGENTES
 // ============================================================
 //
-// Assistentes são chatbots que respondem com base em fontes de
-// conhecimento publicadas pela TI (código Python em ZIP).
-// Separados dos robôs: não usam Dispositivos nem execuções.
+// Cada área dos Agentes é uma página própria, aberta pelo menu
+// da esquerda (Inteligência artificial):
 //
-// Abas por permissão:
-// - Conversar   -> Assistants:use;
-// - Assistentes -> Assistants:create ou Assistants:manage;
-// - Fontes de conhecimento -> Assistants:manage;
-// - Provedores  -> Assistants:manage;
-// - Configurações -> Assistants:manage;
-// - Auditoria   -> Assistants:audit.
+// - /agentes               -> Agentes (catálogo e editor);
+// - /agentes/conversas     -> Conversas;
+// - /agentes/conhecimento  -> Bases e Bancos de vetores;
+// - /agentes/ferramentas   -> Servidores MCP, Fontes Python e
+//                             Minhas contas;
+// - /agentes/provedores    -> Provedores de IA;
+// - /agentes/execucoes     -> Execuções;
+// - /agentes/auditoria     -> Auditoria;
+// - /agentes/configuracoes -> Configurações.
+//
+// Quem vê o quê fica em agentSections.ts (o mesmo do menu).
+// O endereço antigo /agentes?aba=<painel> leva para a página nova.
 // ============================================================
 
-import { Bot, Database, MessagesSquare, PlugZap, ScrollText, Settings2, type LucideIcon } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 
 import AssistantAuditPanel from "../components/baboon/assistants/AssistantAuditPanel";
 import AssistantChatPanel from "../components/baboon/assistants/AssistantChatPanel";
+import AssistantKnowledgePanel from "../components/baboon/assistants/AssistantKnowledgePanel";
+import AssistantMcpConnectionsPanel from "../components/baboon/assistants/AssistantMcpConnectionsPanel";
+import AssistantMcpServersPanel from "../components/baboon/assistants/AssistantMcpServersPanel";
+import AssistantRunsPanel from "../components/baboon/assistants/AssistantRunsPanel";
 import AssistantProvidersPanel from "../components/baboon/assistants/AssistantProvidersPanel";
+import AssistantVectorStoresPanel from "../components/baboon/assistants/AssistantVectorStoresPanel";
 import AssistantSettingsPanel from "../components/baboon/assistants/AssistantSettingsPanel";
 import AssistantSourcesPanel from "../components/baboon/assistants/AssistantSourcesPanel";
 import AssistantsAdminPanel from "../components/baboon/assistants/AssistantsAdminPanel";
+import {
+    allowedPanels,
+    legacyPanelTarget,
+    sectionById,
+    visibleSections,
+    type AgentAccess,
+    type AgentPanel,
+    type AgentSectionId,
+} from "../components/baboon/assistants/agentSections";
+import { AgentHeaderSlotProvider } from "../components/baboon/assistants/agentUi";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import PageHeader from "../components/ui/PageHeader";
 import { useAuth } from "../context/useAuth";
+import { useAgentScreens } from "../hooks/baboon/useAgentScreens";
 
-type AssistantTab = "chat" | "assistants" | "sources" | "providers" | "settings" | "audit";
-
-const TABS: Array<{ id: AssistantTab; label: string; description: string; icon: LucideIcon }> = [
-    { id: "chat", label: "Conversar", description: "Perguntar aos agentes", icon: MessagesSquare },
-    { id: "assistants", label: "Agentes", description: "Criar e publicar", icon: Bot },
-    { id: "sources", label: "Fontes de conhecimento", description: "ZIP da TI: busca ou responde", icon: Database },
-    { id: "providers", label: "Provedores de IA", description: "A IA do Lion e a chave dela", icon: PlugZap },
-    { id: "settings", label: "Configurações", description: "Limites e tetos das perguntas", icon: Settings2 },
-    { id: "audit", label: "Auditoria", description: "Quem fez o quê", icon: ScrollText },
-];
-
-export default function BaboonAssistants() {
+export default function BaboonAssistants({ section: sectionId = "catalogo" }: { section?: AgentSectionId }) {
     const { can } = useAuth();
+    const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const canUse = can("Assistants:use");
     const canCreate = can("Assistants:create");
     const canManage = can("Assistants:manage");
     const canAct = can("Assistants:act");
     const canAudit = can("Assistants:audit");
+    const anyAccess = canUse || canCreate || canManage || canAudit;
+    // Chave "Telas novas de Agentes"; sem ela confirmada, as telas de antes.
+    const screens = useAgentScreens(anyAccess);
+    const access: AgentAccess = { canUse, canCreate, canManage, canAudit, newScreens: screens.newScreens };
+    const [focusTarget, setFocusTarget] = useState<AgentPanel | null>(null);
+    // Lugar no cabeçalho onde cada painel põe os botões principais.
+    const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
 
-    const allowed: Record<AssistantTab, boolean> = {
-        chat: canUse,
-        assistants: canCreate || canManage,
-        sources: canManage,
-        providers: canManage,
-        settings: canManage,
-        audit: canAudit,
-    };
-    const visibleTabs = TABS.filter((tab) => allowed[tab.id]);
-    const requested = searchParams.get("aba") as AssistantTab | null;
-    const active: AssistantTab | undefined = requested && allowed[requested] ? requested : visibleTabs[0]?.id;
-    const [focusTarget, setFocusTarget] = useState<AssistantTab | null>(null);
+    const section = sectionById(sectionId) ?? sectionById("catalogo")!;
+    const panels = allowedPanels(section, access);
+    const aba = searchParams.get("aba");
 
-    const select = (tab: AssistantTab) => {
-        setSearchParams(tab === visibleTabs[0]?.id ? {} : { aba: tab }, { replace: true });
+    // Endereço antigo (/agentes?aba=<painel>): leva à página nova.
+    if (sectionId === "catalogo" && aba) {
+        const target = legacyPanelTarget(aba);
+        if (target && target !== `${location.pathname}${location.search}`) {
+            return <Navigate replace to={`${target}${location.hash}`} />;
+        }
+    }
+
+    // A chave das telas novas ainda está carregando: não decide nada.
+    if (!panels.length && screens.loading) {
+        return <div className="page-container baboon-page" aria-busy="true" />;
+    }
+
+    // Sem acesso a esta página: vai para a primeira que a pessoa pode ver.
+    if (!panels.length) {
+        const first = visibleSections(access)[0];
+        if (first && first.id !== section.id) return <Navigate replace to={first.path} />;
+    }
+
+    const active = panels.find((sub) => sub.slug && sub.slug === aba) ?? panels[0];
+
+    const select = (index: number) => {
+        const sub = panels[index];
+        if (!sub) return;
+        setSearchParams(sub === panels[0] ? {} : { aba: sub.slug }, { replace: true });
     };
 
     const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
-        const last = visibleTabs.length - 1;
+        const last = panels.length - 1;
         const next = event.key === "Home" ? 0
             : event.key === "End" ? last
                 : event.key === "ArrowRight" ? (index === last ? 0 : index + 1)
                     : (index === 0 ? last : index - 1);
-        const tab = visibleTabs[next]?.id;
-        if (!tab) return;
-        select(tab);
-        setFocusTarget(tab);
+        select(next);
+        setFocusTarget(panels[next]?.panel ?? null);
+    };
+
+    const renderPanel = (panel: AgentPanel) => {
+        switch (panel) {
+            case "chat": return <AssistantChatPanel newScreens={screens.newScreens} />;
+            case "assistants": return <AssistantsAdminPanel canManage={canManage} canAct={canAct} newScreens={screens.newScreens} />;
+            case "knowledge": return <AssistantKnowledgePanel canCreate={canCreate || canManage} />;
+            case "vectors": return <AssistantVectorStoresPanel />;
+            case "sources": return <AssistantSourcesPanel />;
+            case "mcp": return <AssistantMcpServersPanel />;
+            case "connections": return <AssistantMcpConnectionsPanel />;
+            case "providers": return <AssistantProvidersPanel showModelOptions={screens.newScreens} />;
+            case "settings": return <AssistantSettingsPanel newScreens={screens.newScreens} onNewScreensChange={screens.save} />;
+            case "runs": return <AssistantRunsPanel canAudit={canAudit} canEdit={canCreate || canManage} canUse={canUse} />;
+            case "audit": return <AssistantAuditPanel showDuration={screens.newScreens} />;
+        }
     };
 
     return (
         <div className="page-container baboon-page">
             <PageHeader
                 eyebrow="SAVANNAZ · INTELIGÊNCIA ARTIFICIAL"
-                title="Agentes"
-                description="Chatbots que respondem com base nos arquivos da empresa e citam de onde tiraram a resposta. Cada pessoa só vê os agentes liberados para o perfil dela."
+                title={section.title}
+                description={section.description}
+                actions={<div ref={setHeaderSlot} className="agent-header-actions" />}
             />
+            <AgentHeaderSlotProvider value={headerSlot}>
 
             {!active ? (
                 <FeedbackBanner
@@ -95,30 +141,33 @@ export default function BaboonAssistants() {
                     message="Seu perfil não tem acesso aos Agentes."
                     hint="Peça a permissão Assistants:use ao administrador do Lion."
                 />
+            ) : panels.length === 1 ? (
+                <div className="baboon-panel" id={`assistant-panel-${active.panel}`}>
+                    {renderPanel(active.panel)}
+                </div>
             ) : (
                 <>
-                    <div className="baboon-tabs" role="tablist" aria-label="Áreas dos Agentes">
-                        {visibleTabs.map(({ id, label, description, icon: Icon }, index) => (
+                    <div className="baboon-tabs baboon-tabs--compact agent-subtabs" role="tablist" aria-label={`Áreas de ${section.title}`}>
+                        {panels.map((sub, index) => (
                             <button
-                                key={id}
+                                key={sub.panel}
                                 type="button"
                                 role="tab"
-                                id={`assistant-tab-${id}`}
-                                aria-selected={active === id}
-                                aria-controls={`assistant-panel-${id}`}
-                                tabIndex={active === id ? 0 : -1}
-                                className={`baboon-tab${active === id ? " is-active" : ""}`}
+                                id={`assistant-tab-${sub.panel}`}
+                                aria-selected={active === sub}
+                                aria-controls={`assistant-panel-${sub.panel}`}
+                                tabIndex={active === sub ? 0 : -1}
+                                className={`baboon-tab${active === sub ? " is-active" : ""}`}
                                 ref={(element) => {
-                                    if (element && focusTarget === id) {
+                                    if (element && focusTarget === sub.panel) {
                                         element.focus();
                                         setFocusTarget(null);
                                     }
                                 }}
-                                onClick={() => select(id)}
+                                onClick={() => select(index)}
                                 onKeyDown={(event) => onTabKeyDown(event, index)}
                             >
-                                <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-                                <span><strong>{label}</strong><small>{description}</small></span>
+                                <span><strong>{sub.label}</strong></span>
                             </button>
                         ))}
                     </div>
@@ -126,18 +175,14 @@ export default function BaboonAssistants() {
                     <div
                         className="baboon-panel"
                         role="tabpanel"
-                        id={`assistant-panel-${active}`}
-                        aria-labelledby={`assistant-tab-${active}`}
+                        id={`assistant-panel-${active.panel}`}
+                        aria-labelledby={`assistant-tab-${active.panel}`}
                     >
-                        {active === "chat" && <AssistantChatPanel />}
-                        {active === "assistants" && <AssistantsAdminPanel canManage={canManage} canAct={canAct} />}
-                        {active === "sources" && <AssistantSourcesPanel />}
-                        {active === "providers" && <AssistantProvidersPanel />}
-                        {active === "settings" && <AssistantSettingsPanel />}
-                        {active === "audit" && <AssistantAuditPanel />}
+                        {renderPanel(active.panel)}
                     </div>
                 </>
             )}
+            </AgentHeaderSlotProvider>
         </div>
     );
 }

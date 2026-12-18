@@ -6,6 +6,7 @@
 // parseApiDateTime faz a conversão correta.
 // ============================================================
 
+import type { AssistantRunStatus, AssistantRunStepKind, AssistantRunStepStatus } from "../../../types/baboonAssistants";
 import { parseApiDateTime } from "../../../utils/dateTime";
 
 export function formatAssistantDate(value: string | null): string {
@@ -25,6 +26,14 @@ export const ASSISTANT_AUDIT_EVENT_LABELS: Record<string, string> = {
     "chat.ask": "Pergunta",
     "chat.action": "Ação do agente",
     "chat.download": "Download de arquivo",
+    "chat.action_expire_failed": "Falha ao vencer ação pendente",
+    "chat.session_close_failed": "Falha ao encerrar sessão do provedor",
+    "chat.cancel": "Pergunta cancelada",
+    "chat.fallback": "Modelo reserva usado",
+    "chat.memory_summary_failed": "Falha ao resumir a conversa",
+    "chat.attachment.upload": "Anexo enviado",
+    "chat.attachment.download": "Anexo baixado",
+    "chat.attachment.incorporate": "Anexo incorporado à base",
     "conversation.rename": "Conversa renomeada",
     "conversation.delete": "Conversa apagada",
     "assistant.create": "Agente criado",
@@ -34,6 +43,10 @@ export const ASSISTANT_AUDIT_EVENT_LABELS: Record<string, string> = {
     "assistant.unpublish": "Agente despublicado",
     "assistant.restore": "Agente voltou de versão",
     "assistant.delete": "Agente excluído",
+    "assistant.duplicate": "Agente duplicado",
+    "assistant.guardrails": "Proteções alteradas",
+    "assistant.content_filter": "Filtro do agente alterado",
+    "chat.filter": "Filtro de conteúdo",
     "source.create": "Fonte criada",
     "source.update": "Fonte alterada",
     "source.publish": "Nova versão de fonte",
@@ -43,12 +56,14 @@ export const ASSISTANT_AUDIT_EVENT_LABELS: Record<string, string> = {
     "source.tool_failed": "Falha numa função da fonte",
     "source.responder_failed": "Falha na resposta da fonte",
     "source.credential_failed": "Falha ao ler credencial",
+    "source.device_failed": "Falha na máquina da fonte",
     "folder.create": "Pasta criada",
     "folder.update": "Pasta alterada",
     "folder.delete": "Pasta excluída",
     "provider.create": "Provedor criado",
     "provider.update": "Provedor alterado",
     "provider.test": "Teste de provedor",
+    "provider.models": "Modelos do provedor buscados",
     "provider.delete": "Provedor excluído",
     "provider.key_in_url": "Chave no endereço liberada",
     "provider.credential_failed": "Falha ao ler credencial do provedor",
@@ -56,8 +71,45 @@ export const ASSISTANT_AUDIT_EVENT_LABELS: Record<string, string> = {
     "provider.decrypt_failed": "Falha ao ler chave",
     "settings.update": "Configurações alteradas",
     "settings.ceilings": "Tetos alterados",
+    "settings.new_screens": "Telas novas de Agentes alteradas",
     "audit.export": "Auditoria exportada",
+    "knowledge.base_save": "Base de conhecimento salva",
+    "knowledge.base_delete": "Base de conhecimento excluída",
+    "knowledge.document_add": "Documento adicionado",
+    "knowledge.document_download": "Documento baixado",
+    "knowledge.document_reprocess": "Documento reprocessado",
+    "knowledge.document_revoke": "Documento revogado",
+    "knowledge.search_failed": "Falha na busca do Conhecimento",
+    "mcp.create": "Servidor MCP cadastrado",
+    "mcp.update": "Servidor MCP alterado",
+    "mcp.delete": "Servidor MCP excluído",
+    "mcp.test": "Servidor MCP testado",
+    "mcp.connect": "Conta conectada ao servidor MCP",
+    "mcp.disconnect": "Conta desconectada do servidor MCP",
+    "mcp.credential_failed": "Falha ao ler credencial do servidor MCP",
+    "mcp.token_failed": "Falha ao renovar login do servidor MCP",
+    "mcp.tool_failed": "Falha em ferramenta MCP",
+    "mcp.token.created": "Token do MCP do SAVANNAZ criado",
+    "mcp.token.revoked": "Token do MCP do SAVANNAZ revogado",
+    "mcp.settings.updated": "Configuração do MCP do SAVANNAZ alterada",
+    "mcp.tool.updated": "Ferramenta do MCP do SAVANNAZ alterada",
 };
+
+// Duração de uma pergunta: "1,2 s", "850 ms", "2 min 05 s"; sem dado: "—".
+export function formatDuration(ms: number | null | undefined): string {
+    if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return "—";
+    if (ms < 1000) return `${Math.round(ms)} ms`;
+    const seconds = ms / 1000;
+    if (seconds < 60) return `${seconds.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
+    const whole = Math.round(seconds);
+    return `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
+}
+
+// Taxa de sucesso de 0 a 1 em porcentagem; sem dado: "—".
+export function formatRate(rate: number | null | undefined): string {
+    if (rate === null || rate === undefined || !Number.isFinite(rate)) return "—";
+    return `${(rate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`;
+}
 
 // Mesmos valores de AuditOutcome na API.
 export const ASSISTANT_AUDIT_OUTCOME_LABELS: Record<string, string> = {
@@ -73,6 +125,47 @@ export const ASSISTANT_AUDIT_OUTCOME_LABELS: Record<string, string> = {
 
 // Resultados mostrados em vermelho.
 export const ASSISTANT_AUDIT_BAD_OUTCOMES = new Set(["error", "denied", "denied_auto", "canceled", "expired"]);
+
+// Estados de uma execução (pergunta a um agente), iguais aos da API.
+export const ASSISTANT_RUN_STATUS_LABELS: Record<AssistantRunStatus, string> = {
+    na_fila: "Na fila",
+    rodando: "Rodando",
+    aguardando_aprovacao: "Aguardando aprovação",
+    concluida: "Concluída",
+    falhou: "Falhou",
+    cancelada: "Cancelada",
+    interrompida: "Interrompida",
+};
+
+// Execuções que ainda podem mudar sozinhas (a tela relê enquanto houver).
+export const ASSISTANT_RUN_ACTIVE = new Set<AssistantRunStatus>(["na_fila", "rodando", "aguardando_aprovacao"]);
+
+// Cor do selo de estado: verde, amarelo (em andamento), vermelho ou cinza.
+export function runStatusTone(status: AssistantRunStatus | AssistantRunStepStatus): "active" | "warning" | "revoked" | "off" {
+    if (status === "concluida" || status === "ok" || status === "aprovada") return "active";
+    if (status === "falhou" || status === "negada" || status === "interrompida") return "revoked";
+    if (status === "cancelada") return "off";
+    return "warning";
+}
+
+export const ASSISTANT_RUN_STEP_KIND_LABELS: Record<AssistantRunStepKind, string> = {
+    ia: "IA",
+    fonte: "Fonte",
+    conhecimento: "Conhecimento",
+    aprovacao: "Aprovação",
+    mcp: "Ferramenta MCP",
+};
+
+export const ASSISTANT_RUN_STEP_STATUS_LABELS: Record<AssistantRunStepStatus, string> = {
+    rodando: "Rodando",
+    ok: "Concluída",
+    falhou: "Falhou",
+    cancelada: "Cancelada",
+    aguardando: "Aguardando",
+    aprovada: "Aprovada",
+    negada: "Negada",
+    interrompida: "Interrompida",
+};
 
 // Nome curto e único dos dois tipos de fonte, igual em todas as telas.
 export const SOURCE_MODE_LABELS = {

@@ -71,6 +71,19 @@ _REGRA_CITACAO_NUMERADA = (
     "Ao usar um trecho, cite o número dele entre colchetes, por exemplo [2]."
 )
 
+# Saída JSON: substitui a regra de citação (o JSON não leva [1], [2]...).
+_REGRA_JSON = (
+    "\nResponda só com um objeto JSON válido, sem texto antes ou depois e sem cercas de código."
+)
+_REGRA_JSON_ESQUEMA = "\nO objeto JSON precisa seguir este esquema (JSON Schema):\n"
+_CONSERTO_JSON = (
+    "A resposta anterior não é um objeto JSON válido{motivo}. Responda de novo só com o objeto JSON "
+    "corrigido, sem texto antes ou depois."
+)
+MAX_CONSERTOS_JSON = 1
+_CERCA_JSON = re.compile(r"^```(?:json)?[ \t]*\n?(.*?)\n?```$", re.DOTALL | re.IGNORECASE)
+MAX_PAGINAS_DE_MODELOS = 20
+
 _AVISO_LIMITE = "Limite de chamadas de ferramentas desta pergunta atingido. Responda com o que já foi encontrado."
 
 TOOL_INPUT_SCHEMA = {
@@ -112,6 +125,9 @@ class Excerpt:
 class ToolSpec:
     name: str
     description: str
+    # Campos próprios da ferramenta (ex.: ferramenta de servidor MCP).
+    # Sem esquema, a ferramenta é uma função de Fonte e recebe só `texto`.
+    input_schema: dict | None = field(default=None, hash=False, compare=False)
 
 
 @dataclass
@@ -121,6 +137,8 @@ class ToolOutcome:
     excerpts: list[Excerpt] = field(default_factory=list)
     text: str | None = None
     error: str | None = None
+    # Imagens (data:image/...) que vão para o chat, nunca para o texto da IA.
+    images: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -191,11 +209,72 @@ if _FILTRO_DO_LOG not in logging.getLogger("httpx2").filters:
     logging.getLogger("httpx2").addFilter(_FILTRO_DO_LOG)
 
 
-def _sistema(instructions: str, limites: Limites) -> str:
-    sistema = _REGRAS_BASE.format(limite=limites.max_tool_calls) + _REGRA_CITACAO_NUMERADA
+def _sistema(
+    instructions: str,
+    limites: Limites,
+    *,
+    guardrails: str | None = None,
+    output_format: str = "text",
+    output_schema: dict | None = None,
+) -> str:
+    """guardrails (Proteções do agente) trocam as regras padrão; só
+    {limite} é trocado, o resto do texto vai como está."""
+
+    if guardrails and guardrails.strip():
+        sistema = guardrails.strip().replace("{limite}", str(limites.max_tool_calls))
+    else:
+        sistema = _REGRAS_BASE.format(limite=limites.max_tool_calls)
+    if output_format == "json":
+        sistema += _REGRA_JSON
+        if output_schema:
+            sistema += _REGRA_JSON_ESQUEMA + json.dumps(output_schema, ensure_ascii=False)
+    else:
+        sistema += _REGRA_CITACAO_NUMERADA
     if instructions.strip():
         sistema += "\n\nInstruções deste assistente:\n" + instructions.strip()
     return sistema
+
+
+MAX_ARGUMENTOS_BYTES = 64 * 1024
+ARGUMENTOS_INVALIDOS = "ERRO: argumentos inválidos para esta ferramenta."
+ARGUMENTOS_GRANDES = "ERRO: argumentos grandes demais para esta ferramenta."
+
+
+def _dicionario_da_ferramenta(entrada) -> dict | str:
+    """Argumentos de ferramenta com esquema próprio: um objeto JSON.
+
+    Devolve o dicionário ou a mensagem de erro (str) para a IA.
+    """
+    if entrada is None or entrada == "":
+        return {}
+    if isinstance(entrada, str):
+        try:
+            entrada = json.loads(entrada)
+        except (TypeError, ValueError):
+            return ARGUMENTOS_INVALIDOS
+    if not isinstance(entrada, dict):
+        return ARGUMENTOS_INVALIDOS
+    try:
+        tamanho = len(json.dumps(entrada, ensure_ascii=False).encode("utf-8"))
+    except (TypeError, ValueError):
+        return ARGUMENTOS_INVALIDOS
+    if tamanho > MAX_ARGUMENTOS_BYTES:
+        return ARGUMENTOS_GRANDES
+    return entrada
+
+
+def chamar_ferramenta(executar, spec: "ToolSpec | None", nome: str, entrada, todos: list) -> str:
+    """Roda a ferramenta com os argumentos certos para o tipo dela.
+
+    Fonte (sem esquema) recebe o texto; ferramenta com esquema recebe o
+    dicionário. Argumentos ruins voltam como erro sem executar nada.
+    """
+    if spec is not None and spec.input_schema is not None:
+        argumento = _dicionario_da_ferramenta(entrada)
+        if isinstance(argumento, str):
+            return argumento
+        return _resultado_em_texto(executar(nome, argumento), todos)
+    return _resultado_em_texto(executar(nome, _texto_da_ferramenta(entrada)), todos)
 
 
 def _texto_da_ferramenta(entrada) -> str:
@@ -390,10 +469,19 @@ def _enviar(
     transport,
     segredos: list[str],
     max_bytes: int = MAX_RESPONSE_BYTES,
+    *,
+    metodo: str = "POST",
+    url: str | None = None,
+    status_ok: tuple[int, ...] | None = None,
 ) -> dict:
-    """POST no endereço do molde. Nunca devolve o corpo de erro."""
+    """POST no endereço do molde (GET só para "Buscar modelos", sem
+    corpo). Nunca devolve o corpo de erro.
 
-    url = _url(molde, base_url, api_key)
+    status_ok (bancos de vetores): qualquer 2xx ou um desses códigos
+    conta como sucesso, e corpo vazio ou que não é JSON vira {}. Corpo
+    None não vai no pedido."""
+
+    url = url or _url(molde, base_url, api_key)
     cabecalhos = _cabecalhos(molde, api_key)
     if api_key:
         segredos = [api_key, quote(api_key, safe=""), quote_plus(api_key), *segredos]
@@ -405,7 +493,12 @@ def _enviar(
                 follow_redirects=False,
                 transport=transport,
             ) as cliente:
-                resposta = cliente.post(url, headers=cabecalhos, json=corpo)
+                if metodo == "GET" or (status_ok is not None and corpo is None):
+                    resposta = cliente.request(metodo, url, headers=cabecalhos)
+                elif metodo == "POST":
+                    resposta = cliente.post(url, headers=cabecalhos, json=corpo)
+                else:
+                    resposta = cliente.request(metodo, url, headers=cabecalhos, json=corpo)
         except httpx2.HTTPError as erro:
             if tentativa + 1 < tentativas and not isinstance(erro, httpx2.TimeoutException):
                 continue
@@ -413,6 +506,14 @@ def _enviar(
         if resposta.status_code in (429, 500, 502, 503, 504) and tentativa + 1 < tentativas:
             time.sleep(min(2.0, 0.5 * (tentativa + 1)))
             continue
+        if status_ok is not None and (200 <= resposta.status_code < 300 or resposta.status_code in status_ok):
+            if len(resposta.content) > max_bytes:
+                raise ProviderError("provedor_indisponivel")
+            try:
+                dados = resposta.json() if resposta.content else {}
+            except ValueError:
+                dados = {}
+            return dados if isinstance(dados, (dict, list)) else {}
         if resposta.status_code != 200:
             erro = _erro_http(resposta.status_code)
             erro.mensagem = _registrar_erro(molde, resposta.status_code, resposta, segredos)
@@ -535,20 +636,61 @@ def _ferramentas(molde: dict, tools: list[ToolSpec]) -> list:
     return [
         moldes.preencher(
             molde["ferramenta"],
-            {"nome": t.name, "descricao": t.description, "esquema": TOOL_INPUT_SCHEMA},
+            {"nome": t.name, "descricao": t.description, "esquema": t.input_schema or TOOL_INPUT_SCHEMA},
         )
         for t in tools
     ]
 
 
-def _corpo(molde: dict, *, model: str, sistema: str, mensagens: list, ferramentas: list, forcar: bool) -> dict:
-    corpo = moldes.preencher(
-        molde["pedido"]["corpo"],
-        {"modelo": model, "sistema": sistema, "mensagens": mensagens, "ferramentas": ferramentas},
-    )
+def _corpo(
+    molde: dict,
+    *,
+    model: str,
+    sistema: str,
+    mensagens: list,
+    ferramentas: list,
+    forcar: bool,
+    criatividade: float | None = None,
+    saida_json: bool = False,
+    esquema: dict | None = None,
+) -> dict:
+    variaveis = {"modelo": model, "sistema": sistema, "mensagens": mensagens, "ferramentas": ferramentas}
+    if criatividade is not None:
+        variaveis["criatividade"] = criatividade
+    corpo = moldes.preencher(molde["pedido"]["corpo"], variaveis)
     if forcar and ferramentas and molde["pedido"].get("sem_ferramentas_agora"):
         corpo = moldes.juntar(corpo, molde["pedido"]["sem_ferramentas_agora"])
+    extra = molde["pedido"].get("saida_json") if saida_json else None
+    if extra:
+        # Com {{esquema_saida}}, só entra quando o agente tem esquema.
+        usa_esquema = ("esquema_saida", None) in moldes._variaveis(extra)
+        if esquema or not usa_esquema:
+            corpo = moldes.juntar(corpo, moldes.preencher(extra, {"esquema_saida": esquema}))
     return corpo
+
+
+def _ler_json(texto: str, esquema: dict | None) -> tuple[dict | None, str]:
+    """(objeto, "") ou (None, motivo curto para o pedido de conserto)."""
+
+    bruto = texto.strip()
+    cerca = _CERCA_JSON.match(bruto)
+    if cerca:
+        bruto = cerca.group(1).strip()
+    try:
+        dados = json.loads(bruto)
+    except ValueError:
+        return None, ""
+    if not isinstance(dados, dict):
+        return None, " (precisa ser um objeto {...})"
+    if esquema:
+        import jsonschema
+
+        erro = jsonschema.validators.validator_for(esquema)(esquema).iter_errors(dados)
+        primeiro = next(iter(sorted(erro, key=lambda e: list(e.path))), None)
+        if primeiro is not None:
+            onde = "/".join(str(p) for p in primeiro.path) or "raiz"
+            return None, f" (não segue o esquema em {onde})"
+    return dados, ""
 
 
 def _mensagens_iniciais(molde: dict, sistema: str, history: list[tuple[str, str]], question: str) -> list:
@@ -589,15 +731,23 @@ def responder(
     history: list[tuple[str, str]],
     question: str,
     tools: list[ToolSpec],
-    executar: Callable[[str, str], ToolOutcome],
+    executar: Callable[[str, "str | dict"], ToolOutcome],
     transport=None,
     limites: Limites | None = None,
+    creativity: float | None = None,
+    output_format: str = "text",
+    output_schema: dict | None = None,
+    guardrails: str | None = None,
 ) -> Answer:
     """
     Pede a resposta à IA, deixando-a chamar as funções das Fontes.
 
     history: pares (role, texto) das mensagens anteriores, sem os
     trechos (só a pergunta e a resposta de cada vez).
+
+    output_format "json": a resposta precisa ser um objeto JSON (e seguir
+    output_schema, se houver). Fora disso a IA recebe 1 pedido de
+    conserto; errou de novo, ProviderError("saida_json_invalida").
     """
 
     molde = template
@@ -605,18 +755,26 @@ def responder(
         raise ProviderError("molde_incompleto")
     limites = limites or Limites()
     controle = _Controle(limites)
-    sistema = _sistema(instructions, limites)
+    em_json = output_format == "json"
+    sistema = _sistema(
+        instructions, limites, guardrails=guardrails, output_format=output_format, output_schema=output_schema,
+    )
     mensagens = _mensagens_iniciais(molde, sistema, history, question)
     ferramentas = _ferramentas(molde, tools) if tools else []
     todos: list[Excerpt] = []
     nomes = {t.name for t in tools}
+    especs = {t.name: t for t in tools}
     regras = molde["resposta"]
     forcar_resposta = False
+    consertos = 0
 
     # Cada volta com ferramentas consome ao menos uma chamada; +2 dá a
-    # volta final sem ferramentas e uma folga.
-    for _ in range(limites.max_tool_calls + 2):
-        corpo = _corpo(molde, model=model, sistema=sistema, mensagens=mensagens, ferramentas=ferramentas, forcar=forcar_resposta)
+    # volta final sem ferramentas e uma folga (+ os consertos do JSON).
+    for _ in range(limites.max_tool_calls + 2 + (MAX_CONSERTOS_JSON if em_json else 0)):
+        corpo = _corpo(
+            molde, model=model, sistema=sistema, mensagens=mensagens, ferramentas=ferramentas,
+            forcar=forcar_resposta, criatividade=creativity, saida_json=em_json, esquema=output_schema,
+        )
         dados = _enviar(
             molde, base_url, api_key, corpo, controle.tempo_da_chamada(), transport, [question],
             limites.max_response_bytes,
@@ -642,7 +800,7 @@ def responder(
                 else:
                     controle.chamadas += 1
                     argumentos = moldes.ler(pedido, regras["pedido_argumentos"])
-                    conteudo = _resultado_em_texto(executar(nome, _texto_da_ferramenta(argumentos)), todos)
+                    conteudo = chamar_ferramenta(executar, especs.get(nome), nome, argumentos, todos)
                 identificador = moldes.ler(pedido, regras["pedido_id"]) if regras.get("pedido_id") else None
                 resultados.append(
                     moldes.preencher(
@@ -660,7 +818,31 @@ def responder(
 
         texto = _texto(moldes.ler(leitura, regras["texto"])).strip()
         if not texto:
+            if controle.chamadas >= limites.max_tool_calls:
+                # As consultas acabaram e a IA não fechou a resposta.
+                raise ProviderError("limite_sem_resposta")
             raise ProviderError("resposta_vazia")
+        if em_json:
+            dados_json, motivo_json = _ler_json(texto, output_schema)
+            if dados_json is None:
+                if consertos >= MAX_CONSERTOS_JSON:
+                    raise ProviderError("saida_json_invalida")
+                consertos += 1
+                mensagens.append(moldes.preencher(molde["mensagens"]["assistente"], {"texto": texto}))
+                mensagens.append(
+                    moldes.preencher(
+                        molde["mensagens"]["usuario"], {"texto": _CONSERTO_JSON.format(motivo=motivo_json)}
+                    )
+                )
+                continue
+            return Answer(
+                text=json.dumps(dados_json, ensure_ascii=False, indent=2),
+                excerpts=todos,
+                cited_indexes=set(),
+                model=modelo_usado,
+                tool_calls=controle.chamadas,
+                truncated=motivo is not None and str(motivo) in regras.get("motivo_corte", []),
+            )
         citados = {
             int(n) - 1 for n in re.findall(r"\[(\d{1,3})\]", texto) if 1 <= int(n) <= len(todos)
         }
@@ -674,6 +856,41 @@ def responder(
         )
 
     raise ProviderError("resposta_vazia")
+
+
+def listar_modelos(template: dict, api_key: str | None, base_url: str, transport=None) -> list[dict]:
+    """
+    "Buscar modelos": GET na seção "modelos" do molde, página a página
+    (até MAX_PAGINAS_DE_MODELOS). Devolve [{"id", "name"}] sem repetir.
+    """
+
+    secao = template.get("modelos")
+    if not isinstance(secao, dict):
+        raise ProviderError("molde_incompleto")
+    endereco = _url({"pedido": {"caminho": secao["caminho"]}}, base_url, api_key)
+    proxima = secao.get("proxima") or {}
+    vistos: dict[str, str] = {}
+    cursor = None
+    for _ in range(MAX_PAGINAS_DE_MODELOS):
+        url = endereco
+        if cursor is not None:
+            url += ("&" if "?" in url else "?") + f"{proxima['parametro']}={quote(str(cursor), safe='')}"
+        dados = _enviar(template, base_url, api_key, {}, 60, transport, [], metodo="GET", url=url)
+        itens = moldes.ler(dados, secao["lista"])
+        for item in itens if isinstance(itens, list) else []:
+            if not isinstance(item, dict):
+                continue
+            ident = moldes.ler(item, secao["id"])
+            if not isinstance(ident, str) or not ident.strip():
+                continue
+            nome = moldes.ler(item, secao["nome"]) if secao.get("nome") else None
+            vistos.setdefault(ident.strip(), nome.strip() if isinstance(nome, str) and nome.strip() else ident.strip())
+        if not proxima or not moldes.ler(dados, proxima["tem_mais"]):
+            break
+        cursor = moldes.ler(dados, proxima["cursor"])
+        if cursor in (None, ""):
+            break
+    return [{"id": ident, "name": nome} for ident, nome in vistos.items()]
 
 
 def testar_conexao(template: dict, api_key: str | None, model: str, base_url: str, transport=None) -> None:

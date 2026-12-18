@@ -16,13 +16,14 @@
 //   (estado de interface, sem conteúdo de conversa).
 // ============================================================
 
-import { Bot, ChevronDown, ChevronRight, Folder, FolderOpen } from "lucide-react";
+import { ChevronDown, ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { AssistantPublicItem } from "../../../types/baboonAssistants";
 import SearchField from "../../ui/SearchField";
 import { buildTreeView, moveTreeFocus } from "../../ui/tree/buildTreeView";
 import type { TreeItem, TreeViewNode } from "../../ui/tree/types";
+import { AgentIcon } from "./agentIcons";
 import { formatFolderPath } from "./assistantFolders";
 
 interface PickerItem extends TreeItem<string> {
@@ -114,7 +115,7 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
             onClick={() => choose(assistant)}
             onKeyDown={(event) => onTreeKeyDown(event)}
         >
-            <span className="assistant-picker__avatar" aria-hidden="true"><Bot size={16} strokeWidth={1.8} /></span>
+            <span className="assistant-picker__avatar" aria-hidden="true"><AgentIcon name={assistant.icon} size={16} /></span>
             <span className="assistant-picker__text">
                 <strong>{assistant.name}</strong>
                 {detail && <small>{detail}</small>}

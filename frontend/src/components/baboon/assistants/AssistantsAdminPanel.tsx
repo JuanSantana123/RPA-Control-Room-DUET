@@ -33,8 +33,8 @@
 // desligado, um provedor que age é recusado pelo servidor.
 // ============================================================
 
-import { Bot, Database, FlaskConical, Folder, FolderPlus, History, Pencil, Plus, RefreshCw, Server, ShieldCheck, Trash2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { FolderPlus, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
@@ -50,108 +50,30 @@ import type {
 } from "../../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
 import { Button } from "../../ui/Button";
-import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import { FolderEditorDialog } from "../../ui/FolderEditorDialog";
-import PanelHeader from "../../ui/PanelHeader";
 import PremiumSelect from "../../ui/PremiumSelect";
 import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
 import AssistantFolderTree, { type AssistantTreeItem } from "./AssistantFolderTree";
+import {
+    AI_ROLE_LABELS,
+    CAN_ACT_CONFIRMATION,
+    DATA_WARNING,
+    optionalNumber,
+    optionalNumberError,
+    sourceAnswersAlone,
+} from "./assistantEditorRules";
 import AssistantFormDialog from "./AssistantFormDialog";
+import { CheckList, FormStep } from "./AssistantFormParts";
 import { folderOptions, folderPath, formatFolderPath } from "./assistantFolders";
 import AssistantGuide from "./AssistantGuide";
+import AssistantCatalog, { AssistantSummary } from "./AssistantCatalog";
+import { AgentHeaderActions } from "./agentUi";
+import AssistantEditorDialog from "./AssistantEditorDialog";
 import { AssistantDraftTestDialog, AssistantReleasesDialog } from "./AssistantReleaseDialogs";
-import { SOURCE_MODE_LABELS, formatAssistantDate } from "./assistantFormat";
-
-const CAN_ACT_CONFIRMATION = "PODE AGIR";
-const DATA_WARNING = "O Lion não controla para onde o código da fonte envia os dados; isso é responsabilidade da TI que publicou a fonte.";
-
-function sourceAnswersAlone(source: SourceItem | undefined): boolean {
-    return source?.current_version?.mode === "responder";
-}
-
-const AI_ROLE_LABELS: Record<AiDeviceOption["workload_role"], string> = {
-    ai: "Função IA",
-    rpa_ai: "Função RPA e IA",
-};
-
-function CheckList<K extends number | string, T extends { id: K; name: string }>({
-    legend,
-    hint,
-    empty,
-    items,
-    selected,
-    onChange,
-    isDisabled,
-    noteFor,
-}: {
-    legend: string;
-    hint: string;
-    empty: string;
-    items: T[];
-    selected: K[];
-    onChange: (next: K[]) => void;
-    isDisabled?: (item: T) => boolean;
-    noteFor?: (item: T) => string;
-}) {
-    return (
-        <fieldset className="mcp-role-picker">
-            <legend>{legend}</legend>
-            <p className="mcp-role-picker__hint">{hint}</p>
-            {items.length === 0 ? (
-                <p className="mcp-role-picker__hint">{empty}</p>
-            ) : (
-                <div className="mcp-role-picker__options">
-                    {items.map((item) => (
-                        <label key={item.id} className="mcp-role-option">
-                            <input
-                                type="checkbox"
-                                disabled={!selected.includes(item.id) && Boolean(isDisabled?.(item))}
-                                checked={selected.includes(item.id)}
-                                onChange={(event) => onChange(
-                                    event.target.checked
-                                        ? [...selected, item.id]
-                                        : selected.filter((id) => id !== item.id),
-                                )}
-                            />
-                            <span>
-                                {item.name}
-                                {noteFor?.(item) && <small className="assistant-option-note">{noteFor(item)}</small>}
-                            </span>
-                        </label>
-                    ))}
-                </div>
-            )}
-        </fieldset>
-    );
-}
-
-function FormStep({ number, title, hint, children }: { number: number; title: string; hint?: string; children: ReactNode }) {
-    return (
-        <section className="assistant-step" aria-label={`Passo ${number}: ${title}`}>
-            <h3 className="assistant-step__title">
-                <span className="assistant-step__number" aria-hidden="true">{number}</span>
-                {title}
-            </h3>
-            {hint && <p className="assistant-step__hint">{hint}</p>}
-            {children}
-        </section>
-    );
-}
-
-// Campo opcional de número: vazio = usa a aba Configurações.
-function optionalNumber(text: string): number | null {
-    const trimmed = text.trim();
-    return trimmed ? Number(trimmed) : null;
-}
-
-function optionalNumberError(text: string, min: number): string {
-    const trimmed = text.trim();
-    if (!trimmed) return "";
-    return /^\d+$/.test(trimmed) && Number(trimmed) >= min ? "" : `Use um número inteiro a partir de ${min}, ou deixe vazio.`;
-}
+import { SOURCE_MODE_LABELS } from "./assistantFormat";
 
 function AssistantDialog({
     current,
@@ -280,7 +202,7 @@ function AssistantDialog({
                 <CheckList
                     legend="Fontes de conhecimento"
                     hint={`Uma fonte do tipo "${SOURCE_MODE_LABELS.responder}" precisa ficar sozinha no agente.`}
-                    empty="Nenhuma fonte cadastrada. Quem administra cadastra na aba Fontes de conhecimento."
+                    empty="Nenhuma fonte cadastrada. Quem administra cadastra em Ferramentas, na área Fontes Python."
                     items={sources}
                     selected={sourceIds}
                     onChange={setSourceIds}
@@ -361,7 +283,7 @@ function AssistantDialog({
                         <TextField
                             id="assistant-edit-max-tool-calls"
                             label="Consultas às fontes por pergunta (opcional)"
-                            description={`Vazio: usa o valor da aba Configurações.${current ? ` Hoje vale ${current.effective_max_tool_calls}.` : ""}`}
+                            description={`Vazio: usa o valor da página Configurações.${current ? ` Hoje vale ${current.effective_max_tool_calls}.` : ""}`}
                             inputMode="numeric"
                             maxLength={4}
                             value={maxToolCalls}
@@ -371,7 +293,7 @@ function AssistantDialog({
                         <TextField
                             id="assistant-edit-deadline"
                             label="Tempo total da pergunta, em segundos (opcional)"
-                            description={`Vazio: usa o valor da aba Configurações.${current ? ` Hoje vale ${current.effective_answer_deadline_seconds} s.` : ""}`}
+                            description={`Vazio: usa o valor da página Configurações.${current ? ` Hoje vale ${current.effective_answer_deadline_seconds} s.` : ""}`}
                             inputMode="numeric"
                             maxLength={5}
                             value={deadline}
@@ -474,7 +396,16 @@ function AssistantDialog({
     );
 }
 
-export default function AssistantsAdminPanel({ canManage, canAct = false }: { canManage: boolean; canAct?: boolean }) {
+// newScreens: chave "Telas novas de Agentes". Desligada, tudo fica como antes.
+export default function AssistantsAdminPanel({
+    canManage,
+    canAct = false,
+    newScreens = false,
+}: {
+    canManage: boolean;
+    canAct?: boolean;
+    newScreens?: boolean;
+}) {
     const { confirm, notify } = useInteraction();
     const assistants = useMcpResource(baboonAssistantsApi.listAssistants, {
         enabled: true,
@@ -500,6 +431,20 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
         enabled: true,
         errorMessage: "Não foi possível carregar as máquinas de IA.",
     });
+    // Só o editor novo usa bases e responsável; com a chave desligada nada é pedido.
+    const knowledgeBases = useMcpResource(baboonAssistantsApi.listKnowledgeBases, {
+        enabled: Boolean(newScreens),
+        errorMessage: "Não foi possível carregar as bases de conhecimento.",
+    });
+    const owners = useMcpResource(baboonAssistantsApi.listOwnerOptions, {
+        enabled: Boolean(newScreens),
+        errorMessage: "Não foi possível carregar os usuários.",
+    });
+    // Servidores MCP: falha = o editor abre sem eles e não mexe nas ligações salvas.
+    const mcpServers = useMcpResource(baboonAssistantsApi.mcpServerOptions, {
+        enabled: Boolean(newScreens),
+        errorMessage: "Não foi possível carregar os servidores MCP.",
+    });
     const [editing, setEditing] = useState<AssistantAdminItem | "new" | null>(null);
     const [releasesOf, setReleasesOf] = useState<AssistantAdminItem | null>(null);
     const [testingDraft, setTestingDraft] = useState<AssistantAdminItem | null>(null);
@@ -510,6 +455,22 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
         { mode: "create" | "rename"; id: number | null; name: string; parentId: number | null } | null
     >(null);
     const [folderBusy, setFolderBusy] = useState(false);
+    const [favoriteBusyId, setFavoriteBusyId] = useState<number | null>(null);
+    // Proteções padrão: só o editor novo usa. Falha = editor deixa as proteções como estão.
+    const capabilities = useMcpResource(baboonAssistantsApi.capabilities, {
+        enabled: newScreens,
+        errorMessage: "Não foi possível carregar as proteções padrão.",
+    });
+
+    // Base criada ou usuário novo desde a última abertura entra na lista do editor.
+    const openEditor = (target: AssistantAdminItem | "new") => {
+        if (newScreens) {
+            void knowledgeBases.reload();
+            void owners.reload();
+            void mcpServers.reload();
+        }
+        setEditing(target);
+    };
 
     const roleNames = new Map((roles.data ?? []).map((role) => [role.id, role.name]));
     const sourceNames = new Map((sources.data ?? []).map((source) => [source.id, source.name]));
@@ -520,7 +481,9 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
     const folderIds = new Set(folderList.map((folder) => folder.id));
     const currentFolder = selectedFolder !== null && folderIds.has(selectedFolder) ? selectedFolder : null;
     const list = currentFolder === null ? allAssistants : allAssistants.filter((item) => item.folder_id === currentFolder);
-    const optionsReady = Boolean(roles.data && providers.data && sources.data && folders.data && aiDevices.data);
+    const optionsReady = Boolean(roles.data && providers.data && sources.data && folders.data && aiDevices.data)
+        // Telas novas: o editor também espera as proteções padrão (ou a falha delas).
+        && (!newScreens || Boolean(capabilities.data || capabilities.error));
     const loadError = assistants.error || roles.error || providers.error || sources.error || folders.error || aiDevices.error;
     const liveWithoutAiDevices = allAssistants.filter((item) => item.live_without_ai_devices).length;
 
@@ -630,6 +593,65 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
         }
     };
 
+    const unpublish = async (item: AssistantAdminItem) => {
+        const accepted = await confirm({
+            title: "Retirar publicação?",
+            description: "Quem conversa deixa de ver este agente. As conversas e as versões ficam guardadas; publique de novo quando quiser.",
+            detail: item.name,
+            confirmLabel: "Retirar publicação",
+            tone: "danger",
+        });
+        if (accepted) await togglePublication(item);
+    };
+
+    const duplicate = async (item: AssistantAdminItem) => {
+        setBusyId(item.id);
+        setActionError("");
+        try {
+            const copy = await baboonAssistantsApi.duplicateAssistant(item.id);
+            upsert(copy);
+            notify({ title: "Agente duplicado", message: `${copy.name} foi criado sem publicação.`, tone: "success" });
+        } catch (err) {
+            setActionError(getApiErrorMessage(err, "Não foi possível duplicar o agente."));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const toggleFavorite = async (item: AssistantAdminItem) => {
+        setFavoriteBusyId(item.id);
+        setActionError("");
+        try {
+            await baboonAssistantsApi.setFavorite(item.id, !item.is_favorite);
+            assistants.replace((current) => (current ?? []).map((entry) => (
+                entry.id === item.id ? { ...entry, is_favorite: !item.is_favorite } : entry
+            )));
+        } catch (err) {
+            setActionError(getApiErrorMessage(err, "Não foi possível mudar o favorito."));
+        } finally {
+            setFavoriteBusyId(null);
+        }
+    };
+
+    const saveAssistant = async (current: AssistantAdminItem | "new", payload: AssistantSave) => {
+        const saved = current === "new"
+            ? await baboonAssistantsApi.createAssistant(payload)
+            // Versão aberta, como veio da API: se outra pessoa salvou
+            // depois, a API recusa (409) e o formulário continua aberto.
+            : await baboonAssistantsApi.updateAssistant(current.id, {
+                ...payload,
+                expected_updated_at: current.updated_at,
+            });
+        upsert(saved);
+        setEditing(null);
+        notify({
+            title: current === "new" ? "Agente criado" : "Agente salvo",
+            message: current === "new" ? `${saved.name} foi criado sem publicação.` : saved.name,
+            tone: "success",
+        });
+        return saved;
+    };
+
     const remove = async (item: AssistantAdminItem) => {
         const accepted = await confirm({
             title: "Excluir agente?",
@@ -654,26 +676,16 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
     };
 
     return (
-        <section className="mcp-panel" aria-labelledby="assistant-admin-title">
-            <PanelHeader
-                titleId="assistant-admin-title"
-                title="Agentes"
-                description={canManage
-                    ? "Crie, publique e defina quem pode usar cada agente."
-                    : "Crie agentes e edite os seus. A publicação é feita por quem administra."}
-                icon={<Bot size={18} strokeWidth={1.8} />}
-                actions={(
-                    <>
-                        <Button variant="ghost" size="sm" busy={assistants.loading} loadingLabel="Atualizando" onClick={() => void reloadAll()}>
-                            <RefreshCw size={15} aria-hidden="true" />Atualizar
-                        </Button>
-                        <Button variant="primary" size="sm" disabled={!optionsReady} onClick={() => setEditing("new")}>
-                            <Plus size={15} aria-hidden="true" />
-                            {currentFolder === null ? "Novo agente" : "Novo agente aqui"}
-                        </Button>
-                    </>
-                )}
-            />
+        <section className="agent-page-section" aria-label="Agentes">
+            <AgentHeaderActions>
+                <Button variant="ghost" size="md" busy={assistants.loading} loadingLabel="Atualizando" onClick={() => void reloadAll()}>
+                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                </Button>
+                <Button variant="primary" size="md" disabled={!optionsReady} onClick={() => openEditor("new")}>
+                    <Plus size={15} aria-hidden="true" />
+                    {currentFolder === null ? "Novo agente" : "Novo agente aqui"}
+                </Button>
+            </AgentHeaderActions>
             {loadError && (
                 <FeedbackBanner
                     tone="error"
@@ -693,6 +705,8 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                     message="A versão publicada não tem máquina de IA escolhida. Quem conversa vê um aviso. Clique em Editar, marque as máquinas e publique de novo."
                 />
             )}
+
+            <AssistantSummary items={allAssistants} />
 
             <AssistantGuide />
 
@@ -742,115 +756,29 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                 />
             </aside>
             <div className="assistant-admin__list">
-            {!assistants.loading && !assistants.error && list.length === 0 ? (
-                <EmptyState
-                    compact
-                    icon={<Bot size={20} strokeWidth={1.8} />}
-                    title={currentFolder === null ? "Nenhum agente" : "Nenhum agente nesta pasta"}
-                    description={currentFolder === null
-                        ? "Crie o primeiro agente com Novo agente."
-                        : "Crie um agente aqui ou mova um agente para esta pasta pelo botão Editar."}
-                />
-            ) : (
-                <ul className="mcp-tool-list" aria-busy={assistants.loading}>
-                    {list.map((item) => (
-                        <li key={item.id} className="mcp-tool-row">
-                            <div className="mcp-tool-row__identity">
-                                <strong>{item.name}</strong>
-                                {item.description && <p>{item.description}</p>}
-                                <p>
-                                    {item.mode === "responder"
-                                        ? `Quem responde: a própria fonte (${SOURCE_MODE_LABELS.responder})`
-                                        : `Quem responde: a IA do Lion · Provedor: ${item.provider_id ? providerNames.get(item.provider_id) ?? `#${item.provider_id}` : "nenhum"}`}
-                                    {` · Atualizado em ${formatAssistantDate(item.updated_at)}`}
-                                </p>
-                            </div>
-                            <div className="mcp-tool-row__meta">
-                                <span className="mcp-tool-row__roles">
-                                    <Folder size={14} aria-hidden="true" />
-                                    {formatFolderPath(folderPath(folderList, item.folder_id))}
-                                </span>
-                                <span className="mcp-tool-row__roles">
-                                    <Database size={14} aria-hidden="true" />
-                                    {item.source_ids.length
-                                        ? item.source_ids.map((id) => sourceNames.get(id) ?? `Fonte #${id}`).join(", ")
-                                        : "Nenhuma fonte"}
-                                </span>
-                                <span className="mcp-tool-row__roles">
-                                    <ShieldCheck size={14} aria-hidden="true" />
-                                    {item.role_ids.length
-                                        ? item.role_ids.map((id) => roleNames.get(id) ?? `Perfil #${id}`).join(", ")
-                                        : "Nenhum perfil"}
-                                </span>
-                                <span className="mcp-tool-row__roles">
-                                    <Server size={14} aria-hidden="true" />
-                                    {item.ai_device_ids.length
-                                        ? item.ai_device_ids.map((id) => aiDeviceNames.get(id) ?? id).join(", ")
-                                        : "Nenhuma máquina de IA"}
-                                </span>
-                            </div>
-                            <div className="mcp-tool-row__actions">
-                                <span className={`mcp-status mcp-status--${item.published ? "active" : "off"}`}>
-                                    {item.published
-                                        ? `Publicado${item.published_version ? ` · v${item.published_version}` : ""}`
-                                        : "Não publicado"}
-                                </span>
-                                {item.draft_changed && (
-                                    <span className="mcp-status mcp-status--warning">Rascunho com mudanças</span>
-                                )}
-                                {item.live_without_ai_devices && (
-                                    <span className="mcp-status mcp-status--warning">Publicado sem máquina de IA</span>
-                                )}
-                                {item.can_act && (
-                                    <span className="mcp-status mcp-status--warning">Pode agir</span>
-                                )}
-                                {item.can_edit && (
-                                    <Button variant="secondary" size="sm" disabled={!optionsReady || busyId === item.id} onClick={() => setEditing(item)}>
-                                        Editar
-                                    </Button>
-                                )}
-                                {item.can_edit && (
-                                    <Button variant="secondary" size="sm" disabled={busyId === item.id} onClick={() => setTestingDraft(item)}>
-                                        <FlaskConical size={15} aria-hidden="true" />Testar rascunho
-                                    </Button>
-                                )}
-                                {item.can_edit && (
-                                    <Button variant="ghost" size="sm" disabled={busyId === item.id} onClick={() => setReleasesOf(item)}>
-                                        <History size={15} aria-hidden="true" />Versões
-                                    </Button>
-                                )}
-                                {canManage && (
-                                    <>
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            busy={busyId === item.id}
-                                            loadingLabel="Salvando"
-                                            onClick={() => void togglePublication(item)}
-                                        >
-                                            {item.published ? "Despublicar" : `Publicar v${item.next_version}`}
-                                        </Button>
-                                        {item.published && item.draft_changed && (
-                                            <Button
-                                                variant="primary"
-                                                size="sm"
-                                                busy={busyId === item.id}
-                                                loadingLabel="Publicando"
-                                                onClick={() => void publishDraft(item)}
-                                            >
-                                                {`Publicar v${item.next_version}`}
-                                            </Button>
-                                        )}
-                                        <Button variant="danger" size="sm" disabled={busyId === item.id} onClick={() => void remove(item)}>
-                                            Excluir
-                                        </Button>
-                                    </>
-                                )}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            )}
+            <AssistantCatalog
+                items={list}
+                loading={assistants.loading}
+                folders={folderList}
+                providerNames={providerNames}
+                sourceNames={sourceNames}
+                roleNames={roleNames}
+                aiDeviceNames={aiDeviceNames}
+                inFolder={currentFolder !== null}
+                canManage={canManage}
+                optionsReady={optionsReady}
+                busyId={busyId}
+                favoriteBusyId={favoriteBusyId}
+                onEdit={openEditor}
+                onTest={setTestingDraft}
+                onReleases={setReleasesOf}
+                onDuplicate={(item) => void duplicate(item)}
+                onFavorite={(item) => void toggleFavorite(item)}
+                onPublish={(item) => void togglePublication(item)}
+                onUnpublish={(item) => void unpublish(item)}
+                onPublishDraft={(item) => void publishDraft(item)}
+                onRemove={(item) => void remove(item)}
+            />
             </div>
             </div>
 
@@ -872,7 +800,33 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
                 />
             )}
 
-            {editing && roles.data && providers.data && sources.data && folders.data && aiDevices.data && (
+            {/* Espera as proteções padrão (ou a falha) para o editor abrir já com o texto certo. */}
+            {newScreens && editing && roles.data && providers.data && sources.data && folders.data && aiDevices.data
+                && (capabilities.data || capabilities.error) && (knowledgeBases.data || knowledgeBases.error)
+                && (owners.data || owners.error) && (mcpServers.data || mcpServers.error) && (
+                <AssistantEditorDialog
+                    current={editing === "new" ? null : editing}
+                    initialFolderId={currentFolder}
+                    roles={roles.data}
+                    providers={providers.data}
+                    sources={sources.data}
+                    folders={folders.data}
+                    aiDevices={aiDevices.data}
+                    knowledgeBases={knowledgeBases.data ?? []}
+                    mcpServers={mcpServers.data ?? null}
+                    owners={owners.data}
+                    canAct={canAct}
+                    canManage={canManage}
+                    defaultGuardrails={capabilities.data?.default_guardrails ?? null}
+                    onClose={() => setEditing(null)}
+                    onSave={async (payload, options) => {
+                        const saved = await saveAssistant(editing, payload);
+                        if (options.thenTest) setTestingDraft(saved);
+                    }}
+                />
+            )}
+
+            {!newScreens && editing && roles.data && providers.data && sources.data && folders.data && aiDevices.data && (
                 <AssistantDialog
                     current={editing === "new" ? null : editing}
                     initialFolderId={currentFolder}
@@ -916,7 +870,7 @@ export default function AssistantsAdminPanel({ canManage, canAct = false }: { ca
             )}
 
             {testingDraft && (
-                <AssistantDraftTestDialog assistant={testingDraft} onClose={() => setTestingDraft(null)} />
+                <AssistantDraftTestDialog assistant={testingDraft} newScreens={Boolean(newScreens)} onClose={() => setTestingDraft(null)} />
             )}
         </section>
     );

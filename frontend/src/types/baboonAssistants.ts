@@ -11,6 +11,10 @@
 
 export type ProviderKind = "anthropic" | "openai_compatible";
 
+// conversa: responde nos agentes. embeddings: transforma texto em vetores
+// para a busca por significado das bases de conhecimento.
+export type ProviderPurpose = "conversa" | "embeddings";
+
 // tools: a IA do Lion usa as funções da Fonte.
 // responder: o código da Fonte escreve a resposta sozinho.
 export type SourceMode = "tools" | "responder";
@@ -40,6 +44,10 @@ export interface ProviderSave {
     confirmation?: string | null;
     // "Este provedor age". Ausente mantém o que está salvo.
     acts?: boolean | null;
+    // Modelos que os agentes podem escolher. Ausente mantém a lista salva.
+    model_options?: string[] | null;
+    // Ausente mantém o uso salvo (novo: conversa).
+    purpose?: ProviderPurpose | null;
 }
 
 export interface ProviderItem {
@@ -61,6 +69,15 @@ export interface ProviderItem {
     acts: boolean;
     runs_in_cloud: boolean;
     updated_at: string | null;
+    // Modelos que os agentes podem escolher ([] = só o do provedor).
+    model_options: string[];
+    purpose: ProviderPurpose;
+}
+
+// Modelo devolvido pelo provedor em "Buscar modelos".
+export interface ProviderModelOption {
+    id: string;
+    name: string;
 }
 
 export interface ProviderTemplatePreset {
@@ -68,6 +85,7 @@ export interface ProviderTemplatePreset {
     name: string;
     base_url: string;
     template: ProviderTemplate;
+    purpose: ProviderPurpose;
 }
 
 export interface ActionResult {
@@ -147,6 +165,21 @@ export interface GlobalVariableOption {
     hidden: boolean;
 }
 
+// Filtro de conteúdo feito por código, sem depender da IA.
+export type ContentFilterMask = "cpf" | "email" | "cartao";
+
+// Padrão da empresa (Configurações): vale para todos os agentes.
+export interface ContentFilterCompany {
+    blocked_terms: string[];
+    mask: ContentFilterMask[];
+}
+
+// Regras do agente: somam às da empresa, nunca as desligam.
+export interface ContentFilterAgent extends ContentFilterCompany {
+    // Vazio = sem restrição de tema.
+    topic_terms: string[];
+}
+
 export interface AssistantSave {
     name: string;
     description: string | null;
@@ -166,6 +199,43 @@ export interface AssistantSave {
     // updated_at que a pessoa abriu, igual veio da API (sem converter).
     // Se outra pessoa alterou depois, salvar dá 409 e nada é sobrescrito.
     expected_updated_at?: string | null;
+    // Campos novos: ausentes mantêm o que está salvo.
+    // Modelo do agente; null usa o do provedor.
+    model?: string | null;
+    // Criatividade de 0 a 2; null não manda nada ao provedor.
+    creativity?: number | null;
+    output_format?: OutputFormat | null;
+    output_schema?: Record<string, unknown> | null;
+    // Proteções; null volta ao padrão. Só quem gerencia muda.
+    guardrails?: string | null;
+    // Filtro do agente. Ausente mantém. Só quem gerencia muda.
+    content_filter?: ContentFilterAgent | null;
+    // Bases de conhecimento. Ausente (ou null) mantém; [] tira todas.
+    knowledge_base_ids?: number[] | null;
+    // Ferramentas de servidores MCP. Ausente (ou null) mantém; [] tira todas.
+    mcp_servers?: McpToolLink[] | null;
+    // Perfil. Ausente mantém.
+    icon?: string | null;
+    owner_user_id?: number | null;
+    starter_prompts?: string[] | null;
+    memory_mode?: MemoryMode | null;
+    memory_turns?: number | null;
+    fallback_model?: string | null;
+    chat_files_mode?: ChatFilesMode | null;
+    chat_files_base_id?: number | null;
+}
+
+export type MemoryMode = "none" | "turns" | "summary";
+export type ChatFilesMode = "request" | "base";
+
+export type OutputFormat = "text" | "json";
+
+// Números do agente publicado (sem os testes do rascunho).
+export interface AssistantStats {
+    runs_today: number;
+    // 0 a 1 nos últimos 7 dias; null sem dados.
+    success_rate: number | null;
+    avg_duration_ms: number | null;
 }
 
 export interface AssistantPublish {
@@ -202,6 +272,28 @@ export interface AssistantAdminItem {
     draft_changed: boolean;
     // Número que a próxima publicação recebe.
     next_version: number;
+    model: string | null;
+    creativity: number | null;
+    output_format: OutputFormat;
+    output_schema: Record<string, unknown> | null;
+    // null = proteções padrão (AdminCapabilities.default_guardrails).
+    guardrails: string | null;
+    content_filter: ContentFilterAgent;
+    knowledge_base_ids: number[];
+    mcp_servers: McpToolLink[];
+    icon: string | null;
+    // Responsável: informativo, não muda quem pode editar.
+    owner_user_id: number | null;
+    owner_name: string | null;
+    starter_prompts: string[];
+    memory_mode: MemoryMode;
+    memory_turns: number | null;
+    fallback_model: string | null;
+    chat_files_mode: ChatFilesMode;
+    chat_files_base_id: number | null;
+    // Favorito de quem pede a lista.
+    is_favorite: boolean;
+    stats: AssistantStats;
 }
 
 // Versão publicada: cópia congelada do rascunho, sem a chave.
@@ -230,6 +322,17 @@ export interface AssistantSettings {
     source_tool_timeout_seconds: number;
     source_answer_timeout_seconds: number;
     source_download_timeout_seconds: number;
+    // Arquivos: Conhecimento, sites e anexos do chat.
+    knowledge_max_file_mb: number;
+    site_max_mb: number;
+    site_timeout_seconds: number;
+    site_max_redirects: number;
+    attachment_types: string[];
+    attachment_max_mb: number;
+    attachment_max_files: number;
+    attachment_expiry_days: number;
+    attachment_text_max_chars: number;
+    content_filter: ContentFilterCompany;
     updated_at: string | null;
 }
 
@@ -245,6 +348,16 @@ export interface AssistantSettingsSave {
     source_tool_timeout_seconds: number;
     source_answer_timeout_seconds: number;
     source_download_timeout_seconds: number;
+    knowledge_max_file_mb?: number | null;
+    site_max_mb?: number | null;
+    site_timeout_seconds?: number | null;
+    site_max_redirects?: number | null;
+    attachment_types?: string[] | null;
+    attachment_max_mb?: number | null;
+    attachment_max_files?: number | null;
+    attachment_expiry_days?: number | null;
+    attachment_text_max_chars?: number | null;
+    content_filter?: ContentFilterCompany | null;
     // Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation?: string | null;
 }
@@ -266,6 +379,12 @@ export interface RoleOption {
     name: string;
 }
 
+// Usuário ativo que pode ser o responsável do agente.
+export interface UserOption {
+    id: number;
+    name: string;
+}
+
 // Device com Função IA ou RPA e IA para escolher no assistente.
 export interface AiDeviceOption {
     agent_id: string;
@@ -280,12 +399,30 @@ export interface AdminCapabilities {
     can_manage: boolean;
     // Pode ligar "Pode agir" num assistente.
     can_act: boolean;
+    // Proteções padrão, para mostrar e restaurar no editor.
+    default_guardrails: string;
+}
+
+// Chaves das telas dos Agentes (qualquer permissão dos Agentes lê).
+export interface UiFlags {
+    new_screens: boolean;
+}
+
+export interface NewScreensSave {
+    new_screens: boolean;
+}
+
+export interface FavoriteSave {
+    favorite: boolean;
 }
 
 export interface AssistantPublicItem {
     id: number;
     name: string;
     description: string | null;
+    icon: string | null;
+    // Perguntas prontas da versão publicada.
+    starter_prompts: string[];
     // Nomes das pastas, da raiz até a pasta do assistente.
     folder_path: string[];
     answered_by: AnsweredBy;
@@ -307,6 +444,15 @@ export interface ConversationRename {
 export interface MessageFile {
     id: number;
     name: string;
+    // Página de site citada: abre pelo endereço, não baixa.
+    url?: string | null;
+}
+
+// Anexo que a pessoa enviou com a pergunta: só nome e estado.
+export interface MessageAttachment {
+    id: number;
+    name: string;
+    status: "pronto" | "sem_texto" | "vencido";
 }
 
 export interface MessageItem {
@@ -317,6 +463,7 @@ export interface MessageItem {
     notices: string[];
     // Só imagens embutidas (data:image png/jpeg/webp), nunca endereço.
     images: string[];
+    attachments: MessageAttachment[];
     created_at: string | null;
 }
 
@@ -338,6 +485,10 @@ export interface ConversationDetail extends ConversationSummary {
 export interface AskRequest {
     question: string;
     conversation_id: number | null;
+    // Anexos esperando envio deste agente (de quem pergunta).
+    attachment_ids?: number[] | null;
+    // Identificador gerado pela tela para poder cancelar esta pergunta.
+    run_key?: string | null;
 }
 
 export interface AskResult {
@@ -371,6 +522,8 @@ export interface AssistantAuditItem {
     detail: string | null;
     client_ip: string | null;
     request_id: string | null;
+    // Duração da pergunta; null em eventos antigos e nos outros eventos.
+    duration_ms: number | null;
 }
 
 export interface AssistantAuditPage {
@@ -378,4 +531,407 @@ export interface AssistantAuditPage {
     total: number;
     limit: number;
     offset: number;
+}
+
+// ------------------------------------------------------------
+// Execuções dos agentes e ocupação das máquinas de IA
+// ------------------------------------------------------------
+
+export type AssistantRunStatus =
+    | "na_fila"
+    | "rodando"
+    | "aguardando_aprovacao"
+    | "concluida"
+    | "falhou"
+    | "cancelada"
+    | "interrompida";
+export type AssistantRunStepKind = "ia" | "fonte" | "conhecimento" | "aprovacao" | "mcp";
+export type AssistantRunStepStatus =
+    | "rodando"
+    | "ok"
+    | "falhou"
+    | "cancelada"
+    | "aguardando"
+    | "aprovada"
+    | "negada"
+    | "interrompida";
+
+// Uma pergunta a um agente. Nunca traz o texto da pergunta nem da resposta.
+export interface AssistantRunItem {
+    id: number;
+    assistant_id: number | null;
+    assistant_name: string | null;
+    user_id: number | null;
+    user_name: string | null;
+    conversation_id: number | null;
+    is_draft: boolean;
+    status: AssistantRunStatus;
+    error_code: string | null;
+    error_message: string | null;
+    cancel_requested: boolean;
+    // Máquinas que a pergunta esperava quando estava na fila.
+    queue_devices: string[];
+    started_at: string;
+    finished_at: string | null;
+    duration_ms: number | null;
+    // Quem perguntou ou quem gerencia, enquanto a pergunta não terminou.
+    can_cancel: boolean;
+}
+
+export interface AssistantRunStep {
+    id: number;
+    position: number;
+    kind: AssistantRunStepKind;
+    name: string | null;
+    agent_id: string | null;
+    device_name: string | null;
+    attempt: number | null;
+    status: AssistantRunStepStatus;
+    error_code: string | null;
+    started_at: string;
+    finished_at: string | null;
+    duration_ms: number | null;
+}
+
+export interface AssistantRunDetail extends AssistantRunItem {
+    steps: AssistantRunStep[];
+}
+
+export interface AssistantRunPage {
+    items: AssistantRunItem[];
+    total: number;
+    limit: number;
+    offset: number;
+}
+
+// Pela chave gerada no chat ou pelo número (tela Execuções).
+export interface AssistantRunCancel {
+    run_key?: string | null;
+    run_id?: number | null;
+}
+
+// Máquina com Função IA ou RPA e IA que não foi removida.
+export interface DeviceOccupancyItem {
+    agent_id: string;
+    name: string;
+    workload_role: string;
+    accepting_work: boolean;
+    maintenance_reason: string | null;
+    // Perguntas rodando agora e o limite da máquina.
+    running: number;
+    limit: number;
+    // Perguntas esperando uma vaga nesta máquina.
+    waiting: number;
+    // Robô rodando nela agora, quando há um.
+    robot_name: string | null;
+}
+
+// ------------------------------------------------------------
+// Conhecimento (bases de documentos) e anexos do chat
+// ------------------------------------------------------------
+
+export type KnowledgeLevel = "ler" | "contribuir" | "promover";
+export type KnowledgeDocumentState = "pendente" | "processando" | "pronta" | "falha" | "revogada";
+// Vetores de um documento (busca por significado). "desligada": a base não busca por significado.
+export type KnowledgeVectorState = "desligada" | "pendente" | "processando" | "pronta" | "falha";
+export type ChatAttachmentStatus = "pronto" | "sem_texto" | "vencido";
+
+export interface KnowledgeRole {
+    role_id: number;
+    level: KnowledgeLevel;
+}
+
+export interface KnowledgeBaseSave {
+    name: string;
+    description?: string | null;
+    // Ausente: padrão ao criar, valor atual ao editar.
+    chunk_size?: number | null;
+    chunk_overlap?: number | null;
+    top_k?: number | null;
+    roles: KnowledgeRole[];
+    // Busca por significado. Ausente mantém como está.
+    semantic_enabled?: boolean | null;
+    embedding_provider_id?: number | null;
+    embedding_model?: string | null;
+    vector_store_id?: number | null;
+}
+
+export type VectorStoreKind = 'lion' | 'postgres' | 'http'
+
+export interface VectorStoreOption {
+  id: number
+  name: string
+  kind: VectorStoreKind
+  // Se o banco pode ser usado agora e, se não, o motivo (sem segredo).
+  available: boolean
+  unavailable_reason: string | null
+}
+
+export type VectorStoreCallVia = 'lion' | 'maquinas_ia'
+
+// Cadastro de banco de vetores. O do Lion só aceita trocar o nome.
+export interface VectorStoreSave {
+  name: string
+  // Ausente na edição mantém o tipo atual.
+  kind?: 'postgres' | 'http' | null
+  // postgres: postgresql://usuario@servidor:5432/banco, sem senha.
+  base_url?: string | null
+  template?: Record<string, unknown> | null
+  // Senha (postgres) ou chave (http). Vazio na edição mantém a atual.
+  api_key?: string | null
+  key_source?: 'typed' | 'credential' | null
+  vault_credential_id?: number | null
+  vault_field_name?: string | null
+  key_in_url?: boolean
+  // Obrigatória ("CHAVE NO ENDEREÇO") só ao ligar key_in_url.
+  confirmation?: string | null
+  // http: quem chama o serviço. postgres sempre é chamado pelo Lion.
+  call_via?: VectorStoreCallVia | null
+}
+
+export interface VectorStoreItem {
+  id: number
+  name: string
+  kind: VectorStoreKind
+  // Nunca o endereço do banco do Lion.
+  base_url: string | null
+  template: Record<string, unknown> | null
+  has_api_key: boolean
+  vault_credential_id: number | null
+  vault_credential_name: string | null
+  vault_field_name: string | null
+  key_in_url: boolean
+  call_via: VectorStoreCallVia
+  available: boolean
+  unavailable_reason: string | null
+  // Bases que guardam vetores neste banco.
+  bases: string[]
+  updated_at: string | null
+}
+
+export interface VectorStoreTemplatePreset {
+  id: string
+  name: string
+  base_url: string
+  template: Record<string, unknown>
+}
+
+export interface EmbeddingProviderOption {
+  id: number
+  name: string
+  model: string
+  model_options: string[]
+}
+
+export interface KnowledgeSemanticOptions {
+  providers: EmbeddingProviderOption[]
+  vector_stores: VectorStoreOption[]
+}
+
+export interface KnowledgeBaseItem {
+    id: number;
+    name: string;
+    description: string | null;
+    chunk_size: number;
+    chunk_overlap: number;
+    top_k: number;
+    roles: KnowledgeRole[];
+    my_level: KnowledgeLevel | null;
+    // Documentos por estado.
+    documents: Partial<Record<KnowledgeDocumentState, number>>;
+    used_by: string[];
+    updated_at: string | null;
+    semantic_enabled: boolean;
+    embedding_provider_id: number | null;
+    embedding_provider_name: string | null;
+    embedding_model: string | null;
+    vector_store_id: number | null;
+    vector_store_name: string | null;
+    vector_generation: number;
+    // Documentos por estado dos vetores.
+    vectors: Partial<Record<KnowledgeVectorState, number>>;
+}
+
+export interface KnowledgeSiteAdd {
+    url: string;
+}
+
+export interface KnowledgeDocumentItem {
+    id: number;
+    base_id: number;
+    kind: "arquivo" | "site";
+    title: string;
+    url: string | null;
+    content_type: string | null;
+    size_bytes: number;
+    status: KnowledgeDocumentState;
+    status_detail: string | null;
+    chunk_count: number;
+    processed_at: string | null;
+    created_at: string | null;
+    vector_status: KnowledgeVectorState;
+    vector_detail: string | null;
+}
+
+export interface ChatAttachmentItem {
+    id: number;
+    name: string;
+    type: string;
+    size_bytes: number;
+    status: ChatAttachmentStatus;
+    expires_at: string | null;
+    created_at: string | null;
+}
+
+export interface AttachmentIncorporate {
+    base_id: number;
+}
+
+export interface AffectedAgent {
+    id: number;
+    name: string;
+    reasons: string[];
+}
+
+// ------------------------------------------------------------
+// Servidores MCP de fora
+// ------------------------------------------------------------
+
+export type McpTransport = "stdio" | "http";
+// none: sem login; vault: token ou variáveis do Vault; client_credentials:
+// app da empresa; oauth_user: cada pessoa entra com a própria conta.
+export type McpAuthMode = "none" | "vault" | "client_credentials" | "oauth_user";
+// off: desligada; read: pode usar; act: pede aprovação (padrão).
+export type McpToolPolicy = "off" | "read" | "act";
+
+export interface McpToolLink {
+    server_id: number;
+    tools: string[];
+}
+
+// Cadastro. Segredos ficam só no Vault: aqui vão nomes de campos.
+export interface McpServerSave {
+    name: string;
+    description?: string | null;
+    transport: McpTransport;
+    command?: string | null;
+    args?: string[];
+    env?: Record<string, string>;
+    url?: string | null;
+    headers?: Record<string, string>;
+    auth_mode?: McpAuthMode;
+    auth?: Record<string, unknown>;
+    vault_credential_id?: number | null;
+    // Variável de ambiente -> campo da credencial do Vault.
+    secret_env?: Record<string, string>;
+    timeout_seconds?: number;
+    // null mantém a atual; "" deixa o Lion escolher.
+    protocol_version?: string | null;
+    device_ids?: string[];
+    // null mantém as escolhas atuais.
+    tool_policies?: Record<string, McpToolPolicy> | null;
+}
+
+export interface McpToolItem {
+    name: string;
+    title: string | null;
+    description: string;
+    input_schema: Record<string, unknown> | null;
+    // Dicas do próprio servidor: só informam, não decidem.
+    annotations: Record<string, unknown>;
+    policy: McpToolPolicy;
+}
+
+// Para escolher no agente: sem comando, URL, cabeçalhos nem login.
+export interface McpServerOption {
+    id: number;
+    name: string;
+    description: string | null;
+    transport: McpTransport;
+    auth_mode: McpAuthMode;
+    tools: McpToolItem[];
+}
+
+export interface McpAgentRef {
+    id: number;
+    name: string;
+}
+
+export interface McpServerItem {
+    id: number;
+    name: string;
+    description: string | null;
+    transport: McpTransport;
+    command: string | null;
+    args: string[];
+    env: Record<string, string>;
+    url: string | null;
+    headers: Record<string, string>;
+    auth_mode: McpAuthMode;
+    auth: Record<string, unknown>;
+    vault_credential_id: number | null;
+    vault_credential_name: string | null;
+    secret_env: Record<string, string>;
+    timeout_seconds: number;
+    protocol_version: string | null;
+    device_ids: string[];
+    tools: McpToolItem[];
+    tools_updated_at: string | null;
+    used_by: McpAgentRef[];
+    updated_at: string | null;
+}
+
+export interface McpTestRequest {
+    agent_id?: string | null;
+}
+
+export interface McpTestResult {
+    ok: boolean;
+    machine: string | null;
+    message: string;
+    tools_count: number;
+    protocol_version: string | null;
+}
+
+export interface McpDiscoverRequest {
+    url: string;
+    agent_id?: string | null;
+}
+
+export interface McpDiscoverResult {
+    ok: boolean;
+    message: string | null;
+    authorization_endpoint: string | null;
+    token_endpoint: string | null;
+    registration_endpoint: string | null;
+    scopes_supported: string[] | null;
+    resource: string | null;
+    pkce_s256: boolean | null;
+}
+
+// Conta da pessoa num servidor com login por pessoa. Nunca traz token.
+export interface McpConnection {
+    server_id: number;
+    name: string;
+    connected: boolean;
+    expires_at: string | null;
+}
+
+export interface McpConnectRequest {
+    redirect_uri: string;
+}
+
+export interface McpConnectStart {
+    authorization_url: string;
+}
+
+export interface McpOauthComplete {
+    state: string;
+    code: string;
+}
+
+export interface McpOauthCompleteResult {
+    server_id: number;
+    name: string;
+    connected: boolean;
 }

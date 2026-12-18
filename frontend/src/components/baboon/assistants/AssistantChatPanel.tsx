@@ -18,15 +18,20 @@
 // - Assistente que age: a ação espera Aprovar ou Negar. Enquanto
 //   espera, não dá para perguntar de novo. Se a ação já venceu ou
 //   já foi decidida (409), recarregamos a conversa do servidor.
+// - Com a chave "Telas novas de Agentes": anexos privados por pedido
+//   (clipe ao lado da pergunta), "Guardar numa base" e as perguntas
+//   prontas do agente na conversa vazia (um clique envia).
 // ============================================================
 
-import { Bot, MessageSquarePlus, MessagesSquare, PencilLine, RefreshCw, Send, Trash2 } from "lucide-react";
+import { MessageSquarePlus, MessagesSquare, PencilLine, RefreshCw, Send, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
+import { useChatAttachments } from "../../../hooks/baboon/useChatAttachments";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
+import { useRunCancel } from "../../../hooks/baboon/useRunCancel";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
-import type { AssistantPublicItem, ConversationDetail, MessageFile } from "../../../types/baboonAssistants";
+import type { AssistantPublicItem, ConversationDetail, MessageAttachment, MessageFile } from "../../../types/baboonAssistants";
 import { getApiErrorMessage, getApiErrorStatus } from "../../../utils/apiErrors";
 import { downloadBlob } from "../../../utils/browserDownload";
 import { Button, IconButton } from "../../ui/Button";
@@ -35,6 +40,8 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
+import { AgentIcon } from "./agentIcons";
+import { AttachButton, IncorporateDialog, PendingAttachments } from "./AssistantChatAttachments";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { formatAssistantDate } from "./assistantFormat";
 import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
@@ -50,7 +57,7 @@ function answeredByText(item: AssistantPublicItem): string {
         : "Quem responde: a IA do Lion";
 }
 
-export default function AssistantChatPanel() {
+export default function AssistantChatPanel({ newScreens = false }: { newScreens?: boolean }) {
     const { confirm, notify } = useInteraction();
     const assistants = useMcpResource(baboonAssistantsApi.listAvailable, {
         enabled: true,
@@ -90,7 +97,10 @@ export default function AssistantChatPanel() {
     const [downloadError, setDownloadError] = useState("");
     const [deciding, setDeciding] = useState<"approve" | "deny" | null>(null);
     const [decisionError, setDecisionError] = useState("");
+    const [incorporating, setIncorporating] = useState<MessageAttachment | null>(null);
     const endRef = useRef<HTMLDivElement | null>(null);
+    const attachments = useChatAttachments(selectedId, false, newScreens);
+    const run = useRunCancel();
 
     // Trocar de assistente começa uma conversa nova.
     useEffect(() => {
@@ -170,17 +180,22 @@ export default function AssistantChatPanel() {
         }
     };
 
-    const ask = async () => {
-        const text = question.trim();
-        if (!text || sending || selectedId === null || pendingAction) return;
+    const ask = async (prompt?: string) => {
+        const text = (prompt ?? question).trim();
+        if (!text || sending || attachments.uploading || selectedId === null || pendingAction) return;
         setSending(true);
         setAskError("");
         setPendingQuestion(text);
+        const runKey = run.start();
         try {
+            const attachmentIds = attachments.items.map((item) => item.id);
             const result = await baboonAssistantsApi.ask(selectedId, {
                 question: text,
                 conversation_id: conversation?.id ?? null,
+                run_key: runKey,
+                ...(attachmentIds.length ? { attachment_ids: attachmentIds } : {}),
             }, selected?.answer_deadline_seconds);
+            attachments.sent();
             // A resposta traz a pergunta já gravada; recarregamos a conversa
             // para mostrar as duas mensagens na ordem do servidor.
             const detail = await baboonAssistantsApi.getConversation(result.conversation.id);
@@ -191,8 +206,13 @@ export default function AssistantChatPanel() {
                 return [result.conversation, ...others];
             });
         } catch (err) {
-            setAskError(getApiErrorMessage(err, "Não foi possível obter a resposta."));
+            if (run.finish() && getApiErrorStatus(err) === 409) {
+                notify({ title: "Pergunta cancelada", message: "O texto continua na caixa, se quiser enviar de novo.", tone: "info" });
+            } else {
+                setAskError(getApiErrorMessage(err, "Não foi possível obter a resposta."));
+            }
         } finally {
+            run.finish();
             setPendingQuestion("");
             setSending(false);
         }
@@ -255,6 +275,16 @@ export default function AssistantChatPanel() {
         }
     };
 
+    const downloadAttachment = async (attachment: MessageAttachment) => {
+        setDownloadError("");
+        try {
+            const result = await baboonAssistantsApi.downloadAttachment(attachment.id, attachment.name);
+            downloadBlob(result.blob, result.name);
+        } catch (err) {
+            setDownloadError(getApiErrorMessage(err, "Não foi possível baixar o anexo."));
+        }
+    };
+
     if (!assistants.loading && !assistants.error && available.length === 0) {
         return (
             <section className="mcp-panel" aria-labelledby="assistant-chat-empty-title">
@@ -288,7 +318,7 @@ export default function AssistantChatPanel() {
                     titleId="assistant-chat-picker-title"
                     title="Agentes"
                     description={assistants.loading && available.length === 0 ? "Carregando…" : `${available.length} disponíve${available.length === 1 ? "l" : "is"}`}
-                    icon={<Bot size={18} strokeWidth={1.8} />}
+                    icon={<AgentIcon name={null} size={18} />}
                 />
                 {assistants.error && (
                     <FeedbackBanner
@@ -318,7 +348,7 @@ export default function AssistantChatPanel() {
                 <PanelHeader
                     titleId="assistant-chat-list-title"
                     title={selected?.name ?? "Agente"}
-                    icon={<Bot size={18} strokeWidth={1.8} />}
+                    icon={<AgentIcon name={selected?.icon} size={18} />}
                 />
                 {selected && <p className="assistant-chat__answered">{answeredByText(selected)}</p>}
                 {selected?.description && <p className="assistant-chat__description">{selected.description}</p>}
@@ -396,11 +426,34 @@ export default function AssistantChatPanel() {
                             icon={<MessagesSquare size={20} strokeWidth={1.8} />}
                             title="Faça uma pergunta"
                             description="O agente busca nas fontes dele e responde citando os arquivos."
+                            action={newScreens && (selected?.starter_prompts ?? []).length > 0 ? (
+                                <ul className="assistant-starters" aria-label="Perguntas prontas">
+                                    {(selected?.starter_prompts ?? []).map((prompt) => (
+                                        <li key={prompt}>
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                disabled={sending || attachments.uploading || pendingAction !== null}
+                                                onClick={() => void ask(prompt)}
+                                            >
+                                                {prompt}
+                                            </Button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : undefined}
                         />
                     ) : (
                         <ol className="assistant-message-list">
                             {messages.map((message) => (
-                                <MessageBubble key={message.id} message={message} onDownload={(file) => void download(file)} downloading={downloading} />
+                                <MessageBubble
+                                    key={message.id}
+                                    message={message}
+                                    onDownload={(file) => void download(file)}
+                                    downloading={downloading}
+                                    onDownloadAttachment={(attachment) => void downloadAttachment(attachment)}
+                                    onIncorporate={newScreens ? setIncorporating : undefined}
+                                />
                             ))}
                             {pendingQuestion && (
                                 <>
@@ -433,12 +486,21 @@ export default function AssistantChatPanel() {
                         tone="error"
                         title="Pergunta sem resposta"
                         message={askError}
-                        action={{ label: "Tentar de novo", onClick: ask, busy: sending }}
+                        action={{ label: "Tentar de novo", onClick: () => void ask(), busy: sending }}
                         onDismiss={() => setAskError("")}
                     />
                 )}
 
+                {newScreens && <PendingAttachments state={attachments} disabled={sending} />}
                 <form className="assistant-chat__composer" onSubmit={submit}>
+                    {newScreens && (
+                        <AttachButton
+                            id="assistant-chat-attach"
+                            uploading={attachments.uploading}
+                            disabled={sending || selectedId === null || pendingAction !== null || deciding !== null}
+                            onFiles={(files) => void attachments.upload(files)}
+                        />
+                    )}
                     <TextAreaField
                         id="assistant-chat-question"
                         label="Sua pergunta"
@@ -458,12 +520,28 @@ export default function AssistantChatPanel() {
                         variant="primary"
                         busy={sending}
                         loadingLabel="Enviando"
-                        disabled={!question.trim() || selectedId === null || pendingAction !== null || deciding !== null}
+                        disabled={!question.trim() || attachments.uploading || selectedId === null || pendingAction !== null || deciding !== null}
                     >
                         <Send size={15} aria-hidden="true" />Enviar
                     </Button>
+                    {newScreens && sending && (
+                        <Button variant="danger" busy={run.canceling} loadingLabel="Cancelando" onClick={() => void run.cancel()}>
+                            <Square size={14} aria-hidden="true" />Cancelar
+                        </Button>
+                    )}
                 </form>
             </section>
+
+            {incorporating && (
+                <IncorporateDialog
+                    attachment={incorporating}
+                    onClose={() => setIncorporating(null)}
+                    onDone={(baseName) => {
+                        setIncorporating(null);
+                        notify({ title: "Anexo guardado", message: `Ele entra na base "${baseName}" depois de processado.`, tone: "success" });
+                    }}
+                />
+            )}
 
             {renaming && (
                 <AssistantFormDialog

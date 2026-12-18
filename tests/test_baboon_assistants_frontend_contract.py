@@ -23,7 +23,14 @@ SERVICE_FILE = ROOT / "frontend" / "src" / "services" / "baboonAssistantsApi.ts"
 MODELS = [
     "ProviderSave",
     "ProviderItem",
+    "ProviderModelOption",
     "ProviderTemplatePreset",
+    "VectorStoreOption",
+    "VectorStoreSave",
+    "VectorStoreItem",
+    "VectorStoreTemplatePreset",
+    "EmbeddingProviderOption",
+    "KnowledgeSemanticOptions",
     "ActionResult",
     "SourceSave",
     "SourceToolItem",
@@ -34,23 +41,31 @@ MODELS = [
     "SourceTestResult",
     "VaultCredentialOption",
     "GlobalVariableOption",
+    "ContentFilterCompany",
+    "ContentFilterAgent",
     "AssistantSave",
     "AssistantPublish",
     "AssistantAdminItem",
+    "AssistantStats",
     "AssistantReleaseItem",
     "AssistantSettings",
     "AssistantSettingsSave",
     "FolderSave",
     "FolderItem",
     "RoleOption",
+    "UserOption",
     "AiDeviceOption",
     "AdminCapabilities",
+    "UiFlags",
+    "NewScreensSave",
+    "FavoriteSave",
     "AssistantPublicItem",
     "ConversationSummary",
     "ConversationRename",
     "AuditAssistantOption",
     "MessageFile",
     "MessageItem",
+    "MessageAttachment",
     "ConversationDetail",
     "AskRequest",
     "AskResult",
@@ -58,6 +73,35 @@ MODELS = [
     "DecisionRequest",
     "AssistantAuditItem",
     "AssistantAuditPage",
+    "KnowledgeRole",
+    "KnowledgeBaseSave",
+    "KnowledgeBaseItem",
+    "KnowledgeSiteAdd",
+    "KnowledgeDocumentItem",
+    "ChatAttachmentItem",
+    "AttachmentIncorporate",
+    "AffectedAgent",
+    "AssistantRunItem",
+    "AssistantRunStep",
+    "AssistantRunDetail",
+    "AssistantRunPage",
+    "AssistantRunCancel",
+    "DeviceOccupancyItem",
+    "McpToolLink",
+    "McpServerSave",
+    "McpToolItem",
+    "McpAgentRef",
+    "McpServerOption",
+    "McpServerItem",
+    "McpTestRequest",
+    "McpTestResult",
+    "McpDiscoverRequest",
+    "McpDiscoverResult",
+    "McpConnection",
+    "McpConnectRequest",
+    "McpConnectStart",
+    "McpOauthComplete",
+    "McpOauthCompleteResult",
 ]
 
 INTERFACE_RE = re.compile(
@@ -124,3 +168,37 @@ def test_frontend_service_paths_exist_in_backend():
     for method, suffix in calls:
         path = re.sub(r"\$\{[^}]+\}", "{}", f"/baboon/assistants{suffix}")
         assert (method, path) in backend, f"{method.upper()} {path} não existe no backend"
+
+
+
+FORMAT_FILE = ROOT / "frontend" / "src" / "components" / "baboon" / "assistants" / "assistantFormat.ts"
+_EVENTO_RE = re.compile(
+    r'(?:evento|event)\s*=\s*"((?:chat|conversation|assistant|source|folder|provider|settings|audit|knowledge|mcp)\.[a-z_.]+)"'
+)
+
+
+def _eventos_do_backend() -> set[str]:
+    eventos: set[str] = set()
+    for arquivo in list((ROOT / "baboon").glob("*.py")) + [ROOT / "api" / "baboon_assistants.py"]:
+        eventos.update(_EVENTO_RE.findall(arquivo.read_text(encoding="utf-8")))
+    return eventos
+
+
+def test_every_backend_audit_event_has_a_frontend_label():
+    texto = FORMAT_FILE.read_text(encoding="utf-8")
+    bloco = re.search(r"ASSISTANT_AUDIT_EVENT_LABELS[^{]*\{(.*?)\n\};", texto, re.S)
+    assert bloco, "o mapa de rótulos da auditoria não foi encontrado"
+    rotulos = set(re.findall(r'^\s*"([^"]+)":', bloco.group(1), re.M))
+    eventos = _eventos_do_backend()
+    assert len(eventos) >= 40, "o teste deixou de encontrar os eventos do backend"
+    faltando = sorted(eventos - rotulos)
+    assert not faltando, f"eventos sem rótulo na auditoria: {faltando}"
+
+
+def test_every_backend_audit_outcome_is_a_known_literal():
+    validos = set(typing.get_args(schemas.AuditOutcome))
+    achados: set[str] = set()
+    for arquivo in list((ROOT / "baboon").glob("*.py")) + [ROOT / "api" / "baboon_assistants.py"]:
+        achados.update(re.findall(r'outcome\s*=\s*"([a-z_]+)"', arquivo.read_text(encoding="utf-8")))
+    assert achados, "o teste deixou de encontrar os resultados gravados"
+    assert achados <= validos, f"resultados fora do contrato: {sorted(achados - validos)}"

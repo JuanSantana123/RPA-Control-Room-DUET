@@ -11,10 +11,10 @@
 // valor chega aqui.
 // ============================================================
 
-import type { GlobalVariableOption, ProviderItem, VaultCredentialOption } from "../../../types/baboonAssistants";
+import type { GlobalVariableOption, VaultCredentialOption } from "../../../types/baboonAssistants";
 import PremiumSelect from "../../ui/PremiumSelect";
 import { TextField } from "../../ui/TextField";
-import type { KeyChoice } from "./providerKeyChoice";
+import type { KeyChoice, KeyOwner } from "./providerKeyChoice";
 
 export function ProviderKeyFields({
     current,
@@ -22,13 +22,21 @@ export function ProviderKeyFields({
     credentials,
     credentialsError,
     onChange,
+    secretLabel = "Chave de API",
+    typedHint = "Só se o provedor pedir. Servidores locais costumam não pedir. No molde, ela entra onde estiver escrito {chave}.",
+    fieldHint = "No molde, a chave entra onde estiver escrito {chave}.",
 }: {
-    current: ProviderItem | null;
+    current: KeyOwner | null;
     choice: KeyChoice;
     credentials: VaultCredentialOption[] | null;
     credentialsError: string;
     onChange: (choice: KeyChoice) => void;
+    // Banco de vetores PostgreSQL usa "Senha" e outras dicas.
+    secretLabel?: string;
+    typedHint?: string;
+    fieldHint?: string;
 }) {
+    const secretLower = secretLabel.toLocaleLowerCase("pt-BR");
     const hasTypedKey = Boolean(current?.has_api_key && !current.vault_field_name);
     const replacesTypedKey = hasTypedKey && choice.source === "credential";
     const list = credentials ?? [];
@@ -43,27 +51,27 @@ export function ProviderKeyFields({
     return (
         <>
             <div className="ui-field">
-                <label className="ui-field__label" htmlFor="assistant-provider-key-source">Chave de API</label>
+                <label className="ui-field__label" htmlFor="assistant-provider-key-source">{secretLabel}</label>
                 <PremiumSelect
                     id="assistant-provider-key-source"
-                    aria-label="De onde vem a chave de API"
+                    aria-label={`De onde vem a ${secretLower}`}
                     value={choice.source}
                     onChange={(event) => onChange({ ...choice, source: event.target.value === "credential" ? "credential" : "typed" })}
                 >
-                    <option value="typed">Digitar a chave aqui (ou sem chave)</option>
+                    <option value="typed">{`Digitar a ${secretLower} aqui (ou sem ${secretLower})`}</option>
                     <option value="credential">Usar uma credencial do Cofre</option>
                 </PremiumSelect>
                 <p className="ui-field__description">
-                    Com credencial, trocar a chave no Cofre já vale na próxima pergunta, sem mexer no provedor.
+                    {`Com credencial, trocar a ${secretLower} no Cofre já vale no próximo uso, sem mexer neste cadastro.`}
                 </p>
             </div>
             {choice.source === "typed" ? (
                 <TextField
                     id="assistant-provider-key"
-                    label="Chave digitada (opcional)"
+                    label={`${secretLabel} digitada (opcional)`}
                     description={hasTypedKey
-                        ? "Há uma chave salva. Deixe vazio para manter; preencha só para trocar."
-                        : "Só se o provedor pedir. Servidores locais costumam não pedir. No molde, ela entra onde estiver escrito {chave}."}
+                        ? `Há uma ${secretLower} salva. Deixe vazio para manter; preencha só para trocar.`
+                        : typedHint}
                     type="password"
                     autoComplete="new-password"
                     spellCheck={false}
@@ -77,7 +85,7 @@ export function ProviderKeyFields({
                         <label className="ui-field__label" htmlFor="assistant-provider-credential">Credencial do Cofre</label>
                         <PremiumSelect
                             id="assistant-provider-credential"
-                            aria-label="Credencial do Cofre com a chave"
+                            aria-label={`Credencial do Cofre com a ${secretLower}`}
                             value={choice.credentialId === null ? "" : String(choice.credentialId)}
                             onChange={(event) => chooseCredential(event.target.value ? Number(event.target.value) : null)}
                         >
@@ -92,10 +100,10 @@ export function ProviderKeyFields({
                         </p>
                     </div>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-provider-credential-field">Campo com a chave</label>
+                        <label className="ui-field__label" htmlFor="assistant-provider-credential-field">{`Campo com a ${secretLower}`}</label>
                         <PremiumSelect
                             id="assistant-provider-credential-field"
-                            aria-label="Campo da credencial com a chave"
+                            aria-label={`Campo da credencial com a ${secretLower}`}
                             value={choice.fieldName}
                             disabled={choice.credentialId === null}
                             onChange={(event) => onChange({ ...choice, fieldName: event.target.value })}
@@ -110,8 +118,8 @@ export function ProviderKeyFields({
                         </PremiumSelect>
                         <p className="ui-field__description">
                             {replacesTypedKey
-                                ? "Ao salvar, a chave digitada antes é apagada e vale a do Cofre."
-                                : "No molde, a chave entra onde estiver escrito {chave}."}
+                                ? `Ao salvar, a ${secretLower} digitada antes é apagada e vale a do Cofre.`
+                                : fieldHint}
                         </p>
                     </div>
                 </>

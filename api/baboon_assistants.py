@@ -28,11 +28,13 @@ from sqlalchemy.orm import Session
 
 from auth.permissions import get_db, get_usuario_atual, require_permission, usuario_tem_permissao
 from baboon import assistants_service as service
-from baboon import sources
+from baboon import chat_attachments, knowledge_service, sources
+from baboon import mcp_service, vector_store_service
 from models import Role, User, VaultCredential
 from schemas.baboon_assistants import (
     ActionResult,
     AdminCapabilities,
+    AffectedAgent,
     AiDeviceOption,
     AskRequest,
     AskResult,
@@ -42,28 +44,60 @@ from schemas.baboon_assistants import (
     AssistantPublicItem,
     AssistantPublish,
     AssistantReleaseItem,
+    AssistantRunCancel,
+    AssistantRunDetail,
+    AssistantRunItem,
+    AssistantRunPage,
     AssistantSave,
     AssistantSettings,
     AssistantSettingsSave,
+    AttachmentIncorporate,
     AuditAssistantOption,
+    ChatAttachmentItem,
     AuditOutcome,
     ConversationDetail,
     ConversationRename,
     ConversationSummary,
     DecisionRequest,
+    DeviceOccupancyItem,
+    FavoriteSave,
     FolderItem,
     GlobalVariableOption,
     FolderSave,
+    KnowledgeBaseItem,
+    KnowledgeBaseSave,
+    KnowledgeDocumentItem,
+    KnowledgeSemanticOptions,
+    KnowledgeSiteAdd,
+    NewScreensSave,
     ProviderItem,
+    ProviderModelOption,
     ProviderSave,
     ProviderTemplatePreset,
     RoleOption,
+    UserOption,
     SourceItem,
     SourceSave,
     SourceTestRequest,
     SourceTestResult,
     SourceVersionItem,
+    UiFlags,
     VaultCredentialOption,
+    VectorStoreItem,
+    VectorStoreSave,
+    VectorStoreTemplatePreset,
+    McpConnectRequest,
+    McpConnectStart,
+    McpConnection,
+    McpDiscoverRequest,
+    McpDiscoverResult,
+    McpOauthComplete,
+    McpOauthCompleteResult,
+    McpServerItem,
+    McpServerOption,
+    McpServerSave,
+    McpTestRequest,
+    McpTestResult,
 )
 
 
@@ -111,10 +145,46 @@ def _exigir_criar_ou_gerenciar(
     raise HTTPException(status_code=403, detail="Permissão insuficiente")
 
 
-def _assistente_admin(db: Session, usuario: User, assistente) -> AssistantAdminItem:
+def _exigir_algum_acesso(
+    usuario: User = Depends(get_usuario_atual),
+    db: Session = Depends(get_db),
+) -> User:
+    """Qualquer permissão dos Agentes (usar, criar, gerenciar ou auditar)."""
+
+    for acao in ("use", "create", "manage", "audit"):
+        if usuario_tem_permissao(usuario, db, RESOURCE, acao):
+            return usuario
+    raise HTTPException(status_code=403, detail="Permissão insuficiente")
+
+
+# Campos novos do agente: o que não vier no pedido fica como está.
+_CAMPOS_QUE_MANTEM = (
+    "model", "creativity", "output_format", "output_schema", "guardrails", "content_filter", "knowledge_base_ids",
+    "icon", "owner_user_id", "starter_prompts", "memory_mode", "memory_turns", "fallback_model",
+    "chat_files_mode", "chat_files_base_id", "mcp_servers",
+)
+
+
+def _dados_do_agente(payload: AssistantSave) -> dict:
+    dados = payload.model_dump()
+    for campo in _CAMPOS_QUE_MANTEM:
+        if campo not in payload.model_fields_set:
+            dados.pop(campo, None)
+    return dados
+
+
+def _assistente_admin(
+    db: Session, usuario: User, assistente, *, favoritos: set[int] | None = None, numeros: dict | None = None,
+) -> AssistantAdminItem:
     dados = service.serializar_assistente_admin(db, assistente)
     pode = service.pode_gerenciar(db, usuario) or assistente.created_by_user_id == usuario.id
-    return AssistantAdminItem(**dados, can_edit=pode)
+    if favoritos is None:
+        favoritos = service.favoritos_da_pessoa(db, usuario)
+    if numeros is None:
+        numeros = service.numeros_dos_assistentes(db)
+    return AssistantAdminItem(
+        **dados, can_edit=pode, is_favorite=assistente.id in favoritos, stats=numeros.get(assistente.id) or {},
+    )
 
 
 # ============================================================
@@ -234,6 +304,8 @@ def perguntar(
                 assistant_id=assistant_id,
                 conversation_id=payload.conversation_id,
                 question=payload.question,
+                attachment_ids=payload.attachment_ids,
+                run_key=payload.run_key,
             )
         )
     except service.AssistantServiceError as erro:
@@ -296,6 +368,383 @@ def baixar_arquivo(
     )
 
 
+def _entrega(nome: str, conteudo: bytes) -> Response:
+    """Arquivo como download: nunca abre no navegador, nunca fica em cache."""
+
+    seguro = "".join(c if c.isascii() and (c.isalnum() or c in "._- ") else "_" for c in nome) or "arquivo"
+    return Response(
+        content=conteudo,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{seguro}\"; filename*=UTF-8''{quote(nome)}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _ler_envio(file: UploadFile, limite: int) -> bytes:
+    """Lê no máximo limite + 1 bytes: o serviço recusa o excesso com a mensagem certa."""
+
+    return file.file.read(limite + 1)
+
+
+# ============================================================
+# ANEXOS DO CHAT (SÓ DE QUEM ANEXOU)
+# ============================================================
+
+def _limite_do_anexo(db: Session) -> int:
+    return int(service.obter_configuracoes(db)["attachment_max_mb"]) * 1024 * 1024
+
+
+@router.get(
+    "/available/{assistant_id}/attachments",
+    response_model=list[ChatAttachmentItem],
+    summary="Meus anexos esperando envio",
+    description="Anexos que eu enviei a este agente e ainda não foram numa pergunta.",
+)
+def listar_meus_anexos(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        service.autorizar_assistente(db, usuario, assistant_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return [ChatAttachmentItem(**chat_attachments.serializar(a))
+            for a in chat_attachments.listar_esperando(db, usuario, assistant_id)]
+
+
+@router.post(
+    "/available/{assistant_id}/attachments",
+    response_model=ChatAttachmentItem,
+    status_code=201,
+    summary="Anexar um arquivo ao próximo pedido",
+    description=(
+        "O anexo pertence a este pedido e só quem anexou vê. Tipos e tamanho "
+        "seguem as Configurações; vence sozinho no prazo configurado."
+    ),
+)
+def anexar_arquivo(
+    assistant_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "use")),
+):
+    try:
+        conteudo = _ler_envio(file, _limite_do_anexo(db))
+        anexo = chat_attachments.anexar(db, usuario, assistant_id, file.filename or "arquivo", conteudo)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ChatAttachmentItem(**chat_attachments.serializar(anexo))
+
+
+@router.get(
+    "/admin/assistants/{assistant_id}/draft/attachments",
+    response_model=list[ChatAttachmentItem],
+    summary="Meus anexos no teste do rascunho",
+)
+def listar_anexos_do_rascunho(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        service._assistente_para_testar_rascunho(db, usuario, assistant_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return [ChatAttachmentItem(**chat_attachments.serializar(a))
+            for a in chat_attachments.listar_esperando(db, usuario, assistant_id)]
+
+
+@router.post(
+    "/admin/assistants/{assistant_id}/draft/attachments",
+    response_model=ChatAttachmentItem,
+    status_code=201,
+    summary="Anexar um arquivo ao teste do rascunho",
+)
+def anexar_no_rascunho(
+    assistant_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        conteudo = _ler_envio(file, _limite_do_anexo(db))
+        anexo = chat_attachments.anexar(
+            db, usuario, assistant_id, file.filename or "arquivo", conteudo, draft=True,
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ChatAttachmentItem(**chat_attachments.serializar(anexo))
+
+
+@router.get(
+    "/attachments/{attachment_id}/file",
+    summary="Baixar um anexo meu",
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+def baixar_anexo(
+    attachment_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(get_usuario_atual),
+):
+    try:
+        caminho, nome, _tipo = chat_attachments.baixar(db, usuario, attachment_id)
+        conteudo = caminho.read_bytes()
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    except OSError as falha:
+        raise HTTPException(status_code=410, detail="Este anexo venceu e foi apagado.") from falha
+    return _entrega(nome, conteudo)
+
+
+@router.delete(
+    "/attachments/{attachment_id}",
+    status_code=204,
+    summary="Remover um anexo ainda não enviado",
+)
+def remover_anexo(
+    attachment_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(get_usuario_atual),
+):
+    try:
+        chat_attachments.excluir(db, usuario, attachment_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return Response(status_code=204)
+
+
+@router.post(
+    "/attachments/{attachment_id}/incorporate",
+    response_model=KnowledgeDocumentItem,
+    status_code=201,
+    summary="Incorporar um anexo meu a uma base",
+    description="Exige o nível contribuir na base. O documento passa a ser visto por quem lê a base.",
+)
+def incorporar_anexo(
+    attachment_id: int,
+    payload: AttachmentIncorporate,
+    db: Session = Depends(get_db),
+    usuario=Depends(get_usuario_atual),
+):
+    try:
+        documento = chat_attachments.incorporar(db, usuario, attachment_id, payload.base_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return KnowledgeDocumentItem(**knowledge_service.serializar_documento(documento))
+
+
+# ============================================================
+# CONHECIMENTO (BASES DE DOCUMENTOS)
+# ============================================================
+# Os níveis de cada base (ler, contribuir, promover) são conferidos
+# no serviço; sem acesso responde 404, para não revelar a base.
+
+@router.get(
+    "/knowledge/bases",
+    response_model=list[KnowledgeBaseItem],
+    summary="Bases de conhecimento que eu leio",
+)
+def listar_bases(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    return [KnowledgeBaseItem(**b) for b in knowledge_service.listar_bases(db, usuario)]
+
+
+@router.get(
+    "/knowledge/semantic-options",
+    response_model=KnowledgeSemanticOptions,
+    summary="Provedores de embeddings e bancos de vetores para escolher na base",
+    description="Requer 'Assistants:create' ou 'Assistants:manage'. Sem chave, molde nem endereço do banco.",
+)
+def opcoes_de_significado(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return KnowledgeSemanticOptions(**knowledge_service.opcoes_de_significado(db))
+
+
+@router.post(
+    "/knowledge/bases",
+    response_model=KnowledgeBaseItem,
+    status_code=201,
+    summary="Criar base de conhecimento",
+    description="Requer 'Assistants:create' ou 'Assistants:manage'. Quem cria fica com o nível promover.",
+)
+def criar_base(
+    payload: KnowledgeBaseSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    dados = payload.model_dump()
+    padroes = {"chunk_size": 1200, "chunk_overlap": 150, "top_k": 5}
+    for campo, padrao in padroes.items():
+        if dados[campo] is None:
+            dados[campo] = padrao
+    dados["roles"] = [(p["role_id"], p["level"]) for p in dados["roles"]]
+    try:
+        base = knowledge_service.salvar_base(db, usuario, base_id=None, **dados)
+        return KnowledgeBaseItem(**knowledge_service.serializar_base(db, usuario, base))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.put(
+    "/knowledge/bases/{base_id}",
+    response_model=KnowledgeBaseItem,
+    summary="Editar base de conhecimento",
+    description="Exige o nível promover. Campo de tamanho ausente mantém o valor atual.",
+)
+def editar_base(
+    base_id: int,
+    payload: KnowledgeBaseSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    dados = payload.model_dump()
+    dados["roles"] = [(p["role_id"], p["level"]) for p in dados["roles"]]
+    try:
+        atual = knowledge_service.obter_base(db, usuario, base_id)
+        for campo in ("chunk_size", "chunk_overlap", "top_k"):
+            if dados[campo] is None:
+                dados[campo] = getattr(atual, campo)
+        base = knowledge_service.salvar_base(db, usuario, base_id=base_id, **dados)
+        return KnowledgeBaseItem(**knowledge_service.serializar_base(db, usuario, base))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.delete(
+    "/knowledge/bases/{base_id}",
+    status_code=204,
+    summary="Excluir base de conhecimento",
+    description="Exige o nível promover. Base usada por um agente não é excluída (409).",
+)
+def excluir_base(
+    base_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        knowledge_service.excluir_base(db, usuario, base_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return Response(status_code=204)
+
+
+@router.get(
+    "/knowledge/bases/{base_id}/documents",
+    response_model=list[KnowledgeDocumentItem],
+    summary="Documentos da base",
+)
+def listar_documentos(
+    base_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        return [KnowledgeDocumentItem(**d) for d in knowledge_service.listar_documentos(db, usuario, base_id)]
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.post(
+    "/knowledge/bases/{base_id}/files",
+    response_model=KnowledgeDocumentItem,
+    status_code=201,
+    summary="Enviar arquivo para a base",
+    description="Exige o nível contribuir. O texto é lido em segundo plano (estado pendente).",
+)
+def enviar_arquivo_da_base(
+    base_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        conteudo = _ler_envio(file, knowledge_service._limite_arquivo_bytes(db))
+        documento = knowledge_service.adicionar_arquivo(db, usuario, base_id, file.filename or "arquivo", conteudo)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return KnowledgeDocumentItem(**knowledge_service.serializar_documento(documento))
+
+
+@router.post(
+    "/knowledge/bases/{base_id}/sites",
+    response_model=KnowledgeDocumentItem,
+    status_code=201,
+    summary="Adicionar página de site à base",
+    description="Exige o nível contribuir. A página é baixada em segundo plano.",
+)
+def adicionar_site_da_base(
+    base_id: int,
+    payload: KnowledgeSiteAdd,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        documento = knowledge_service.adicionar_site(db, usuario, base_id, payload.url)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return KnowledgeDocumentItem(**knowledge_service.serializar_documento(documento))
+
+
+@router.get(
+    "/knowledge/documents/{document_id}/file",
+    summary="Baixar documento da base",
+    responses={200: {"content": {"application/octet-stream": {}}}},
+)
+def baixar_documento_da_base(
+    document_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        nome, conteudo = knowledge_service.baixar_documento(db, usuario, document_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _entrega(nome, conteudo)
+
+
+@router.post(
+    "/knowledge/documents/{document_id}/revoke",
+    response_model=KnowledgeDocumentItem,
+    summary="Revogar documento",
+    description="Exige o nível promover. O documento sai das respostas na hora.",
+)
+def revogar_documento_da_base(
+    document_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        documento = knowledge_service.revogar_documento(db, usuario, document_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return KnowledgeDocumentItem(**knowledge_service.serializar_documento(documento))
+
+
+@router.post(
+    "/knowledge/documents/{document_id}/reprocess",
+    response_model=KnowledgeDocumentItem,
+    summary="Processar documento de novo",
+)
+def reprocessar_documento_da_base(
+    document_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        documento = knowledge_service.reprocessar_documento(db, usuario, document_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return KnowledgeDocumentItem(**knowledge_service.serializar_documento(documento))
+
+
 # ============================================================
 # ASSISTENTES (CONFIGURAÇÃO)
 # ============================================================
@@ -313,7 +762,35 @@ def capacidades(
         can_create=usuario_tem_permissao(usuario, db, RESOURCE, "create"),
         can_manage=service.pode_gerenciar(db, usuario),
         can_act=usuario_tem_permissao(usuario, db, RESOURCE, "act"),
+        default_guardrails=service.PROTECOES_PADRAO,
     )
+
+
+@router.get(
+    "/ui-flags",
+    response_model=UiFlags,
+    summary="Chaves das telas dos Agentes",
+    description="Se as telas novas de Agentes estão ligadas. Qualquer permissão dos Agentes lê.",
+)
+def ler_chaves_das_telas(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    return UiFlags(new_screens=service.ler_telas_novas(db))
+
+
+@router.put(
+    "/admin/settings/new-screens",
+    response_model=UiFlags,
+    summary="Ligar ou desligar as telas novas de Agentes",
+    description="Vale para todos. Requer 'Assistants:manage' e fica na auditoria.",
+)
+def salvar_chave_das_telas(
+    payload: NewScreensSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return UiFlags(new_screens=service.salvar_telas_novas(db, usuario, payload.new_screens))
 
 
 @router.get(
@@ -325,7 +802,12 @@ def listar_assistentes(
     db: Session = Depends(get_db),
     usuario=Depends(_exigir_criar_ou_gerenciar),
 ):
-    return [_assistente_admin(db, usuario, a) for a in service.listar_assistentes_admin(db)]
+    favoritos = service.favoritos_da_pessoa(db, usuario)
+    numeros = service.numeros_dos_assistentes(db)
+    return [
+        _assistente_admin(db, usuario, a, favoritos=favoritos, numeros=numeros)
+        for a in service.listar_assistentes_admin(db)
+    ]
 
 
 @router.post(
@@ -341,7 +823,7 @@ def criar_assistente(
     usuario=Depends(_exigir_criar_ou_gerenciar),
 ):
     try:
-        assistente = service.salvar_assistente(db, usuario, assistant_id=None, **payload.model_dump())
+        assistente = service.salvar_assistente(db, usuario, assistant_id=None, **_dados_do_agente(payload))
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
     return _assistente_admin(db, usuario, assistente)
@@ -359,10 +841,48 @@ def editar_assistente(
     usuario=Depends(_exigir_criar_ou_gerenciar),
 ):
     try:
-        assistente = service.salvar_assistente(db, usuario, assistant_id=assistant_id, **payload.model_dump())
+        assistente = service.salvar_assistente(db, usuario, assistant_id=assistant_id, **_dados_do_agente(payload))
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
     return _assistente_admin(db, usuario, assistente)
+
+
+@router.post(
+    "/admin/assistants/{assistant_id}/duplicate",
+    response_model=AssistantAdminItem,
+    status_code=201,
+    summary="Duplicar agente",
+    description='Cria um rascunho "Cópia de ..." sem publicação, sem conversas e sem "Pode agir".',
+)
+def duplicar_assistente(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        copia = service.duplicar_assistente(db, usuario, assistant_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _assistente_admin(db, usuario, copia)
+
+
+@router.put(
+    "/admin/assistants/{assistant_id}/favorite",
+    response_model=ActionResult,
+    summary="Marcar ou desmarcar agente favorito",
+    description="Favorito é de cada pessoa.",
+)
+def marcar_favorito(
+    assistant_id: int,
+    payload: FavoriteSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        favorito = service.marcar_favorito(db, usuario, assistant_id, payload.favorite)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Agente marcado como favorito." if favorito else "Agente tirado dos favoritos.")
 
 
 @router.put(
@@ -444,6 +964,8 @@ def testar_rascunho(
                 conversation_id=payload.conversation_id,
                 question=payload.question,
                 draft=True,
+                attachment_ids=payload.attachment_ids,
+                run_key=payload.run_key,
             )
         )
     except service.AssistantServiceError as erro:
@@ -568,6 +1090,20 @@ def listar_perfis(
 
 
 @router.get(
+    "/admin/owner-options",
+    response_model=list[UserOption],
+    summary="Listar usuários ativos para escolher o responsável do agente",
+)
+def listar_responsaveis(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    ativos = db.query(User).filter(User.is_active.is_(True)).all()
+    opcoes = [UserOption(id=u.id, name=u.name or u.username) for u in ativos]
+    return sorted(opcoes, key=lambda o: o.name.casefold())
+
+
+@router.get(
     "/admin/ai-device-options",
     response_model=list[AiDeviceOption],
     summary="Listar máquinas de IA para escolher no agente",
@@ -590,7 +1126,7 @@ def opcoes_provedores(
 ):
     return [
         ProviderItem(**service.serializar_provedor(p, para_quem_configura=False))
-        for p in service.listar_provedores(db)
+        for p in service.listar_provedores(db, purpose=service.USO_CONVERSA)
     ]
 
 
@@ -783,6 +1319,315 @@ def salvar_configuracoes(
     return AssistantSettings(**dados)
 
 
+@router.post(
+    "/admin/settings/affected-agents",
+    response_model=list[AffectedAgent],
+    summary="Agentes afetados por uma mudança de limites",
+    description="Prévia antes de salvar: nada é gravado. Requer 'Assistants:manage'.",
+)
+def previa_agentes_afetados(
+    payload: AssistantSettingsSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [AffectedAgent(**a) for a in service.agentes_afetados(db, payload.model_dump())]
+
+
+# ============================================================
+# BANCOS DE VETORES (CONHECIMENTO)
+# ============================================================
+
+@router.get(
+    "/admin/vector-stores",
+    response_model=list[VectorStoreItem],
+    summary="Listar bancos de vetores",
+    description="O banco do Lion vem primeiro e nunca mostra o endereço. Requer 'Assistants:manage'.",
+)
+def listar_bancos_de_vetores(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [
+        VectorStoreItem(**vector_store_service.serializar_banco(db, b))
+        for b in vector_store_service.listar_bancos(db)
+    ]
+
+
+@router.get(
+    "/admin/vector-store-templates",
+    response_model=list[VectorStoreTemplatePreset],
+    summary="Moldes prontos de banco de vetores",
+    description="Pontos de partida editáveis. Nenhum fica fixo no servidor.",
+)
+def moldes_prontos_de_banco(
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [VectorStoreTemplatePreset(**m) for m in vector_store_service.moldes_prontos()]
+
+
+@router.post(
+    "/admin/vector-stores",
+    response_model=VectorStoreItem,
+    status_code=201,
+    summary="Criar banco de vetores",
+)
+def criar_banco_de_vetores(
+    payload: VectorStoreSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        banco = vector_store_service.salvar_banco(db, usuario, store_id=None, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return VectorStoreItem(**vector_store_service.serializar_banco(db, banco))
+
+
+@router.put(
+    "/admin/vector-stores/{store_id}",
+    response_model=VectorStoreItem,
+    summary="Editar banco de vetores",
+    description="Senha ou chave vazia mantém a atual. Sem tipo, o tipo atual continua.",
+)
+def editar_banco_de_vetores(
+    store_id: int,
+    payload: VectorStoreSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        banco = vector_store_service.salvar_banco(db, usuario, store_id=store_id, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return VectorStoreItem(**vector_store_service.serializar_banco(db, banco))
+
+
+@router.delete(
+    "/admin/vector-stores/{store_id}",
+    response_model=ActionResult,
+    summary="Excluir banco de vetores",
+)
+def excluir_banco_de_vetores(
+    store_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        vector_store_service.excluir_banco(db, usuario, store_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Banco de vetores excluído.")
+
+
+@router.post(
+    "/admin/vector-stores/{store_id}/test",
+    response_model=ActionResult,
+    summary="Testar conexão com o banco de vetores",
+)
+@_fora_da_fila_comum
+def testar_banco_de_vetores(
+    store_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        resposta = vector_store_service.testar_banco(db, usuario, store_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message=f"Conexão com o banco de vetores confirmada: {resposta}.")
+
+
+# ============================================================
+# SERVIDORES MCP DE FORA
+# ============================================================
+
+@router.get(
+    "/admin/mcp-servers",
+    response_model=list[McpServerItem],
+    summary="Listar servidores MCP",
+    description="Nunca traz valores do Vault nem tokens. Requer 'Assistants:manage'.",
+)
+def listar_servidores_mcp(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [McpServerItem(**s) for s in mcp_service.listar_servidores(db)]
+
+
+@router.post(
+    "/admin/mcp-servers",
+    response_model=McpServerItem,
+    status_code=201,
+    summary="Cadastrar servidor MCP",
+)
+def criar_servidor_mcp(
+    payload: McpServerSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        servidor = mcp_service.salvar_servidor(db, usuario, server_id=None, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return McpServerItem(**mcp_service.serializar_servidor(db, servidor))
+
+
+@router.put(
+    "/admin/mcp-servers/{server_id}",
+    response_model=McpServerItem,
+    summary="Editar servidor MCP",
+    description="As ferramentas lidas no último teste ficam. Sem tool_policies, as escolhas atuais ficam.",
+)
+def editar_servidor_mcp(
+    server_id: int,
+    payload: McpServerSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        servidor = mcp_service.salvar_servidor(db, usuario, server_id=server_id, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return McpServerItem(**mcp_service.serializar_servidor(db, servidor))
+
+
+@router.delete(
+    "/admin/mcp-servers/{server_id}",
+    response_model=ActionResult,
+    summary="Excluir servidor MCP",
+    description="Recusa (409) enquanto algum agente ou versão publicada usa o servidor.",
+)
+def excluir_servidor_mcp(
+    server_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        mcp_service.excluir_servidor(db, usuario, server_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Servidor MCP excluído.")
+
+
+@router.post(
+    "/admin/mcp-servers/{server_id}/test",
+    response_model=McpTestResult,
+    summary="Testar servidor MCP",
+    description="Conecta por uma máquina de IA e lê as ferramentas. Falha volta com ok=false e a explicação.",
+)
+@_fora_da_fila_comum
+def testar_servidor_mcp(
+    server_id: int,
+    payload: McpTestRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        resultado = mcp_service.testar_servidor(db, usuario, server_id, payload.agent_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return McpTestResult(**resultado)
+
+
+@router.post(
+    "/admin/mcp-discover",
+    response_model=McpDiscoverResult,
+    summary="Descobrir o login de um servidor MCP remoto",
+    description="Lê, pela máquina de IA, onde o servidor faz login (RFC 9728 e RFC 8414).",
+)
+@_fora_da_fila_comum
+def descobrir_login_mcp(
+    payload: McpDiscoverRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        resultado = mcp_service.descobrir_login(db, usuario, payload.url, payload.agent_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return McpDiscoverResult(**resultado)
+
+
+@router.get(
+    "/admin/mcp-server-options",
+    response_model=list[McpServerOption],
+    summary="Listar servidores MCP para escolher no agente",
+)
+def opcoes_servidores_mcp(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    return [McpServerOption(**s) for s in mcp_service.opcoes_de_servidores(db)]
+
+
+@router.get(
+    "/mcp/connections",
+    response_model=list[McpConnection],
+    summary="Minhas contas em servidores MCP",
+    description="Servidores com login por pessoa e se você já conectou. Nunca traz tokens.",
+)
+def minhas_contas_mcp(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    return [McpConnection(**c) for c in mcp_service.conexoes(db, usuario)]
+
+
+@router.post(
+    "/mcp/servers/{server_id}/connect",
+    response_model=McpConnectStart,
+    summary="Começar o login num servidor MCP",
+    description="Devolve o endereço de login do servidor (PKCE S256). Vale por 10 minutos.",
+)
+def conectar_conta_mcp(
+    server_id: int,
+    payload: McpConnectRequest,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        resultado = mcp_service.iniciar_login(db, usuario, server_id, payload.redirect_uri)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return McpConnectStart(**resultado)
+
+
+@router.post(
+    "/mcp/oauth/complete",
+    response_model=McpOauthCompleteResult,
+    summary="Concluir o login num servidor MCP",
+    description="Troca o código pelo token, pela máquina de IA. O token fica cifrado e nunca volta.",
+)
+@_fora_da_fila_comum
+def concluir_conta_mcp(
+    payload: McpOauthComplete,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        resultado = mcp_service.concluir_login(db, usuario, payload.state, payload.code)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return McpOauthCompleteResult(**resultado)
+
+
+@router.delete(
+    "/mcp/servers/{server_id}/connection",
+    response_model=ActionResult,
+    summary="Desconectar minha conta de um servidor MCP",
+)
+def desconectar_conta_mcp(
+    server_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        mcp_service.desconectar(db, usuario, server_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Conta desconectada.")
+
+
 # ============================================================
 # PROVEDORES DE IA
 # ============================================================
@@ -864,10 +1709,135 @@ def testar_provedor(
     usuario=Depends(require_permission(RESOURCE, "manage")),
 ):
     try:
-        service.testar_provedor(db, usuario, provider_id)
+        resultado = service.testar_provedor(db, usuario, provider_id)
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
+    if resultado and resultado.get("dimensions"):
+        return ActionResult(
+            message=f"Conexão com o provedor confirmada. Cada vetor tem {resultado['dimensions']} dimensões."
+        )
     return ActionResult(message="Conexão com o provedor confirmada.")
+
+
+@router.post(
+    "/admin/providers/{provider_id}/models/fetch",
+    response_model=list[ProviderModelOption],
+    summary="Buscar os modelos do provedor de IA",
+    description='Usa a seção "modelos" do molde, pela máquina de IA. Não salva nada: a lista volta para a tela.',
+)
+@_fora_da_fila_comum
+def buscar_modelos(
+    provider_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        modelos = service.buscar_modelos_do_provedor(db, usuario, provider_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return [ProviderModelOption(**m) for m in modelos]
+
+
+# ============================================================
+# EXECUÇÕES E OCUPAÇÃO DAS MÁQUINAS
+# ============================================================
+
+@router.get(
+    "/runs",
+    response_model=AssistantRunPage,
+    summary="Execuções dos agentes",
+    description=(
+        "Cada pergunta é uma execução, das mais novas para as mais antigas. "
+        "Quem só usa vê as próprias; quem gerencia ou audita vê todas."
+    ),
+)
+def listar_execucoes(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    status: str | None = Query(default=None, max_length=30),
+    assistant_id: int | None = Query(default=None, ge=1),
+    start: datetime | None = Query(default=None, description="Início do período (incluído), ISO com fuso."),
+    end: datetime | None = Query(default=None, description="Fim do período (não incluído), ISO com fuso."),
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        itens, total = service.listar_execucoes(
+            db, usuario, limit=limit, offset=offset, status=status, assistant_id=assistant_id, start=start, end=end,
+        )
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    gerencia = service.pode_gerenciar(db, usuario)
+    return AssistantRunPage(
+        items=[
+            AssistantRunItem(**service.serializar_execucao(
+                linha, pode_cancelar=gerencia or linha.user_id == usuario.id,
+            ))
+            for linha in itens
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.get(
+    "/runs/{run_id}",
+    response_model=AssistantRunDetail,
+    summary="Detalhe de uma execução",
+    description="Etapas em ordem: IA, cada função de Fonte, Conhecimento e aprovação, com a máquina e a tentativa.",
+)
+def obter_execucao(
+    run_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        linha, etapas = service.obter_execucao(db, usuario, run_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return AssistantRunDetail(**service.serializar_execucao(
+        linha, etapas, pode_cancelar=service.pode_cancelar_execucao(db, usuario, linha),
+    ))
+
+
+@router.post(
+    "/runs/cancel",
+    response_model=AssistantRunItem,
+    summary="Cancelar uma pergunta em andamento",
+    description=(
+        "Quem perguntou cancela a sua; quem gerencia cancela qualquer uma. A "
+        "chamada que já está no ar termina e a pergunta para na etapa seguinte."
+    ),
+)
+def cancelar_execucao(
+    payload: AssistantRunCancel,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_algum_acesso),
+):
+    try:
+        linha = service.cancelar_execucao(db, usuario, run_key=payload.run_key, run_id=payload.run_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return AssistantRunItem(**service.serializar_execucao(
+        linha, pode_cancelar=service.pode_cancelar_execucao(db, usuario, linha),
+    ))
+
+
+@router.get(
+    "/devices/occupancy",
+    response_model=list[DeviceOccupancyItem],
+    summary="Ocupação das máquinas de IA",
+    description=(
+        "Perguntas rodando sobre o limite, perguntas esperando vaga e o robô "
+        "rodando em cada máquina com Função IA ou RPA e IA."
+    ),
+)
+def ocupacao_das_maquinas(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission("Agents", "view")),
+):
+    return [DeviceOccupancyItem(**item) for item in service.ocupacao_das_maquinas(db)]
 
 
 # ============================================================
@@ -920,6 +1890,7 @@ def listar_auditoria(
                 detail=i.detail,
                 client_ip=i.client_ip,
                 request_id=i.request_id,
+                duration_ms=i.duration_ms,
             )
             for i in itens
         ],

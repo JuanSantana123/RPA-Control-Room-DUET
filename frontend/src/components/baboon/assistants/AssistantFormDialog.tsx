@@ -33,6 +33,8 @@ interface AssistantFormDialogProps {
     icon?: ReactNode;
     footer?: ReactNode;
     busy?: boolean;
+    // Segundo botão que também envia (ex.: "Salvar e testar").
+    secondarySubmit?: { label: string; onSubmit: () => Promise<void> };
     onClose: () => void;
 }
 
@@ -50,6 +52,7 @@ export default function AssistantFormDialog({
     icon,
     footer,
     busy: externalBusy = false,
+    secondarySubmit,
     onClose,
 }: AssistantFormDialogProps) {
     const [submitting, setBusy] = useState(false);
@@ -57,13 +60,13 @@ export default function AssistantFormDialog({
     const [error, setError] = useState("");
     const dialogRef = useDialogFocus<HTMLDivElement>({ open: true, onClose, closeOnEscape: !busy });
 
-    const submit = async (event: FormEvent<HTMLFormElement>) => {
+    const submit = async (event: FormEvent<HTMLFormElement>, run = onSubmit) => {
         event.preventDefault();
-        if (busy || submitDisabled || !onSubmit) return;
+        if (busy || submitDisabled || !run) return;
         setBusy(true);
         setError("");
         try {
-            await onSubmit();
+            await run();
         } catch (err) {
             setError(getApiErrorMessage(err, "Não foi possível salvar."));
         } finally {
@@ -111,6 +114,19 @@ export default function AssistantFormDialog({
                         {children}
                         <footer className="mcp-dialog__actions ui-modal-footer">
                             <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
+                            {secondarySubmit && (
+                                <Button
+                                    variant="secondary"
+                                    disabled={busy || submitDisabled}
+                                    onClick={(event) => {
+                                        const form = event.currentTarget.form;
+                                        if (form && !form.reportValidity()) return;
+                                        void submit(event as unknown as FormEvent<HTMLFormElement>, secondarySubmit.onSubmit);
+                                    }}
+                                >
+                                    {secondarySubmit.label}
+                                </Button>
+                            )}
                             <Button type="submit" variant="primary" busy={busy} loadingLabel="Salvando" disabled={submitDisabled}>
                                 {submitLabel}
                             </Button>

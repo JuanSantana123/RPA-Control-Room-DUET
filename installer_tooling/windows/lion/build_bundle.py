@@ -39,6 +39,9 @@ REQUIRED_PAYLOAD_FILES = (
     "postgres/bin/createdb.exe",
     "postgres/bin/psql.exe",
     "postgres/server_license.txt",
+    "postgres/lib/vector.dll",
+    "postgres/share/extension/vector.control",
+    "postgres/pgvector_license.txt",
     "payload-manifest.json",
 )
 

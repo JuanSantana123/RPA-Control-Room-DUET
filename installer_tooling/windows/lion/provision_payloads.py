@@ -47,12 +47,25 @@ def provision_lion_payloads(
     python_version: str,
     postgres_version: str,
     service_wrapper_version: str,
+    pgvector_dir: Path,
+    pgvector_version: str,
+    pgvector_source_url: str,
+    pgvector_sha256: str,
 ) -> Path:
     runtime_source = _require_directory(python_runtime_dir, "Runtime Python")
     packages_source = _require_directory(site_packages_dir, "Dependências Python")
     postgres_source = _require_directory(postgres_root, "PostgreSQL")
     wrapper_source = _require_file(service_wrapper, "WinSW")
     wrapper_license = _require_file(service_wrapper_license_file, "Licença WinSW")
+    pgvector_source = _require_directory(pgvector_dir, "pgvector")
+    pgvector_library = _require_file(pgvector_source / "lib" / "vector.dll", "pgvector vector.dll")
+    pgvector_control = _require_file(
+        pgvector_source / "share" / "extension" / "vector.control", "pgvector vector.control"
+    )
+    pgvector_scripts = sorted((pgvector_source / "share" / "extension").glob("vector--*.sql"))
+    if not pgvector_scripts:
+        raise FileNotFoundError("pgvector sem scripts SQL da extensão.")
+    pgvector_license = _require_file(pgvector_source / "LICENSE", "Licença pgvector")
     actual_wrapper_hash = sha256_file(wrapper_source)
     if actual_wrapper_hash.casefold() != service_wrapper_sha256.casefold():
         raise ValueError("WinSW rejeitado: SHA-256 diferente do valor fixado.")
@@ -75,6 +88,13 @@ def provision_lion_payloads(
         _require_file(postgres_source / "server_license.txt", "Licença PostgreSQL"),
         postgres_target / "server_license.txt",
     )
+    extension_target = postgres_target / "share" / "extension"
+    extension_target.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(pgvector_library, postgres_target / "lib" / "vector.dll")
+    shutil.copy2(pgvector_control, extension_target / "vector.control")
+    for script in pgvector_scripts:
+        shutil.copy2(script, extension_target / script.name)
+    shutil.copy2(pgvector_license, postgres_target / "pgvector_license.txt")
 
     services = staging / "services"
     services.mkdir()
@@ -93,6 +113,13 @@ def provision_lion_payloads(
             "version": postgres_version,
             "source": f"installed-package://postgresql/{postgres_version}",
             "license": "PostgreSQL",
+        },
+        {
+            "name": "pgvector",
+            "version": pgvector_version,
+            "source": pgvector_source_url,
+            "license": "PostgreSQL",
+            "sha256": pgvector_sha256,
         },
         {
             "name": "WinSW x64",

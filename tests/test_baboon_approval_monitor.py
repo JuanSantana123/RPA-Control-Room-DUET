@@ -21,9 +21,25 @@ class MonitorDeAprovacoesTests(unittest.TestCase):
         db.rollback.assert_called_once()
         db.close.assert_called_once()
 
+    def test_ao_iniciar_encerra_as_execucoes_que_ficaram_rodando(self):
+        db = MagicMock()
+        with patch.object(approval_monitor.assistant_runs, "marcar_interrompidas", return_value=3) as marcar:
+            self.assertEqual(approval_monitor.encerrar_execucoes_interrompidas(lambda: db), 3)
+        marcar.assert_called_once_with(db)
+        db.close.assert_called_once()
+
+    def test_falha_ao_encerrar_interrompidas_nao_derruba_o_inicio(self):
+        db = MagicMock()
+        with patch.object(approval_monitor.assistant_runs, "marcar_interrompidas", side_effect=RuntimeError("x")):
+            self.assertEqual(approval_monitor.encerrar_execucoes_interrompidas(lambda: db), 0)
+        db.rollback.assert_called_once()
+        db.close.assert_called_once()
+
     def test_inicia_uma_vez_e_para(self):
         rodadas = []
-        with patch.object(approval_monitor, "verificar_aprovacoes_vencidas", side_effect=lambda: rodadas.append(1)):
+        inicios = []
+        with patch.object(approval_monitor, "verificar_aprovacoes_vencidas", side_effect=lambda: rodadas.append(1)), \
+                patch.object(approval_monitor, "encerrar_execucoes_interrompidas", side_effect=lambda: inicios.append(1)):
             approval_monitor.iniciar_monitor_aprovacoes()
             primeira = approval_monitor.approval_monitor_thread
             approval_monitor.iniciar_monitor_aprovacoes()
@@ -33,6 +49,8 @@ class MonitorDeAprovacoesTests(unittest.TestCase):
         self.assertIsNone(approval_monitor.approval_monitor_thread)
         # Roda logo ao iniciar, sem esperar os 30 segundos.
         self.assertGreaterEqual(len(rodadas), 1)
+        # As execuções que o Lion deixou rodando são encerradas uma vez, antes da primeira rodada.
+        self.assertEqual(inicios, [1])
 
 
 if __name__ == "__main__":

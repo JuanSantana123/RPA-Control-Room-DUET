@@ -5,13 +5,18 @@ Uma ação esperando "Aprovar" ou "Negar" tem prazo (o molde define). Quando
 o prazo passa, este monitor nega a ação, avisa na conversa e encerra a
 sessão com o provedor. Abrir ou perguntar na conversa faz o mesmo na hora;
 o monitor cobre quem nunca mais volta à conversa.
+
+Ao iniciar, antes da primeira rodada, o monitor também encerra as execuções
+dos agentes que ficaram "rodando" ou "na fila" quando o Control Room parou:
+elas viram "interrompida". A espera por aprovação não muda, porque tem prazo
+próprio e continua valendo.
 """
 
 import logging
 import threading
 
 from database import SessionLocal
-from baboon import assistants_service
+from baboon import assistant_runs, assistants_service
 
 logger = logging.getLogger("control_room")
 APPROVAL_MONITOR_POLL_SECONDS = 30
@@ -41,9 +46,27 @@ def verificar_aprovacoes_vencidas(session_factory=SessionLocal) -> int:
         db.close()
 
 
-def monitorar_aprovacoes():
-    """Roda logo ao iniciar e depois a cada 30 segundos."""
+def encerrar_execucoes_interrompidas(session_factory=SessionLocal) -> int:
+    """Marca como interrompidas as execuções que o processo anterior deixou abertas. Nunca lança."""
 
+    db = session_factory()
+    try:
+        return assistant_runs.marcar_interrompidas(db)
+    except Exception:
+        db.rollback()
+        logger.exception(
+            "Falha ao encerrar execuções interrompidas dos agentes",
+            extra={"event": "assistant_runs_interrupted_failed", "status": "error"},
+        )
+        return 0
+    finally:
+        db.close()
+
+
+def monitorar_aprovacoes():
+    """Encerra as execuções interrompidas, roda logo e depois a cada 30 segundos."""
+
+    encerrar_execucoes_interrompidas()
     while not approval_monitor_stop_event.is_set():
         verificar_aprovacoes_vencidas()
         approval_monitor_stop_event.wait(APPROVAL_MONITOR_POLL_SECONDS)

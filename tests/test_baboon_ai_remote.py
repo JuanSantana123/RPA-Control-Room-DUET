@@ -52,6 +52,7 @@ class _Servidor:
                 corpo = self.rfile.read(tamanho)
                 servidor.recebidos.append({
                     "caminho": self.path, "cabecalhos": dict(self.headers.items()), "corpo": corpo,
+                    "metodo": self.command,
                 })
                 status, cabecalhos, conteudo, demora = servidor.rotas.get(
                     self.path.split("?", 1)[0], (404, {}, b"{}", 0),
@@ -64,6 +65,10 @@ class _Servidor:
                 self.send_header("Content-Length", str(len(conteudo)))
                 self.end_headers()
                 self.wfile.write(conteudo)
+
+            do_PUT = do_POST
+            do_DELETE = do_POST
+            do_PATCH = do_POST
 
         self.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Tratador)
         self.http.daemon_threads = True
@@ -215,6 +220,27 @@ class FonteNaMaquinaTests(_ComServidor):
         self.assertEqual(recebido["cabecalhos"]["Authorization"], f"Bearer {CHAVE_FALSA}")
         self.assertEqual(json.loads(recebido["corpo"]), {"pergunta": "férias"})
         self.assertNotIn(CHAVE_FALSA, nome)
+
+    def test_put_leva_o_corpo_json(self):
+        # Banco de vetores HTTP grava com PUT: o corpo tem que chegar.
+        self.servidor.rotas["/colecoes/x/pontos"] = (200, {}, b'{"ok": true}', 0)
+        self.cheetah.fonte["baixar"]("ia", {
+            "config": {"corpo": {"pontos": [1, 2]}, "tempo": 10, "limite": 1024, "metodo": "PUT"},
+            "credencial": {"url": self.servidor.base + "/colecoes/x/pontos", "cabecalhos": {}},
+        })
+        recebido = self.servidor.recebidos[0]
+        self.assertEqual(recebido["metodo"], "PUT")
+        self.assertEqual(json.loads(recebido["corpo"]), {"pontos": [1, 2]})
+
+    def test_delete_sem_corpo_nao_manda_corpo(self):
+        self.servidor.rotas["/colecoes/x"] = (200, {}, b'{}', 0)
+        self.cheetah.fonte["baixar"]("ia", {
+            "config": {"corpo": None, "tempo": 10, "limite": 1024, "metodo": "DELETE"},
+            "credencial": {"url": self.servidor.base + "/colecoes/x", "cabecalhos": {}},
+        })
+        recebido = self.servidor.recebidos[0]
+        self.assertEqual(recebido["metodo"], "DELETE")
+        self.assertEqual(recebido["corpo"], b"")
 
     def test_erro_http_devolve_status_e_corpo(self):
         self.servidor.rotas["/v1/chat"] = (400, {}, b'{"error": "modelo"}', 0)

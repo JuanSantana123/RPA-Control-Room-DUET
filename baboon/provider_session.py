@@ -46,6 +46,7 @@ from baboon.ai_provider import (
     _erro_http,
     _resultado_em_texto,
     _sistema,
+    _dicionario_da_ferramenta,
     _texto_da_ferramenta,
     valores_escondidos,
 )
@@ -311,7 +312,7 @@ class _Turno:
         base_url: str,
         model: str,
         tools: list[ToolSpec],
-        executar: Callable[[str, str], ToolOutcome],
+        executar: Callable[[str, "str | dict"], ToolOutcome],
         precisa_aprovar: Callable[[str], bool] | None,
         estado: dict | None,
         transport,
@@ -327,6 +328,7 @@ class _Turno:
         self.model = model
         self.tools = tools
         self.nomes = {t.name for t in tools}
+        self.especs = {t.name: t for t in tools}
         self.executar = executar
         self.precisa_aprovar = precisa_aprovar
         self.guardados = _guardados_de(estado)
@@ -680,19 +682,35 @@ class _Turno:
         nome = moldes.ler(evento, regras["nome"])
         nome = nome if isinstance(nome, str) else ""
         ident = str(ident) if isinstance(ident, (str, int)) and not isinstance(ident, bool) else ""
-        texto = _texto_da_ferramenta(moldes.ler(evento, regras["argumentos"]))
+        bruto = moldes.ler(evento, regras["argumentos"])
+        spec = self.especs.get(nome)
+        if spec is not None and spec.input_schema is not None:
+            # Ferramenta com campos próprios: guarda o objeto exato que a IA
+            # mandou, para executar depois exatamente o que foi aprovado.
+            argumento = _dicionario_da_ferramenta(bruto)
+            if isinstance(argumento, str):
+                return self.responder_fonte(ident, nome, argumento)
+            guardado = json.dumps(argumento, ensure_ascii=False)
+        else:
+            argumento = guardado = _texto_da_ferramenta(bruto)
         if nome in self.nomes and self.precisa_aprovar and self.precisa_aprovar(nome):
             return Aprovacao(tipo="fonte", id=ident[:MAX_GUARDADO], descricao=f"Usar a função {nome}",
-                             nome=nome, argumentos=texto)
-        return self.responder_fonte(ident, nome, self._rodar_fonte(nome, texto))
+                             nome=nome, argumentos=guardado)
+        return self.responder_fonte(ident, nome, self._rodar_fonte(nome, argumento))
 
-    def _rodar_fonte(self, nome: str, texto: str) -> str:
+    def _rodar_fonte(self, nome: str, argumento) -> str:
         if nome not in self.nomes:
             return "ERRO: ferramenta inexistente."
+        spec = self.especs.get(nome)
+        if spec is not None and spec.input_schema is not None and not isinstance(argumento, dict):
+            # Volta de uma aprovação: o objeto foi guardado como JSON.
+            argumento = _dicionario_da_ferramenta(argumento)
+            if isinstance(argumento, str):
+                return argumento
         if not self.controle.pode_chamar():
             return f"ERRO: {_AVISO_LIMITE}"
         self.controle.chamadas += 1
-        return _resultado_em_texto(self.executar(nome, texto), self.todos)
+        return _resultado_em_texto(self.executar(nome, argumento), self.todos)
 
     def responder_fonte(self, ident: str, nome: str, conteudo: str):
         """Manda o resultado da função. Sem eventos próprios, continua
@@ -775,7 +793,7 @@ def _ferramentas(molde: dict, tools: list[ToolSpec]) -> list:
     return [
         moldes.preencher(
             molde["ferramenta"],
-            {"nome": t.name, "descricao": t.description, "esquema": TOOL_INPUT_SCHEMA},
+            {"nome": t.name, "descricao": t.description, "esquema": t.input_schema or TOOL_INPUT_SCHEMA},
         )
         for t in tools
     ]
@@ -804,11 +822,12 @@ def perguntar(
     instructions: str,
     question: str,
     tools: list[ToolSpec],
-    executar: Callable[[str, str], ToolOutcome],
+    executar: Callable[[str, "str | dict"], ToolOutcome],
     precisa_aprovar: Callable[[str], bool] | None = None,
     estado: dict | None = None,
     transport=None,
     limites: Limites | None = None,
+    guardrails: str | None = None,
 ) -> Rodada:
     """
     Manda a pergunta na sessão (abre uma, se ainda não houver) e lê os
@@ -829,7 +848,7 @@ def perguntar(
     )
     variaveis = {
         "modelo": model,
-        "sistema": _sistema(instructions, limites),
+        "sistema": _sistema(instructions, limites, guardrails=guardrails),
         "ferramentas": _ferramentas(molde, tools) if tools else [],
         "texto": question,
     }
@@ -876,7 +895,7 @@ def decidir(
     aprovacao: dict,
     aprovar: bool,
     tools: list[ToolSpec],
-    executar: Callable[[str, str], ToolOutcome],
+    executar: Callable[[str, "str | dict"], ToolOutcome],
     precisa_aprovar: Callable[[str], bool] | None = None,
     transport=None,
     limites: Limites | None = None,

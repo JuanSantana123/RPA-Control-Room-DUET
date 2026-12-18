@@ -6,8 +6,8 @@ Uso típico, a partir da raiz do repositório:
         --postgres-root "C:\\Program Files\\PostgreSQL\\18"
 
 Etapas: pré-requisitos, artefatos do Cheetah, downloads fixados por SHA-256,
-dependências Python offline, frontend de produção, payload offline, bundle e
-publicação nativa .NET. O guia completo está em
+dependências Python offline, frontend de produção, pgvector compilado a partir
+do código-fonte fixado, payload offline, bundle e publicação nativa .NET. O guia completo está em
 docs/installers/SAVANNAZ_LION_BUILD_GUIDE.md.
 """
 
@@ -82,6 +82,16 @@ def load_payload_sources(root: Path) -> dict:
             raise ReleaseBuildError(f"Manifesto de origens inválido para '{key}'.")
     if not re.fullmatch(r"[0-9a-f]{64}", str(sources["winsw"].get("licenseSha256", ""))):
         raise ReleaseBuildError("Manifesto de origens sem SHA-256 da licença do WinSW.")
+    pgvector = sources.get("pgvector")
+    if (
+        not isinstance(pgvector, dict)
+        or not re.fullmatch(r"[0-9a-f]{64}", str(pgvector.get("sha256", "")))
+        or not re.fullmatch(r"[0-9a-f]{64}", str(pgvector.get("licenseSha256", "")))
+        or not re.fullmatch(r"[0-9a-f]{40}", str(pgvector.get("commit", "")))
+        or not VERSION_PATTERN.match(str(pgvector.get("version", "")))
+        or str(pgvector.get("commit", "")) not in str(pgvector.get("url", ""))
+    ):
+        raise ReleaseBuildError("Manifesto de origens inválido para 'pgvector' (versão, commit, SHA-256 e licença).")
     return sources
 
 
@@ -255,6 +265,12 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--output-dir", type=Path, default=None, help="Destino do .exe (padrão: installers/artifacts).")
     parser.add_argument("--work-dir", type=Path, default=None, help="Área de trabalho e cache (padrão: .artifacts/lion-build).")
+    parser.add_argument(
+        "--vcvars64",
+        type=Path,
+        default=None,
+        help="vcvars64.bat do Visual Studio Build Tools (padrão: localizado pelo vswhere).",
+    )
     parser.add_argument("--skip-frontend-build", action="store_true", help="Reaproveita frontend/dist existente.")
     parser.add_argument(
         "--payloads-only",
@@ -270,15 +286,18 @@ def run(argv: list[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> Path:
     output_dir = (args.output_dir or root / DEFAULT_OUTPUT_DIR).resolve()
     work_dir = (args.work_dir or root / DEFAULT_WORK_DIR).resolve()
 
-    _log("1/8 Pré-requisitos")
+    _log("1/9 Pré-requisitos")
     sources = load_payload_sources(root)
     postgres_root = validate_postgres_root(args.postgres_root)
     postgres_version = detect_postgres_version(postgres_root)
     if not args.payloads_only:
         check_dotnet("dotnet")
+    from installer_tooling.windows.lion import pgvector as pgvector_build
+
+    vcvars = pgvector_build.find_vcvars64(explicit=args.vcvars64)
     _log(f"PostgreSQL {postgres_version} em {postgres_root}")
 
-    _log("2/8 Downloads fixados por SHA-256")
+    _log("2/9 Downloads fixados por SHA-256")
     cache = work_dir / "cache"
     python_source = sources["python"]
     winsw_source = sources["winsw"]
@@ -298,7 +317,7 @@ def run(argv: list[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> Path:
         cache,
     )
 
-    _log("3/8 Runtime Python do Cheetah e artefatos do agente")
+    _log("3/9 Runtime Python do Cheetah e artefatos do agente")
     restored = restore_agent_runtime(python_zip, root / AGENT_RUNTIME)
     if restored:
         _log(f"{len(restored)} arquivo(s) do Python embutido restaurado(s) a partir do zip oficial.")
@@ -312,20 +331,32 @@ def run(argv: list[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> Path:
     except InstallerBuildError as error:
         raise ReleaseBuildError(str(error)) from error
 
-    _log("4/8 Dependências Python do Lion")
+    _log("4/9 Dependências Python do Lion")
     runtime_dir = extract_embedded_python(python_zip, work_dir / "python-runtime")
     site_packages = install_site_packages(root, work_dir / "site-packages", python_source["version"])
 
     if args.skip_frontend_build:
-        _log("5/8 Frontend: reaproveitando frontend/dist")
+        _log("5/9 Frontend: reaproveitando frontend/dist")
         if not (root / "frontend" / "dist" / "index.html").is_file():
             raise ReleaseBuildError("frontend/dist ausente; remova --skip-frontend-build.")
     else:
-        _log("5/8 Frontend de produção")
+        _log("5/9 Frontend de produção")
         build_frontend(root)
 
-    _log("6/8 Payload offline")
-    from installer_tooling.windows.lion.provision_payloads import provision_lion_payloads
+    _log("6/9 pgvector a partir do código-fonte fixado")
+    pgvector_source = sources["pgvector"]
+    pgvector_dir = pgvector_build.build_pgvector(
+        pgvector_source,
+        postgres_root,
+        work_dir=work_dir,
+        cache_dir=cache,
+        vcvars=vcvars,
+    )
+
+    _log("7/9 Payload offline")
+    from installer_tooling.windows.lion import provision_payloads as provisioning
+
+    provision_lion_payloads = provisioning.provision_lion_payloads
 
     payloads = provision_lion_payloads(
         work_dir / "payloads",
@@ -338,12 +369,16 @@ def run(argv: list[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> Path:
         python_version=python_source["version"],
         postgres_version=postgres_version,
         service_wrapper_version=winsw_source["version"],
+        pgvector_dir=pgvector_dir,
+        pgvector_version=pgvector_source["version"],
+        pgvector_source_url=pgvector_source["url"],
+        pgvector_sha256=pgvector_source["sha256"],
     )
     if args.payloads_only:
         _log(f"Payload offline pronto em {payloads}. Parado por --payloads-only.")
         return payloads
 
-    _log("7/8 Bundle Lion e template Cheetah (.NET)")
+    _log("8/9 Bundle Lion e template Cheetah (.NET)")
     from installer_tooling.windows.lion.build_bundle import build_lion_bundle
     from installer_tooling.windows.lion.build_installer import build_native_lion_installer
 
@@ -355,7 +390,7 @@ def run(argv: list[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> Path:
         payload_dir=payloads,
     )
 
-    _log("8/8 Instalador nativo Lion (.NET publish)")
+    _log("9/9 Instalador nativo Lion (.NET publish)")
     artifact = build_native_lion_installer(bundle, output_dir, version=version)
     checksum_file = artifact.path.with_name(artifact.path.name + ".sha256")
     checksum_file.write_text(f"{artifact.sha256}  {artifact.path.name}\n", encoding="utf-8")

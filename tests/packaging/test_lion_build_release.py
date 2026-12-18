@@ -147,3 +147,58 @@ def test_build_outputs_stay_out_of_version_control():
     assert ".artifacts/" in gitignore
     assert build_release.DEFAULT_OUTPUT_DIR.as_posix() == "installers/artifacts"
     assert build_release.DEFAULT_WORK_DIR.as_posix() == ".artifacts/lion-build"
+
+
+def test_payloads_only_build_compiles_pgvector_against_the_bundled_postgres(tmp_path, monkeypatch):
+    from installer_tooling.windows.cheetah import build_installer as cheetah_build
+    from installer_tooling.windows.lion import pgvector as pgvector_module
+    from installer_tooling.windows.lion import provision_payloads as provision_module
+
+    root = tmp_path / "repo"
+    manifest = root / "packaging/windows/lion/payload-sources.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_bytes((REPOSITORY / "packaging/windows/lion/payload-sources.json").read_bytes())
+    (root / "frontend/dist").mkdir(parents=True)
+    (root / "frontend/dist/index.html").write_text("<html></html>", encoding="utf-8")
+    postgres = tmp_path / "pg"
+    calls: dict = {}
+
+    monkeypatch.setattr(build_release, "validate_postgres_root", lambda path: postgres)
+    monkeypatch.setattr(build_release, "detect_postgres_version", lambda path: "18.1")
+    monkeypatch.setattr(build_release, "fetch_pinned", lambda download, cache: tmp_path / download.filename)
+    monkeypatch.setattr(build_release, "restore_agent_runtime", lambda *a, **k: [])
+    monkeypatch.setattr(cheetah_build, "validate_runtime_artifacts", lambda root: None)
+    monkeypatch.setattr(build_release, "extract_embedded_python", lambda *a, **k: tmp_path / "runtime")
+    monkeypatch.setattr(build_release, "install_site_packages", lambda *a, **k: tmp_path / "site")
+    monkeypatch.setattr(
+        pgvector_module, "find_vcvars64", lambda **kwargs: calls.setdefault("vcvars", kwargs) and tmp_path / "v.bat"
+    )
+
+    def fake_build_pgvector(entry, postgres_root, **kwargs):
+        calls["pgvector"] = (entry, postgres_root, kwargs)
+        return tmp_path / "pgvector-out"
+
+    def fake_provision(output_dir, **kwargs):
+        calls["provision"] = kwargs
+        return output_dir
+
+    monkeypatch.setattr(pgvector_module, "build_pgvector", fake_build_pgvector)
+    monkeypatch.setattr(provision_module, "provision_lion_payloads", fake_provision)
+
+    build_release.run(
+        ["--version", "1.0.1", "--postgres-root", str(postgres), "--payloads-only", "--skip-frontend-build",
+         "--work-dir", str(tmp_path / "work"), "--vcvars64", str(tmp_path / "v.bat")],
+        root=root,
+    )
+
+    entry, compiled_against, kwargs = calls["pgvector"]
+    assert compiled_against == postgres
+    assert entry["commit"] == "5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc"
+    assert kwargs["cache_dir"] == (tmp_path / "work" / "cache").resolve()
+    assert calls["vcvars"]["explicit"] == tmp_path / "v.bat"
+    provision = calls["provision"]
+    assert provision["postgres_root"] == postgres
+    assert provision["pgvector_dir"] == tmp_path / "pgvector-out"
+    assert provision["pgvector_version"] == "1.0.0"
+    assert provision["pgvector_source_url"] == entry["url"]
+    assert provision["pgvector_sha256"] == entry["sha256"]

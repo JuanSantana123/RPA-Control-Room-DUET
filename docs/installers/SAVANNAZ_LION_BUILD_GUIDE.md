@@ -14,6 +14,7 @@ O `.exe` gerado é offline e autossuficiente. Ele já leva o .NET, o Python 3.12
 | Node.js LTS com npm | 20 ou mais recente | Build de produção do frontend | `node --version` |
 | .NET SDK | 8 ou mais recente (SDK, não só o runtime) | Publicar os hosts nativos do Lion e do Cheetah | `dotnet --list-sdks` |
 | PostgreSQL x64 | o que será embarcado (testado com 18.6) | Os binários são copiados para dentro do instalador | `"C:\Program Files\PostgreSQL\18\bin\postgres.exe" --version` |
+| Visual Studio Build Tools | 2022, componente C++ x64 (`Microsoft.VisualStudio.Component.VC.Tools.x86.x64`) | Compilar o pgvector contra o PostgreSQL embarcado | `"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath` |
 | Internet | — | pip, npm, NuGet e os downloads fixados | — |
 | Espaço livre | cerca de 3 GB | Cache, payload, bundle e publicação | — |
 
@@ -25,9 +26,10 @@ winget install Python.Python.3.12
 winget install OpenJS.NodeJS.LTS
 winget install Microsoft.DotNet.SDK.8
 winget install PostgreSQL.PostgreSQL.18
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
-Abra um terminal novo depois de instalar, para que o `PATH` seja atualizado. O `dotnet` precisa estar no `PATH`. O PostgreSQL só precisa estar instalado nesta máquina: o build copia `bin`, `lib`, `share` e `server_license.txt`. O serviço local dele não é usado.
+Abra um terminal novo depois de instalar, para que o `PATH` seja atualizado. O `dotnet` precisa estar no `PATH`. O PostgreSQL só precisa estar instalado nesta máquina: o build copia `bin`, `lib`, `share` e `server_license.txt`. O serviço local dele não é usado. O build lê os cabeçalhos (`include\server`) e o `lib\postgres.lib` dessa pasta para compilar o pgvector, sem gravar nada nela.
 
 ### Combinação testada
 
@@ -39,6 +41,8 @@ O build completo foi validado em 10/12/2026, no Windows 11 Pro x64, com:
 | Node.js / npm | 24.20.0 / 11.19.0 |
 | .NET SDK | 8.0.428 |
 | PostgreSQL | 18.6 |
+| MSVC (VS 2022 Build Tools) | 14.44.35207 |
+| pgvector | 1.0.0 (commit `5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc`) |
 
 Versões mais novas dentro dos mínimos da tabela devem funcionar. Se algo falhar, comece usando esta combinação.
 
@@ -67,19 +71,21 @@ O primeiro build leva alguns minutos; os seguintes reaproveitam o cache. O `.exe
 | `--postgres-root <pasta>` | Obrigatória. Pasta do PostgreSQL x64 instalado. |
 | `--output-dir <pasta>` | Onde gravar o `.exe`. Padrão: `installers\artifacts`. |
 | `--work-dir <pasta>` | Área de trabalho e cache de downloads. Padrão: `.artifacts\lion-build`. |
+| `--vcvars64 <arquivo>` | `vcvars64.bat` do Visual Studio Build Tools. Padrão: localizado pelo `vswhere`. |
 | `--skip-frontend-build` | Reaproveita `frontend\dist`. Use só se você acabou de rodar o build do frontend. |
 | `--payloads-only` | Para depois de montar o payload offline. Não exige .NET; serve para validar a primeira metade. |
 
 ### O que o script faz
 
-1. **Pré-requisitos:** lê `packaging/windows/lion/payload-sources.json`, valida a pasta do PostgreSQL e a versão dele, e confere se existe um .NET SDK 8 ou mais recente.
+1. **Pré-requisitos:** lê `packaging/windows/lion/payload-sources.json`, valida a pasta do PostgreSQL e a versão dele, confere se existe um .NET SDK 8 ou mais recente e localiza o Visual Studio Build Tools com C++.
 2. **Downloads fixados:** baixa o Python 3.12.3 embutido, o WinSW 2.12.0 e a licença do WinSW. Cada arquivo só é aceito se o SHA-256 bater com o valor fixado. Os downloads ficam em cache e não são repetidos.
 3. **Runtime do Cheetah:** repõe em `agent/runtime/python` os arquivos `.pyd` que o Git não versiona (veja Limitações) e confere os binários do agente contra `packaging/windows/manifests/dependencies.json`.
 4. **Dependências do Lion:** `pip install --target` de `packaging/windows/lion/runtime_requirements.lock`, só com wheels `win_amd64` para CPython 3.12.
 5. **Frontend:** `npm ci` e `npm run build` em `frontend`. O build roda sempre, para não embarcar uma interface antiga.
-6. **Payload offline:** junta Python, dependências, PostgreSQL e WinSW e gera `payload-manifest.json`.
-7. **Bundle:** copia a aplicação, o frontend, os scripts e os serviços, publica o template nativo do Cheetah (que o Lion usa para gerar instaladores de dispositivo) e gera `bundle-manifest.json` com o SHA-256 de cada arquivo.
-8. **Instalador nativo:** roda `dotnet publish` de `installers/src/Savannaz.Lion.Setup` como `win-x64`, self-contained e single-file.
+6. **pgvector:** baixa o código-fonte do pgvector 1.0.0 no commit fixado, confere o SHA-256 do arquivo e o da licença e compila com `nmake /F Makefile.win` (alvo padrão, nunca `install`) contra o PostgreSQL de `--postgres-root`. O resultado é `vector.dll`, `vector.control` e os scripts `vector--*.sql`.
+7. **Payload offline:** junta Python, dependências, PostgreSQL com o pgvector e WinSW e gera `payload-manifest.json`.
+8. **Bundle:** copia a aplicação, o frontend, os scripts e os serviços, publica o template nativo do Cheetah (que o Lion usa para gerar instaladores de dispositivo) e gera `bundle-manifest.json` com o SHA-256 de cada arquivo.
+9. **Instalador nativo:** roda `dotnet publish` de `installers/src/Savannaz.Lion.Setup` como `win-x64`, self-contained e single-file.
 
 ## Atualizar o Control Room
 
@@ -155,6 +161,9 @@ Depois reinicie o serviço com `Restart-Service SavannazLion`. Chaves ausentes m
 | `Runtime Python do Cheetah divergente do oficial` | Algum arquivo em `agent/runtime/python` foi alterado. Restaure-o com `git checkout -- agent/runtime/python` ou apague o arquivo, que o build o repõe. |
 | `Falha ao publicar o instalador nativo Lion (código N)` | Rode `dotnet build installers\Savannaz.Installers.sln -c Release` para ver o erro de compilação completo. |
 | `Falha ao publicar o template nativo Cheetah` | Mesmo diagnóstico acima. Confira também o acesso ao NuGet (`api.nuget.org`). |
+| `Visual Studio Build Tools com C++ (x64) não encontrado` | Instale o Build Tools com o componente C++ x64 (comando `winget` acima) ou informe `--vcvars64`. |
+| `PostgreSQL de referência sem arquivos de desenvolvimento` | A pasta de `--postgres-root` precisa ter `include\server` e `lib\postgres.lib`. O instalador oficial do PostgreSQL traz esses arquivos. |
+| `Compilação do pgvector falhou` | Leia a saída do `nmake` logo acima da mensagem. A versão do MSVC testada está em "Combinação testada". |
 | `Versão inválida` | Use só números, por exemplo `1.0.2`. Sufixos como `-beta` não são aceitos pelo instalador. |
 | No destino: `Falha ao inicializar PostgreSQL local.` | Falta o Visual C++ Redistributable 2015-2022 x64 no destino. Instale-o e rode o instalador de novo. |
 | No destino: "versão instalada é mais recente" | O `.exe` tem versão menor que a instalada. Gere um novo com versão maior. |

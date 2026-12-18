@@ -10,13 +10,16 @@
 //   até quando vale, e os botões Aprovar e Negar.
 // ============================================================
 
-import { Check, Download, ShieldAlert, X } from "lucide-react";
+import { BookPlus, Check, Download, ExternalLink, Paperclip, ShieldAlert, X } from "lucide-react";
 
-import type { MessageFile, MessageItem, PendingAction } from "../../../types/baboonAssistants";
-import { Button } from "../../ui/Button";
+import type { MessageAttachment, MessageFile, MessageItem, PendingAction } from "../../../types/baboonAssistants";
+import { Button, IconButton } from "../../ui/Button";
+import { buttonClassName } from "../../ui/buttonClasses";
 import { formatAssistantDate } from "./assistantFormat";
 
 const SAFE_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+// Página de site citada: só abre endereço http ou https.
+const SAFE_URL = /^https?:\/\//i;
 
 function safeImages(images: string[] | undefined): string[] {
     return (images ?? []).filter((image) => SAFE_IMAGE.test(image));
@@ -45,10 +48,14 @@ export function MessageBubble({
     message,
     onDownload,
     downloading = null,
+    onDownloadAttachment,
+    onIncorporate,
 }: {
     message: MessageItem;
     onDownload?: (file: MessageFile) => void;
     downloading?: number | null;
+    onDownloadAttachment?: (attachment: MessageAttachment) => void;
+    onIncorporate?: (attachment: MessageAttachment) => void;
 }) {
     const mine = message.role === "user";
     const author = mine ? "Você" : "Agente";
@@ -57,6 +64,34 @@ export function MessageBubble({
             <span className="assistant-message__author">{author}</span>
             <p className="assistant-message__content">{message.content}</p>
             <MessageImages images={message.images} author={author.toLowerCase()} />
+            {(message.attachments ?? []).length > 0 && (
+                <ul className="assistant-message__attachments" aria-label="Anexos">
+                    {message.attachments.map((attachment) => (
+                        <li key={attachment.id} className="assistant-attachment">
+                            <Paperclip size={14} aria-hidden="true" />
+                            <span className="assistant-attachment__name" title={attachment.name}>{attachment.name}</span>
+                            {attachment.status === "vencido" && <small>venceu</small>}
+                            {attachment.status === "sem_texto" && <small>sem texto legível</small>}
+                            {attachment.status !== "vencido" && onDownloadAttachment && (
+                                <IconButton
+                                    label={`Baixar o anexo ${attachment.name}`}
+                                    icon={<Download size={14} aria-hidden="true" />}
+                                    size="sm"
+                                    onClick={() => onDownloadAttachment(attachment)}
+                                />
+                            )}
+                            {attachment.status !== "vencido" && onIncorporate && (
+                                <IconButton
+                                    label={`Guardar o anexo ${attachment.name} numa base`}
+                                    icon={<BookPlus size={14} aria-hidden="true" />}
+                                    size="sm"
+                                    onClick={() => onIncorporate(attachment)}
+                                />
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
             {message.notices.length > 0 && (
                 <ul className="assistant-message__notices" aria-label="Avisos">
                     {message.notices.map((notice, index) => (
@@ -70,7 +105,23 @@ export function MessageBubble({
                     <ul>
                         {message.files.map((file) => (
                             <li key={file.id}>
-                                {onDownload ? (
+                                {file.url && SAFE_URL.test(file.url) ? (
+                                    <a
+                                        className={buttonClassName({ variant: "secondary", size: "sm" })}
+                                        href={file.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={file.url}
+                                    >
+                                        <span className="ui-button__content">
+                                            <span className="ui-button__label">
+                                                <ExternalLink size={14} aria-hidden="true" />
+                                                <span className="assistant-message__file-name">{file.name}</span>
+                                                <span className="sr-only"> (abre o site em outra aba)</span>
+                                            </span>
+                                        </span>
+                                    </a>
+                                ) : onDownload ? (
                                     <Button
                                         variant="secondary"
                                         size="sm"

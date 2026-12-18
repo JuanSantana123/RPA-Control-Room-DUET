@@ -64,6 +64,7 @@ import SearchField from "../components/ui/SearchField";
 import PremiumSelect from "../components/ui/PremiumSelect";
 import { IconButton } from "../components/ui/Button";
 import { useAuth } from "../context/useAuth";
+import { useDeviceOccupancy } from "../hooks/agents/useDeviceOccupancy";
 
 
 // ============================================================
@@ -77,6 +78,8 @@ function Agents() {
     const canEditAgents = can("Agents:edit");
     const canDeleteAgents = can("Agents:delete");
     const canBootstrapAgents = can("Agents:bootstrap");
+    // Ocupação de IA: leitura separada do catálogo, com erro próprio.
+    const occupancy = useDeviceOccupancy(can("Agents:view"));
     // Associar a credencial Windows exige editar o Device e consultar as
     // Credenciais de Dispositivo; o backend continua sendo a autoridade.
     const canViewDeviceCredentials = can("DeviceCredentials:view");
@@ -313,6 +316,16 @@ function Agents() {
             </section>
 
 
+            {occupancy.error && (
+                <FeedbackBanner
+                    tone="warning"
+                    title="Ocupação de IA desatualizada"
+                    message={occupancy.error}
+                    hint="A última ocupação válida continua nos cartões."
+                    action={{ label: "Tentar de novo", onClick: occupancy.reload }}
+                />
+            )}
+
             {/* ==================================================
                 LISTAGEM
                 ================================================== */}
@@ -351,6 +364,7 @@ function Agents() {
                 updatingWorkloadRole={updatingWorkloadRole}
                 onWorkloadRoleChange={alterarFuncaoAgent}
                 updatingAiSettings={updatingAiSettings}
+                occupancyByAgent={occupancy.byAgent}
                 onAiSettingsChange={alterarIaAgent}
                 onDownload={
                     baixarAgent

@@ -12,14 +12,14 @@ import { SOURCE_MODE_LABELS } from "./assistantFormat";
 
 export default function AssistantGuide() {
     return (
-        <details className="assistant-guide" open>
+        <details className="assistant-guide">
             <summary>Como funciona: provedor, fonte e agente</summary>
             <ol className="assistant-guide__steps">
                 <li>
                     <PlugZap size={18} strokeWidth={1.8} aria-hidden="true" />
                     <div>
                         <strong>Provedor de IA</strong>
-                        <p>É a IA do Lion, por exemplo o Claude. A chave dela fica na aba Provedores de IA.</p>
+                        <p>É a IA do Lion, por exemplo o Claude. A chave dela fica na página Provedores de IA.</p>
                     </div>
                 </li>
                 <li>

@@ -35,13 +35,28 @@ from models import (
     BaboonAiProvider,
     BaboonAssistant,
     BaboonAssistantAuditEvent,
+    BaboonAssistantRun,
+    BaboonAssistantRunStep,
     BaboonAssistantDevice,
     BaboonAssistantFolder,
     BaboonAssistantRelease,
     BaboonAssistantRole,
     BaboonAssistantSettings,
     BaboonAssistantSource,
+    BaboonAssistantKnowledge,
+    BaboonChatAttachment,
     BaboonConversation,
+    BaboonKnowledgeBase,
+    BaboonVectorCleanup,
+    BaboonVectorStore,
+    BaboonKnowledgeBaseRole,
+    BaboonKnowledgeChunk,
+    BaboonKnowledgeDocument,
+    BaboonMcpOauthState,
+    BaboonMcpServer,
+    BaboonMcpServerDevice,
+    BaboonMcpUserToken,
+    BaboonAssistantMcpServer,
     BaboonMessage,
     BaboonMessageReference,
     BaboonSource,
@@ -136,7 +151,15 @@ class AssistantsServiceTests(unittest.TestCase):
                 BaboonSource.__table__,
                 BaboonSourceVersion.__table__,
                 BaboonAssistantFolder.__table__,
+                BaboonVectorStore.__table__,
+                BaboonVectorCleanup.__table__,
+                BaboonKnowledgeBase.__table__,
+                BaboonKnowledgeBaseRole.__table__,
+                BaboonKnowledgeDocument.__table__,
+                BaboonKnowledgeChunk.__table__,
                 BaboonAssistant.__table__,
+                BaboonAssistantKnowledge.__table__,
+                BaboonChatAttachment.__table__,
                 BaboonAssistantRelease.__table__,
                 BaboonAssistantRole.__table__,
                 BaboonAssistantSource.__table__,
@@ -144,9 +167,16 @@ class AssistantsServiceTests(unittest.TestCase):
                 BaboonMessage.__table__,
                 BaboonMessageReference.__table__,
                 BaboonAssistantAuditEvent.__table__,
+                BaboonAssistantRun.__table__,
+                BaboonAssistantRunStep.__table__,
                 BaboonAssistantSettings.__table__,
                 Agent.__table__,
                 BaboonAssistantDevice.__table__,
+                BaboonMcpServer.__table__,
+                BaboonMcpServerDevice.__table__,
+                BaboonMcpUserToken.__table__,
+                BaboonMcpOauthState.__table__,
+                BaboonAssistantMcpServer.__table__,
             ],
         )
         self.db = sessionmaker(bind=self.engine)()
@@ -199,7 +229,7 @@ class AssistantsServiceTests(unittest.TestCase):
 
         self.tempos_das_fontes = []
 
-        def fake_ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None):
+        def fake_ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None, age=False):
             self.buscas.append((sha, texto, config, nome, list(permitidas)))
             self.tempos_das_fontes.append(("ferramenta", timeout))
             return sources.ToolOutput(
@@ -1114,6 +1144,154 @@ class AssistantsServiceTests(unittest.TestCase):
         self.assertEqual([t["name"] for t in dados["tools"]], ["buscar"])
         self.assertTrue(dados["can_download"])
         SourceVersionItem(**dados)
+
+
+    # ------------------------------------------------------------ filtro de conteúdo
+
+    # CPF falso, montado pelo dígito verificador (não é de ninguém).
+    @staticmethod
+    def _cpf_falso(base="123456789"):
+        def digito(numeros):
+            soma = sum(int(n) * peso for n, peso in zip(numeros, range(len(numeros) + 1, 1, -1)))
+            resto = soma * 10 % 11
+            return "0" if resto == 10 else str(resto)
+
+        primeiro = digito(base)
+        return base + primeiro + digito(base + primeiro)
+
+    def _filtro_da_empresa(self, **filtro):
+        dados = service.obter_configuracoes(self.db)
+        campos = {k: dados[k] for k in service.TODOS_OS_CAMPOS}
+        campos["content_filter"] = {"blocked_terms": [], "mask": [], **filtro}
+        return service.salvar_configuracoes(self.db, self.admin, **campos)
+
+    def _filtro_do_agente(self, publicar=True, **filtro):
+        atual = self.assistente
+        service.salvar_assistente(
+            self.db, self.admin, assistant_id=atual.id, name=atual.name, description=atual.description,
+            instructions=atual.instructions, provider_id=atual.provider_id, role_ids=[self.rh.id],
+            source_ids=[self.fonte.id],
+            content_filter={"blocked_terms": [], "mask": [], "topic_terms": [], **filtro},
+        )
+        if publicar:
+            service.publicar_assistente(self.db, self.admin, atual.id, True)
+
+    def _detalhes(self, evento):
+        return [
+            e.detail or "" for e in self.db.query(BaboonAssistantAuditEvent).filter(
+                BaboonAssistantAuditEvent.event == evento
+            )
+        ]
+
+    def test_filtro_padrao_vazio_e_valida_o_que_salva(self):
+        self.assertEqual(service.obter_configuracoes(self.db)["content_filter"], {"blocked_terms": [], "mask": []})
+        salvo = self._filtro_da_empresa(blocked_terms=["  Salário ", "salario"], mask=["email", "cpf", "email"])
+        self.assertEqual(salvo["content_filter"], {"blocked_terms": ["Salário"], "mask": ["cpf", "email"]})
+        AssistantSettings(**salvo)
+        self.assertEqual(self._status(lambda: self._filtro_da_empresa(mask=["rg"])), 422)
+        # Cliente antigo sem o campo mantém o filtro salvo.
+        dados = service.obter_configuracoes(self.db)
+        campos = {k: dados[k] for k in service.CAMPOS_DA_CONFIGURACAO}
+        salvo = service.salvar_configuracoes(self.db, self.admin, **campos)
+        self.assertEqual(salvo["content_filter"]["blocked_terms"], ["Salário"])
+
+    def test_termo_bloqueado_da_empresa_recusa_sem_chamar_a_ia(self):
+        self._filtro_da_empresa(blocked_terms=["projeto aurora"])
+        resposta = self._perguntar(self.ana, pergunta="Qual o prazo do Projeto Aurora?")
+        self.assertEqual(resposta["message"]["content"], service.RECUSA_DO_FILTRO)
+        self.assertEqual(self.respostas, [])
+        detalhes = " ".join(self._detalhes("chat.filter"))
+        self.assertIn("filtro=termo_bloqueado", detalhes)
+        self.assertNotIn("aurora", detalhes.lower())
+
+    def test_cpf_fica_escondido_na_pergunta_na_ia_e_na_resposta(self):
+        self._filtro_da_empresa(mask=["cpf"])
+        cpf = self._cpf_falso()
+        original = service.ai_provider.responder
+
+        def com_cpf(**kwargs):
+            resposta = original(**kwargs)
+            resposta.text = f"O CPF {cpf} tem 30 dias."
+            return resposta
+
+        with mock.patch.object(service.ai_provider, "responder", com_cpf):
+            resposta = self._perguntar(self.ana, pergunta=f"Férias do CPF {cpf}?")
+        self.assertNotIn(cpf, self.respostas[0]["question"])
+        self.assertIn("[CPF oculto]", self.respostas[0]["question"])
+        self.assertEqual(resposta["message"]["content"], "O CPF [CPF oculto] tem 30 dias.")
+        guardadas = [m.content for m in self.db.query(BaboonMessage).all()]
+        self.assertFalse(any(cpf in texto for texto in guardadas))
+        self.assertNotIn(cpf, " ".join(self._detalhes("chat.filter")))
+
+    def test_resposta_com_termo_bloqueado_vira_recusa(self):
+        self._filtro_da_empresa(blocked_terms=["confidencial"])
+        original = service.ai_provider.responder
+
+        def vaza(**kwargs):
+            resposta = original(**kwargs)
+            resposta.text = "Isto é confidencial: 30 dias."
+            return resposta
+
+        with mock.patch.object(service.ai_provider, "responder", vaza):
+            resposta = self._perguntar(self.ana)
+        self.assertEqual(resposta["message"]["content"], service.RECUSA_DO_FILTRO)
+        self.assertFalse(any("confidencial" in m.content for m in self.db.query(BaboonMessage).all()))
+
+    def test_agente_soma_regras_e_nao_desliga_as_da_empresa(self):
+        self._filtro_da_empresa(blocked_terms=["projeto aurora"])
+        self._filtro_do_agente(blocked_terms=["bônus"])
+        self.assertEqual(
+            self._perguntar(self.ana, pergunta="E o bonus?")["message"]["content"], service.RECUSA_DO_FILTRO
+        )
+        self.assertEqual(
+            self._perguntar(self.ana, pergunta="E o projeto aurora?")["message"]["content"],
+            service.RECUSA_DO_FILTRO,
+        )
+        self.assertEqual(self.respostas, [])
+
+    def test_tema_do_agente_recusa_pergunta_fora_dele(self):
+        self._filtro_do_agente(topic_terms=["férias", "benefícios"])
+        self.assertEqual(
+            self._perguntar(self.ana, pergunta="Qual a capital da França?")["message"]["content"],
+            service.RECUSA_DO_FILTRO,
+        )
+        self.assertEqual(self.respostas, [])
+        self.assertIn("filtro=fora_do_tema", " ".join(self._detalhes("chat.filter")))
+        self.assertEqual(self._perguntar(self.ana)["message"]["content"], "São 30 dias de férias.")
+
+    def test_filtro_do_agente_so_vale_depois_de_publicar(self):
+        self._filtro_do_agente(publicar=False, blocked_terms=["férias"])
+        self.assertEqual(self._perguntar(self.ana)["message"]["content"], "São 30 dias de férias.")
+        rascunho = service.enviar_pergunta(
+            self.db, self.admin, assistant_id=self.assistente.id, conversation_id=None,
+            question="Quantos dias de férias?", draft=True,
+        )
+        self.assertEqual(rascunho["message"]["content"], service.RECUSA_DO_FILTRO)
+        service.publicar_assistente(self.db, self.admin, self.assistente.id, True)
+        self.assertEqual(self._perguntar(self.ana)["message"]["content"], service.RECUSA_DO_FILTRO)
+
+    def test_filtro_do_agente_valida_e_exige_gerenciar(self):
+        self.assertEqual(self._status(lambda: self._filtro_do_agente(mask=["rg"])), 422)
+        criado = service.salvar_assistente(
+            self.db, self.carla, assistant_id=None, name="Da Carla", description=None, instructions="",
+            provider_id=None, role_ids=[], source_ids=[],
+        )
+        self.assertEqual(
+            self._status(lambda: service.salvar_assistente(
+                self.db, self.carla, assistant_id=criado.id, name="Da Carla", description=None,
+                instructions="", provider_id=None, role_ids=[], source_ids=[],
+                content_filter={"blocked_terms": ["x"]},
+            )),
+            403,
+        )
+        self._filtro_do_agente(publicar=False, blocked_terms=["Bônus", "bonus"], mask=["email"])
+        self.db.refresh(self.assistente)
+        item = service.serializar_assistente_admin(self.db, self.assistente)
+        self.assertEqual(
+            item["content_filter"], {"blocked_terms": ["Bônus"], "mask": ["email"], "topic_terms": []}
+        )
+        AssistantAdminItem(**item, can_edit=True)
+        self.assertTrue(self._detalhes("assistant.content_filter"))
 
 
 if __name__ == "__main__":

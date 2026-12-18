@@ -31,7 +31,7 @@ import zipfile
 import httpx2
 from sqlalchemy.orm import Session
 
-from baboon import ai_provider, source_remote, sources
+from baboon import ai_provider, assistant_runs, source_remote, sources
 from baboon.ai_provider import ProviderError
 from baboon.sources import SourceError, caminho_pacote
 
@@ -113,12 +113,15 @@ def baixar(referencia, contexto):
     config = contexto.get("config") or {}
     credencial = contexto.get("credencial") or {}
     limite = int(config.get("limite") or 0)
-    corpo = json.dumps(config.get("corpo"), ensure_ascii=False).encode("utf-8")
+    metodo = config.get("metodo") or "POST"
+    corpo = None
+    if metodo == "POST" or (metodo != "GET" and config.get("corpo") is not None):
+        corpo = json.dumps(config.get("corpo"), ensure_ascii=False).encode("utf-8")
     pedido = urllib.request.Request(
         credencial["url"],
         data=corpo,
         headers=dict(credencial.get("cabecalhos") or {}),
-        method="POST",
+        method=metodo,
     )
     abridor = urllib.request.build_opener(_SemRedirecionar())
     try:
@@ -231,16 +234,21 @@ class TransporteNaMaquina(httpx2.BaseTransport):
             restante = self.prazo_final - self._relogio()
             if restante < MIN_PRAZO_SEGUNDOS:
                 raise ProviderError("maquinas_ia_ocupadas" if esperou_na_fila else "tempo_ia")
+            assistant_runs.verificar_cancelamento(getattr(self.executor, "db", None))
             if self.executor.todos_cheios():
                 esperou_na_fila = True
+                self._marcar_na_fila(True)
                 self._esperar(restante)
                 continue
+            self._marcar_na_fila(False)
             tempo = min(float(tempo_do_pedido), restante) if tempo_do_pedido else restante
             config = {
                 "corpo": corpo,
                 "tempo": max(1.0, tempo - FOLGA_DA_FONTE_SEGUNDOS),
                 "limite": self.limite_resposta,
             }
+            if request.method != "POST":
+                config["metodo"] = request.method
             try:
                 _, saida = sources.baixar(
                     sha256, REFERENCIA, config, credencial,
@@ -251,6 +259,7 @@ class TransporteNaMaquina(httpx2.BaseTransport):
             except SourceError as erro:
                 if erro.code == "device_ocupado":
                     esperou_na_fila = True
+                    self._marcar_na_fila(True)
                     self._esperar(restante)
                     continue
                 raise _erro_do_device(erro.code) from None
@@ -274,6 +283,15 @@ class TransporteNaMaquina(httpx2.BaseTransport):
             tipo = cabecalho.get("tipo")
             headers = {"content-type": tipo} if isinstance(tipo, str) and tipo else {}
             return httpx2.Response(status, headers=headers, content=corpo_resposta, request=request)
+
+    def _marcar_na_fila(self, na_fila: bool) -> None:
+        """A execução mostra que espera vaga (e em quais máquinas)."""
+
+        db = getattr(self.executor, "db", None)
+        if db is None or assistant_runs.atual() is None:
+            return
+        devices = [d.agent_id for d in self.executor._candidatos()] if na_fila else None
+        assistant_runs.marcar_na_fila(db, na_fila, devices)
 
     def _esperar(self, restante: float) -> None:
         pausa = ESPERA_BASE_SEGUNDOS + self._aleatorio() * ESPERA_SORTEIO_SEGUNDOS

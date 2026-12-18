@@ -12,22 +12,29 @@
 //   versão" faz quem conversa usar a cópia escolhida; o rascunho
 //   não muda. O servidor recusa se algo dela foi excluído.
 //
+// - Com a chave "Telas novas": o teste também anexa arquivos (anexo
+//   do rascunho, privado e com prazo) e mostra as perguntas prontas.
+//
 // Usam a moldura de AssistantFormDialog, sem formulário.
 // Sem diálogo dentro de diálogo: confirmações ficam na própria
 // janela, porque o foco do diálogo de fora continuaria preso.
 // ============================================================
 
-import { FlaskConical, History, Send } from "lucide-react";
+import { FlaskConical, History, Send, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
+import { useChatAttachments } from "../../../hooks/baboon/useChatAttachments";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
+import { useRunCancel } from "../../../hooks/baboon/useRunCancel";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
-import type { AssistantAdminItem, MessageItem, PendingAction } from "../../../types/baboonAssistants";
+import type { AssistantAdminItem, MessageAttachment, MessageItem, PendingAction } from "../../../types/baboonAssistants";
 import { getApiErrorMessage, getApiErrorStatus } from "../../../utils/apiErrors";
+import { downloadBlob } from "../../../utils/browserDownload";
 import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import { TextAreaField } from "../../ui/TextAreaField";
+import { AttachButton, PendingAttachments } from "./AssistantChatAttachments";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { formatAssistantDate } from "./assistantFormat";
 import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
@@ -135,17 +142,19 @@ export function AssistantReleasesDialog({
 }
 
 let draftMessageId = 0;
-function localQuestion(content: string): MessageItem {
+function localQuestion(content: string, attachments: MessageAttachment[] = []): MessageItem {
     draftMessageId -= 1;
-    return { id: draftMessageId, role: "user", content, files: [], notices: [], images: [], created_at: new Date().toISOString() };
+    return { id: draftMessageId, role: "user", content, files: [], notices: [], images: [], attachments, created_at: new Date().toISOString() };
 }
 
 export function AssistantDraftTestDialog({
     assistant,
     onClose,
+    newScreens = false,
 }: {
     assistant: AssistantAdminItem;
     onClose: () => void;
+    newScreens?: boolean;
 }) {
     const [messages, setMessages] = useState<MessageItem[]>([]);
     const [conversationId, setConversationId] = useState<number | null>(null);
@@ -156,7 +165,10 @@ export function AssistantDraftTestDialog({
     const [error, setError] = useState("");
     const endRef = useRef<HTMLDivElement | null>(null);
     const deadline = assistant.effective_answer_deadline_seconds;
-    const busy = sending || deciding !== null;
+    const attachments = useChatAttachments(assistant.id, true, newScreens);
+    const run = useRunCancel();
+    const busy = sending || deciding !== null || attachments.uploading;
+    const starters = newScreens ? (assistant.starter_prompts ?? []) : [];
 
     useEffect(() => {
         endRef.current?.scrollIntoView?.({ block: "end" });
@@ -175,20 +187,31 @@ export function AssistantDraftTestDialog({
         return () => window.clearTimeout(timer);
     }, [pending]);
 
-    const ask = async () => {
-        const text = question.trim();
+    const ask = async (prompt?: string) => {
+        const text = (prompt ?? question).trim();
         if (!text || busy || pending) return;
         setSending(true);
         setError("");
+        const sentFiles: MessageAttachment[] = attachments.items.map((item) => ({ id: item.id, name: item.name, status: item.status }));
+        const runKey = run.start();
         try {
-            const result = await baboonAssistantsApi.askDraft(assistant.id, { question: text, conversation_id: conversationId }, deadline);
+            const result = await baboonAssistantsApi.askDraft(assistant.id, {
+                question: text,
+                conversation_id: conversationId,
+                run_key: runKey,
+                ...(sentFiles.length ? { attachment_ids: sentFiles.map((item) => item.id) } : {}),
+            }, deadline);
+            attachments.sent();
             setConversationId(result.conversation.id);
-            setMessages((current) => [...current, localQuestion(text), result.message]);
+            setMessages((current) => [...current, localQuestion(text, sentFiles), result.message]);
             setPending(result.pending_action);
             setQuestion("");
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível obter a resposta."));
+            setError(run.finish() && getApiErrorStatus(err) === 409
+                ? "Pergunta cancelada. O texto continua na caixa, se quiser enviar de novo."
+                : getApiErrorMessage(err, "Não foi possível obter a resposta."));
         } finally {
+            run.finish();
             setSending(false);
         }
     };
@@ -207,6 +230,15 @@ export function AssistantDraftTestDialog({
             if (getApiErrorStatus(err) === 409) setPending(null);
         } finally {
             setDeciding(null);
+        }
+    };
+
+    const downloadAttachment = async (attachment: MessageAttachment) => {
+        try {
+            const result = await baboonAssistantsApi.downloadAttachment(attachment.id, attachment.name);
+            downloadBlob(result.blob, result.name);
+        } catch (err) {
+            setError(getApiErrorMessage(err, "Não foi possível baixar o anexo."));
         }
     };
 
@@ -247,10 +279,27 @@ export function AssistantDraftTestDialog({
                         icon={<FlaskConical size={20} strokeWidth={1.8} />}
                         title="Faça uma pergunta de teste"
                         description="Usa o provedor, as fontes, as instruções e o Pode agir do rascunho."
+                        action={starters.length > 0 ? (
+                            <ul className="assistant-starters" aria-label="Perguntas prontas">
+                                {starters.map((prompt) => (
+                                    <li key={prompt}>
+                                        <Button variant="secondary" size="sm" disabled={busy} onClick={() => void ask(prompt)}>
+                                            {prompt}
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : undefined}
                     />
                 ) : (
                     <ol className="assistant-message-list">
-                        {messages.map((message) => <MessageBubble key={message.id} message={message} />)}
+                        {messages.map((message) => (
+                            <MessageBubble
+                                key={message.id}
+                                message={message}
+                                onDownloadAttachment={(attachment) => void downloadAttachment(attachment)}
+                            />
+                        ))}
                         {sending && (
                             <li className="assistant-message assistant-message--assistant assistant-message--pending" role="status">
                                 <span className="assistant-message__author">Agente</span>
@@ -263,7 +312,16 @@ export function AssistantDraftTestDialog({
                 <div ref={endRef} />
             </div>
             {error && <FeedbackBanner tone="error" title="Teste não concluído" message={error} onDismiss={() => setError("")} />}
+            {newScreens && <PendingAttachments state={attachments} disabled={sending} />}
             <form className="assistant-chat__composer" onSubmit={submit}>
+                {newScreens && (
+                    <AttachButton
+                        id="assistant-draft-test-attach"
+                        uploading={attachments.uploading}
+                        disabled={sending || deciding !== null || pending !== null}
+                        onFiles={(files) => void attachments.upload(files)}
+                    />
+                )}
                 <TextAreaField
                     id="assistant-draft-test-question"
                     label="Pergunta de teste"
@@ -276,9 +334,14 @@ export function AssistantDraftTestDialog({
                     onChange={(event) => setQuestion(event.target.value)}
                     onKeyDown={onKeyDown}
                 />
-                <Button type="submit" variant="primary" busy={sending} loadingLabel="Enviando" disabled={!question.trim() || deciding !== null || pending !== null}>
+                <Button type="submit" variant="primary" busy={sending} loadingLabel="Enviando" disabled={!question.trim() || deciding !== null || pending !== null || attachments.uploading}>
                     <Send size={15} aria-hidden="true" />Enviar
                 </Button>
+                {newScreens && sending && (
+                    <Button variant="danger" busy={run.canceling} loadingLabel="Cancelando" onClick={() => void run.cancel()}>
+                        <Square size={14} aria-hidden="true" />Cancelar
+                    </Button>
+                )}
             </form>
             <footer className="mcp-dialog__actions ui-modal-footer">
                 <Button variant="ghost" onClick={restart} disabled={busy || messages.length === 0}>Começar de novo</Button>

@@ -332,6 +332,80 @@ class TrocaDeDeviceTests(_Base):
         self.assertEqual(executor.device_usado, "agent-b")
 
 
+def _caiu_depois_do_envio():
+    import urllib3
+
+    return requests.exceptions.ConnectionError(
+        urllib3.exceptions.ProtocolError("Connection aborted.", ConnectionResetError("reset"))
+    )
+
+
+def _recusou_conexao():
+    import urllib3
+
+    motivo = urllib3.exceptions.NewConnectionError(None, "Failed to establish a new connection: recusada")
+    return requests.exceptions.ConnectionError(urllib3.exceptions.MaxRetryError(None, "/run", motivo))
+
+
+class AcaoIncertaTests(_Base):
+    """Função que age não pode rodar duas vezes por causa de uma queda de rede."""
+
+    def setUp(self):
+        super().setUp()
+        self.cheetah.pacotes = {"a": {self.sha}, "b": {self.sha}}
+        self.cheetah.ambientes = {"a": {self.sha}, "b": {self.sha}}
+
+    def test_funcao_que_age_e_conexao_cai_depois_do_envio_nao_repete(self):
+        self.cheetah.run_forcado["a"] = [_caiu_depois_do_envio()]
+        executor = self._executor(_device("a"), _device("b"))
+        with self.assertRaises(sources.SourceError) as erro:
+            executor(self.sha, self._pedido(), 20, 1024, age=True)
+        self.assertEqual(erro.exception.code, "acao_incerta")
+        self.assertEqual(self.cheetah.ops("b"), [])
+
+    def test_funcao_que_age_e_conexao_recusada_tenta_outra_maquina(self):
+        self.cheetah.run_forcado["a"] = [_recusou_conexao()]
+        executor = self._executor(_device("a"), _device("b"))
+        self.assertEqual(executor(self.sha, self._pedido(), 20, 1024, age=True), SAIDA_OK)
+        self.assertEqual(executor.device_usado, "agent-b")
+
+    def test_funcao_que_age_e_tempo_de_conexao_tenta_outra_maquina(self):
+        self.cheetah.run_forcado["a"] = [requests.exceptions.ConnectTimeout("sem resposta ao conectar")]
+        executor = self._executor(_device("a"), _device("b"))
+        self.assertEqual(executor(self.sha, self._pedido(), 20, 1024, age=True), SAIDA_OK)
+
+    def test_funcao_que_so_le_continua_tentando_outra_maquina(self):
+        self.cheetah.run_forcado["a"] = [_caiu_depois_do_envio()]
+        executor = self._executor(_device("a"), _device("b"))
+        self.assertEqual(executor(self.sha, self._pedido(), 20, 1024), SAIDA_OK)
+        self.assertEqual(executor.device_usado, "agent-b")
+
+    def test_preparar_que_cai_antes_do_run_tenta_outra_maquina(self):
+        self.cheetah.prepare_forcado["a"] = [_caiu_depois_do_envio()]
+        self.cheetah.ambientes = {"b": {self.sha}}
+        executor = self._executor(_device("a"), _device("b"))
+        self.assertEqual(executor(self.sha, self._pedido(), 20, 1024, age=True), SAIDA_OK)
+
+    def test_executar_ferramenta_avisa_que_a_funcao_age(self):
+        self.cheetah.run_forcado["a"] = [_caiu_depois_do_envio()]
+        with self.assertRaises(sources.SourceError) as erro:
+            sources.executar_ferramenta(
+                self.sha, "buscar", ["buscar"], "abrir chamado", {}, None,
+                executor=self._executor(_device("a"), _device("b")), age=True,
+            )
+        self.assertEqual(erro.exception.code, "acao_incerta")
+
+    def test_executor_local_sem_age_continua_funcionando(self):
+        chamadas = []
+
+        def local(sha, pedido, timeout, limite):
+            chamadas.append(pedido["funcao"])
+            return SAIDA_OK
+
+        sources.executar_ferramenta(self.sha, "buscar", ["buscar"], "x", {}, None, executor=local)
+        self.assertEqual(chamadas, ["buscar"])
+
+
 class MaquinasNaAuditoriaTests(_Base):
     """A Auditoria diz qual máquina atendeu e quais falharam antes."""
 

@@ -29,6 +29,7 @@ import {
 
 // Ícones utilizados visualmente pelo card do Device.
 import {
+    Activity,
     Bot,
     BrainCircuit,
     Clock3,
@@ -50,6 +51,7 @@ import type {
     AgentAiRunMode,
     AgentWorkloadRole,
 } from "../../types/agents";
+import type { DeviceOccupancyItem } from "../../types/baboonAssistants";
 import {
     AGENT_AI_MAX_CONCURRENT_DEFAULT,
     AGENT_AI_MAX_CONCURRENT_MAX,
@@ -114,6 +116,8 @@ interface AgentCardProps {
         workloadRole: AgentWorkloadRole,
     ) => Promise<boolean>;
     aiSettingsBusy: boolean;
+    // Ocupação de IA vinda do banco; ausente quando não carregada.
+    occupancy?: DeviceOccupancyItem;
     onAiSettingsChange: (
         agentId: string,
         aiRunMode: AgentAiRunMode,
@@ -193,6 +197,7 @@ function AgentCard({
     workloadRoleBusy,
     onWorkloadRoleChange,
     aiSettingsBusy,
+    occupancy,
     onAiSettingsChange,
     onDownload,
     onDelete,
@@ -568,6 +573,27 @@ function AgentCard({
                             Alterar
                         </Button>
                     )}
+                </div>
+            )}
+
+            {runsAi && occupancy && (
+                <div className="agent-credential agent-occupancy">
+                    <Activity size={15} strokeWidth={1.8} aria-hidden="true" />
+                    <div className="agent-credential__text">
+                        <span>Ocupação de IA</span>
+                        <strong>
+                            {occupancy.running}/{occupancy.limit}{" "}
+                            {occupancy.limit === 1 ? "pergunta rodando" : "perguntas rodando"}
+                            {occupancy.waiting > 0 && ` · ${occupancy.waiting} esperando a vez`}
+                        </strong>
+                        <small>
+                            {!occupancy.accepting_work
+                                ? "Em manutenção: não recebe perguntas novas."
+                                : occupancy.robot_name
+                                    ? `Robô rodando agora: ${occupancy.robot_name}`
+                                    : "Nenhum robô rodando agora."}
+                        </small>
+                    </div>
                 </div>
             )}
 

@@ -12,6 +12,7 @@ $hostName = [string]$settings.databaseHost
 if ($settings.databaseMode -eq 'local') { $hostName = '127.0.0.1' }
 $env:DATABASE_URL = "postgresql+psycopg2://${user}:${password}@${hostName}:$([int]$settings.databasePort)/${database}?sslmode=$([string]$settings.databaseSslMode)"
 Set-SavannazRuntimeKeys -Settings $settings
+Set-SavannazVectorDatabase -Settings $settings
 Set-SavannazPackageLimits -Settings $settings
 $env:APP_URL = "https://localhost:$([int]$settings.httpPort)"
 $tlsDirectory = Get-SavannazLionTlsDirectory

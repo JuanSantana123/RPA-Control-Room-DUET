@@ -20,7 +20,7 @@
 // - "Testar" roda a função escolhida de verdade e mostra o retorno.
 // ============================================================
 
-import { Database, FileArchive, FlaskConical, History, Plus, RefreshCw, Upload } from "lucide-react";
+import { Bot, FileArchive, FileCode2, FlaskConical, History, KeyRound, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -34,7 +34,7 @@ import type {
     VaultCredentialOption,
 } from "../../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
-import { Button } from "../../ui/Button";
+import { Button, IconButton } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import { FilePicker } from "../../ui/FilePicker";
@@ -43,6 +43,7 @@ import PremiumSelect from "../../ui/PremiumSelect";
 import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
+import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions } from "./agentUi";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { SOURCE_MODE_LABELS, formatAssistantDate, formatBytes } from "./assistantFormat";
 
@@ -435,6 +436,8 @@ function SourceDetail({ source, onPublished }: { source: SourceItem; onPublished
     );
 }
 
+type SourceTab = "all" | "published" | "empty";
+
 export default function AssistantSourcesPanel() {
     const { confirm, notify } = useInteraction();
     const sources = useMcpResource(baboonAssistantsApi.listSources, {
@@ -448,6 +451,8 @@ export default function AssistantSourcesPanel() {
     const [editing, setEditing] = useState<SourceItem | "new" | null>(null);
     const [expanded, setExpanded] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
+    const [tab, setTab] = useState<SourceTab>("all");
+    const [query, setQuery] = useState("");
     const list = sources.data ?? [];
 
     const upsert = (item: SourceItem) => {
@@ -480,30 +485,39 @@ export default function AssistantSourcesPanel() {
         }
     };
 
+    const needle = query.trim().toLocaleLowerCase("pt-BR");
+    const counts = {
+        all: list.length,
+        published: list.filter((item) => item.current_version).length,
+        empty: list.filter((item) => !item.current_version).length,
+    };
+    const visible = list.filter((item) => {
+        if (tab === "published" && !item.current_version) return false;
+        if (tab === "empty" && item.current_version) return false;
+        if (!needle) return true;
+        return [item.name, item.description ?? ""].some((value) => value.toLocaleLowerCase("pt-BR").includes(needle));
+    });
+    const opened = list.find((item) => item.id === expanded) ?? null;
+
     return (
-        <section className="mcp-panel" aria-labelledby="assistant-sources-title">
-            <PanelHeader
-                titleId="assistant-sources-title"
-                title="Fontes de conhecimento"
-                description={`ZIP com código Python publicado pela TI. Dois tipos: "${SOURCE_MODE_LABELS.tools}" (busca e a IA do Lion responde) ou "${SOURCE_MODE_LABELS.responder}" (o código já traz a própria IA).`}
-                icon={<Database size={18} strokeWidth={1.8} />}
-                actions={(
-                    <>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            busy={sources.loading}
-                            loadingLabel="Atualizando"
-                            onClick={() => { void sources.reload(); void credentials.reload(); }}
-                        >
-                            <RefreshCw size={15} aria-hidden="true" />Atualizar
-                        </Button>
-                        <Button variant="primary" size="sm" disabled={!credentials.data} onClick={() => setEditing("new")}>
-                            <Plus size={15} aria-hidden="true" />Nova fonte
-                        </Button>
-                    </>
-                )}
-            />
+        <section className="agent-page-section" aria-label="Fontes Python">
+            <AgentHeaderActions>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    busy={sources.loading}
+                    loadingLabel="Atualizando"
+                    onClick={() => { void sources.reload(); void credentials.reload(); }}
+                >
+                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                </Button>
+                <Button variant="primary" size="sm" disabled={!credentials.data} onClick={() => setEditing("new")}>
+                    <Plus size={15} aria-hidden="true" />Nova fonte
+                </Button>
+            </AgentHeaderActions>
+            <p className="agent-page-lead">
+                {`ZIP com código Python publicado pela TI. Dois tipos: "${SOURCE_MODE_LABELS.tools}" (busca e a IA do Lion responde) ou "${SOURCE_MODE_LABELS.responder}" (o código já traz a própria IA).`}
+            </p>
             {(sources.error || credentials.error) && (
                 <FeedbackBanner
                     tone="error"
@@ -514,53 +528,113 @@ export default function AssistantSourcesPanel() {
             )}
             {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
 
+            {list.length > 0 && (
+                <AgentCatalogBar<SourceTab>
+                    tabsLabel="Filtrar fontes"
+                    tabs={[
+                        { id: "all", label: "Todas", count: counts.all },
+                        { id: "published", label: "Publicadas", count: counts.published },
+                        { id: "empty", label: "Sem versão", count: counts.empty },
+                    ]}
+                    activeTab={tab}
+                    onTabChange={setTab}
+                    searchLabel="Buscar fonte"
+                    searchPlaceholder="Pesquisar fontes..."
+                    query={query}
+                    onQueryChange={setQuery}
+                />
+            )}
+
             {!sources.loading && !sources.error && list.length === 0 ? (
                 <EmptyState compact icon={<FileArchive size={20} strokeWidth={1.8} />} title="Nenhuma fonte" description="Cadastre uma fonte e publique o ZIP com o fonte.py." />
+            ) : !sources.loading && visible.length === 0 ? (
+                <EmptyState
+                    compact
+                    icon={<FileArchive size={20} strokeWidth={1.8} />}
+                    title="Nenhuma fonte com esses filtros"
+                    description="Mude a busca ou a aba para ver mais fontes."
+                    action={<Button variant="secondary" size="sm" onClick={() => { setTab("all"); setQuery(""); }}>Limpar filtros</Button>}
+                />
             ) : (
-                <ul className="mcp-tool-list" aria-busy={sources.loading}>
-                    {list.map((item) => (
-                        <li key={item.id} className="mcp-tool-row assistant-source-row">
-                            <div className="mcp-tool-row__identity">
-                                <strong>{item.name}</strong>
-                                {item.description && <p>{item.description}</p>}
-                                <p>{`Credencial: ${item.vault_credential_name ?? "nenhuma"} · Usada por ${item.assistant_count} agente(s)`}</p>
-                            </div>
-                            <div className="mcp-tool-row__meta">
-                                <span className={`mcp-status mcp-status--${item.current_version ? "active" : "off"}`}>
-                                    {item.current_version ? `Versão ${item.current_version.version_number}` : "Sem versão"}
-                                </span>
-                                {item.current_version && (
-                                    <span className="mcp-tool-row__roles">
-                                        {SOURCE_MODE_LABELS[item.current_version.mode]}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="mcp-tool-row__actions">
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    aria-expanded={expanded === item.id}
-                                    aria-controls={`assistant-source-detail-${item.id}`}
-                                    onClick={() => setExpanded(expanded === item.id ? null : item.id)}
-                                >
-                                    {expanded === item.id ? "Fechar" : "Versões e teste"}
-                                </Button>
-                                <Button variant="secondary" size="sm" disabled={!credentials.data} onClick={() => setEditing(item)}>Editar</Button>
-                                <Button variant="danger" size="sm" onClick={() => void remove(item)}>Excluir</Button>
-                            </div>
-                            {expanded === item.id && (
-                                <div id={`assistant-source-detail-${item.id}`} className="assistant-source-row__detail">
-                                    {/* key com a versão atual: versão nova limpa o resultado do teste anterior. */}
-                                    <SourceDetail
-                                        key={`${item.id}-${item.current_version?.id ?? "sem-versao"}`}
-                                        source={item}
-                                        onPublished={() => void sources.reload()}
+                <ul className="agent-grid agent-grid--grid" aria-busy={sources.loading} aria-label="Fontes Python">
+                    {visible.map((item) => {
+                        const open = expanded === item.id;
+                        return (
+                            <AgentCard
+                                key={item.id}
+                                className={`assistant-source-row${open ? " is-selected" : ""}`}
+                                icon={<FileCode2 size={22} strokeWidth={1.8} />}
+                                title={item.name}
+                                description={item.description}
+                                status={item.current_version
+                                    ? { label: `Versão ${item.current_version.version_number}`, tone: "success" }
+                                    : { label: "Sem versão", tone: "neutral" }}
+                                menu={(
+                                    <AgentActionMenu
+                                        label={`Mais ações de ${item.name}`}
+                                        items={[
+                                            { label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) },
+                                        ]}
                                     />
-                                </div>
-                            )}
-                        </li>
-                    ))}
+                                )}
+                                details={(
+                                    <div className="agent-entity__chips">
+                                        {item.current_version && <AgentChip>{SOURCE_MODE_LABELS[item.current_version.mode]}</AgentChip>}
+                                        <AgentChip icon={<KeyRound size={13} aria-hidden="true" />}>{item.vault_credential_name ?? "Sem credencial"}</AgentChip>
+                                        <AgentChip icon={<Bot size={13} aria-hidden="true" />}>
+                                            {item.assistant_count === 1 ? "1 agente" : `${item.assistant_count} agentes`}
+                                        </AgentChip>
+                                    </div>
+                                )}
+                                primary={(
+                                    <Button
+                                        variant={open ? "primary" : "secondary"}
+                                        size="sm"
+                                        aria-expanded={open}
+                                        aria-controls={`assistant-source-detail-${item.id}`}
+                                        onClick={() => setExpanded(open ? null : item.id)}
+                                    >
+                                        <History size={15} aria-hidden="true" />{open ? "Fechar" : "Versões e teste"}
+                                    </Button>
+                                )}
+                                actions={(
+                                    <IconButton
+                                        size="sm"
+                                        label={`Editar ${item.name}`}
+                                        tooltip="Editar"
+                                        disabled={!credentials.data}
+                                        icon={<Pencil size={15} aria-hidden="true" />}
+                                        onClick={() => setEditing(item)}
+                                    />
+                                )}
+                            />
+                        );
+                    })}
                 </ul>
+            )}
+
+            {opened && (
+                <section
+                    id={`assistant-source-detail-${opened.id}`}
+                    className="agent-detail-panel assistant-source-row__detail"
+                    aria-label={`Versões e teste de ${opened.name}`}
+                >
+                    <PanelHeader
+                        title={`Versões e teste · ${opened.name}`}
+                        icon={<History size={18} strokeWidth={1.8} />}
+                        actions={(
+                            <Button variant="ghost" size="sm" onClick={() => setExpanded(null)}>
+                                <X size={15} aria-hidden="true" />Fechar
+                            </Button>
+                        )}
+                    />
+                    {/* key com a versão atual: versão nova limpa o resultado do teste anterior. */}
+                    <SourceDetail
+                        key={`${opened.id}-${opened.current_version?.id ?? "sem-versao"}`}
+                        source={opened}
+                        onPublished={() => void sources.reload()}
+                    />
+                </section>
             )}
 
             {editing && credentials.data && (

@@ -56,6 +56,8 @@ MOLDE_CLAUDE: dict = {
             "fallbacks": "default",
         },
         "sem_ferramentas_agora": {"tool_choice": {"type": "none"}},
+        # Saída JSON com esquema: entra no corpo só quando o agente pede.
+        "saida_json": {"output_config": {"format": {"type": "json_schema", "schema": "{{esquema_saida}}"}}},
     },
     "mensagens": {
         "usuario": {"role": "user", "content": "{{texto}}"},
@@ -81,6 +83,14 @@ MOLDE_CLAUDE: dict = {
             "marcador": "type=fallback",
             "nao_reenviar_antes": ["thinking", "redacted_thinking", "tool_use"],
         },
+    },
+    # "Buscar modelos": GET no caminho, lendo página a página.
+    "modelos": {
+        "caminho": "/models?limit=100",
+        "lista": "data",
+        "id": "id",
+        "nome": "display_name",
+        "proxima": {"tem_mais": "has_more", "cursor": "last_id", "parametro": "after_id"},
     },
 }
 
@@ -338,7 +348,8 @@ class MoldeInvalido(ValueError):
 _VARIAVEL = re.compile(r"^\{\{([a-z_]+)(?::(.+))?\}\}$")
 
 _VARIAVEIS_POR_LUGAR = {
-    "pedido.corpo": {"modelo", "sistema", "mensagens", "ferramentas"},
+    "pedido.corpo": {"modelo", "sistema", "mensagens", "ferramentas", "criatividade"},
+    "pedido.saida_json": {"esquema_saida"},
     "mensagens.sistema": {"texto", "sistema"},
     "mensagens.usuario": {"texto"},
     "mensagens.assistente": {"texto"},
@@ -349,8 +360,10 @@ _VARIAVEIS_POR_LUGAR = {
 }
 
 _CHAVES = {
-    "": {"pedido", "mensagens", "ferramenta", "resposta"},
-    "pedido": {"caminho", "cabecalhos", "corpo", "sem_ferramentas_agora"},
+    "": {"pedido", "mensagens", "ferramenta", "resposta", "modelos"},
+    "pedido": {"caminho", "cabecalhos", "corpo", "sem_ferramentas_agora", "saida_json"},
+    "modelos": {"caminho", "lista", "id", "nome", "proxima"},
+    "modelos.proxima": {"tem_mais", "cursor", "parametro"},
     "mensagens": {
         "sistema",
         "usuario",
@@ -520,11 +533,13 @@ def _conferir_variaveis(molde: dict) -> None:
             elif argumento is not None:
                 raise MoldeInvalido(f"A variável {{{{{nome}}}}} em {lugar} não aceita complemento.")
     # Os lugares sem variáveis.
-    for lugar in ("pedido.sem_ferramentas_agora", "resposta"):
+    for lugar in ("pedido.sem_ferramentas_agora", "resposta", "modelos"):
         if any("{{" in t for t in _textos(_ler_lugar(molde, lugar))):
             raise MoldeInvalido(f"{lugar} não aceita variáveis.")
     # A chave só pode ir em cabeçalhos.
-    for lugar in ("pedido.corpo", "pedido.sem_ferramentas_agora", "mensagens", "ferramenta", "resposta"):
+    for lugar in (
+        "pedido.corpo", "pedido.sem_ferramentas_agora", "pedido.saida_json", "mensagens", "ferramenta", "resposta",
+    ):
         if any("{chave}" in t for t in _textos(_ler_lugar(molde, lugar))):
             raise MoldeInvalido(
                 "A variável {chave} só pode ser usada em pedido.cabecalhos ou depois do ? em pedido.caminho."
@@ -558,6 +573,41 @@ def _conferir_resposta(resposta: dict) -> None:
     tipos = troca.get("nao_reenviar_antes", [])
     if not isinstance(tipos, list) or not all(isinstance(t, str) and t for t in tipos):
         raise MoldeInvalido("resposta.troca_de_modelo.nao_reenviar_antes precisa ser uma lista de textos.")
+
+
+_NOME_DO_PARAMETRO = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,40}$")
+
+
+def _conferir_modelos(modelos, chave_no_endereco: bool) -> None:
+    """Seção opcional "modelos": de onde "Buscar modelos" lê a lista."""
+
+    if not isinstance(modelos, dict):
+        raise MoldeInvalido("modelos precisa ser um objeto.")
+    _conferir_chaves(modelos, "modelos")
+    try:
+        _conferir_caminho_do_pedido(modelos.get("caminho"), chave_no_endereco)
+    except MoldeInvalido as erro:
+        raise MoldeInvalido(str(erro).replace("pedido.caminho", "modelos.caminho")) from None
+    for campo in ("lista", "id", "nome"):
+        if campo == "nome" and campo not in modelos:
+            continue
+        try:
+            analisar_caminho(modelos.get(campo))
+        except ValueError:
+            raise MoldeInvalido(f"modelos.{campo} tem um caminho inválido.") from None
+    proxima = modelos.get("proxima")
+    if proxima is None:
+        return
+    if not isinstance(proxima, dict):
+        raise MoldeInvalido("modelos.proxima precisa ser um objeto.")
+    _conferir_chaves(proxima, "modelos.proxima")
+    for campo in ("tem_mais", "cursor"):
+        try:
+            analisar_caminho(proxima.get(campo))
+        except ValueError:
+            raise MoldeInvalido(f"modelos.proxima.{campo} tem um caminho inválido.") from None
+    if not isinstance(proxima.get("parametro"), str) or not _NOME_DO_PARAMETRO.match(proxima["parametro"]):
+        raise MoldeInvalido("modelos.proxima.parametro precisa ser um nome simples (ex.: after_id).")
 
 
 def tem_ferramentas(molde: dict) -> bool:
@@ -613,6 +663,10 @@ def validar_molde(molde, *, chave_no_endereco: bool = False) -> dict:
         raise MoldeInvalido("Falta o campo pedido.corpo no molde.")
     if "sem_ferramentas_agora" in pedido and not isinstance(pedido["sem_ferramentas_agora"], dict):
         raise MoldeInvalido("pedido.sem_ferramentas_agora precisa ser um objeto.")
+    if "saida_json" in pedido and not isinstance(pedido["saida_json"], dict):
+        raise MoldeInvalido("pedido.saida_json precisa ser um objeto.")
+    if "modelos" in molde:
+        _conferir_modelos(molde["modelos"], chave_no_endereco)
 
     mensagens = molde["mensagens"]
     for campo in ("usuario", "assistente"):

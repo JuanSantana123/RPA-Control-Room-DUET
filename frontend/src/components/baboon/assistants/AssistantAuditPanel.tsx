@@ -21,7 +21,6 @@ import { downloadBlob } from "../../../utils/browserDownload";
 import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
-import PanelHeader from "../../ui/PanelHeader";
 import PremiumSelect from "../../ui/PremiumSelect";
 import { TextField } from "../../ui/TextField";
 import {
@@ -29,7 +28,9 @@ import {
     ASSISTANT_AUDIT_EVENT_LABELS,
     ASSISTANT_AUDIT_OUTCOME_LABELS,
     formatAssistantDate,
+    formatDuration,
 } from "./assistantFormat";
+import { AgentHeaderActions } from "./agentUi";
 
 const PAGE_SIZE = 50;
 
@@ -64,7 +65,8 @@ function toFilters(draft: AuditDraft): AssistantAuditFilters {
     };
 }
 
-export default function AssistantAuditPanel() {
+// showDuration: só com a chave "Telas novas de Agentes" ligada.
+export default function AssistantAuditPanel({ showDuration = false }: { showDuration?: boolean }) {
     const { notify } = useInteraction();
     const [draft, setDraft] = useState<AuditDraft>(EMPTY_DRAFT);
     const [applied, setApplied] = useState<AuditDraft>(EMPTY_DRAFT);
@@ -118,25 +120,17 @@ export default function AssistantAuditPanel() {
     };
 
     return (
-        <section className="mcp-panel" aria-labelledby="assistant-audit-title">
-            <PanelHeader
-                titleId="assistant-audit-title"
-                title="Auditoria dos Agentes"
-                description="Quem perguntou, baixou, publicou ou alterou o quê. O texto das conversas não aparece aqui."
-                icon={<ScrollText size={18} strokeWidth={1.8} />}
-                actions={(
-                    <>
-                        <Button variant="ghost" size="sm" onClick={() => void exportCsv()} busy={exporting} loadingLabel="Exportando" disabled={total === 0 || changed}>
-                            <Download size={15} aria-hidden="true" />Exportar CSV
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel="Atualizando">
-                            <RefreshCw size={15} aria-hidden="true" />Atualizar
-                        </Button>
-                    </>
-                )}
-            />
+        <section className="agent-page-section agent-log-page" aria-label="Auditoria dos Agentes">
+            <AgentHeaderActions>
+                <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel="Atualizando">
+                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => void exportCsv()} busy={exporting} loadingLabel="Exportando" disabled={total === 0 || changed}>
+                    <Download size={15} aria-hidden="true" />Exportar CSV
+                </Button>
+            </AgentHeaderActions>
 
-            <form className="mcp-audit-filters" aria-label="Filtros da auditoria" onSubmit={applyFilters}>
+            <form className="mcp-audit-filters agent-log-filters" aria-label="Filtros da auditoria" onSubmit={applyFilters}>
                 <TextField
                     id="assistant-audit-from"
                     label="De"
@@ -259,6 +253,9 @@ export default function AssistantAuditPanel() {
                                 )}
                                 {item.detail && <div><dt>Detalhe</dt><dd>{item.detail}</dd></div>}
                                 {item.client_ip && <div><dt>IP</dt><dd>{item.client_ip}</dd></div>}
+                                {showDuration && item.event === "chat.ask" && (
+                                    <div><dt>Duração</dt><dd>{formatDuration(item.duration_ms)}</dd></div>
+                                )}
                             </dl>
                         </li>
                     ))}

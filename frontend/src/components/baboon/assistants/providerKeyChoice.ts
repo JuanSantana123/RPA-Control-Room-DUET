@@ -1,5 +1,5 @@
-// Origem da chave de API no diálogo do provedor: digitada ou de
-// um campo de uma credencial do Cofre.
+// Origem da chave de API (ou senha) nos diálogos de provedor e de
+// banco de vetores: digitada ou de um campo de uma credencial do Cofre.
 
 import type { ProviderItem, VaultCredentialOption } from "../../../types/baboonAssistants";
 
@@ -10,7 +10,10 @@ export interface KeyChoice {
     fieldName: string;
 }
 
-export function initialKeyChoice(current: ProviderItem | null): KeyChoice {
+// O que os diálogos sabem da chave já salva (nunca o valor).
+export type KeyOwner = Pick<ProviderItem, "has_api_key" | "vault_credential_id" | "vault_credential_name" | "vault_field_name">;
+
+export function initialKeyChoice(current: KeyOwner | null): KeyChoice {
     return {
         source: current?.vault_field_name ? "credential" : "typed",
         typed: "",

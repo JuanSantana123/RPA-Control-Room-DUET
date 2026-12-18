@@ -51,6 +51,7 @@ try {
             & $createdb --host 127.0.0.1 --port ([string]$settings.databasePort) --username ([string]$settings.databaseUser) --no-password ([string]$settings.databaseName)
             if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar o banco SAVANNAZ.' }
         }
+        Initialize-SavannazVectorDatabase -Psql $psql -Createdb $createdb -Settings $settings
         Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
     } else {
         $env:PGPASSWORD = [string]$settings.databasePassword

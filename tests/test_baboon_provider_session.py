@@ -203,13 +203,26 @@ def _molde_com_fontes():
 
 class MoldesExistentesTests(unittest.TestCase):
     def test_moldes_claude_e_openai_continuam_byte_identicos(self):
+        # O molde Claude ganhou só as seções opcionais "modelos" e
+        # pedido.saida_json; tirando as duas, o resto é o de antes.
         esperado = {
             "claude": "d5a0d7c7a206360bdb24b9223c0ae0c29b53ab3d77adec24f17b3cf6619272f6",
             "openai": "c45c62177ddea08380c39275b76b96ad567039832bac97fb62a0dca7a9103668",
         }
         for nome, hash_esperado in esperado.items():
-            texto = json.dumps(moldes.molde_pronto(nome), sort_keys=True, ensure_ascii=False)
+            molde = moldes.molde_pronto(nome)
+            if nome == "claude":
+                self.assertIn("modelos", molde)
+                self.assertIn("saida_json", molde["pedido"])
+                molde.pop("modelos")
+                molde["pedido"].pop("saida_json")
+            texto = json.dumps(molde, sort_keys=True, ensure_ascii=False)
             self.assertEqual(hashlib.sha256(texto.encode()).hexdigest(), hash_esperado, nome)
+        completo = json.dumps(moldes.molde_pronto("claude"), sort_keys=True, ensure_ascii=False)
+        self.assertEqual(
+            hashlib.sha256(completo.encode()).hexdigest(),
+            "9aea58cb41c2b0e30a1b22364e8a025923eded9d583a99c2b4a483aeac831ac6",
+        )
 
     def test_preencher_antigo_nao_espalha_listas(self):
         self.assertEqual(moldes.preencher(["a", "{{x}}"], {"x": [1, 2]}), ["a", [1, 2]])
@@ -571,6 +584,56 @@ class FontesNaSessaoTests(unittest.TestCase):
         with self.assertRaises(ai_provider.ProviderError) as contexto:
             _perguntar(Provedor(), tools=self.TOOLS)
         self.assertEqual(contexto.exception.code, "molde_incompleto")
+
+
+class FerramentaComEsquemaNaSessaoTests(unittest.TestCase):
+    ESQUEMA = {"type": "object", "properties": {"relatorio": {"type": "string"}}}
+    TOOLS = [ai_provider.ToolSpec("s1_buscar", "Busca"),
+             ai_provider.ToolSpec("mcp_1_apagar", "Apaga", input_schema=ESQUEMA)]
+
+    def test_esquema_vai_para_a_ia_e_argumentos_viram_dicionario(self):
+        chamadas = []
+
+        def executar(nome, argumento):
+            chamadas.append((nome, argumento))
+            return ai_provider.ToolOutcome(text="ok")
+
+        provedor = Provedor(roteiro=[[{"type": "function_call", "call_id": "c1", "name": "mcp_1_apagar",
+                                       "arguments": "{\"relatorio\": \"Vendas\"}"}] + _texto("Pronto.")])
+        _perguntar(provedor, molde=_molde_com_fontes(), tools=self.TOOLS, executar=executar)
+        self.assertEqual(chamadas, [("mcp_1_apagar", {"relatorio": "Vendas"})])
+        ferramentas = {f.get("name"): f for f in provedor.corpo(0)["tools"]}
+        self.assertEqual(ferramentas["mcp_1_apagar"]["parameters"], self.ESQUEMA)
+        self.assertEqual(ferramentas["s1_buscar"]["parameters"], ai_provider.TOOL_INPUT_SCHEMA)
+
+    def test_aprovacao_executa_exatamente_os_argumentos_aprovados(self):
+        chamadas = []
+
+        def executar(nome, argumento):
+            chamadas.append((nome, argumento))
+            return ai_provider.ToolOutcome(text="apagado")
+
+        provedor = Provedor(roteiro=[[{"type": "function_call", "call_id": "c7", "name": "mcp_1_apagar",
+                                       "arguments": "{\"relatorio\": \"Vendas\"}"}], _texto("Feito.")])
+        rodada = _perguntar(provedor, molde=_molde_com_fontes(), tools=self.TOOLS, executar=executar,
+                            precisa_aprovar=lambda nome: True)
+        self.assertEqual(chamadas, [])
+        guardada = sessao.Aprovacao.de_guardada(rodada.aprovacao.para_guardar())
+        self.assertEqual(json.loads(guardada.argumentos), {"relatorio": "Vendas"})
+        rodada.aprovacao = guardada
+        _decidir(provedor, rodada, True, molde=_molde_com_fontes(), tools=self.TOOLS, executar=executar)
+        self.assertEqual(chamadas, [("mcp_1_apagar", {"relatorio": "Vendas"})])
+
+    def test_argumentos_invalidos_nao_pedem_aprovacao_nem_executam(self):
+        chamadas = []
+        provedor = Provedor(roteiro=[[{"type": "function_call", "call_id": "c1", "name": "mcp_1_apagar",
+                                       "arguments": "[1, 2]"}] + _texto("Não deu.")])
+        rodada = _perguntar(provedor, molde=_molde_com_fontes(), tools=self.TOOLS,
+                            executar=lambda n, a: chamadas.append(n), precisa_aprovar=lambda nome: True)
+        self.assertEqual(chamadas, [])
+        self.assertIsNone(rodada.aprovacao)
+        saida = [provedor.corpo(i) for i, p in enumerate(provedor.pedidos) if p.method == "POST"][-1]
+        self.assertIn("argumentos inválidos", saida["events"][0]["output"])
 
 
 class EncerrarETestarTests(unittest.TestCase):

@@ -49,6 +49,7 @@ from agents.workload import (
     MAX_AI_MAX_CONCURRENT,
     MIN_AI_MAX_CONCURRENT,
 )
+from baboon import assistant_runs
 from baboon.sources import SourceError, caminho_pacote
 from core.agent_health import describe_agent_health
 from core.tls_pinning import TlsPinningError
@@ -302,6 +303,21 @@ def listar_devices_ia(db: Session) -> list[DeviceIa]:
 # CONVERSA COM UM DEVICE
 # ============================================================
 
+def _falhou_antes_de_enviar(erro: requests.exceptions.RequestException) -> bool:
+    """True quando a conexão nem abriu: o Device não recebeu o pedido."""
+
+    if isinstance(erro, (requests.exceptions.ConnectTimeout, requests.exceptions.SSLError)):
+        return True
+    if not isinstance(erro, requests.exceptions.ConnectionError):
+        return False
+    import urllib3
+
+    motivo = erro.args[0] if erro.args else None
+    if isinstance(motivo, urllib3.exceptions.MaxRetryError):
+        motivo = motivo.reason
+    return isinstance(motivo, (urllib3.exceptions.NewConnectionError, urllib3.exceptions.ConnectTimeoutError))
+
+
 class _Falha(Exception):
     """Falha numa chamada ao Device, já com código seguro."""
 
@@ -354,7 +370,12 @@ class _Conversa:
             cabecalhos["X-Request-ID"] = request_id
         return cabecalhos
 
-    def _chamar(self, metodo, url: str, timeout: float, **kwargs) -> requests.Response:
+    def _chamar(
+        self, metodo, url: str, timeout: float, *, incerto_se_cair: bool = False, **kwargs
+    ) -> requests.Response:
+        """incerto_se_cair: o pedido roda uma função que age. Se a conexão
+        cair depois do envio, não dá para saber se a ação foi feita."""
+
         try:
             resposta = metodo(
                 url,
@@ -368,7 +389,10 @@ class _Conversa:
         except requests.exceptions.ReadTimeout:
             # A Fonte pode ter rodado: não repetir em outra máquina.
             raise _Falha("tempo_esgotado") from None
-        except requests.exceptions.RequestException:
+        except requests.exceptions.RequestException as erro:
+            if incerto_se_cair and not _falhou_antes_de_enviar(erro):
+                # Repetir em outra máquina poderia fazer a ação duas vezes.
+                raise _Falha("acao_incerta") from None
             raise _Falha("device_indisponivel") from None
         if resposta.status_code >= 400:
             codigo = _codigo_da_resposta(resposta)
@@ -434,7 +458,9 @@ class _Conversa:
             raise _Falha("device_indisponivel")
         return ambiente
 
-    def executar(self, sha256: str, pedido: dict, timeout: float, limite_saida: int) -> bytes:
+    def executar(
+        self, sha256: str, pedido: dict, timeout: float, limite_saida: int, age: bool = False
+    ) -> bytes:
         corpo = {
             "pedido": pedido,
             "modo": self.device.modo,
@@ -448,6 +474,7 @@ class _Conversa:
             agent_post,
             self._url(sha256, "/run"),
             timeout + RUN_MARGIN_SECONDS,
+            incerto_se_cair=age,
             json=corpo,
         )
         conteudo = resposta.content
@@ -476,18 +503,20 @@ def _garantir_pronto(conversa: _Conversa, sha256: str) -> None:
     _marcar_pronto(chave, True)
 
 
-def _executar_no_device(conversa: _Conversa, sha256: str, pedido: dict, timeout: float, limite: int) -> bytes:
+def _executar_no_device(
+    conversa: _Conversa, sha256: str, pedido: dict, timeout: float, limite: int, age: bool = False
+) -> bytes:
     chave = (conversa.device.agent_id, sha256, conversa.device.modo)
     _garantir_pronto(conversa, sha256)
     try:
-        return conversa.executar(sha256, pedido, timeout, limite)
+        return conversa.executar(sha256, pedido, timeout, limite, age)
     except _Falha as falha:
         # O Device perdeu o pacote ou o ambiente: prepara de novo, uma vez.
         if falha.code not in ("pacote_ausente", "ambiente_pendente"):
             raise
         _marcar_pronto(chave, False)
         _garantir_pronto(conversa, sha256)
-        return conversa.executar(sha256, pedido, timeout, limite)
+        return conversa.executar(sha256, pedido, timeout, limite, age)
 
 
 # ============================================================
@@ -552,7 +581,12 @@ class ExecutorRemoto:
             ocupacao(device.agent_id) >= device.max_concurrent for device in candidatos
         )
 
-    def __call__(self, sha256: str, pedido: dict, timeout: float, limite_saida: int) -> bytes:
+    def __call__(
+        self, sha256: str, pedido: dict, timeout: float, limite_saida: int, *, age: bool = False
+    ) -> bytes:
+        """age: a função age em sistemas. Queda depois do envio para tudo
+        com acao_incerta, sem tentar outra máquina."""
+
         pedido = {chave: valor for chave, valor in pedido.items() if chave != "pasta_fonte"}
         ordem: list[_Conversa | DeviceIa] = []
         if self._fixo is not None:
@@ -574,11 +608,20 @@ class ExecutorRemoto:
             if device.credential_id is not None and device.credential_id in contas_recusadas:
                 continue
             tentativas += 1
+            # Etapa no banco: a ocupação da tela e o histórico da execução.
+            # Antes de ocupar: um cancelamento para aqui, sem tocar a máquina.
+            passo = assistant_runs.abrir_passo(
+                self.db, self.papel, pedido.get("funcao"),
+                agent_id=device.agent_id, device_name=device.name, tentativa=tentativas,
+            )
+            resultado_do_passo, codigo_do_passo = "falhou", "execucao"
             _ocupar(device.agent_id)
             try:
                 conversa = item if isinstance(item, _Conversa) else _Conversa(self.db, device)
-                saida = _executar_no_device(conversa, sha256, pedido, timeout, limite_saida)
+                saida = _executar_no_device(conversa, sha256, pedido, timeout, limite_saida, age)
+                resultado_do_passo, codigo_do_passo = "ok", None
             except _Falha as falha:
+                codigo_do_passo = falha.code
                 ultimo_codigo = falha.code
                 self._registrar_falha(device, falha.code)
                 if self._fixo is not None and self._fixo.device.agent_id == device.agent_id:
@@ -592,6 +635,7 @@ class ExecutorRemoto:
                 raise SourceError(falha.code) from None
             finally:
                 _liberar(device.agent_id)
+                assistant_runs.fechar_passo(self.db, passo, resultado_do_passo, codigo_do_passo)
             self._fixo = conversa
             self.device_usado = device.agent_id
             _anotar_maquina(self.papel, device, True)

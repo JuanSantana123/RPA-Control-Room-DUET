@@ -472,6 +472,70 @@ class ActingAssistantsTests(unittest.TestCase):
         precisa = self._ultima("perguntar")["precisa_aprovar"]
         self.assertTrue(precisa(self._ultima("perguntar")["tools"][0].name))
 
+    def _rodar_funcao(self, **kwargs):
+        kwargs["executar"](kwargs["tools"][0].name, "abrir chamado")
+        return self._rodada("Feito.")
+
+    def test_funcao_que_age_avisa_o_executor(self):
+        self._fonte_que_age(["buscar"])
+        assistente = self._agente(source_ids=[self.fonte.id])
+        recebidos = []
+
+        def ferramenta(*args, **kwargs):
+            recebidos.append(kwargs.get("age"))
+            return service.sources.ToolOutput(resultados=[], texto="ok")
+
+        self.rodadas = [self._rodar_funcao]
+        with mock.patch.object(service.sources, "executar_ferramenta", ferramenta):
+            self._perguntar(assistente)
+        self.assertEqual(recebidos, [True])
+
+    def test_funcao_que_so_le_nao_avisa_que_age(self):
+        assistente = self._agente(source_ids=[self.fonte.id])
+        recebidos = []
+
+        def ferramenta(*args, **kwargs):
+            recebidos.append(kwargs.get("age"))
+            return service.sources.ToolOutput(resultados=[], texto="ok")
+
+        self.rodadas = [self._rodar_funcao]
+        with mock.patch.object(service.sources, "executar_ferramenta", ferramenta):
+            self._perguntar(assistente)
+        self.assertEqual(recebidos, [False])
+
+    def test_acao_incerta_para_a_pergunta_com_aviso_claro(self):
+        self._fonte_que_age(["buscar"])
+        assistente = self._agente(source_ids=[self.fonte.id])
+
+        def ferramenta(*args, **kwargs):
+            raise service.sources.SourceError("acao_incerta")
+
+        self.rodadas = [self._rodar_funcao]
+        with mock.patch.object(service.sources, "executar_ferramenta", ferramenta):
+            with self.assertRaises(service.AssistantServiceError) as erro:
+                self._perguntar(assistente)
+        self.assertEqual(erro.exception.status_code, 502)
+        self.assertIn("não sei se a ação foi feita", erro.exception.message)
+        self.assertIn("Confira no sistema", erro.exception.message)
+        # Só uma chamada ao provedor: nada foi repetido.
+        self.assertEqual(self._nomes().count("perguntar"), 1)
+
+    def test_acao_incerta_depois_de_aprovar_tambem_para_com_aviso(self):
+        self._fonte_que_age(["buscar"])
+        assistente = self._agente(source_ids=[self.fonte.id])
+        pedido = provider_session.Aprovacao(tipo="fonte", id="f1", descricao="Usar a função", nome="x", argumentos="y")
+
+        def ferramenta(*args, **kwargs):
+            raise service.sources.SourceError("acao_incerta")
+
+        self.rodadas = [self._rodada(aprovacao=pedido), self._rodar_funcao]
+        conversa = self._perguntar(assistente)["conversation"]["id"]
+        with mock.patch.object(service.sources, "executar_ferramenta", ferramenta):
+            with self.assertRaises(service.AssistantServiceError) as erro:
+                self._decidir(conversa)
+        self.assertIn("não sei se a ação foi feita", erro.exception.message)
+        self.assertIsNone(self._conversa(conversa).pending_action)
+
     def test_modo_classico_nunca_roda_funcao_que_age(self):
         self._fonte_que_age(["buscar"])
         service.publicar_assistente(self.db, self.admin, self.assistente.id, True)

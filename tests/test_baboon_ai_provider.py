@@ -116,6 +116,22 @@ class ClaudeTemplateTests(unittest.TestCase):
         self.assertEqual(pedidos[1][2]["tool_choice"], {"type": "none"})
         self.assertEqual(resposta.text, "Resposta final.")
 
+    def test_limite_acabou_e_ia_nao_respondeu(self):
+        chamadas = []
+        with self.assertRaises(ai_provider.ProviderError) as erro:
+            _responder(
+                CLAUDE,
+                [(200, _claude([_tool_use(i) for i in range(6)], "tool_use")), (200, _claude([]))],
+                chamadas,
+            )
+        self.assertEqual(erro.exception.code, "limite_sem_resposta")
+        self.assertEqual(len(chamadas), ai_provider.MAX_TOOL_CALLS)
+
+    def test_resposta_vazia_sem_limite_continua_resposta_vazia(self):
+        with self.assertRaises(ai_provider.ProviderError) as erro:
+            _responder(CLAUDE, [(200, _claude([_tool_use(1)], "tool_use")), (200, _claude([]))], [])
+        self.assertEqual(erro.exception.code, "resposta_vazia")
+
     def test_ferramenta_inexistente_vira_erro_sem_executar(self):
         chamadas = []
         _, pedidos = _responder(
@@ -629,3 +645,70 @@ class LimitsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ------------------------------------------------------------ ferramentas com campos próprios (MCP)
+
+ESQUEMA_MCP = {
+    "type": "object",
+    "properties": {"relatorio": {"type": "string"}, "linhas": {"type": "integer"}},
+    "required": ["relatorio"],
+}
+
+
+class FerramentaComEsquemaTests(unittest.TestCase):
+    TOOLS = [
+        ai_provider.ToolSpec("s1_buscar", "Fonte RH, função buscar."),
+        ai_provider.ToolSpec("mcp_1_consultar", "Consulta um relatório.", input_schema=ESQUEMA_MCP),
+    ]
+
+    def test_ia_recebe_o_esquema_da_ferramenta(self):
+        chamadas = []
+        _, pedidos = _responder(
+            MOLDE_INVENTADO,
+            [(200, {"saida": {"fim": "ok", "partes": [{"tipo": "texto", "valor": "ok"}]}})],
+            chamadas, tools=self.TOOLS,
+        )
+        funcoes = pedidos[0][2]["funcoes"]
+        self.assertEqual(funcoes[0]["entrada"], ai_provider.TOOL_INPUT_SCHEMA)
+        self.assertEqual(funcoes[1]["entrada"], ESQUEMA_MCP)
+
+    def test_argumentos_chegam_como_dicionario(self):
+        chamadas = []
+        _responder(
+            MOLDE_INVENTADO,
+            [
+                (200, {"saida": {"fim": "acao", "acoes": [
+                    {"ref": "a1", "funcao": "mcp_1_consultar", "entrada": {"relatorio": "Vendas", "linhas": 5}},
+                    {"ref": "a2", "funcao": "mcp_1_consultar", "entrada": "{\"relatorio\": \"RH\"}"},
+                    {"ref": "a3", "funcao": "s1_buscar", "entrada": {"texto": "férias"}},
+                ]}}),
+                (200, {"saida": {"fim": "ok", "partes": [{"tipo": "texto", "valor": "fim"}]}}),
+            ],
+            chamadas, tools=self.TOOLS,
+        )
+        self.assertEqual(chamadas, [
+            ("mcp_1_consultar", {"relatorio": "Vendas", "linhas": 5}),
+            ("mcp_1_consultar", {"relatorio": "RH"}),
+            ("s1_buscar", "férias"),
+        ])
+
+    def test_argumentos_invalidos_viram_erro_sem_executar(self):
+        chamadas = []
+        _, pedidos = _responder(
+            MOLDE_INVENTADO,
+            [
+                (200, {"saida": {"fim": "acao", "acoes": [
+                    {"ref": "a1", "funcao": "mcp_1_consultar", "entrada": "não é json"},
+                    {"ref": "a2", "funcao": "mcp_1_consultar", "entrada": ["lista"]},
+                    {"ref": "a3", "funcao": "mcp_1_consultar", "entrada": {"relatorio": "x" * 70000}},
+                ]}}),
+                (200, {"saida": {"fim": "ok", "partes": [{"tipo": "texto", "valor": "fim"}]}}),
+            ],
+            chamadas, tools=self.TOOLS,
+        )
+        self.assertEqual(chamadas, [])
+        resultados = pedidos[1][2]["conversa"][2]["resultados"]
+        self.assertEqual(len(resultados), 3)
+        for item in resultados:
+            self.assertTrue(str(item["dados"]).startswith("ERRO: argumentos"), item)

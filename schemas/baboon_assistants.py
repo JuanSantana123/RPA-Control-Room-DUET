@@ -28,6 +28,9 @@ AnsweredBy = Literal["lion_ai", "source_code"]
 # Provedores
 # ------------------------------------------------------------
 
+ProviderPurpose = Literal["conversa", "embeddings"]
+
+
 class ProviderSave(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     model: str | None = Field(default=None, max_length=80)
@@ -55,6 +58,12 @@ class ProviderSave(BaseModel):
     # "Este provedor age" (computer use, por exemplo). None mantém o
     # que está salvo; só assistentes com "Pode agir" podem usá-lo.
     acts: bool | None = None
+    # Modelos que os agentes podem escolher. None mantém a lista salva
+    # (cliente antigo); [] limpa.
+    model_options: list[str] | None = Field(default=None, max_length=200)
+    # conversa: responde nos agentes; embeddings: transforma texto em
+    # vetores para as bases. None mantém o uso salvo (novo: conversa).
+    purpose: ProviderPurpose | None = None
 
 
 class ProviderItem(BaseModel):
@@ -77,6 +86,16 @@ class ProviderItem(BaseModel):
     acts: bool = False
     runs_in_cloud: bool
     updated_at: datetime | None
+    # Modelos que os agentes podem escolher (só nomes, sem chave).
+    model_options: list[str] = Field(default_factory=list)
+    purpose: ProviderPurpose = "conversa"
+
+
+class ProviderModelOption(BaseModel):
+    """Modelo que o provedor diz ter (seção "modelos" do molde)."""
+
+    id: str
+    name: str
 
 
 class ProviderTemplatePreset(BaseModel):
@@ -84,6 +103,7 @@ class ProviderTemplatePreset(BaseModel):
     name: str
     base_url: str
     template: dict[str, Any]
+    purpose: ProviderPurpose = "conversa"
 
 
 class ActionResult(BaseModel):
@@ -175,6 +195,33 @@ class GlobalVariableOption(BaseModel):
 # Assistentes (configuração)
 # ------------------------------------------------------------
 
+class McpToolLink(BaseModel):
+    """Ferramentas de um servidor MCP que um agente usa."""
+
+    server_id: int
+    tools: list[str] = Field(default_factory=list, max_length=500)
+
+
+# ------------------------------------------------------------
+# Filtro de conteúdo (conferido por código, não pela IA)
+# ------------------------------------------------------------
+
+class ContentFilterCompany(BaseModel):
+    """Padrão da empresa: vale para todos os agentes."""
+
+    # A pergunta ou a resposta que cita um termo é recusada.
+    blocked_terms: list[str] = Field(default_factory=list, max_length=200)
+    # Dados escondidos antes da IA e antes de gravar.
+    mask: list[Literal["cpf", "email", "cartao"]] = Field(default_factory=list, max_length=3)
+
+
+class ContentFilterAgent(ContentFilterCompany):
+    """Regras do agente, somadas às da empresa (nunca as desligam)."""
+
+    # Com a lista preenchida, a pergunta precisa citar um destes termos.
+    topic_terms: list[str] = Field(default_factory=list, max_length=200)
+
+
 class AssistantSave(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
@@ -197,6 +244,44 @@ class AssistantSave(BaseModel):
     # alterou o agente depois, salvar dá 409 e nada é sobrescrito. None
     # (cliente antigo ou criação) salva como antes.
     expected_updated_at: datetime | None = None
+    # Campos novos: quando não vêm (cliente antigo), o salvo é mantido.
+    # Modelo do agente; vazio usa o do provedor.
+    model: str | None = Field(default=None, max_length=200)
+    # Criatividade (0 a 2); vazio não manda nada ao provedor.
+    creativity: float | None = None
+    # "text" (padrão) ou "json" conferido pelo esquema.
+    output_format: Literal["text", "json"] | None = None
+    output_schema: dict[str, Any] | None = None
+    # Proteções (regras fixas). Vazio volta ao padrão. Só quem
+    # gerencia muda.
+    guardrails: str | None = Field(default=None, max_length=20000)
+    # Filtro de conteúdo do agente. Não vir mantém; null tira as regras
+    # do agente (as da empresa continuam). Só quem gerencia muda.
+    content_filter: ContentFilterAgent | None = None
+    # Bases de conhecimento do agente. Não vir (ou None) mantém; [] tira todas.
+    knowledge_base_ids: list[int] | None = Field(default=None, max_length=200)
+    # Ferramentas de servidores MCP. Não vir (ou None) mantém; [] tira todas.
+    mcp_servers: list[McpToolLink] | None = Field(default=None, max_length=50)
+    # Perfil. Não vir mantém; o serviço valida os valores.
+    icon: str | None = Field(default=None, max_length=80)
+    owner_user_id: int | None = None
+    starter_prompts: list[str] | None = Field(default=None, max_length=50)
+    memory_mode: str | None = Field(default=None, max_length=20)
+    memory_turns: int | None = None
+    fallback_model: str | None = Field(default=None, max_length=200)
+    chat_files_mode: str | None = Field(default=None, max_length=20)
+    chat_files_base_id: int | None = None
+
+
+class AssistantStats(BaseModel):
+    """Números do agente publicado (sem os testes do rascunho)."""
+
+    # Perguntas desde a meia-noite do fuso do SAVANNAZ.
+    runs_today: int = 0
+    # Respostas / (respostas + erros) nos últimos 7 dias; None sem dados.
+    success_rate: float | None = None
+    # Média das respostas com duração gravada, últimos 7 dias.
+    avg_duration_ms: int | None = None
 
 
 class AssistantPublish(BaseModel):
@@ -234,6 +319,28 @@ class AssistantAdminItem(BaseModel):
     draft_changed: bool = False
     # Número que a próxima publicação recebe.
     next_version: int = 1
+    model: str | None = None
+    creativity: float | None = None
+    output_format: Literal["text", "json"] = "text"
+    output_schema: dict[str, Any] | None = None
+    # None = proteções padrão (AdminCapabilities.default_guardrails).
+    guardrails: str | None = None
+    content_filter: ContentFilterAgent = Field(default_factory=ContentFilterAgent)
+    knowledge_base_ids: list[int] = Field(default_factory=list)
+    mcp_servers: list[McpToolLink] = Field(default_factory=list)
+    icon: str | None = None
+    # Responsável: informativo, não muda quem pode editar.
+    owner_user_id: int | None = None
+    owner_name: str | None = None
+    starter_prompts: list[str] = Field(default_factory=list)
+    memory_mode: Literal["none", "turns", "summary"] = "turns"
+    memory_turns: int | None = None
+    fallback_model: str | None = None
+    chat_files_mode: Literal["request", "base"] = "request"
+    chat_files_base_id: int | None = None
+    # Favorito de quem pediu a lista.
+    is_favorite: bool = False
+    stats: AssistantStats = Field(default_factory=AssistantStats)
 
 
 class AssistantReleaseItem(BaseModel):
@@ -266,6 +373,17 @@ class AssistantSettings(BaseModel):
     source_tool_timeout_seconds: int
     source_answer_timeout_seconds: int
     source_download_timeout_seconds: int
+    # Arquivos: Conhecimento, sites e anexos do chat.
+    knowledge_max_file_mb: int
+    site_max_mb: int
+    site_timeout_seconds: int
+    site_max_redirects: int
+    attachment_types: list[str]
+    attachment_max_mb: int
+    attachment_max_files: int
+    attachment_expiry_days: int
+    attachment_text_max_chars: int
+    content_filter: ContentFilterCompany = Field(default_factory=ContentFilterCompany)
     updated_at: datetime | None
 
 
@@ -282,6 +400,17 @@ class AssistantSettingsSave(BaseModel):
     source_tool_timeout_seconds: int | None = None
     source_answer_timeout_seconds: int | None = None
     source_download_timeout_seconds: int | None = None
+    knowledge_max_file_mb: int | None = None
+    site_max_mb: int | None = None
+    site_timeout_seconds: int | None = None
+    site_max_redirects: int | None = None
+    attachment_types: list[str] | None = None
+    attachment_max_mb: int | None = None
+    attachment_max_files: int | None = None
+    attachment_expiry_days: int | None = None
+    attachment_text_max_chars: int | None = None
+    # Filtro de conteúdo da empresa. Não vir (cliente antigo) mantém o salvo.
+    content_filter: ContentFilterCompany | None = None
     # Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation: str | None = Field(default=None, max_length=40)
 
@@ -303,6 +432,11 @@ class RoleOption(BaseModel):
     name: str
 
 
+class UserOption(BaseModel):
+    id: int
+    name: str
+
+
 class AiDeviceOption(BaseModel):
     """Device com Função IA ou RPA e IA para escolher no assistente.
     Sem endereço, certificado ou token."""
@@ -319,6 +453,21 @@ class AdminCapabilities(BaseModel):
     can_manage: bool
     # Pode ligar "Pode agir" num assistente.
     can_act: bool = False
+    # Texto das proteções padrão, para mostrar e restaurar no editor.
+    default_guardrails: str = ""
+
+
+class UiFlags(BaseModel):
+    # "Telas novas de Agentes": desligada por padrão.
+    new_screens: bool = False
+
+
+class NewScreensSave(BaseModel):
+    new_screens: bool
+
+
+class FavoriteSave(BaseModel):
+    favorite: bool
 
 
 # ------------------------------------------------------------
@@ -329,6 +478,9 @@ class AssistantPublicItem(BaseModel):
     id: int
     name: str
     description: str | None
+    icon: str | None = None
+    # Perguntas prontas da versão publicada.
+    starter_prompts: list[str] = Field(default_factory=list)
     # Nomes das pastas, da raiz até a pasta do assistente.
     folder_path: list[str] = Field(default_factory=list)
     answered_by: AnsweredBy = "lion_ai"
@@ -350,6 +502,16 @@ class ConversationRename(BaseModel):
 class MessageFile(BaseModel):
     id: int
     name: str
+    # Documento de site citado: abre pelo endereço (não há arquivo para baixar).
+    url: str | None = None
+
+
+class MessageAttachment(BaseModel):
+    """Anexo que a pessoa enviou com a pergunta: só nome e estado."""
+
+    id: int
+    name: str
+    status: Literal["pronto", "sem_texto", "vencido"]
 
 
 class MessageItem(BaseModel):
@@ -360,6 +522,7 @@ class MessageItem(BaseModel):
     notices: list[str]
     # Só imagens embutidas (data:image png/jpeg/webp), nunca endereço.
     images: list[str] = Field(default_factory=list)
+    attachments: list[MessageAttachment] = Field(default_factory=list)
     created_at: datetime | None
 
 
@@ -383,6 +546,321 @@ class ConversationDetail(ConversationSummary):
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=4000)
     conversation_id: int | None = None
+    # Anexos esperando envio (do mesmo agente e de quem pergunta).
+    attachment_ids: list[int] | None = Field(default=None, max_length=50)
+    # Identificador que a tela gera para poder cancelar esta pergunta.
+    run_key: str | None = Field(default=None, max_length=36)
+
+
+# ============================================================
+# CONHECIMENTO E ANEXOS DO CHAT
+# ============================================================
+
+KnowledgeLevel = Literal["ler", "contribuir", "promover"]
+KnowledgeDocumentState = Literal["pendente", "processando", "pronta", "falha", "revogada"]
+KnowledgeVectorState = Literal["desligada", "pendente", "processando", "pronta", "falha"]
+
+
+class KnowledgeRole(BaseModel):
+    role_id: int
+    level: KnowledgeLevel
+
+
+class KnowledgeBaseSave(BaseModel):
+    name: str = Field(..., max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    # Ausente: padrão ao criar, valor atual ao editar.
+    chunk_size: int | None = None
+    chunk_overlap: int | None = None
+    top_k: int | None = None
+    roles: list[KnowledgeRole] = Field(default_factory=list, max_length=500)
+    # Busca por significado. None mantém como está; ligar exige provedor
+    # de embeddings, modelo e banco de vetores.
+    semantic_enabled: bool | None = None
+    embedding_provider_id: int | None = None
+    embedding_model: str | None = Field(default=None, max_length=80)
+    vector_store_id: int | None = None
+
+
+VectorStoreKind = Literal["lion", "postgres", "http"]
+
+
+class VectorStoreOption(BaseModel):
+    id: int
+    name: str
+    kind: VectorStoreKind
+    # Se o banco pode ser usado agora e, se não, o motivo (sem segredo).
+    available: bool = True
+    unavailable_reason: str | None = None
+
+
+VectorStoreCallVia = Literal["lion", "maquinas_ia"]
+
+
+class VectorStoreSave(BaseModel):
+    """Cadastro de banco de vetores. O do Lion só aceita trocar o nome."""
+
+    name: str = Field(..., min_length=1, max_length=80)
+    # postgres ou http; vazio na edição mantém o tipo atual.
+    kind: Literal["postgres", "http"] | None = None
+    # postgres: postgresql://usuario@servidor:5432/banco, sem senha.
+    # http: endereço base do serviço; o molde diz o caminho.
+    base_url: str | None = Field(default=None, max_length=300)
+    template: dict[str, Any] | None = None
+    # Senha (postgres) ou chave (http). Vazio na edição mantém a atual.
+    api_key: str | None = Field(default=None, max_length=400)
+    key_source: Literal["typed", "credential"] | None = None
+    vault_credential_id: int | None = None
+    vault_field_name: str | None = Field(default=None, max_length=1000)
+    key_in_url: bool = False
+    confirmation: str | None = Field(default=None, max_length=40)
+    # http: quem chama o serviço. postgres sempre é chamado pelo Lion.
+    call_via: VectorStoreCallVia | None = None
+
+
+class VectorStoreItem(BaseModel):
+    id: int
+    name: str
+    kind: VectorStoreKind
+    # Nunca o endereço do banco do Lion: ele vem só da configuração do servidor.
+    base_url: str | None = None
+    template: dict[str, Any] | None = None
+    has_api_key: bool
+    vault_credential_id: int | None = None
+    vault_credential_name: str | None = None
+    vault_field_name: str | None = None
+    key_in_url: bool = False
+    call_via: VectorStoreCallVia
+    available: bool
+    unavailable_reason: str | None = None
+    # Nomes das bases que guardam vetores aqui.
+    bases: list[str] = Field(default_factory=list)
+    updated_at: datetime | None = None
+
+
+# ------------------------------------------------------------
+# SERVIDORES MCP DE FORA
+# ------------------------------------------------------------
+
+McpTransport = Literal["stdio", "http"]
+McpAuthMode = Literal["none", "vault", "client_credentials", "oauth_user"]
+McpToolPolicy = Literal["off", "read", "act"]
+
+
+class McpServerSave(BaseModel):
+    """Cadastro de servidor MCP. Segredos ficam só no Vault."""
+
+    name: str = Field(..., min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    transport: McpTransport
+    command: str | None = Field(default=None, max_length=300)
+    args: list[str] = Field(default_factory=list, max_length=100)
+    env: dict[str, str] = Field(default_factory=dict)
+    url: str | None = Field(default=None, max_length=500)
+    headers: dict[str, str] = Field(default_factory=dict)
+    auth_mode: McpAuthMode = "none"
+    auth: dict[str, Any] = Field(default_factory=dict)
+    vault_credential_id: int | None = None
+    secret_env: dict[str, str] = Field(default_factory=dict)
+    timeout_seconds: int = 60
+    # None mantém a atual; "" deixa o Lion escolher a versão.
+    protocol_version: str | None = Field(default=None, max_length=20)
+    device_ids: list[str] = Field(default_factory=list, max_length=200)
+    # None mantém as escolhas atuais.
+    tool_policies: dict[str, McpToolPolicy] | None = None
+
+
+class McpToolItem(BaseModel):
+    name: str
+    title: str | None = None
+    description: str = ""
+    input_schema: dict[str, Any] | None = None
+    # Dicas do servidor (readOnlyHint, destructiveHint...): só informam.
+    annotations: dict[str, Any] = Field(default_factory=dict)
+    policy: McpToolPolicy = "act"
+
+
+class McpServerOption(BaseModel):
+    """Servidor para escolher no agente: sem comando, URL, cabeçalhos nem login."""
+
+    id: int
+    name: str
+    description: str | None = None
+    transport: McpTransport
+    auth_mode: McpAuthMode
+    tools: list[McpToolItem] = Field(default_factory=list)
+
+
+class McpAgentRef(BaseModel):
+    id: int
+    name: str
+
+
+class McpServerItem(BaseModel):
+    id: int
+    name: str
+    description: str | None = None
+    transport: McpTransport
+    command: str | None = None
+    args: list[str] = Field(default_factory=list)
+    env: dict[str, str] = Field(default_factory=dict)
+    url: str | None = None
+    headers: dict[str, str] = Field(default_factory=dict)
+    auth_mode: McpAuthMode
+    auth: dict[str, Any] = Field(default_factory=dict)
+    vault_credential_id: int | None = None
+    vault_credential_name: str | None = None
+    secret_env: dict[str, str] = Field(default_factory=dict)
+    timeout_seconds: int
+    protocol_version: str | None = None
+    device_ids: list[str] = Field(default_factory=list)
+    tools: list[McpToolItem] = Field(default_factory=list)
+    tools_updated_at: datetime | None = None
+    used_by: list[McpAgentRef] = Field(default_factory=list)
+    updated_at: datetime | None = None
+
+
+class McpTestRequest(BaseModel):
+    agent_id: str | None = Field(default=None, max_length=120)
+
+
+class McpTestResult(BaseModel):
+    ok: bool
+    machine: str | None = None
+    message: str
+    tools_count: int = 0
+    protocol_version: str | None = None
+
+
+class McpDiscoverRequest(BaseModel):
+    url: str = Field(..., min_length=1, max_length=500)
+    agent_id: str | None = Field(default=None, max_length=120)
+
+
+class McpDiscoverResult(BaseModel):
+    ok: bool
+    message: str | None = None
+    authorization_endpoint: str | None = None
+    token_endpoint: str | None = None
+    registration_endpoint: str | None = None
+    scopes_supported: list[str] | None = None
+    resource: str | None = None
+    pkce_s256: bool | None = None
+
+
+class McpConnection(BaseModel):
+    """Conta da pessoa num servidor com login por pessoa. Nunca leva token."""
+
+    server_id: int
+    name: str
+    connected: bool
+    expires_at: datetime | None = None
+
+
+class McpConnectRequest(BaseModel):
+    redirect_uri: str = Field(..., min_length=1, max_length=500)
+
+
+class McpConnectStart(BaseModel):
+    authorization_url: str
+
+
+class McpOauthComplete(BaseModel):
+    state: str = Field(..., min_length=1, max_length=200)
+    code: str = Field(..., min_length=1, max_length=4000)
+
+
+class McpOauthCompleteResult(BaseModel):
+    server_id: int
+    name: str
+    connected: bool
+
+
+class VectorStoreTemplatePreset(BaseModel):
+    id: str
+    name: str
+    base_url: str
+    template: dict[str, Any]
+
+
+class EmbeddingProviderOption(BaseModel):
+    id: int
+    name: str
+    model: str
+    model_options: list[str] = Field(default_factory=list)
+
+
+class KnowledgeSemanticOptions(BaseModel):
+    """Escolhas da busca por significado na tela da base (sem chave, molde nem endereço)."""
+
+    providers: list[EmbeddingProviderOption]
+    vector_stores: list[VectorStoreOption]
+
+
+class KnowledgeBaseItem(BaseModel):
+    id: int
+    name: str
+    description: str | None = None
+    chunk_size: int
+    chunk_overlap: int
+    top_k: int
+    roles: list[KnowledgeRole] = Field(default_factory=list)
+    # Nível de quem pediu; None não aparece (a lista só traz quem lê).
+    my_level: KnowledgeLevel | None = None
+    # Documentos por estado.
+    documents: dict[str, int] = Field(default_factory=dict)
+    used_by: list[str] = Field(default_factory=list)
+    updated_at: str | None = None
+    semantic_enabled: bool = False
+    embedding_provider_id: int | None = None
+    embedding_provider_name: str | None = None
+    embedding_model: str | None = None
+    vector_store_id: int | None = None
+    vector_store_name: str | None = None
+    vector_generation: int = 0
+    # Documentos por estado dos vetores.
+    vectors: dict[str, int] = Field(default_factory=dict)
+
+
+class KnowledgeSiteAdd(BaseModel):
+    url: str = Field(..., min_length=1, max_length=2000)
+
+
+class KnowledgeDocumentItem(BaseModel):
+    id: int
+    base_id: int
+    kind: Literal["arquivo", "site"]
+    title: str
+    url: str | None = None
+    content_type: str | None = None
+    size_bytes: int = 0
+    status: KnowledgeDocumentState
+    status_detail: str | None = None
+    chunk_count: int = 0
+    processed_at: str | None = None
+    created_at: str | None = None
+    vector_status: KnowledgeVectorState = "desligada"
+    vector_detail: str | None = None
+
+
+class ChatAttachmentItem(BaseModel):
+    id: int
+    name: str
+    type: str
+    size_bytes: int
+    status: Literal["pronto", "sem_texto", "vencido"]
+    expires_at: str | None = None
+    created_at: str | None = None
+
+
+class AttachmentIncorporate(BaseModel):
+    base_id: int
+
+
+class AffectedAgent(BaseModel):
+    id: int
+    name: str
+    reasons: list[str] = Field(default_factory=list)
 
 
 class AskResult(BaseModel):
@@ -426,6 +904,8 @@ class AssistantAuditItem(BaseModel):
     detail: str | None
     client_ip: str | None
     request_id: str | None
+    # Duração da pergunta; None em eventos antigos e nos outros eventos.
+    duration_ms: int | None = None
 
 
 class AssistantAuditPage(BaseModel):
@@ -433,3 +913,89 @@ class AssistantAuditPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+# ============================================================
+# EXECUÇÕES E OCUPAÇÃO DAS MÁQUINAS
+# ============================================================
+
+AssistantRunStatus = Literal[
+    "na_fila", "rodando", "aguardando_aprovacao", "concluida", "falhou", "cancelada", "interrompida",
+]
+AssistantRunStepKind = Literal["ia", "fonte", "conhecimento", "aprovacao", "mcp"]
+AssistantRunStepStatus = Literal[
+    "rodando", "ok", "falhou", "cancelada", "aguardando", "aprovada", "negada", "interrompida",
+]
+
+
+class AssistantRunItem(BaseModel):
+    """Uma pergunta a um agente. Nunca traz o texto da pergunta nem da resposta."""
+
+    id: int
+    assistant_id: int | None
+    assistant_name: str | None
+    user_id: int | None
+    user_name: str | None
+    conversation_id: int | None
+    is_draft: bool
+    status: AssistantRunStatus
+    error_code: str | None
+    error_message: str | None
+    cancel_requested: bool
+    # Máquinas que a pergunta esperava quando estava na fila.
+    queue_devices: list[str]
+    started_at: datetime
+    finished_at: datetime | None
+    duration_ms: int | None
+    # Quem perguntou ou quem gerencia, enquanto a pergunta não terminou.
+    can_cancel: bool
+
+
+class AssistantRunStep(BaseModel):
+    id: int
+    position: int
+    kind: AssistantRunStepKind
+    name: str | None
+    agent_id: str | None
+    device_name: str | None
+    attempt: int | None
+    status: AssistantRunStepStatus
+    error_code: str | None
+    started_at: datetime
+    finished_at: datetime | None
+    duration_ms: int | None
+
+
+class AssistantRunDetail(AssistantRunItem):
+    steps: list[AssistantRunStep]
+
+
+class AssistantRunPage(BaseModel):
+    items: list[AssistantRunItem]
+    total: int
+    limit: int
+    offset: int
+
+
+class AssistantRunCancel(BaseModel):
+    """Pela chave que a tela gerou (no chat) ou pelo número (tela Execuções)."""
+
+    run_key: str | None = Field(default=None, max_length=36)
+    run_id: int | None = Field(default=None, ge=1)
+
+
+class DeviceOccupancyItem(BaseModel):
+    """Máquina com Função IA ou RPA e IA que não foi removida."""
+
+    agent_id: str
+    name: str
+    workload_role: str
+    accepting_work: bool
+    maintenance_reason: str | None
+    # Perguntas rodando agora e o limite da máquina.
+    running: int
+    limit: int
+    # Perguntas esperando uma vaga nesta máquina.
+    waiting: int
+    # Robô rodando nela agora, quando há um.
+    robot_name: str | None

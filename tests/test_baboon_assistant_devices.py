@@ -339,7 +339,7 @@ class AssistantDevicesTests(unittest.TestCase):
             kwargs["transport"].executor("a" * 64, {}, 20, 1000)
             return original(**kwargs)
 
-        def ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None):
+        def ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None, age=False):
             executor(sha, {}, timeout, 1000)
             return sources.ToolOutput(resultados=[])
 

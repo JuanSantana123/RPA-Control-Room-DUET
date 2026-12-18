@@ -38,6 +38,7 @@ import type {
     AgentAiRunMode,
     AgentWorkloadRole,
 } from "../../types/agents";
+import type { DeviceOccupancyItem } from "../../types/baboonAssistants";
 import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PanelHeader from "../ui/PanelHeader";
@@ -95,6 +96,7 @@ interface AgentsListProps {
         workloadRole: AgentWorkloadRole,
     ) => Promise<boolean>;
     updatingAiSettings: string | null;
+    occupancyByAgent?: Record<string, DeviceOccupancyItem>;
     onAiSettingsChange: (
         agentId: string,
         aiRunMode: AgentAiRunMode,
@@ -142,6 +144,7 @@ function AgentsList({
     updatingWorkloadRole,
     onWorkloadRoleChange,
     updatingAiSettings,
+    occupancyByAgent,
     onAiSettingsChange,
     onDownload,
     onDelete,
@@ -241,6 +244,7 @@ function AgentsList({
                                     workloadRoleBusy={updatingWorkloadRole === agent.agent_id}
                                     onWorkloadRoleChange={onWorkloadRoleChange}
                                     aiSettingsBusy={updatingAiSettings === agent.agent_id}
+                                    occupancy={occupancyByAgent?.[agent.agent_id]}
                                     onAiSettingsChange={onAiSettingsChange}
                                     onDownload={
                                         onDownload

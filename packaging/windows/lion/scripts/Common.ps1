@@ -72,6 +72,51 @@ function Set-SavannazRuntimeKeys {
     $env:SAVANNAZ_IDENTITY_KEY = $identityKey
 }
 
+function Get-SavannazVectorDatabaseName {
+    # Banco separado, no mesmo PostgreSQL local, onde ficam os vetores das
+    # bases de Conhecimento que usam o banco padrão (pgvector).
+    return 'savannaz_vetores'
+}
+
+function Set-SavannazVectorDatabase {
+    # Só o PostgreSQL local gerenciado pelo instalador tem o pgvector. Com
+    # PostgreSQL externo a variável fica vazia e a tela mostra o banco padrão
+    # como indisponível; outros bancos de vetores continuam configuráveis.
+    param([Parameter(Mandatory = $true)][object]$Settings)
+    if ([string]$Settings.databaseMode -ne 'local') {
+        Remove-Item Env:SAVANNAZ_VECTOR_DATABASE_URL -ErrorAction SilentlyContinue
+        return
+    }
+    $user = [Uri]::EscapeDataString([string]$Settings.databaseUser)
+    $password = [Uri]::EscapeDataString([string]$Settings.databasePassword)
+    $database = [Uri]::EscapeDataString((Get-SavannazVectorDatabaseName))
+    $env:SAVANNAZ_VECTOR_DATABASE_URL = "postgresql+psycopg2://${user}:${password}@127.0.0.1:$([int]$Settings.databasePort)/${database}?sslmode=$([string]$Settings.databaseSslMode)"
+}
+
+function Initialize-SavannazVectorDatabase {
+    # Cria o banco de vetores se faltar e instala ou atualiza a extensão
+    # vector. Quem chama define PGPASSWORD; nada aqui recebe a senha.
+    param(
+        [Parameter(Mandatory = $true)][string]$Psql,
+        [Parameter(Mandatory = $true)][string]$Createdb,
+        [Parameter(Mandatory = $true)][object]$Settings
+    )
+    $vectorDatabase = Get-SavannazVectorDatabaseName
+    if ([string]$Settings.databaseName -eq $vectorDatabase) {
+        throw "O banco principal não pode se chamar $vectorDatabase."
+    }
+    $port = [string]([int]$Settings.databasePort)
+    $user = [string]$Settings.databaseUser
+    $exists = & $Psql --host 127.0.0.1 --port $port --username $user --dbname postgres --no-password --tuples-only --no-align --command "SELECT 1 FROM pg_database WHERE datname = '$vectorDatabase'"
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar o banco de vetores (pgvector).' }
+    if (($exists | Out-String).Trim() -ne '1') {
+        & $Createdb --host 127.0.0.1 --port $port --username $user --no-password $vectorDatabase
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao criar o banco de vetores (pgvector).' }
+    }
+    & $Psql --host 127.0.0.1 --port $port --username $user --dbname $vectorDatabase --no-password --set ON_ERROR_STOP=1 --command 'CREATE EXTENSION IF NOT EXISTS vector; ALTER EXTENSION vector UPDATE;' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar a extensão pgvector no banco de vetores.' }
+}
+
 function Set-SavannazPackageLimits {
     # Converte settings.json -> robotPackageLimits nas variáveis lidas pelo
     # Lion. Valores ausentes mantêm o padrão do produto; o Lion valida e

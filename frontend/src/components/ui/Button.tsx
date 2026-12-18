@@ -1,5 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
+import { buttonClassName, classes } from "./buttonClasses";
+
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -9,30 +11,6 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   busy?: boolean;
   fullWidth?: boolean;
   loadingLabel?: string;
-}
-
-function classes(...values: Array<string | false | undefined>) {
-  return values.filter(Boolean).join(" ");
-}
-
-function buttonClassName({
-  variant = "secondary",
-  size = "md",
-  fullWidth = false,
-  className,
-}: {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  fullWidth?: boolean;
-  className?: string;
-} = {}) {
-  return classes(
-    "ui-button",
-    `ui-button--${variant}`,
-    `ui-button--${size}`,
-    fullWidth && "ui-button--full",
-    className,
-  );
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(

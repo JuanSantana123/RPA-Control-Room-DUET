@@ -96,3 +96,36 @@ def test_agentes_page_is_a_spa_route_even_if_an_api_shares_the_path():
         assert SPA_NAVIGATION_PATHS.match(rota), rota
     for rota in ("/agentes/x", "/baboon/assistants/available"):
         assert not SPA_NAVIGATION_PATHS.match(rota), rota
+
+
+def test_agent_pages_open_on_reload_in_the_packaged_frontend(tmp_path: Path, monkeypatch):
+    """Cada página dos Agentes abre direto pelo endereço (recarregar ou link salvo)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from core.frontend_assets import mount_packaged_frontend
+
+    dist = tmp_path / "web"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<main>SAVANNAZ</main>", encoding="utf-8")
+    monkeypatch.setenv("SAVANNAZ_FRONTEND_DIST", str(dist))
+
+    app = FastAPI()
+    mount_packaged_frontend(app)
+    client = TestClient(app)
+    navegador = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+    for rota in (
+        "/agentes",
+        "/agentes/conversas",
+        "/agentes/conhecimento?aba=vetores",
+        "/agentes/ferramentas?aba=contas",
+        "/agentes/provedores",
+        "/agentes/execucoes",
+        "/agentes/auditoria",
+        "/agentes/configuracoes",
+        "/agentes/mcp-retorno",
+    ):
+        resposta = client.get(rota, headers=navegador)
+        assert resposta.status_code == 200, rota
+        assert "SAVANNAZ" in resposta.text, rota

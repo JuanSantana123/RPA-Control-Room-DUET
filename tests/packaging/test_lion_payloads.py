@@ -29,7 +29,7 @@ def _fixture_sources(
     tmp_path: Path,
     *,
     include_qrcode: bool = True,
-) -> tuple[Path, Path, Path, Path, Path]:
+) -> tuple[Path, Path, Path, Path, Path, Path]:
     runtime = tmp_path / "runtime"
     runtime.mkdir()
     (runtime / "python.exe").write_bytes(b"python")
@@ -60,11 +60,33 @@ def _fixture_sources(
     wrapper.write_bytes(b"winsw")
     wrapper_license = tmp_path / "WinSW-LICENSE.txt"
     wrapper_license.write_text("MIT License", encoding="utf-8")
-    return runtime, site_packages, postgres, wrapper, wrapper_license
+
+    pgvector = tmp_path / "pgvector"
+    for relative in (
+        "lib/vector.dll", "share/extension/vector.control", "share/extension/vector--1.0.0.sql",
+        "share/extension/vector--0.8.0--1.0.0.sql",
+    ):
+        file = pgvector / relative
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(relative.encode())
+    (pgvector / "LICENSE").write_text("pgvector PostgreSQL License", encoding="utf-8")
+    return runtime, site_packages, postgres, wrapper, wrapper_license, pgvector
+
+
+PGVECTOR_SOURCE = "https://github.com/pgvector/pgvector/archive/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc.tar.gz"
+
+
+def _pgvector_kwargs(pgvector: Path) -> dict:
+    return {
+        "pgvector_dir": pgvector,
+        "pgvector_version": "1.0.0",
+        "pgvector_source_url": PGVECTOR_SOURCE,
+        "pgvector_sha256": "a" * 64,
+    }
 
 
 def test_provisioner_builds_complete_verifiable_layout(tmp_path: Path):
-    runtime, site_packages, postgres, wrapper, wrapper_license = _fixture_sources(tmp_path)
+    runtime, site_packages, postgres, wrapper, wrapper_license, pgvector = _fixture_sources(tmp_path)
     output = provision_lion_payloads(
         tmp_path / "payloads",
         python_runtime_dir=runtime,
@@ -76,6 +98,7 @@ def test_provisioner_builds_complete_verifiable_layout(tmp_path: Path):
         python_version="3.12.3",
         postgres_version="17",
         service_wrapper_version="2.12.0",
+        **_pgvector_kwargs(pgvector),
     )
 
     assert (output / "runtime/python/Lib/site-packages/fastapi/__init__.py").is_file()
@@ -90,7 +113,7 @@ def test_provisioner_builds_complete_verifiable_layout(tmp_path: Path):
 
 
 def test_provisioner_rejects_unverified_service_wrapper(tmp_path: Path):
-    runtime, site_packages, postgres, wrapper, wrapper_license = _fixture_sources(tmp_path)
+    runtime, site_packages, postgres, wrapper, wrapper_license, pgvector = _fixture_sources(tmp_path)
     with pytest.raises(ValueError, match="WinSW"):
         provision_lion_payloads(
             tmp_path / "payloads",
@@ -103,11 +126,12 @@ def test_provisioner_rejects_unverified_service_wrapper(tmp_path: Path):
             python_version="3.12.3",
             postgres_version="17",
             service_wrapper_version="2.12.0",
+            **_pgvector_kwargs(pgvector),
         )
 
 
 def test_provisioner_rejects_runtime_without_qrcode(tmp_path: Path):
-    runtime, site_packages, postgres, wrapper, wrapper_license = _fixture_sources(
+    runtime, site_packages, postgres, wrapper, wrapper_license, pgvector = _fixture_sources(
         tmp_path,
         include_qrcode=False,
     )
@@ -124,4 +148,58 @@ def test_provisioner_rejects_runtime_without_qrcode(tmp_path: Path):
             python_version="3.12.3",
             postgres_version="17",
             service_wrapper_version="2.12.0",
+            **_pgvector_kwargs(pgvector),
+        )
+
+
+def test_provisioner_adds_pgvector_to_the_bundled_postgres(tmp_path: Path):
+    runtime, site_packages, postgres, wrapper, wrapper_license, pgvector = _fixture_sources(tmp_path)
+    output = provision_lion_payloads(
+        tmp_path / "payloads",
+        python_runtime_dir=runtime,
+        site_packages_dir=site_packages,
+        postgres_root=postgres,
+        service_wrapper=wrapper,
+        service_wrapper_license_file=wrapper_license,
+        service_wrapper_sha256=sha256_file(wrapper),
+        python_version="3.12.3",
+        postgres_version="17",
+        service_wrapper_version="2.12.0",
+        **_pgvector_kwargs(pgvector),
+    )
+
+    assert (output / "postgres/lib/vector.dll").read_bytes() == b"lib/vector.dll"
+    assert (output / "postgres/share/extension/vector.control").is_file()
+    assert (output / "postgres/share/extension/vector--1.0.0.sql").is_file()
+    assert (output / "postgres/share/extension/vector--0.8.0--1.0.0.sql").is_file()
+    assert (output / "postgres/pgvector_license.txt").read_text(encoding="utf-8") == "pgvector PostgreSQL License"
+    manifest = json.loads((output / "payload-manifest.json").read_text(encoding="utf-8"))
+    component = next(item for item in manifest["components"] if item["name"] == "pgvector")
+    assert component == {
+        "name": "pgvector",
+        "version": "1.0.0",
+        "source": PGVECTOR_SOURCE,
+        "license": "PostgreSQL",
+        "sha256": "a" * 64,
+    }
+    paths = {item["path"] for item in manifest["files"]}
+    assert "postgres/lib/vector.dll" in paths
+
+
+def test_provisioner_rejects_a_missing_pgvector_build(tmp_path: Path):
+    runtime, site_packages, postgres, wrapper, wrapper_license, pgvector = _fixture_sources(tmp_path)
+    (pgvector / "lib/vector.dll").unlink()
+    with pytest.raises(FileNotFoundError, match="pgvector"):
+        provision_lion_payloads(
+            tmp_path / "payloads",
+            python_runtime_dir=runtime,
+            site_packages_dir=site_packages,
+            postgres_root=postgres,
+            service_wrapper=wrapper,
+            service_wrapper_license_file=wrapper_license,
+            service_wrapper_sha256=sha256_file(wrapper),
+            python_version="3.12.3",
+            postgres_version="17",
+            service_wrapper_version="2.12.0",
+            **_pgvector_kwargs(pgvector),
         )

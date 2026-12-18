@@ -318,12 +318,16 @@ def gravar_pacote(conteudo: bytes) -> SourcePackage:
 Executor = Callable[[str, dict, float, int], bytes]
 
 
-def _rodar(sha256: str, pedido: dict, timeout: float, limite_saida: int, executor: Executor | None) -> bytes:
+def _rodar(
+    sha256: str, pedido: dict, timeout: float, limite_saida: int, executor: Executor | None, *, age: bool = False
+) -> bytes:
     # O SHA-256 vira nome de arquivo e endereço: confere o formato antes.
     _caminho_pacote(sha256)
     if executor is None:
         # O Lion não executa código de Fonte: sem máquina de IA, não roda.
         raise SourceError("sem_maquina_ia")
+    if age:
+        return executor(sha256, pedido, timeout, limite_saida, age=True)
     return executor(sha256, pedido, timeout, limite_saida)
 
 
@@ -384,8 +388,12 @@ def executar_ferramenta(
     credencial: dict | None,
     timeout: float = SEARCH_TIMEOUT_SECONDS,
     executor: Executor | None = None,
+    age: bool = False,
 ) -> ToolOutput:
-    """Chama uma função do fonte.py descoberta na publicação."""
+    """Chama uma função do fonte.py descoberta na publicação.
+
+    age: a função age em sistemas (o executor não a repete em outra
+    máquina se a conexão cair depois do envio)."""
 
     if nome not in permitidas or not TOOL_NAME_PATTERN.match(nome) or nome in FUNCOES_ESPECIAIS:
         raise SourceError("operacao_invalida")
@@ -402,6 +410,7 @@ def executar_ferramenta(
         timeout,
         MAX_SEARCH_OUTPUT_BYTES,
         executor,
+        age=age,
     )
     cabecalho, _ = _ler_cabecalho(saida)
     texto_livre = cabecalho.get("texto")

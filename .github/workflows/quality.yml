@@ -92,10 +92,13 @@ jobs:
     env:
       DATABASE_URL: postgresql://savannaz_test:savannaz_test@127.0.0.1:5432/savannaz_test
       SAVANNAZ_RUN_DATABASE_TESTS: "true"
+      SAVANNAZ_TEST_VECTOR_DATABASE_URL: postgresql://savannaz_test:savannaz_test@127.0.0.1:5432/savannaz_vec_test
+      SAVANNAZ_TEST_VECTOR_NOEXT_URL: postgresql://savannaz_test:savannaz_test@127.0.0.1:5432/savannaz_vec_semext
 
     services:
       postgres:
-        image: postgres:16-alpine
+        # pgvector 1.0.0 é a mesma versão compilada no instalador do Lion.
+        image: pgvector/pgvector:1.0.0-pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
         env:
           POSTGRES_USER: savannaz_test
           POSTGRES_PASSWORD: savannaz_test
@@ -123,6 +126,13 @@ jobs:
 
       - name: Instalar dependências do backend
         run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Preparar bancos de vetores descartáveis
+        env:
+          PGPASSWORD: savannaz_test
+        run: |
+          psql -h 127.0.0.1 -U savannaz_test -d savannaz_test -v ON_ERROR_STOP=1 -c 'CREATE DATABASE savannaz_vec_test' -c 'CREATE DATABASE savannaz_vec_semext'
+          psql -h 127.0.0.1 -U savannaz_test -d savannaz_vec_test -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION vector'
 
       - name: Testar backend e contratos
         run: |

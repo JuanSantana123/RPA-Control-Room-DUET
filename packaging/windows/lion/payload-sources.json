@@ -18,5 +18,15 @@
     "sha256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da",
     "licenseUrl": "https://raw.githubusercontent.com/winsw/winsw/v2.12.0/LICENSE.txt",
     "licenseSha256": "1cdf703c10a70e5973bf3acf2a5eeabe7746237155b92db2034aeae26fdf7802"
+  },
+  "pgvector": {
+    "name": "pgvector",
+    "version": "1.0.0",
+    "commit": "5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc",
+    "url": "https://github.com/pgvector/pgvector/archive/5ffa949c3f286ec8fe3b37ec4c17dd24d2522afc.tar.gz",
+    "license": "PostgreSQL",
+    "sha256": "da29e434fa3eca443878bd6f7995b1ed9479130185a83d5e8dd7214e940dc247",
+    "licenseSha256": "6bba9ebeb73e27477463b05e5ef1bf303bccbddb3db9bbc95905d351604d6a87",
+    "build": "Compilado no build a partir do código-fonte fixado (nmake /F Makefile.win, alvo padrão) contra o PostgreSQL empacotado."
   }
 }

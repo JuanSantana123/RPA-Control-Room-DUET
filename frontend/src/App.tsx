@@ -23,6 +23,7 @@ const Users = lazy(() => import("./pages/Users"));
 const Templates = lazy(() => import("./pages/Templates"));
 const Baboon = lazy(() => import("./pages/Baboon"));
 const BaboonAssistants = lazy(() => import("./pages/BaboonAssistants"));
+const McpLoginReturn = lazy(() => import("./pages/McpLoginReturn"));
 
 // <Navigate> sozinho perde ?aba=...; este mantém a busca e o #.
 function RedirectKeepingQuery({ to }: { to: string }) {
@@ -83,6 +84,14 @@ function App() {
               <Route path="/baboon" element={<BaboonHome />} />
               <Route path="/baboon/mcp" element={<LazyPage><Baboon /></LazyPage>} />
               <Route path="/agentes" element={<LazyPage><BaboonAssistants /></LazyPage>} />
+              <Route path="/agentes/conversas" element={<LazyPage><BaboonAssistants key="conversas" section="conversas" /></LazyPage>} />
+              <Route path="/agentes/conhecimento" element={<LazyPage><BaboonAssistants key="conhecimento" section="conhecimento" /></LazyPage>} />
+              <Route path="/agentes/ferramentas" element={<LazyPage><BaboonAssistants key="ferramentas" section="ferramentas" /></LazyPage>} />
+              <Route path="/agentes/provedores" element={<LazyPage><BaboonAssistants key="provedores" section="provedores" /></LazyPage>} />
+              <Route path="/agentes/execucoes" element={<LazyPage><BaboonAssistants key="execucoes" section="execucoes" /></LazyPage>} />
+              <Route path="/agentes/auditoria" element={<LazyPage><BaboonAssistants key="auditoria" section="auditoria" /></LazyPage>} />
+              <Route path="/agentes/configuracoes" element={<LazyPage><BaboonAssistants key="configuracoes" section="configuracoes" /></LazyPage>} />
+              <Route path="/agentes/mcp-retorno" element={<LazyPage><McpLoginReturn /></LazyPage>} />
               {/* Endereço antigo: favoritos e links continuam abrindo a mesma aba. */}
               <Route path="/baboon/assistentes" element={<RedirectKeepingQuery to="/agentes" />} />
               {ComponentLab && <Route path="/component-lab" element={<LazyPage><ComponentLab /></LazyPage>} />}

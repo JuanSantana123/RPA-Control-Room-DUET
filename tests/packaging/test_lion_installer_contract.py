@@ -1109,3 +1109,138 @@ def test_lion_update_replaces_runtime_and_clears_bytecode_around_the_copy():
     assert rollback.index("Stop-SavannazLocalPostgres") < restore
     assert rollback.index("Reset-SavannazInstalledRuntime") < restore
     assert restore < rollback.index("Clear-SavannazPythonBytecode")
+
+
+def _run_lion_common(script: str, *, env: dict | None = None) -> subprocess.CompletedProcess:
+    root = Path(__file__).resolve().parents[2]
+    common = root / "packaging/windows/lion/scripts/Common.ps1"
+    powershell = shutil.which("powershell.exe") or shutil.which("powershell")
+    assert powershell is not None
+    common_literal = str(common).replace("'", "''")
+    return subprocess.run(
+        [powershell, "-NoProfile", "-NonInteractive", "-Command", f". '{common_literal}'\n{script}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion vector database scripts are Windows-specific")
+def test_lion_vector_database_url_is_set_only_for_the_managed_local_postgres():
+    result = _run_lion_common(
+        """
+$local = [pscustomobject]@{
+    databaseMode = 'local'; databaseUser = 'savannaz'; databasePassword = 'p@ss w/rd'
+    databasePort = 55999; databaseSslMode = 'disable'; databaseName = 'savannaz'
+}
+$env:SAVANNAZ_VECTOR_DATABASE_URL = 'valor-antigo'
+Set-SavannazVectorDatabase -Settings $local
+$expected = 'postgresql+psycopg2://savannaz:p%40ss%20w%2Frd@127.0.0.1:55999/savannaz_vetores?sslmode=disable'
+if ($env:SAVANNAZ_VECTOR_DATABASE_URL -ne $expected) { Write-Output $env:SAVANNAZ_VECTOR_DATABASE_URL; exit 81 }
+if ((Get-SavannazVectorDatabaseName) -ne 'savannaz_vetores') { exit 82 }
+$external = [pscustomobject]@{
+    databaseMode = 'external'; databaseUser = 'u'; databasePassword = 'x'; databaseHost = 'db.example'
+    databasePort = 5432; databaseSslMode = 'require'; databaseName = 'savannaz'
+}
+Set-SavannazVectorDatabase -Settings $external
+if (Test-Path Env:SAVANNAZ_VECTOR_DATABASE_URL) { exit 83 }
+"""
+    )
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+def _fake_postgres_tools(directory: Path, *, exists: bool, psql_fails_on_extension: bool = False) -> tuple[Path, Path, Path]:
+    log = directory / "calls.log"
+    psql = directory / "psql.cmd"
+    createdb = directory / "createdb.cmd"
+    extension_exit = "1" if psql_fails_on_extension else "0"
+    psql.write_text(
+        "@echo off\r\n"
+        f'echo psql %*>>"{log}"\r\n'
+        'echo %* | findstr /C:"pg_database" >nul\r\n'
+        "if not errorlevel 1 (\r\n"
+        + ("  echo 1\r\n" if exists else "")
+        + "  exit /b 0\r\n"
+        ")\r\n"
+        f"exit /b {extension_exit}\r\n",
+        encoding="ascii",
+    )
+    createdb.write_text(f'@echo off\r\necho createdb %*>>"{log}"\r\nexit /b 0\r\n', encoding="ascii")
+    return psql, createdb, log
+
+
+def _initialize_vector_script(psql: Path, createdb: Path, database_name: str = "savannaz") -> str:
+    return f"""
+$settings = [pscustomobject]@{{
+    databaseMode = 'local'; databaseUser = 'savannaz'; databasePassword = 'nao-usado-aqui'
+    databasePort = 55999; databaseSslMode = 'disable'; databaseName = '{database_name}'
+}}
+Initialize-SavannazVectorDatabase -Psql '{psql}' -Createdb '{createdb}' -Settings $settings
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion vector database scripts are Windows-specific")
+def test_lion_vector_database_is_created_with_the_vector_extension_when_missing(tmp_path: Path):
+    psql, createdb, log = _fake_postgres_tools(tmp_path, exists=False)
+
+    result = _run_lion_common(_initialize_vector_script(psql, createdb))
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    calls = log.read_text(encoding="ascii", errors="replace").splitlines()
+    assert any(line.startswith("createdb ") and line.rstrip().endswith("savannaz_vetores") for line in calls)
+    assert "--no-password" in next(line for line in calls if line.startswith("createdb "))
+    extension_call = next(line for line in calls if "CREATE EXTENSION" in line)
+    assert "--dbname savannaz_vetores" in extension_call
+    assert "ALTER EXTENSION vector UPDATE" in extension_call
+    assert "ON_ERROR_STOP=1" in extension_call
+    assert "nao-usado-aqui" not in log.read_text(encoding="ascii", errors="replace")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion vector database scripts are Windows-specific")
+def test_lion_vector_database_is_kept_and_only_updated_when_it_exists(tmp_path: Path):
+    psql, createdb, log = _fake_postgres_tools(tmp_path, exists=True)
+
+    result = _run_lion_common(_initialize_vector_script(psql, createdb))
+
+    assert result.returncode == 0, result.stderr or result.stdout
+    calls = log.read_text(encoding="ascii", errors="replace").splitlines()
+    assert not any(line.startswith("createdb ") for line in calls)
+    assert any("CREATE EXTENSION IF NOT EXISTS vector" in line for line in calls)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion vector database scripts are Windows-specific")
+def test_lion_vector_database_failure_stops_the_installation(tmp_path: Path):
+    psql, createdb, _ = _fake_postgres_tools(tmp_path, exists=True, psql_fails_on_extension=True)
+
+    result = _run_lion_common(_initialize_vector_script(psql, createdb))
+
+    assert result.returncode != 0
+    assert "pgvector" in (result.stderr + result.stdout)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion vector database scripts are Windows-specific")
+def test_lion_vector_database_never_reuses_the_main_database(tmp_path: Path):
+    psql, createdb, log = _fake_postgres_tools(tmp_path, exists=True)
+
+    result = _run_lion_common(_initialize_vector_script(psql, createdb, database_name="savannaz_vetores"))
+
+    assert result.returncode != 0
+    assert not log.exists()
+
+
+def test_lion_install_and_runtime_scripts_wire_the_vector_database():
+    root = Path(__file__).resolve().parents[2]
+    scripts = root / "packaging/windows/lion/scripts"
+    install = (scripts / "install-services.ps1").read_text(encoding="utf-8-sig")
+    run_lion = (scripts / "run-lion.ps1").read_text(encoding="utf-8-sig")
+    uninstall = (scripts / "uninstall.ps1").read_text(encoding="utf-8-sig")
+
+    init_call = "Initialize-SavannazVectorDatabase -Psql $psql -Createdb $createdb -Settings $settings"
+    assert init_call in install
+    local_block = install.split("if ($settings.databaseMode -eq 'local')", 1)[1].split("} else {", 1)[0]
+    assert init_call in local_block
+    assert local_block.index("$env:PGPASSWORD = ") < local_block.index(init_call) < local_block.index("Remove-Item Env:PGPASSWORD")
+    assert "Set-SavannazVectorDatabase -Settings $settings" in run_lion
+    assert "savannaz_vetores" not in uninstall
+    assert "dropdb" not in uninstall.lower()

@@ -19,24 +19,53 @@ import type {
     AuditAssistantOption,
     AssistantPublicItem,
     AssistantReleaseItem,
+    AssistantRunCancel,
+    AssistantRunDetail,
+    AssistantRunItem,
+    AssistantRunPage,
+    AssistantRunStatus,
     AssistantSave,
     AssistantSettings,
     AssistantSettingsSave,
+    AffectedAgent,
+    ChatAttachmentItem,
     ConversationDetail,
     ConversationRename,
     ConversationSummary,
+    DeviceOccupancyItem,
     FolderItem,
     FolderSave,
     GlobalVariableOption,
+    KnowledgeBaseItem,
+    KnowledgeBaseSave,
+    KnowledgeSemanticOptions,
+    KnowledgeDocumentItem,
     ProviderItem,
+    ProviderModelOption,
     ProviderSave,
     ProviderTemplatePreset,
     RoleOption,
+    UserOption,
     SourceItem,
     SourceSave,
     SourceTestResult,
     SourceVersionItem,
+    UiFlags,
     VaultCredentialOption,
+    VectorStoreItem,
+    VectorStoreSave,
+    VectorStoreTemplatePreset,
+    McpConnection,
+    McpConnectStart,
+    McpDiscoverRequest,
+    McpDiscoverResult,
+    McpOauthComplete,
+    McpOauthCompleteResult,
+    McpServerItem,
+    McpServerOption,
+    McpServerSave,
+    McpTestRequest,
+    McpTestResult,
 } from "../types/baboonAssistants";
 
 const BASE = "/baboon/assistants";
@@ -71,6 +100,19 @@ function auditParams(filters: AssistantAuditFilters) {
     };
 }
 
+// Filtros da tela Execuções. start/end em ISO com fuso; end não incluído.
+export interface AssistantRunFilters {
+    status?: AssistantRunStatus | "";
+    assistant_id?: number;
+    start?: string;
+    end?: string;
+}
+
+export interface AssistantRunQuery extends AssistantRunFilters {
+    limit: number;
+    offset: number;
+}
+
 function fileNameFrom(disposition: unknown, fallback: string): string {
     if (typeof disposition !== "string") return fallback;
     const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
@@ -83,6 +125,20 @@ function fileNameFrom(disposition: unknown, fallback: string): string {
     }
     const plain = /filename="([^"]+)"/i.exec(disposition);
     return plain?.[1] ?? fallback;
+}
+
+function attachmentForm(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return form;
+}
+
+async function downloadBlob(path: string, fallbackName: string) {
+    const response = await api.get<Blob>(path, { responseType: "blob", timeout: 120_000 });
+    return {
+        blob: response.data,
+        name: fileNameFrom(response.headers?.["content-disposition"], fallbackName),
+    };
 }
 
 export const baboonAssistantsApi = {
@@ -120,6 +176,13 @@ export const baboonAssistantsApi = {
         };
     },
 
+    // Chave "Telas novas de Agentes"
+    uiFlags: async (signal?: AbortSignal) =>
+        (await api.get<UiFlags>(`${BASE}/ui-flags`, { signal })).data,
+
+    saveNewScreens: async (newScreens: boolean) =>
+        (await api.put<UiFlags>(`${BASE}/admin/settings/new-screens`, { new_screens: newScreens })).data,
+
     // Assistentes
     capabilities: async (signal?: AbortSignal) =>
         (await api.get<AdminCapabilities>(`${BASE}/admin/capabilities`, { signal })).data,
@@ -132,6 +195,12 @@ export const baboonAssistantsApi = {
 
     updateAssistant: async (assistantId: number, payload: AssistantSave) =>
         (await api.put<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}`, payload)).data,
+
+    duplicateAssistant: async (assistantId: number) =>
+        (await api.post<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/duplicate`)).data,
+
+    setFavorite: async (assistantId: number, favorite: boolean) =>
+        (await api.put<ActionResult>(`${BASE}/admin/assistants/${assistantId}/favorite`, { favorite })).data,
 
     publishAssistant: async (assistantId: number, published: boolean) =>
         (await api.put<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/publication`, { published })).data,
@@ -157,6 +226,9 @@ export const baboonAssistantsApi = {
 
     listRoles: async (signal?: AbortSignal) =>
         (await api.get<RoleOption[]>(`${BASE}/admin/roles`, { signal })).data,
+
+    listOwnerOptions: async (signal?: AbortSignal) =>
+        (await api.get<UserOption[]>(`${BASE}/admin/owner-options`, { signal })).data,
 
     aiDeviceOptions: async (signal?: AbortSignal) =>
         (await api.get<AiDeviceOption[]>(`${BASE}/admin/ai-device-options`, { signal })).data,
@@ -224,6 +296,129 @@ export const baboonAssistantsApi = {
     saveSettings: async (payload: AssistantSettingsSave) =>
         (await api.put<AssistantSettings>(`${BASE}/admin/settings`, payload)).data,
 
+    // Prévia: nada é gravado.
+    affectedAgents: async (payload: AssistantSettingsSave) =>
+        (await api.post<AffectedAgent[]>(`${BASE}/admin/settings/affected-agents`, payload)).data,
+
+    // Anexos do chat (só de quem anexou)
+    listAttachments: async (assistantId: number, draft: boolean, signal?: AbortSignal) =>
+        (await api.get<ChatAttachmentItem[]>(
+            draft
+                ? `${BASE}/admin/assistants/${assistantId}/draft/attachments`
+                : `${BASE}/available/${assistantId}/attachments`,
+            { signal },
+        )).data,
+
+    uploadAttachment: async (assistantId: number, draft: boolean, file: File) =>
+        (await api.post<ChatAttachmentItem>(
+            draft
+                ? `${BASE}/admin/assistants/${assistantId}/draft/attachments`
+                : `${BASE}/available/${assistantId}/attachments`,
+            attachmentForm(file),
+            { timeout: 120_000 },
+        )).data,
+
+    removeAttachment: async (attachmentId: number) => {
+        await api.delete(`${BASE}/attachments/${attachmentId}`);
+    },
+
+    downloadAttachment: async (attachmentId: number, fallbackName: string) =>
+        downloadBlob(`${BASE}/attachments/${attachmentId}/file`, fallbackName),
+
+    incorporateAttachment: async (attachmentId: number, baseId: number) =>
+        (await api.post<KnowledgeDocumentItem>(`${BASE}/attachments/${attachmentId}/incorporate`, { base_id: baseId })).data,
+
+    // Conhecimento
+    listKnowledgeBases: async (signal?: AbortSignal) =>
+        (await api.get<KnowledgeBaseItem[]>(`${BASE}/knowledge/bases`, { signal })).data,
+
+    knowledgeSemanticOptions: async (signal?: AbortSignal) =>
+        (await api.get<KnowledgeSemanticOptions>(`${BASE}/knowledge/semantic-options`, { signal })).data,
+
+    createKnowledgeBase: async (payload: KnowledgeBaseSave) =>
+        (await api.post<KnowledgeBaseItem>(`${BASE}/knowledge/bases`, payload)).data,
+
+    updateKnowledgeBase: async (baseId: number, payload: KnowledgeBaseSave) =>
+        (await api.put<KnowledgeBaseItem>(`${BASE}/knowledge/bases/${baseId}`, payload)).data,
+
+    deleteKnowledgeBase: async (baseId: number) => {
+        await api.delete(`${BASE}/knowledge/bases/${baseId}`);
+    },
+
+    listKnowledgeDocuments: async (baseId: number, signal?: AbortSignal) =>
+        (await api.get<KnowledgeDocumentItem[]>(`${BASE}/knowledge/bases/${baseId}/documents`, { signal })).data,
+
+    uploadKnowledgeFile: async (baseId: number, file: File) =>
+        (await api.post<KnowledgeDocumentItem>(`${BASE}/knowledge/bases/${baseId}/files`, attachmentForm(file), {
+            timeout: 300_000,
+        })).data,
+
+    addKnowledgeSite: async (baseId: number, url: string) =>
+        (await api.post<KnowledgeDocumentItem>(`${BASE}/knowledge/bases/${baseId}/sites`, { url })).data,
+
+    downloadKnowledgeDocument: async (documentId: number, fallbackName: string) =>
+        downloadBlob(`${BASE}/knowledge/documents/${documentId}/file`, fallbackName),
+
+    revokeKnowledgeDocument: async (documentId: number) =>
+        (await api.post<KnowledgeDocumentItem>(`${BASE}/knowledge/documents/${documentId}/revoke`)).data,
+
+    reprocessKnowledgeDocument: async (documentId: number) =>
+        (await api.post<KnowledgeDocumentItem>(`${BASE}/knowledge/documents/${documentId}/reprocess`)).data,
+
+    // Bancos de vetores do Conhecimento
+    listVectorStores: async (signal?: AbortSignal) =>
+        (await api.get<VectorStoreItem[]>(`${BASE}/admin/vector-stores`, { signal })).data,
+
+    vectorStoreTemplates: async (signal?: AbortSignal) =>
+        (await api.get<VectorStoreTemplatePreset[]>(`${BASE}/admin/vector-store-templates`, { signal })).data,
+
+    createVectorStore: async (payload: VectorStoreSave) =>
+        (await api.post<VectorStoreItem>(`${BASE}/admin/vector-stores`, payload)).data,
+
+    updateVectorStore: async (storeId: number, payload: VectorStoreSave) =>
+        (await api.put<VectorStoreItem>(`${BASE}/admin/vector-stores/${storeId}`, payload)).data,
+
+    deleteVectorStore: async (storeId: number) =>
+        (await api.delete<ActionResult>(`${BASE}/admin/vector-stores/${storeId}`)).data,
+
+    testVectorStore: async (storeId: number) =>
+        (await api.post<ActionResult>(`${BASE}/admin/vector-stores/${storeId}/test`, undefined, { timeout: 90_000 })).data,
+
+    // Servidores MCP de fora
+    listMcpServers: async (signal?: AbortSignal) =>
+        (await api.get<McpServerItem[]>(`${BASE}/admin/mcp-servers`, { signal })).data,
+
+    createMcpServer: async (payload: McpServerSave) =>
+        (await api.post<McpServerItem>(`${BASE}/admin/mcp-servers`, payload)).data,
+
+    updateMcpServer: async (serverId: number, payload: McpServerSave) =>
+        (await api.put<McpServerItem>(`${BASE}/admin/mcp-servers/${serverId}`, payload)).data,
+
+    deleteMcpServer: async (serverId: number) =>
+        (await api.delete<ActionResult>(`${BASE}/admin/mcp-servers/${serverId}`)).data,
+
+    // Servidor local pode demorar para subir na primeira vez.
+    testMcpServer: async (serverId: number, payload: McpTestRequest = {}) =>
+        (await api.post<McpTestResult>(`${BASE}/admin/mcp-servers/${serverId}/test`, payload, { timeout: 240_000 })).data,
+
+    discoverMcpLogin: async (payload: McpDiscoverRequest) =>
+        (await api.post<McpDiscoverResult>(`${BASE}/admin/mcp-discover`, payload, { timeout: 90_000 })).data,
+
+    mcpServerOptions: async (signal?: AbortSignal) =>
+        (await api.get<McpServerOption[]>(`${BASE}/admin/mcp-server-options`, { signal })).data,
+
+    listMcpConnections: async (signal?: AbortSignal) =>
+        (await api.get<McpConnection[]>(`${BASE}/mcp/connections`, { signal })).data,
+
+    connectMcpServer: async (serverId: number, redirectUri: string) =>
+        (await api.post<McpConnectStart>(`${BASE}/mcp/servers/${serverId}/connect`, { redirect_uri: redirectUri })).data,
+
+    completeMcpLogin: async (payload: McpOauthComplete) =>
+        (await api.post<McpOauthCompleteResult>(`${BASE}/mcp/oauth/complete`, payload, { timeout: 120_000 })).data,
+
+    disconnectMcpServer: async (serverId: number) =>
+        (await api.delete<ActionResult>(`${BASE}/mcp/servers/${serverId}/connection`)).data,
+
     listProviders: async (signal?: AbortSignal) =>
         (await api.get<ProviderItem[]>(`${BASE}/admin/providers`, { signal })).data,
 
@@ -241,6 +436,37 @@ export const baboonAssistantsApi = {
 
     testProvider: async (providerId: number) =>
         (await api.post<ActionResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, { timeout: 60_000 })).data,
+
+    // Pela máquina de IA, com várias páginas: mesma folga do teste de Fonte.
+    fetchProviderModels: async (providerId: number) =>
+        (await api.post<ProviderModelOption[]>(
+            `${BASE}/admin/providers/${providerId}/models/fetch`,
+            undefined,
+            { timeout: 200_000 },
+        )).data,
+
+    // Execuções e ocupação das máquinas
+    listRuns: async (query: AssistantRunQuery, signal?: AbortSignal) =>
+        (await api.get<AssistantRunPage>(`${BASE}/runs`, {
+            params: {
+                limit: query.limit,
+                offset: query.offset,
+                status: query.status || undefined,
+                assistant_id: query.assistant_id || undefined,
+                start: query.start || undefined,
+                end: query.end || undefined,
+            },
+            signal,
+        })).data,
+
+    getRun: async (runId: number, signal?: AbortSignal) =>
+        (await api.get<AssistantRunDetail>(`${BASE}/runs/${runId}`, { signal })).data,
+
+    cancelRun: async (payload: AssistantRunCancel) =>
+        (await api.post<AssistantRunItem>(`${BASE}/runs/cancel`, payload)).data,
+
+    listDeviceOccupancy: async (signal?: AbortSignal) =>
+        (await api.get<DeviceOccupancyItem[]>(`${BASE}/devices/occupancy`, { signal })).data,
 
     // Auditoria
     listAudit: async (query: AssistantAuditQuery, signal?: AbortSignal) =>
