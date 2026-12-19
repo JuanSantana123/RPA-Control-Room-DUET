@@ -315,6 +315,12 @@ def _ler_saida(saida: bytes) -> tuple[dict, bytes]:
 
 
 def _erro_do_device(codigo: str) -> ProviderError:
+    erro = _traduzir_erro_do_device(codigo)
+    erro.codigo_da_maquina = codigo
+    return erro
+
+
+def _traduzir_erro_do_device(codigo: str) -> ProviderError:
     if codigo == "sem_maquina_ia":
         return ProviderError("sem_maquina_ia")
     if codigo == "tempo_esgotado":

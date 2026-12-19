@@ -62,6 +62,14 @@ class LeitorIndisponivel(knowledge_extract.ExtracaoFalhou):
     """O leitor escolhido falhou (serviço, rede ou máquina), não o arquivo."""
 
 
+class SemMaquinaDeIA(LeitorIndisponivel):
+    """Nenhuma máquina livre agora. Vale esperar e tentar de novo."""
+
+
+class MaquinaNaoRespondeu(LeitorIndisponivel):
+    """A máquina sumiu no meio. Vale tentar de novo, mas não para sempre."""
+
+
 # Mesma leitura de baboon.knowledge_extract (_pdf_*); os testes comparam os dois.
 FONTE_PDF = '''"""
 Leitura de PDF feita na máquina de IA pelo SAVANNAZ.
@@ -147,20 +155,26 @@ def baixar(referencia, contexto):
 '''
 
 
+def montar_zip(arquivos) -> bytes:
+    """ZIP com data, atributos e ordem fixos: mesmo conteúdo, mesmo SHA-256."""
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as arquivo:
+        for nome, conteudo in arquivos:
+            info = zipfile.ZipInfo(nome, date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            arquivo.writestr(info, conteudo.encode("utf-8") if isinstance(conteudo, str) else conteudo)
+    return buffer.getvalue()
+
+
 @functools.lru_cache(maxsize=None)
 def pacote(leitor: str) -> tuple[str, bytes]:
     """ZIP sempre igual para cada leitor (SHA-256 estável)."""
 
     requisitos = "\n".join(REQUISITOS[leitor]) + "\n"
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as arquivo:
-        for nome, texto in (("fonte.py", FONTE_PDF), ("requirements.txt", requisitos)):
-            info = zipfile.ZipInfo(nome, date_time=(2026, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_STORED
-            info.create_system = 3
-            info.external_attr = 0o100644 << 16
-            arquivo.writestr(info, texto.encode("utf-8"))
-    conteudo = buffer.getvalue()
+    conteudo = montar_zip((("fonte.py", FONTE_PDF), ("requirements.txt", requisitos)))
     return hashlib.sha256(conteudo).hexdigest(), conteudo
 
 
@@ -171,19 +185,25 @@ def criar_executor(db: Session):
 _ATUALIZE = f"Atualize o Cheetah da máquina de IA para a versão {CHEETAH_MINIMO} ou mais nova."
 
 
-def _mensagem(codigo: str, tamanho: int) -> str:
+# Passa sozinho: a máquina volta, desocupa ou termina de instalar.
+_CODIGOS_DE_ESPERA = ("sem_maquina_ia", "device_ocupado", "instalacao_em_andamento")
+
+
+def _mensagem(codigo: str, tamanho: int, alvo: str = "este PDF") -> str:
     if codigo == "sem_maquina_ia":
         return (
             "Nenhuma máquina de IA disponível. Em Devices, confira se há um Device online "
             "com Função IA ou RPA e IA."
         )
     if codigo == "pedido_grande":
-        return f"este PDF não cabe na versão do Cheetah instalada. {_ATUALIZE}"
+        return f"{alvo} não cabe na versão do Cheetah instalada. {_ATUALIZE}"
     if codigo == "device_indisponivel" and tamanho > PDF_GRANDE_PARA_CHEETAH_ANTIGO:
         # Um Cheetah antigo pode fechar a conexão antes de responder "grande".
         return f"a máquina de IA não respondeu. Confira se está ligada. {_ATUALIZE}"
     if codigo == "tempo_esgotado":
-        return "a máquina de IA passou do tempo para ler este PDF."
+        return f"a máquina de IA passou do tempo para ler {alvo}."
+    if codigo == "arquivo_grande":
+        return f"o conteúdo de {alvo} passa do que a máquina de IA consegue devolver."
     if codigo in ("ambiente_falhou", "ambiente_pendente", "instalacao_em_andamento"):
         return (
             "a máquina de IA não conseguiu instalar o leitor, ou a instalação ainda está em andamento. "
@@ -191,15 +211,72 @@ def _mensagem(codigo: str, tamanho: int) -> str:
         )
     if codigo in source_remote.CODIGOS_DA_CONTA:
         return f"a conta de execução da máquina de IA foi recusada pelo Windows ({codigo})."
-    return f"a máquina de IA não conseguiu ler o PDF (código {codigo})."
+    return f"a máquina de IA não conseguiu ler {alvo} (código {codigo})."
 
 
-def _falhou(mensagem: str) -> LeitorIndisponivel:
-    return LeitorIndisponivel(f"Leitor de PDF: {mensagem}")
+def falhou(mensagem: str, prefixo: str = "Leitor de PDF", classe=LeitorIndisponivel) -> LeitorIndisponivel:
+    return classe(f"{prefixo}: {mensagem}")
+
+
+def _falha_da_maquina(codigo: str, tamanho: int, alvo: str, prefixo: str) -> LeitorIndisponivel:
+    classe = LeitorIndisponivel
+    if codigo in _CODIGOS_DE_ESPERA:
+        classe = SemMaquinaDeIA
+    elif codigo == "device_indisponivel":
+        classe = MaquinaNaoRespondeu
+    return falhou(_mensagem(codigo, tamanho, alvo), prefixo, classe)
+
+
+def conferir_tamanho(conteudo: bytes, alvo: str = "o PDF", prefixo: str = "Leitor de PDF") -> None:
+    if len(conteudo) > MAX_PDF_BYTES:
+        raise falhou(
+            f"{alvo} é grande demais para a máquina de IA (máximo {MAX_PDF_BYTES // (1024 * 1024)} MB). "
+            "Use um arquivo menor ou mude a leitura para o Lion em Configurações.", prefixo,
+        )
+
+
+def pedir(
+    executor,
+    pacote_do_leitor: tuple[str, bytes],
+    referencia: str,
+    config: dict,
+    credencial: dict,
+    *,
+    tamanho: int,
+    alvo: str = "este PDF",
+    prefixo: str = "Leitor de PDF",
+    timeout: float = LEITURA_TIMEOUT_SECONDS,
+    fila_segundos: float | None = None,
+    relogio=None,
+    dormir=None,
+) -> bytes:
+    """Roda um pacote de leitura na máquina de IA menos ocupada.
+
+    Com todas ocupadas, espera até fila_segundos (padrão
+    FILA_TIMEOUT_SECONDS) e então lança SemMaquinaDeIA."""
+
+    relogio, dormir = relogio or time.monotonic, dormir or time.sleep
+    sha256 = ai_remote.garantir_pacote(pacote_do_leitor)
+    prazo_final = relogio() + (FILA_TIMEOUT_SECONDS if fila_segundos is None else fila_segundos)
+    while True:
+        assistant_runs.verificar_cancelamento(getattr(executor, "db", None))
+        if not executor.todos_cheios():
+            try:
+                _, saida = sources.baixar(
+                    sha256, referencia, config, credencial,
+                    timeout=timeout, limite_bytes=MAX_TEXTO_BYTES, executor=executor,
+                )
+                return saida
+            except SourceError as erro:
+                if erro.code != "device_ocupado":
+                    raise _falha_da_maquina(erro.code, tamanho, alvo, prefixo) from None
+        if relogio() >= prazo_final:
+            raise falhou("as máquinas de IA estão ocupadas. Tente de novo em instantes.", prefixo, SemMaquinaDeIA)
+        dormir(ESPERA_BASE_SECONDS + random.random() * ESPERA_SORTEIO_SECONDS)
 
 
 def _ler_saida(saida: bytes) -> knowledge_extract.Extraido:
-    estranha = _falhou("a máquina de IA devolveu uma resposta inválida.")
+    estranha = falhou("a máquina de IA devolveu uma resposta inválida.")
     try:
         dados = json.loads(saida.decode("utf-8"))
     except (UnicodeDecodeError, ValueError, RecursionError):
@@ -225,31 +302,15 @@ def ler_pdf(
     leitor: str,
     conteudo: bytes,
     *,
-    relogio=time.monotonic,
-    dormir=time.sleep,
+    fila_segundos: float | None = None,
+    relogio=None,
+    dormir=None,
 ) -> knowledge_extract.Extraido:
     """Texto do PDF por página, lido na máquina de IA menos ocupada."""
 
-    if len(conteudo) > MAX_PDF_BYTES:
-        raise _falhou(
-            f"o PDF é grande demais para a máquina de IA (máximo {MAX_PDF_BYTES // (1024 * 1024)} MB). "
-            "Use um PDF menor ou mude a leitura para o Lion em Configurações."
-        )
-    sha256 = ai_remote.garantir_pacote(pacote(leitor))
-    credencial = {"documento": base64.b64encode(conteudo).decode("ascii")}
-    prazo_final = relogio() + FILA_TIMEOUT_SECONDS
-    while True:
-        assistant_runs.verificar_cancelamento(getattr(executor, "db", None))
-        if not executor.todos_cheios():
-            try:
-                _, saida = sources.baixar(
-                    sha256, REFERENCIA, {"leitor": leitor}, credencial,
-                    timeout=LEITURA_TIMEOUT_SECONDS, limite_bytes=MAX_TEXTO_BYTES, executor=executor,
-                )
-                return _ler_saida(saida)
-            except SourceError as erro:
-                if erro.code != "device_ocupado":
-                    raise _falhou(_mensagem(erro.code, len(conteudo))) from None
-        if relogio() >= prazo_final:
-            raise _falhou("as máquinas de IA estão ocupadas. Tente de novo em instantes.")
-        dormir(ESPERA_BASE_SECONDS + random.random() * ESPERA_SORTEIO_SECONDS)
+    conferir_tamanho(conteudo)
+    return _ler_saida(pedir(
+        executor, pacote(leitor), REFERENCIA, {"leitor": leitor},
+        {"documento": base64.b64encode(conteudo).decode("ascii")},
+        tamanho=len(conteudo), fila_segundos=fila_segundos, relogio=relogio, dormir=dormir,
+    ))

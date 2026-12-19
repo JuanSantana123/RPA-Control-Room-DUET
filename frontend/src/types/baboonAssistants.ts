@@ -353,6 +353,14 @@ export interface AssistantReleaseItem {
 }
 
 // Limites padrão das perguntas e os tetos.
+// Maior arquivo e maior página que cada opção lê. null: vale só o campo.
+export interface ReadingCeiling {
+    location: PdfReaderLocation;
+    reader: PdfReader;
+    file_max_mb: number | null;
+    site_max_mb: number | null;
+}
+
 export type PdfReaderLocation = "lion" | "cheetah";
 export type PdfReader = "pypdf" | "pdfminer" | "pypdfium2" | "externo";
 
@@ -379,10 +387,11 @@ export interface AssistantSettings {
     attachment_expiry_days: number;
     attachment_text_max_chars: number;
     content_filter: ContentFilterCompany;
-    // Leitura de PDF: onde e qual leitor ("externo" usa o provedor).
+    // Onde arquivos e sites são lidos, e o leitor de PDF ("externo" usa o provedor).
     pdf_reader_location: PdfReaderLocation;
     pdf_reader: PdfReader;
     pdf_reader_provider_id: number | null;
+    reading_ceilings: ReadingCeiling[];
     updated_at: string | null;
 }
 

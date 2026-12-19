@@ -19,7 +19,8 @@ if RUN_DATABASE_TESTS:
     from alembic import command
     from alembic.config import Config
     from alembic.script import ScriptDirectory
-    from models import User
+    from baboon.assistants_service import _valores_configurados
+    from models import BaboonAssistantSettings, User
 
 
 @unittest.skipUnless(
@@ -259,6 +260,35 @@ class DatabaseMigrationTests(unittest.TestCase):
             self.assertNotIn(
                 "key_in_url", {c["name"] for c in inspector.get_columns("baboon_ai_providers")}
             )
+
+    def _lugar_de_leitura(self):
+        with Session(engine) as session:
+            return _valores_configurados(session)["pdf_reader_location"]
+
+    def test_reading_place_default_only_reaches_fresh_installations(self):
+        # Instalação nova: nenhum usuário quando a migração passa.
+        self._alembic(command.upgrade, "head")
+        self.assertEqual(self._lugar_de_leitura(), "cheetah")
+
+        # Quem já usava, sem nunca ter salvo as configurações: segue no Lion.
+        self._alembic(command.downgrade, "e9b4c1d7a350")
+        with engine.connect() as connection:
+            self.assertNotIn("baboon_assistant_defaults", inspect(connection).get_table_names())
+        with Session(engine) as session:
+            session.add(User(username="ja-usava", name="Operador", password_hash="test-only"))
+            session.commit()
+        self._alembic(command.upgrade, "head")
+        self.assertEqual(self._lugar_de_leitura(), "lion")
+
+        # Configurações salvas valem mais que a marca, e o downgrade não mexe nelas.
+        with Session(engine) as session:
+            valores = _valores_configurados(session) | {"pdf_reader_location": "cheetah"}
+            session.add(BaboonAssistantSettings(id=1, **valores))
+            session.commit()
+        self.assertEqual(self._lugar_de_leitura(), "cheetah")
+        self._alembic(command.downgrade, "e9b4c1d7a350")
+        self._alembic(command.upgrade, "head")
+        self.assertEqual(self._lugar_de_leitura(), "cheetah")
 
     def test_postgresql_challenge_serializes_consumption(self):
         criar_banco()

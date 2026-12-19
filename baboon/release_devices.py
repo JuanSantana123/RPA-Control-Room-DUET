@@ -135,11 +135,11 @@ def em_uso():
 def pacotes_da_versao(db: Session, copia: dict) -> tuple[list[str], list[str]]:
     """(obrigatórios, opcionais): SHA-256 dos pacotes que a máquina precisa ter.
 
-    O leitor de PDF é opcional: se a biblioteca dele não instala, o agente
-    ainda conversa.
+    Os pacotes de leitura (documentos, sites e PDF) são opcionais: se a
+    biblioteca não instala, o agente ainda conversa.
     """
 
-    from baboon import ai_remote, assistants_service, mcp_bridge, mcp_service, pdf_remote
+    from baboon import ai_remote, assistants_service, document_remote, mcp_bridge, mcp_service, pdf_remote
     from models import BaboonSourceVersion
 
     obrigatorios = []
@@ -155,6 +155,8 @@ def pacotes_da_versao(db: Session, copia: dict) -> tuple[list[str], list[str]]:
     opcionais = []
     config = assistants_service._valores_configurados(db)  # noqa: SLF001
     leitor = config["pdf_reader"]
-    if config["pdf_reader_location"] == "cheetah" and leitor != assistants_service.LEITOR_PDF_EXTERNO:
-        opcionais.append(ai_remote.garantir_pacote(pdf_remote.pacote(leitor)))
+    if config["pdf_reader_location"] == "cheetah":
+        opcionais.append(ai_remote.garantir_pacote(document_remote.pacote()))
+        if leitor != assistants_service.LEITOR_PDF_EXTERNO:
+            opcionais.append(ai_remote.garantir_pacote(pdf_remote.pacote(leitor)))
     return list(dict.fromkeys(obrigatorios)), opcionais

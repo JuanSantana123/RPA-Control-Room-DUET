@@ -163,7 +163,7 @@ export const ASSISTANT_RUN_STEP_KIND_LABELS: Record<AssistantRunStepKind, string
     conhecimento: "Conhecimento",
     aprovacao: "Aprovação",
     mcp: "Ferramenta MCP",
-    leitor_pdf: "Leitor de PDF",
+    leitor_pdf: "Leitura de arquivo",
 };
 
 export const ASSISTANT_RUN_STEP_STATUS_LABELS: Record<AssistantRunStepStatus, string> = {

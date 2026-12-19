@@ -26,7 +26,7 @@ from api import baboon_assistants as api
 from baboon import assistants_service as service
 from baboon import release_devices as preparo
 from baboon import release_devices_worker as worker
-from baboon import source_remote
+from baboon import document_remote, pdf_remote, source_remote
 from models import (
     Agent,
     BaboonAssistant,
@@ -396,8 +396,9 @@ class PackagesTests(unittest.TestCase):
 
     def _pacotes(self, copia, **config):
         valores = {"pdf_reader_location": "lion", "pdf_reader": "pypdf", **config}
+        nomes = {pdf_remote.pacote("pypdf")[0]: "pdf", document_remote.pacote()[0]: "documentos"}
         with mock.patch.object(service, "_valores_configurados", lambda _db: valores), \
-                mock.patch("baboon.ai_remote.garantir_pacote", lambda p=None: "pdf" if p else "ia"), \
+                mock.patch("baboon.ai_remote.garantir_pacote", lambda p=None: nomes[p[0]] if p else "ia"), \
                 mock.patch("baboon.mcp_bridge.sha256_da_ponte", lambda: "ponte"):
             return preparo.pacotes_da_versao(self.db, copia)
 
@@ -406,8 +407,8 @@ class PackagesTests(unittest.TestCase):
         self.assertEqual(self._pacotes(copia), (["ia", base.SHA], []))
         copia["mcp_servers"] = [{"server_id": 99}]
         self.assertEqual(self._pacotes(copia)[0], ["ia", base.SHA, "ponte"])
-        self.assertEqual(self._pacotes(copia, pdf_reader_location="cheetah")[1], ["pdf"])
-        self.assertEqual(self._pacotes(copia, pdf_reader_location="cheetah", pdf_reader="externo")[1], [])
+        self.assertEqual(self._pacotes(copia, pdf_reader_location="cheetah")[1], ["documentos", "pdf"])
+        self.assertEqual(self._pacotes(copia, pdf_reader_location="cheetah", pdf_reader="externo")[1], ["documentos"])
 
 
 class PrepararMaquinaTests(unittest.TestCase):

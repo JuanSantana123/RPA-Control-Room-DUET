@@ -34,6 +34,7 @@ from baboon.mcp_server import McpEndpoint, montar_endpoint_mcp
 from core.http_middleware import RequestContextMiddleware
 from models import (
     Agent,
+    BaboonAssistantDefaults,
     BaboonAssistantSettings,
     Base,
     Execution,
@@ -95,6 +96,7 @@ class BaboonMcpEndpointTests(unittest.TestCase):
                 McpSettings.__table__,
                 McpAuditEvent.__table__,
                 BaboonAssistantSettings.__table__,
+                BaboonAssistantDefaults.__table__,
                 RobotFolder.__table__,
                 Robot.__table__,
                 RobotVersion.__table__,

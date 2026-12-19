@@ -309,8 +309,8 @@ class BaboonAssistantSettings(Base):
     # ["cpf", "email", "cartao"]}. Vazio = sem filtro.
     content_filter = Column(JSONB, nullable=True)
 
-    # Leitura de PDF (bases e anexos): onde ("lion" ou "cheetah", a
-    # máquina de IA) e qual leitor. "externo" usa um provedor de
+    # Leitura de arquivos e sites: onde ("lion" ou "cheetah", a máquina
+    # de IA), para todos os tipos, e qual leitor de PDF. "externo" usa um provedor de
     # documentos (molde livre), guardado em pdf_reader_provider_id.
     pdf_reader_location = Column(String(10), nullable=False, default="lion", server_default="lion")
     pdf_reader = Column(String(12), nullable=False, default="pypdf", server_default="pypdf")
@@ -975,6 +975,29 @@ class BaboonKnowledgeBaseRole(Base):
     level = Column(String(12), nullable=False)
 
 
+class BaboonAssistantDefaults(Base):
+    """
+    Padrões que a instalação já seguia antes de o Lion mudar o dele.
+
+    Linha única, gravada só pela migração e só em quem já usava: assim um
+    padrão novo não muda nada sozinho na atualização. Vale enquanto
+    ninguém salvar Configurações (BaboonAssistantSettings).
+    """
+
+    __tablename__ = "baboon_assistant_defaults"
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_baboon_assistant_defaults_single_row"),
+        CheckConstraint(
+            "pdf_reader_location IN ('lion', 'cheetah')",
+            name="ck_baboon_assistant_defaults_pdf_reader_location",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True)
+    pdf_reader_location = Column(String(10), nullable=False)
+
+
 class BaboonKnowledgeDocument(Base):
     """
     Documento de uma base: arquivo subido ou página de site.
@@ -1029,6 +1052,9 @@ class BaboonKnowledgeDocument(Base):
 
     chunk_count = Column(Integer, nullable=False, default=0)
     attempts = Column(Integer, nullable=False, default=0)
+
+    # Pendente que espera uma máquina de IA: antes desta hora ninguém pega.
+    next_attempt_at = Column(DateTime, nullable=True)
 
     processing_started_at = Column(DateTime, nullable=True)
     processed_at = Column(DateTime, nullable=True)

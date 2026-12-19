@@ -1,9 +1,11 @@
 """Processamento dos documentos das bases de conhecimento.
 
 Um documento "pendente" é pego por um worker de cada vez (FOR UPDATE
-SKIP LOCKED), lido (arquivo guardado ou site baixado agora), quebrado em
-trechos e gravado. No PostgreSQL cada trecho ganha o vetor de busca em
+SKIP LOCKED), lido (arquivo guardado ou site baixado agora, na máquina de
+IA ou no Lion conforme Configurações), quebrado em trechos e gravado. No PostgreSQL cada trecho ganha o vetor de busca em
 português, calculado do texto já sem acento.
+
+Sem máquina de IA livre o documento volta para a fila e espera.
 
 Falha vira status "falha" com um motivo curto para a tela; nunca leva
 exceção, caminho do servidor ou corpo de resposta do site.
@@ -12,18 +14,15 @@ exceção, caminho do servidor ou corpo de resposta do site.
 from __future__ import annotations
 
 import logging
-import socket
-import urllib.error
-import urllib.request
 from datetime import timedelta
-from urllib.parse import urlsplit
 
-from sqlalchemy import text
+from sqlalchemy import or_, text
 from sqlalchemy.orm import Session
 
 from baboon import knowledge_extract as extracao
 from baboon import pdf_reading
 from baboon.assistants_service import _utcnow
+from baboon.site_download import SiteFalhou, _Redirecionamentos, baixar_site, montar_abridor  # noqa: F401
 from models import (
     BaboonAssistantSettings,
     BaboonKnowledgeBase,
@@ -39,11 +38,11 @@ TRAVADO_APOS = timedelta(minutes=30)
 MAX_TENTATIVAS = 3
 
 SITE_PADRAO = {"site_max_mb": 10, "site_timeout_seconds": 30, "site_max_redirects": 5}
-USER_AGENT = "SAVANNAZ-Conhecimento/1.0"
 
-
-class SiteFalhou(ValueError):
-    """Site que não pôde ser lido. A mensagem vai para a tela."""
+# Sem máquina de IA o documento volta para a fila e tenta de novo depois.
+ESPERA_DA_MAQUINA = timedelta(seconds=60)
+# Com todas ocupadas, o worker não fica parado: outro documento pode andar.
+FILA_DA_MAQUINA_SEGUNDOS = 30
 
 
 def _limites_do_site(db: Session) -> dict:
@@ -57,62 +56,13 @@ def _limites_do_site(db: Session) -> dict:
     return limites
 
 
-class _Redirecionamentos(urllib.request.HTTPRedirectHandler):
-    """Conta os redirecionamentos e confere o endereço de cada um."""
-
-    def __init__(self, maximo: int):
-        super().__init__()
-        self.maximo = maximo
-        self.max_redirections = maximo
-        self.contagem = 0
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        self.contagem += 1
-        if self.contagem > self.maximo:
-            raise SiteFalhou("O site redirecionou vezes demais.")
-        if urlsplit(newurl).scheme.lower() not in ("http", "https"):
-            raise SiteFalhou("O site redirecionou para um endereço que não é http ou https.")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-def montar_abridor(max_redirects: int):
-    return urllib.request.build_opener(_Redirecionamentos(max_redirects))
-
-
-def baixar_site(url: str, *, max_bytes: int, timeout: float, max_redirects: int, abridor=None) -> tuple[bytes, str]:
-    """Baixa a página. Devolve (conteúdo, endereço final). Lança SiteFalhou."""
-
-    if urlsplit(url).scheme.lower() not in ("http", "https"):
-        raise SiteFalhou("Endereço precisa começar com http:// ou https://.")
-    abridor = abridor or montar_abridor(max_redirects)
-    pedido = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    megas = max_bytes // (1024 * 1024)
-    try:
-        with abridor.open(pedido, timeout=timeout) as resposta:
-            tamanho = resposta.headers.get("Content-Length") if resposta.headers else None
-            if tamanho and tamanho.isdigit() and int(tamanho) > max_bytes:
-                raise SiteFalhou(f"A página passa do limite de {megas} MB.")
-            conteudo = resposta.read(max_bytes + 1)
-            final = resposta.geturl() if hasattr(resposta, "geturl") else url
-    except SiteFalhou:
-        raise
-    except urllib.error.HTTPError as erro:
-        raise SiteFalhou(f"O site respondeu com erro {erro.code}.") from None
-    except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError, OSError, ValueError):
-        raise SiteFalhou("Não foi possível acessar o site.") from None
-    if len(conteudo) > max_bytes:
-        raise SiteFalhou(f"A página passa do limite de {megas} MB.")
-    if not conteudo:
-        raise SiteFalhou("O site devolveu uma página vazia.")
-    return conteudo, final or url
-
-
 def pegar_proximo(db: Session) -> BaboonKnowledgeDocument | None:
     """Marca o próximo pendente como processando (um worker por documento)."""
 
+    proxima = BaboonKnowledgeDocument.next_attempt_at
     documento = (
         db.query(BaboonKnowledgeDocument)
-        .filter(BaboonKnowledgeDocument.status == "pendente")
+        .filter(BaboonKnowledgeDocument.status == "pendente", or_(proxima.is_(None), proxima <= _utcnow()))
         .order_by(BaboonKnowledgeDocument.id)
         .with_for_update(skip_locked=True)
         .first()
@@ -124,6 +74,7 @@ def pegar_proximo(db: Session) -> BaboonKnowledgeDocument | None:
     documento.status, documento.status_detail = "processando", None
     documento.attempts = (documento.attempts or 0) + 1
     documento.processing_started_at, documento.updated_at = agora, agora
+    documento.next_attempt_at = None
     db.commit()
     return documento
 
@@ -161,15 +112,28 @@ def _conteudo(db: Session, documento: BaboonKnowledgeDocument, abridor) -> tuple
             return knowledge_service.caminho_do_arquivo(documento.storage_key).read_bytes(), documento.title
         except (OSError, AssistantServiceError):
             raise extracao.ExtracaoFalhou("O arquivo guardado não foi encontrado. Envie de novo.") from None
+    return baixar_site(documento.url, abridor=abridor, **_argumentos_do_site(db))
+
+
+def _argumentos_do_site(db: Session) -> dict:
     limites = _limites_do_site(db)
-    conteudo, final = baixar_site(
-        documento.url,
-        max_bytes=limites["site_max_mb"] * 1024 * 1024,
-        timeout=limites["site_timeout_seconds"],
-        max_redirects=limites["site_max_redirects"],
-        abridor=abridor,
-    )
-    return conteudo, final
+    return {
+        "max_bytes": limites["site_max_mb"] * 1024 * 1024,
+        "timeout": limites["site_timeout_seconds"],
+        "max_redirects": limites["site_max_redirects"],
+    }
+
+
+def _ler(db: Session, documento: BaboonKnowledgeDocument, abridor) -> tuple[str, int, extracao.Extraido]:
+    """(tipo, tamanho, texto com o lugar), lido onde Configurações manda."""
+
+    if documento.kind == "site" and pdf_reading.na_maquina_de_ia(db):
+        site = pdf_reading.ler_site(
+            db, documento.url, fila_segundos=FILA_DA_MAQUINA_SEGUNDOS, **_argumentos_do_site(db))
+        return site.tipo, site.tamanho, site.extraido
+    conteudo, origem = _conteudo(db, documento, abridor)
+    tipo = extracao.detectar_tipo(origem or "", conteudo)
+    return tipo, len(conteudo), pdf_reading.extrair(db, tipo, conteudo, fila_segundos=FILA_DA_MAQUINA_SEGUNDOS)
 
 
 def _gravar_vetores(db: Session, document_id: int) -> None:
@@ -240,16 +204,46 @@ def _fila_de_vetores(db: Session, documento: BaboonKnowledgeDocument, status: st
     documento.vector_status = "desligada"
 
 
+def _esperar_maquina(db: Session, document_id: int, erro: pdf_reading.LeitorIndisponivel) -> None:
+    """Volta para a fila até uma máquina de IA aparecer.
+
+    Falta de máquina espera o tempo que for. Máquina que some no meio da
+    leitura gasta uma tentativa: o próprio documento pode ser a causa."""
+
+    documento = (
+        db.query(BaboonKnowledgeDocument)
+        .filter(BaboonKnowledgeDocument.id == document_id)
+        .with_for_update()
+        .first()
+    )
+    if documento is None or documento.status != "processando":
+        db.rollback()
+        return
+    if isinstance(erro, pdf_reading.SemMaquinaDeIA):
+        documento.attempts = max(0, (documento.attempts or 0) - 1)
+    elif (documento.attempts or 0) >= MAX_TENTATIVAS:
+        db.rollback()
+        _terminar(db, document_id, status="falha", detalhe=str(erro))
+        return
+    agora = _utcnow()
+    documento.status = "pendente"
+    documento.status_detail = f"Esperando uma máquina de IA. O Lion tenta de novo sozinho. {erro}"[:500]
+    documento.next_attempt_at, documento.updated_at = agora + ESPERA_DA_MAQUINA, agora
+    db.commit()
+
+
 def processar_documento(db: Session, documento: BaboonKnowledgeDocument, abridor=None) -> None:
     """Lê, quebra e grava um documento já marcado como processando."""
 
     document_id = documento.id
     base = db.get(BaboonKnowledgeBase, documento.base_id)
     try:
-        conteudo, origem = _conteudo(db, documento, abridor)
-        tipo = extracao.detectar_tipo(origem or "", conteudo)
-        lido = pdf_reading.extrair(db, tipo, conteudo)
+        tipo, tamanho, lido = _ler(db, documento, abridor)
         trechos = extracao.quebrar(lido.unidades, base.chunk_size, base.chunk_overlap)
+    except (pdf_reading.SemMaquinaDeIA, pdf_reading.MaquinaNaoRespondeu) as erro:
+        db.rollback()
+        _esperar_maquina(db, document_id, erro)
+        return
     except (extracao.ExtracaoFalhou, extracao.TipoRecusado, SiteFalhou) as erro:
         db.rollback()
         mensagem = str(erro)
@@ -267,11 +261,11 @@ def processar_documento(db: Session, documento: BaboonKnowledgeDocument, abridor
         return
     titulo = lido.titulo if documento.kind == "site" else None
     if not trechos:
-        _terminar(db, document_id, status="falha", tipo=tipo, titulo=titulo, tamanho=len(conteudo),
+        _terminar(db, document_id, status="falha", tipo=tipo, titulo=titulo, tamanho=tamanho,
                   detalhe="Nenhum texto encontrado (documento escaneado, imagem ou vazio).")
         return
     _terminar(db, document_id, status="pronta", detalhe=None, trechos=trechos, tipo=tipo, titulo=titulo,
-              tamanho=len(conteudo))
+              tamanho=tamanho)
 
 
 def processar_proximo(db: Session, abridor=None) -> bool:

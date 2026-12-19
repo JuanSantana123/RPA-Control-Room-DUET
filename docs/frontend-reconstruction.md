@@ -387,3 +387,13 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - **Lion instalado:** os logs se identificam como `production` (`APP_ENVIRONMENT`), e a atualização remove `extracted` e `work` de `app/storage/baboon_sources`, sobras das versões que executavam Fontes no Lion. `packages` é preservada e a limpeza não segue atalhos de pasta.
 - **Evidência:** `tests/test_baboon_release_devices.py`, `test_baboon_pdf_*`, `test_baboon_document_provider.py`, `test_baboon_fallback_providers.py`, `test_baboon_source_error_detail.py`, `tests/packaging/test_lion_installer_contract.py`; casos `assistants-publish-*`, `assistants-devices-*`, `assistants-editor-fallback-*`, `assistants-runs-*` e `agents-legacy-redirect-390-light`.
 - **Falta validar:** instalador novo em VM, preparo e leitura de PDF com Cheetah 1.0.14 real, provedor de documentos real e leitor de tela.
+
+## Agentes: leitura de arquivos e sites na máquina de IA (2026-12-19)
+
+- **Onde ler:** em instalação nova, todos os arquivos (PDF, DOCX, XLSX, TXT, CSV, MD e HTML) e os sites das bases são lidos na máquina de IA (Cheetah). "No Lion" continua como opção em Configurações. Quem já usava fica no Lion depois da atualização, até alguém trocar.
+- **Sem máquina ligada:** o documento da base espera e é lido quando a máquina voltar; o anexo do chat avisa na hora.
+- **Quem já tinha escolhido Cheetah só para PDF:** passa a ler também os outros arquivos e os sites pela máquina de IA. O site é acessado pela rede dela.
+- **Limite de verdade:** a tela mostra o menor entre o campo e o teto da opção escolhida, e muda na hora ao trocar valor, lugar ou leitor. Os tetos vêm do servidor em `reading_ceilings`; não há número fixo no TypeScript.
+- **Ajuste de backend:** migração `a3d6f2b8c471` (tabela com o padrão de leitura da instalação) e campo novo `reading_ceilings` na resposta de Configurações. Os campos `pdf_reader_*` mantêm o nome por compatibilidade, mesmo valendo para todos os arquivos.
+- **Evidência:** `tests/test_baboon_document_remote.py`, `tests/test_baboon_pdf_reader_settings.py`, `test:reading-limits` e casos visuais `assistants-settings-*`.
+- **Falta validar:** leitura de cada tipo e de site com Cheetah 1.0.14 real em VM.

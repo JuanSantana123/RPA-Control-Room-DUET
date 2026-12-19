@@ -66,6 +66,7 @@ from models import (
     BaboonAssistantKnowledge,
     BaboonAssistantRelease,
     BaboonAssistantRole,
+    BaboonAssistantDefaults,
     BaboonAssistantSettings,
     BaboonAssistantSource,
     BaboonConversation,
@@ -226,6 +227,11 @@ TETO_PADRAO_TEMPO_TOTAL = 1800
 TETO_PADRAO_RESPOSTA_MB = 50
 
 
+# Onde uma instalação nova lê os arquivos e os sites. Quem atualizou de
+# uma versão anterior tem o lugar de antes em BaboonAssistantDefaults.
+LUGAR_DE_LEITURA_PADRAO = "cheetah"
+
+
 def _configuracao_padrao() -> dict:
     return {
         "max_tool_calls": ai_provider.MAX_TOOL_CALLS,
@@ -249,7 +255,7 @@ def _configuracao_padrao() -> dict:
         "attachment_expiry_days": 7,
         "attachment_text_max_chars": 100000,
         "content_filter": filtros.normalizar_empresa(None),
-        "pdf_reader_location": "lion",
+        "pdf_reader_location": LUGAR_DE_LEITURA_PADRAO,
         "pdf_reader": knowledge_extract.LEITOR_PDF_PADRAO,
         "pdf_reader_provider_id": None,
     }
@@ -263,6 +269,9 @@ def _valores_configurados(db: Session) -> dict:
     linha = db.get(BaboonAssistantSettings, 1)
     padrao = _configuracao_padrao()
     if linha is None:
+        de_antes = db.get(BaboonAssistantDefaults, 1)
+        if de_antes is not None:
+            padrao["pdf_reader_location"] = de_antes.pdf_reader_location
         return padrao
     valores = {}
     for campo in TODOS_OS_CAMPOS:
@@ -281,9 +290,12 @@ def regras_da_empresa(db: Session) -> filtros.Regras:
 
 
 def obter_configuracoes(db: Session) -> dict:
+    from baboon import pdf_reading
+
     linha = db.get(BaboonAssistantSettings, 1)
     dados = _valores_configurados(db)
     dados["updated_at"] = linha.updated_at.isoformat() if linha and linha.updated_at else None
+    dados["reading_ceilings"] = pdf_reading.tetos()
     return dados
 
 

@@ -357,7 +357,8 @@ def salvar_base(
             db.query(BaboonKnowledgeDocument)
             .filter(BaboonKnowledgeDocument.base_id == base.id, BaboonKnowledgeDocument.status.in_(("pronta", "falha")))
             .update(
-                {"status": "pendente", "status_detail": None, "attempts": 0, "updated_at": _utcnow()},
+                {"status": "pendente", "status_detail": None, "attempts": 0, "next_attempt_at": None,
+                 "updated_at": _utcnow()},
                 synchronize_session=False,
             )
         )
@@ -608,7 +609,7 @@ def reprocessar_documento(db: Session, usuario: User, document_id: int) -> Baboo
         if _ativos(db, documento.base_id).filter(BaboonKnowledgeDocument.sha256 == documento.sha256).first():
             raise AssistantServiceError(409, "Este arquivo já está nesta base.")
     documento.status, documento.status_detail = "pendente", None
-    documento.attempts, documento.updated_at = 0, _utcnow()
+    documento.attempts, documento.next_attempt_at, documento.updated_at = 0, None, _utcnow()
     registrar_auditoria(
         db, event="knowledge.document_reprocess", outcome="changed", message="Documento enviado para processar de novo.",
         actor=usuario, detail=f"base={documento.base_id}; documento={documento.id}",

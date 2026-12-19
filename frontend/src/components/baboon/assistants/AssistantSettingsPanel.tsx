@@ -51,6 +51,7 @@ import { AgentHeaderActions } from "./agentUi";
 import { CheckList } from "./AssistantFormParts";
 import ContentFilterFields from "./ContentFilterFields";
 import { contentFilterDraftError, sameMasks, sameTerms, termsFromText, termsToText, type ContentFilterDraft } from "./contentFilter";
+import { effectiveLimits, readingCeiling, readingNotice, summarizeLimits } from "./readingLimits";
 
 const CEILINGS_CONFIRMATION = "ALTERAR LIMITES";
 
@@ -61,8 +62,8 @@ type NumberKey = Exclude<
 >;
 
 const PDF_LOCATIONS: Array<{ id: PdfReaderLocation; name: string; hint: string }> = [
-    { id: "lion", name: "No Lion (servidor)", hint: "Funciona mesmo com as máquinas de IA desligadas." },
-    { id: "cheetah", name: "Na máquina de IA (Cheetah)", hint: "O PDF é lido num Device com Função IA, fora do servidor. Precisa de pelo menos uma máquina ligada. PDF acima de cerca de 1,4 MB exige Cheetah 1.0.14 ou mais novo." },
+    { id: "cheetah", name: "Na máquina de IA (Cheetah)", hint: "Um Device com Função IA lê os arquivos e acessa os sites, fora do servidor. Sem máquina ligada, o documento da base espera e o chat avisa na hora. Arquivo acima de cerca de 1,4 MB exige Cheetah 1.0.14 ou mais novo." },
+    { id: "lion", name: "No Lion (servidor)", hint: "O servidor baixa e lê tudo. Funciona mesmo com as máquinas de IA desligadas." },
 ];
 
 const PDF_READERS: Array<{ id: PdfReader; name: string; hint: string }> = [
@@ -153,7 +154,7 @@ const KNOWLEDGE_FIELDS: NumberField[] = [
     {
         key: "site_timeout_seconds",
         label: "Tempo para ler um site (segundos)",
-        description: "Quanto o Lion espera o site responder.",
+        description: "Quanto esperar o site responder.",
         min: 5,
         max: 600,
     },
@@ -275,6 +276,17 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
     const changed = typesChanged || filterChanged || pdfChanged || ALL_KEYS.some((key) => form[key].trim() !== String(settings[key]));
     const ceilingsChanged = CEILING_FIELDS.some(({ key }) => form[key].trim() !== String(settings[key]));
 
+    const ceiling = readingCeiling(settings.reading_ceilings, pdfLocation, pdfReader);
+    const limits = effectiveLimits({ base: form.knowledge_max_file_mb, attachment: form.attachment_max_mb, site: form.site_max_mb }, ceiling);
+    const describe = (field: NumberField) => {
+        const notice = field.key === "site_max_mb"
+            ? readingNotice(form[field.key], ceiling?.site_max_mb, "página")
+            : field.key === "knowledge_max_file_mb" || field.key === "attachment_max_mb"
+                ? readingNotice(form[field.key], ceiling?.file_max_mb, "arquivo")
+                : "";
+        return notice ? `${field.description} ${notice}` : field.description;
+    };
+
     const set = (key: NumberKey, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
     const unlock = async () => {
@@ -382,7 +394,7 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                         key={field.key}
                         id={`assistant-settings-${field.key}`}
                         label={field.label}
-                        description={field.description}
+                        description={describe(field)}
                         inputMode="numeric"
                         maxLength={7}
                         required
@@ -394,8 +406,8 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
             </section>
 
             <section className="assistant-settings__group" aria-labelledby="assistant-settings-pdf">
-                <h3 id="assistant-settings-pdf">Leitura de PDF</h3>
-                <p>Vale para os PDFs das bases de Conhecimento e para os PDFs anexados no chat. Um PDF que já falhou só é lido de novo com Reprocessar.</p>
+                <h3 id="assistant-settings-pdf">Leitura dos arquivos e sites</h3>
+                <p>Onde ler vale para todos os arquivos (PDF, Word, Excel, TXT, CSV, MD e HTML) das bases e do chat, e para os sites das bases. O leitor vale só para PDF. Um documento que já falhou só é lido de novo com Reprocessar.</p>
                 <div className="ui-field">
                     <label className="ui-field__label" htmlFor="assistant-settings-pdf-location">Onde ler</label>
                     <PremiumSelect
@@ -407,12 +419,13 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                         {PDF_LOCATIONS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </PremiumSelect>
                     <p className="ui-field__description">{PDF_LOCATIONS.find((item) => item.id === pdfLocation)?.hint}</p>
+                    {limits && <p className="ui-field__description" role="status">{summarizeLimits(limits)}</p>}
                 </div>
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-settings-pdf-reader">Leitor</label>
+                    <label className="ui-field__label" htmlFor="assistant-settings-pdf-reader">Leitor de PDF</label>
                     <PremiumSelect
                         id="assistant-settings-pdf-reader"
-                        aria-label="Leitor"
+                        aria-label="Leitor de PDF"
                         value={pdfReader}
                         onChange={(change) => setPdfReader(change.target.value as PdfReader)}
                     >
@@ -462,7 +475,7 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                         key={field.key}
                         id={`assistant-settings-${field.key}`}
                         label={field.label}
-                        description={field.description}
+                        description={describe(field)}
                         inputMode="numeric"
                         maxLength={7}
                         required

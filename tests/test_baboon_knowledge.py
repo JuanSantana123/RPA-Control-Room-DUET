@@ -34,6 +34,7 @@ from baboon import knowledge_service as conhecimento
 from baboon.assistants_service import AssistantServiceError
 from models import (
     BaboonAssistantKnowledge,
+    BaboonAssistantDefaults,
     BaboonKnowledgeBase,
     BaboonKnowledgeChunk,
     BaboonKnowledgeDocument,
@@ -849,6 +850,9 @@ class BuscaNoPostgresTests(unittest.TestCase):
         _anexos_na_pasta_do_teste(self)
         self.db = sessionmaker(bind=engine)()
         self.addCleanup(self.db.close)
+        # Este teste é da busca: a leitura fica neste servidor.
+        self.db.add(BaboonAssistantDefaults(id=1, pdf_reader_location="lion"))
+        self.db.commit()
 
     def _zerar(self):
         with self.engine.begin() as conexao:

@@ -405,6 +405,15 @@ class AssistantReleaseItem(BaseModel):
 # Configurações (limites padrão e tetos)
 # ------------------------------------------------------------
 
+class ReadingCeiling(BaseModel):
+    """Teto de uma opção de leitura. None: vale só o campo da tela."""
+
+    location: Literal["lion", "cheetah"]
+    reader: str
+    file_max_mb: int | None
+    site_max_mb: int | None
+
+
 class AssistantSettings(BaseModel):
     max_tool_calls: int
     call_timeout_seconds: int
@@ -428,10 +437,12 @@ class AssistantSettings(BaseModel):
     attachment_expiry_days: int
     attachment_text_max_chars: int
     content_filter: ContentFilterCompany = Field(default_factory=ContentFilterCompany)
-    # Leitura de PDF: onde e qual leitor ("externo" usa o provedor).
-    pdf_reader_location: Literal["lion", "cheetah"] = "lion"
+    # Onde os arquivos e sites são lidos, e o leitor de PDF ("externo" usa o provedor).
+    pdf_reader_location: Literal["lion", "cheetah"]
     pdf_reader: Literal["pypdf", "pdfminer", "pypdfium2", "externo"] = "pypdf"
     pdf_reader_provider_id: int | None = None
+    # Para a tela avisar o limite que vale de verdade em cada opção.
+    reading_ceilings: list[ReadingCeiling]
     updated_at: datetime | None
 
 

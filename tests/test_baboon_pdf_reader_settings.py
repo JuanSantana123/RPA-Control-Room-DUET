@@ -2,7 +2,7 @@
 
 - Duas escolhas independentes: onde (Lion ou máquina de IA) e qual
   leitor (pypdf, pdfminer.six, pypdfium2 ou leitor externo por API).
-- Padrão: Lion + pypdf.
+- Padrão de quem já usava: Lion + pypdf (instalação nova: máquina de IA).
 - Cliente antigo que não manda os campos mantém os valores salvos.
 - A mudança fica na auditoria.
 - A base de conhecimento e os anexos do chat usam o leitor escolhido.
@@ -15,9 +15,11 @@ from unittest import mock
 import test_baboon_chat_attachments as ca
 from test_baboon_pdf_readers import _pdf
 
+from baboon import ai_remote, pdf_reading, pdf_remote
 from baboon import assistants_service as service
 from baboon import knowledge_extract as extracao
 from models import BaboonAssistantAuditEvent
+from schemas.baboon_assistants import AssistantSettings
 
 
 class _Base(ca._ComAnexos):
@@ -43,6 +45,31 @@ class ConfiguracaoDoLeitorTests(_Base):
         self.assertEqual(dados["pdf_reader_location"], "lion")
         self.assertEqual(dados["pdf_reader"], "pypdf")
         self.assertIsNone(dados["pdf_reader_provider_id"])
+
+    def test_tetos_de_cada_opcao_batem_com_o_que_a_leitura_recusa(self):
+        dados = service.obter_configuracoes(self.db)
+        tetos = {(t["location"], t["reader"]): (t["file_max_mb"], t["site_max_mb"]) for t in dados["reading_ceilings"]}
+        self.assertEqual(
+            set(tetos), {(onde, leitor) for onde in service.LUGARES_DO_LEITOR_PDF for leitor in service.LEITORES_PDF},
+        )
+        for (onde, leitor), (arquivo, site) in tetos.items():
+            with self.subTest(onde=onde, leitor=leitor):
+                if onde == "lion":
+                    self.assertEqual((arquivo, site), (None, None))
+                    continue
+                self.assertEqual(arquivo, pdf_remote.MAX_PDF_BYTES // 2**20)
+                self.assertEqual(site, pdf_remote.MAX_TEXTO_BYTES // 2**20)
+                # O PDF do tamanho do teto, em base64, ainda cabe no pedido ao leitor externo.
+                self.assertLess(arquivo * 2**20 * 4 / 3, ai_remote.MAX_PEDIDO_DOCUMENTO_BYTES)
+        tela = AssistantSettings(**dados).model_dump()
+        self.assertEqual(tela["reading_ceilings"], dados["reading_ceilings"])
+
+    def test_externo_pela_maquina_recusa_acima_do_teto_antes_de_enviar(self):
+        config = {"pdf_reader_location": "cheetah", "pdf_reader": "externo", "pdf_reader_provider_id": None}
+        with mock.patch.object(pdf_remote, "MAX_PDF_BYTES", 2 * 2**20), \
+                mock.patch.object(pdf_reading, "configuracao", lambda _db: config), \
+                self.assertRaisesRegex(pdf_reading.LeitorIndisponivel, "máximo 2 MB"):
+            pdf_reading.extrair(self.db, "pdf", b"%PDF-" + b"x" * (2 * 2**20))
 
     def test_salva_qualquer_combinacao_e_audita(self):
         for onde in ("lion", "cheetah"):

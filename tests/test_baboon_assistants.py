@@ -42,6 +42,7 @@ from models import (
     BaboonAssistantFolder,
     BaboonAssistantRelease,
     BaboonAssistantRole,
+    BaboonAssistantDefaults,
     BaboonAssistantSettings,
     BaboonAssistantSource,
     BaboonAssistantKnowledge,
@@ -171,6 +172,7 @@ class AssistantsServiceTests(unittest.TestCase):
                 BaboonAssistantRun.__table__,
                 BaboonAssistantRunStep.__table__,
                 BaboonAssistantSettings.__table__,
+                BaboonAssistantDefaults.__table__,
                 Agent.__table__,
                 BaboonAssistantDevice.__table__,
                 BaboonAssistantReleaseDevice.__table__,
@@ -182,6 +184,10 @@ class AssistantsServiceTests(unittest.TestCase):
             ],
         )
         self.db = sessionmaker(bind=self.engine)()
+        # Banco de quem já usava o sistema: a leitura continua no Lion.
+        # O padrão de instalação nova é testado em test_baboon_document_remote.
+        self.db.add(BaboonAssistantDefaults(id=1, pdf_reader_location="lion"))
+        self.db.flush()
 
         self.patches = [
             mock.patch.object(service, "criptografar", _cifrar),
