@@ -2,7 +2,9 @@
 // SAVANNAZ BABOON - AGENTES - ABA "SERVIDORES MCP"
 // ============================================================
 //
-// Somente Assistants:manage. Servidores MCP de fora que os agentes
+// AITools:view vê; AITools:create cria e mexe só nos próprios;
+// AITools:manage mexe em todos (o servidor manda can_edit em cada
+// um). Servidores MCP de fora que os agentes
 // chamam pelas máquinas de IA (Cheetah). Nada fica fixo no código:
 // qualquer servidor MCP entra aqui.
 //
@@ -608,6 +610,8 @@ function McpToolsDialog({ current, onSave, onClose }: {
     onSave: (payload: McpServerSave) => Promise<void>;
     onClose: () => void;
 }) {
+    // Sem can_edit, o diálogo só mostra o que já foi escolhido.
+    const readOnly = !current.can_edit;
     const [policies, setPolicies] = useState<Record<string, McpToolPolicy>>(
         () => Object.fromEntries(current.tools.map((tool) => [tool.name, tool.policy])),
     );
@@ -621,7 +625,7 @@ function McpToolsDialog({ current, onSave, onClose }: {
             errorTitle="Ferramentas não salvas"
             wide
             onClose={onClose}
-            onSubmit={() => onSave({ ...saveFromItem(current), tool_policies: policies })}
+            onSubmit={readOnly ? undefined : () => onSave({ ...saveFromItem(current), tool_policies: policies })}
         >
             <ul className="mcp-tool-list">
                 {current.tools.map((tool) => {
@@ -633,19 +637,21 @@ function McpToolsDialog({ current, onSave, onClose }: {
                                 <strong>{tool.title || tool.name}</strong>
                                 <code>{tool.name}</code>
                                 {tool.description && <p>{tool.description}</p>}
-                                {hint && <p>{`Dica do servidor: ${hint}. Quem decide é a escolha ao lado.`}</p>}
+                                {hint && <p>{readOnly ? `Dica do servidor: ${hint}.` : `Dica do servidor: ${hint}. Quem decide é a escolha ao lado.`}</p>}
                             </div>
                             <div className="mcp-tool-row__actions">
-                                <PremiumSelect
-                                    id={id}
-                                    aria-label={`O que ${tool.name} pode fazer`}
-                                    value={policies[tool.name] ?? "act"}
-                                    onChange={(event) => setPolicies((prev) => ({ ...prev, [tool.name]: event.target.value as McpToolPolicy }))}
-                                >
-                                    <option value="off">{MCP_POLICY_LABELS.off}</option>
-                                    <option value="read">{MCP_POLICY_LABELS.read}</option>
-                                    <option value="act">{MCP_POLICY_LABELS.act}</option>
-                                </PremiumSelect>
+                                {readOnly ? <span>{MCP_POLICY_LABELS[tool.policy]}</span> : (
+                                    <PremiumSelect
+                                        id={id}
+                                        aria-label={`O que ${tool.name} pode fazer`}
+                                        value={policies[tool.name] ?? "act"}
+                                        onChange={(event) => setPolicies((prev) => ({ ...prev, [tool.name]: event.target.value as McpToolPolicy }))}
+                                    >
+                                        <option value="off">{MCP_POLICY_LABELS.off}</option>
+                                        <option value="read">{MCP_POLICY_LABELS.read}</option>
+                                        <option value="act">{MCP_POLICY_LABELS.act}</option>
+                                    </PremiumSelect>
+                                )}
                             </div>
                         </li>
                     );
@@ -657,7 +663,7 @@ function McpToolsDialog({ current, onSave, onClose }: {
 
 type McpTab = "all" | "local" | "remote" | "untested";
 
-export default function AssistantMcpServersPanel() {
+export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boolean }) {
     const { confirm, notify } = useInteraction();
     const [editing, setEditing] = useState<McpServerItem | "new" | null>(null);
     const [toolsOf, setToolsOf] = useState<McpServerItem | null>(null);
@@ -671,11 +677,11 @@ export default function AssistantMcpServersPanel() {
         errorMessage: "Não foi possível carregar os servidores MCP.",
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
-        enabled: true,
+        enabled: canCreate,
         errorMessage: "Não foi possível carregar as credenciais do Vault.",
     });
     const aiDevices = useMcpResource(baboonAssistantsApi.aiDeviceOptions, {
-        enabled: true,
+        enabled: canCreate,
         errorMessage: "Não foi possível carregar as máquinas de IA.",
     });
     const list = servers.data ?? [];
@@ -762,9 +768,11 @@ export default function AssistantMcpServersPanel() {
                 <Button variant="ghost" size="sm" busy={servers.loading} loadingLabel="Atualizando" onClick={() => void servers.reload()}>
                     <RefreshCw size={15} aria-hidden="true" />Atualizar
                 </Button>
-                <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
-                    <Plus size={15} aria-hidden="true" />Novo servidor
-                </Button>
+                {canCreate && (
+                    <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
+                        <Plus size={15} aria-hidden="true" />Novo servidor
+                    </Button>
+                )}
             </AgentHeaderActions>
             <p className="agent-page-lead">Ferramentas de fora que os agentes chamam pelas máquinas de IA. Cada ferramenta começa pedindo aprovação.</p>
             {servers.error && (
@@ -802,8 +810,8 @@ export default function AssistantMcpServersPanel() {
                     compact
                     icon={<Unplug size={20} strokeWidth={1.8} />}
                     title="Nenhum servidor MCP"
-                    description="Cadastre um servidor MCP (local ou por URL) para os agentes usarem as ferramentas dele."
-                    action={<Button variant="primary" size="sm" onClick={() => openDialog("new")}><Plus size={15} aria-hidden="true" />Novo servidor</Button>}
+                    description={canCreate ? "Cadastre um servidor MCP (local ou por URL) para os agentes usarem as ferramentas dele." : "Ninguém cadastrou um servidor MCP ainda."}
+                    action={canCreate ? <Button variant="primary" size="sm" onClick={() => openDialog("new")}><Plus size={15} aria-hidden="true" />Novo servidor</Button> : undefined}
                 />
             ) : !servers.loading && visible.length === 0 && filtered ? (
                 <EmptyState
@@ -830,14 +838,14 @@ export default function AssistantMcpServersPanel() {
                                 status={item.tools_updated_at
                                     ? { label: "Testado", tone: "success" }
                                     : { label: "Não testado", tone: "warning" }}
-                                menu={(
+                                menu={item.can_edit ? (
                                     <AgentActionMenu
                                         label={`Mais ações de ${item.name}`}
                                         items={[
                                             { label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) },
                                         ]}
                                     />
-                                )}
+                                ) : undefined}
                                 details={(
                                     <div className="agent-entity__chips">
                                         <AgentChip>{item.transport === "stdio" ? "Local (stdio)" : "Remoto (HTTP)"}</AgentChip>
@@ -866,7 +874,7 @@ export default function AssistantMcpServersPanel() {
                                         <Wrench size={15} aria-hidden="true" />Ferramentas
                                     </Button>
                                 )}
-                                actions={(
+                                actions={item.can_edit ? (
                                     <>
                                         <IconButton
                                             size="sm"
@@ -885,7 +893,7 @@ export default function AssistantMcpServersPanel() {
                                             onClick={() => openDialog(item)}
                                         />
                                     </>
-                                )}
+                                ) : undefined}
                             />
                         );
                     })}

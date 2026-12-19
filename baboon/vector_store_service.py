@@ -63,9 +63,13 @@ def bases_que_usam(db: Session, store_id: int) -> list[str]:
     return [nome for (nome,) in linhas]
 
 
-def serializar_banco(db: Session, banco: BaboonVectorStore) -> dict:
+def serializar_banco(db: Session, banco: BaboonVectorStore, *, para_quem_configura: bool = True) -> dict:
+    """Quem só vê as conexões não recebe o nome da credencial nem do campo."""
+
     disponivel, motivo = vector_stores.disponibilidade(banco)
-    credencial = db.get(VaultCredential, banco.vault_credential_id) if banco.vault_credential_id else None
+    credencial = None
+    if para_quem_configura and banco.vault_credential_id:
+        credencial = db.get(VaultCredential, banco.vault_credential_id)
     do_lion = banco.kind == "lion"
     return {
         "id": banco.id,

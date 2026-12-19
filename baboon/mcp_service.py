@@ -24,7 +24,7 @@ from urllib.parse import urlencode, urlsplit
 
 from sqlalchemy.orm import Session
 
-from baboon import ai_provider, mcp_bridge, source_remote, sources
+from baboon import ai_access, ai_provider, mcp_bridge, source_remote, sources
 from baboon import assistants_service as service
 from core.event_logger import log_event
 from models import (
@@ -273,6 +273,9 @@ def salvar_servidor(
     """
 
     anterior = _obter_servidor(db, server_id) if server_id else None
+    if anterior is not None:
+        service.exigir_edicao_de_ferramenta(db, actor, anterior)
+        service._exigir_fora_do_ar(db, actor, "mcp_servers", "server_id", anterior.id)  # noqa: SLF001
     nome = service._nome(name)  # noqa: SLF001
     if service._nome_duplicado(db, BaboonMcpServer, nome, server_id):  # noqa: SLF001
         raise AssistantServiceError(409, "Já existe um servidor MCP com esse nome.")
@@ -365,7 +368,7 @@ def _em_uso(db: Session, server_id: int) -> list[dict]:
     return [{"id": a.id, "name": a.name} for a in linhas]
 
 
-def serializar_servidor(db: Session, servidor: BaboonMcpServer) -> dict:
+def serializar_servidor(db: Session, servidor: BaboonMcpServer, usuario: User | None = None) -> dict:
     """O cadastro para a tela. Nunca leva valores do Vault nem tokens."""
 
     credencial = db.get(VaultCredential, servidor.vault_credential_id) if servidor.vault_credential_id else None
@@ -404,12 +407,13 @@ def serializar_servidor(db: Session, servidor: BaboonMcpServer) -> dict:
         "tools_updated_at": servidor.tools_updated_at,
         "used_by": _em_uso(db, servidor.id),
         "updated_at": servidor.updated_at,
+        "can_edit": usuario is not None and ai_access.pode_editar(db, usuario, servidor),
     }
 
 
-def listar_servidores(db: Session) -> list[dict]:
+def listar_servidores(db: Session, usuario: User | None = None) -> list[dict]:
     linhas = db.query(BaboonMcpServer).order_by(BaboonMcpServer.name).all()
-    return [serializar_servidor(db, s) for s in linhas]
+    return [serializar_servidor(db, s, usuario) for s in linhas]
 
 
 def opcoes_de_servidores(db: Session) -> list[dict]:
@@ -423,6 +427,7 @@ def opcoes_de_servidores(db: Session) -> list[dict]:
 
 def excluir_servidor(db: Session, actor: User, server_id: int) -> None:
     servidor = _obter_servidor(db, server_id)
+    service.exigir_edicao_de_ferramenta(db, actor, servidor)
     uso = _em_uso(db, servidor.id)
     if uso:
         nomes = ", ".join(a["name"] for a in uso)
@@ -583,6 +588,7 @@ def testar_servidor(db: Session, actor: User, server_id: int, agent_id: str | No
     """Conecta numa máquina de IA, lista as ferramentas e guarda a lista."""
 
     servidor = _obter_servidor(db, server_id)
+    service.exigir_edicao_de_ferramenta(db, actor, servidor)
     if agent_id:
         maquinas = service._maquinas_de_ia_validas(db, [agent_id])  # noqa: SLF001
     else:

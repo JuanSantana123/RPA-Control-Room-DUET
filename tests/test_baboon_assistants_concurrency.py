@@ -33,7 +33,7 @@ import test_baboon_source_remote as remoto
 
 from api import baboon_assistants as api
 from baboon import assistants_service as service
-from baboon import source_remote
+from baboon import ai_access, source_remote
 from core.request_context import get_request_id, request_id_context
 from models import BaboonAssistant, BaboonAssistantAuditEvent, BaboonConversation
 
@@ -215,6 +215,9 @@ class RotasDoChatTests(unittest.TestCase):
         permissao_api = mock.patch.object(api, "usuario_tem_permissao", lambda *_a, **_k: True)
         permissao_api.start()
         self.addCleanup(permissao_api.stop)
+        permissao_ia = mock.patch.object(ai_access, "usuario_tem_permissao", lambda *_a, **_k: True)
+        permissao_ia.start()
+        self.addCleanup(permissao_ia.stop)
         self.cliente = TestClient(app)
         self.cliente.__enter__()
         self.addCleanup(lambda: self.cliente.__exit__(None, None, None))

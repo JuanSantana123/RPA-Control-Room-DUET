@@ -137,6 +137,8 @@ export interface SourceItem {
     acting_tools: string[];
     assistant_count: number;
     updated_at: string | null;
+    // Se esta pessoa pode editar, testar, enviar versão e excluir.
+    can_edit: boolean;
 }
 
 export interface SourceTestRequest {
@@ -364,7 +366,7 @@ export interface ReadingCeiling {
 export type PdfReaderLocation = "lion" | "cheetah";
 export type PdfReader = "pypdf" | "pdfminer" | "pypdfium2" | "externo" | "proprio";
 
-// Leitor de PDF que o cliente enviou em ZIP.
+// Leitor de PDF que o dev enviou em ZIP.
 export interface PdfReaderPackageItem {
     id: number;
     name: string;
@@ -373,6 +375,7 @@ export interface PdfReaderPackageItem {
     created_at: string;
     created_by: string;
     in_use: boolean;
+    can_edit: boolean;
 }
 
 // Resultado do teste. O PDF usado não é guardado.
@@ -983,6 +986,7 @@ export interface McpServerItem {
     tools_updated_at: string | null;
     used_by: McpAgentRef[];
     updated_at: string | null;
+    can_edit: boolean;
 }
 
 export interface McpTestRequest {

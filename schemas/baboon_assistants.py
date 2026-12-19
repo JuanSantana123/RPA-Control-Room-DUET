@@ -153,6 +153,8 @@ class SourceItem(BaseModel):
     acting_tools: list[str] = Field(default_factory=list)
     assistant_count: int
     updated_at: datetime | None
+    # Se esta pessoa pode editar, testar, enviar versão e excluir.
+    can_edit: bool = False
 
 
 class SourceTestRequest(BaseModel):
@@ -450,7 +452,7 @@ class AssistantSettings(BaseModel):
 
 
 class PdfReaderPackageItem(BaseModel):
-    """Leitor de PDF que o cliente enviou em ZIP."""
+    """Leitor de PDF próprio, enviado em ZIP."""
 
     id: int
     name: str
@@ -459,6 +461,8 @@ class PdfReaderPackageItem(BaseModel):
     created_at: datetime
     created_by: str
     in_use: bool
+    # Se esta pessoa pode testar e excluir.
+    can_edit: bool = False
 
 
 class PdfReaderPackageTest(BaseModel):
@@ -809,6 +813,8 @@ class McpServerItem(BaseModel):
     tools_updated_at: datetime | None = None
     used_by: list[McpAgentRef] = Field(default_factory=list)
     updated_at: datetime | None = None
+    # Se esta pessoa pode editar, testar e excluir.
+    can_edit: bool = False
 
 
 class McpTestRequest(BaseModel):

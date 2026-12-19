@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 import test_baboon_assistants as base
 
 from api import baboon_assistants as api
-from baboon import ai_remote, source_remote, sources
+from baboon import ai_access, ai_remote, source_remote, sources
 from baboon import assistants_service as service
 from models import (
     Agent,
@@ -314,8 +314,9 @@ class AssistantDevicesTests(unittest.TestCase):
         permissao = mock.patch.object(
             api, "usuario_tem_permissao", lambda quem, _db, _recurso, acao: pode[quem.id][acao]
         )
+        permissao_ia = mock.patch.object(ai_access, "usuario_tem_permissao", lambda *_a: False)
         lista = mock.patch.object(service, "opcoes_de_maquinas_ia", lambda _db: opcoes)
-        with permissao, lista, TestClient(app) as cliente:
+        with permissao, permissao_ia, lista, TestClient(app) as cliente:
             resposta = cliente.get("/baboon/assistants/admin/ai-device-options")
             self.assertEqual(resposta.status_code, 200)
             corpo = resposta.json()

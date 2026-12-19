@@ -21,6 +21,8 @@ const allCases = [
   { name: "agents-maintenance-1440-dark", route: "/devices", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-maintenance" },
   { name: "agents-maintenance-editor-768-dark", route: "/devices", width: 768, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-maintenance-editor" },
   { name: "agents-health-attention-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-health-attention" },
+  { name: "agents-health-attention-390-light", route: "/devices", width: 390, height: 844, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-health-attention" },
+  { name: "agents-health-attention-320-dark", route: "/devices", width: 320, height: 720, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-health-attention" },
   { name: "agents-readonly-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, readOnlyDomain: "Agents", interaction: "capability-readonly" },
   { name: "agents-create-error-persistent-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, interaction: "agent-create-error" },
   { name: "agents-provisioning-390-dark", route: "/devices", width: 390, height: 844, colorScheme: "dark", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
@@ -187,6 +189,11 @@ const allCases = [
   { name: "assistants-settings-files-1440-light", route: "/agentes/configuracoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "settings-affected-agents" },
   { name: "assistants-settings-own-reader-1440-light", route: "/agentes/configuracoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "settings-own-reader" },
   { name: "assistants-settings-own-reader-320-dark", route: "/agentes/configuracoes", width: 320, height: 900, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "settings-own-reader" },
+  { name: "assistants-readers-1440-light", route: "/agentes/ferramentas?aba=leitores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "pdf-readers" },
+  { name: "assistants-readers-320-dark", route: "/agentes/ferramentas?aba=leitores", width: 320, height: 900, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "pdf-readers" },
+  { name: "assistants-dev-tools-390-light", route: "/agentes/ferramentas?aba=fontes", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "Assistants:create", "AITools:create"], expectedNavItems: 5, interaction: "ai-tools-dev" },
+  { name: "assistants-view-only-tools-1440-dark", route: "/agentes/ferramentas", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 4, interaction: "ai-view-only-tools" },
+  { name: "assistants-view-only-connections-1440-light", route: "/agentes/provedores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 4, interaction: "ai-view-only-connections" },
   { name: "assistants-settings-files-320-dark", route: "/agentes/configuracoes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true },
   // E3: execuções dos agentes, cancelar pergunta e ocupação das máquinas de IA.
   { name: "assistants-runs-1440-light", route: "/agentes/execucoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-steps" },
@@ -232,6 +239,8 @@ try {
     const consoleErrors = [];
     const pageErrors = [];
     const unavailableApiRequests = [];
+    const apiPaths = [];
+    page.on("request", (request) => apiPaths.push(new URL(request.url()).pathname));
     page.on("console", (message) => {
       if (message.type() === "error" && !message.text().includes("ERR_CONNECTION_REFUSED")) {
         consoleErrors.push(message.text());
@@ -259,11 +268,12 @@ try {
           "Templates:view", "Templates:create", "Templates:edit", "Templates:publish", "Templates:set_current", "Templates:download",
           "MCP:access", "MCP:manage", "MCP:audit",
           "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit", "Assistants:act",
+          "AITools:view", "AITools:create", "AITools:manage", "AIConnections:view", "AIConnections:manage",
           "Variables:view", "Variables:create", "Variables:edit", "Variables:delete", "Variables:reveal",
         ].filter((permission) => {
           // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
           if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
-          if (/^Assistants:/.test(permission) && !testCase.assistantData) return false;
+          if (/^(?:Assistants|AITools|AIConnections):/.test(permission) && !testCase.assistantData) return false;
           // Variáveis só nos casos da tela /variables, para não mudar o menu dos demais.
           if (/^Variables:/.test(permission) && testCase.variableData === undefined) return false;
           if (testCase.readOnlyDomain === "Variables" && /^Variables:(?:create|edit|delete|reveal)$/.test(permission)) return false;
@@ -279,6 +289,14 @@ try {
           if (testCase.readOnlyDomain === "Users" && /^Users:(?:create|edit|delete)$/.test(permission)) return false;
           return true;
         });
+        // O servidor diz se a pessoa edita cada item: quem gerencia edita
+        // todos; quem só cria, os próprios.
+        const canEditTool = (own) => permissions.includes("Assistants:manage") || permissions.includes("AITools:manage")
+          || (own && permissions.includes("AITools:create"));
+        // Quem só vê as conexões sabe se há chave, mas não de qual credencial vem.
+        const connectionView = (item) => permissions.includes("Assistants:manage") || permissions.includes("AIConnections:manage")
+          ? item
+          : { ...item, has_api_key: item.has_api_key || Boolean(item.vault_field_name), vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null };
         const emptyCollections = {
           agents: [], robots: [], folders: [], executions: [], schedules: [], roles: [], users: [],
           permissions: [], credentials: [], logs: [], projects: [], cards: [], columns: [], libraries: [],
@@ -518,11 +536,11 @@ try {
                     { id: 3, name: "ChatGPT Agents", kind: "template", model: "computer-use-preview", base_url: "https://api.openai.com", has_api_key: true, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: false, acts: true, runs_in_cloud: true, updated_at: "2026-12-16T09:00:00" },
                     { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: true, acts: false, runs_in_cloud: false, updated_at: null, template: { pedido: { caminho: "/chat/completions" } }, model_options: [], purpose: "conversa" },
                     { id: 6, name: "OpenAI da empresa", kind: "openai", model: "gpt-5", base_url: "https://api.openai.com/v1", has_api_key: true, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: false, acts: false, runs_in_cloud: true, updated_at: null, template: { pedido: { caminho: "/chat/completions" } }, model_options: ["gpt-5"], purpose: "conversa" },
-                  ]
+                  ].map(connectionView)
               : pathname === "/baboon/assistants/admin/source-options" || pathname === "/baboon/assistants/admin/sources"
                 ? [
-                    { id: 1, name: "Pasta de rede da Qualidade", description: "Normas em \\\\servidor\\qualidade.", config: { pasta: "\\\\servidor\\qualidade" }, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", current_version: { mode: "tools", tools: [{ name: "buscar", description: "Procura trechos nos documentos da pasta." }, { name: "listar", description: "Lista os arquivos de uma subpasta." }], can_download: true, id: 3, version_number: 2, sha256: "9f2c1a7b4e8d0c3f6a5b2e1d7c9f0a3b6e8d1c4f7a2b5e9d0c3f6a8b1e4d7c2f", size_bytes: 48213, original_filename: "fonte-pasta-rede.zip", notes: "Busca também em CSV.", published_at: "2026-12-12T08:00:00" }, assistant_count: 1, updated_at: "2026-12-12T08:00:00" },
-                    { id: 2, name: "Arquivo morto", description: null, config: {}, vault_credential_id: null, vault_credential_name: null, current_version: null, assistant_count: 0, updated_at: null },
+                    { id: 1, can_edit: canEditTool(false), name: "Pasta de rede da Qualidade", description: "Normas em \\\\servidor\\qualidade.", config: { pasta: "\\\\servidor\\qualidade" }, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", current_version: { mode: "tools", tools: [{ name: "buscar", description: "Procura trechos nos documentos da pasta." }, { name: "listar", description: "Lista os arquivos de uma subpasta." }], can_download: true, id: 3, version_number: 2, sha256: "9f2c1a7b4e8d0c3f6a5b2e1d7c9f0a3b6e8d1c4f7a2b5e9d0c3f6a8b1e4d7c2f", size_bytes: 48213, original_filename: "fonte-pasta-rede.zip", notes: "Busca também em CSV.", published_at: "2026-12-12T08:00:00" }, assistant_count: 1, updated_at: "2026-12-12T08:00:00" },
+                    { id: 2, can_edit: canEditTool(true), name: "Arquivo morto", description: null, config: {}, vault_credential_id: null, vault_credential_name: null, current_version: null, assistant_count: 0, updated_at: null },
                   ]
               : pathname === "/baboon/assistants/admin/sources/1/versions"
                 ? [
@@ -533,8 +551,8 @@ try {
                 ? { ok: true, pages: 2, preview: "Norma de qualidade\n\nRevisão 4, vigente desde março.", error: null, error_detail: null }
               : pathname === "/baboon/assistants/admin/pdf-readers"
                 ? [
-                    { id: 1, name: "OCR da Qualidade", sha256: "a".repeat(64), size_bytes: 48213, created_at: "2026-12-18T14:20:00", created_by: "operador", in_use: true },
-                    { id: 2, name: "Leitor de notas digitalizadas com nome bem comprido", sha256: "b".repeat(64), size_bytes: 1048576, created_at: "2026-12-10T09:00:00", created_by: "analista.qualidade", in_use: false },
+                    { id: 1, can_edit: canEditTool(true), name: "OCR da Qualidade", sha256: "a".repeat(64), size_bytes: 48213, created_at: "2026-12-18T14:20:00", created_by: "operador", in_use: true },
+                    { id: 2, can_edit: canEditTool(false), name: "Leitor de notas digitalizadas com nome bem comprido", sha256: "b".repeat(64), size_bytes: 1048576, created_at: "2026-12-10T09:00:00", created_by: "analista.qualidade", in_use: false },
                   ]
               : pathname === "/baboon/assistants/admin/settings"
                 ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, source_tool_timeout_seconds: 20, source_answer_timeout_seconds: 150, source_download_timeout_seconds: 60, knowledge_max_file_mb: 50, site_max_mb: 10, site_timeout_seconds: 30, site_max_redirects: 5, attachment_types: ["pdf", "docx", "xlsx", "txt", "csv", "md", "html"], attachment_max_mb: 20, attachment_max_files: 5, attachment_expiry_days: 7, attachment_text_max_chars: 100000, content_filter: { blocked_terms: ["senha", "token de acesso"], mask: ["cpf", "email", "cartao"] }, pdf_reader_location: "cheetah", pdf_reader: "proprio", pdf_reader_provider_id: null, pdf_reader_package_id: 1, pdf_reader_timeout_seconds: 300, reading_ceilings: [{ location: "lion", reader: "pypdf", file_max_mb: null, site_max_mb: null }, { location: "cheetah", reader: "pypdf", file_max_mb: 64, site_max_mb: 50 }, { location: "cheetah", reader: "proprio", file_max_mb: 64, site_max_mb: 50 }], updated_at: null }
@@ -570,17 +588,17 @@ try {
                     { id: 1, name: "Banco do Lion", kind: "lion", base_url: null, template: null, has_api_key: false, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, key_in_url: false, call_via: "lion", available: true, unavailable_reason: null, bases: ["Normas da Qualidade"], updated_at: "2026-12-16T09:00:00" },
                     { id: 3, name: "PostgreSQL do datacenter", kind: "postgres", base_url: "postgresql://vetores@pg-dc01.exemplo.local:5432/vetores", template: null, has_api_key: false, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", vault_field_name: "api_key", key_in_url: false, call_via: "lion", available: true, unavailable_reason: null, bases: [], updated_at: "2026-12-16T11:00:00" },
                     { id: 2, name: "Qdrant da TI com nome de banco bem longo", kind: "http", base_url: "https://qdrant.exemplo.local:6333", template: { operacoes: {} }, has_api_key: false, vault_credential_id: 9, vault_credential_name: null, vault_field_name: "api_key", key_in_url: true, call_via: "maquinas_ia", available: false, unavailable_reason: "Molde inválido: falta a operação buscar.", bases: [], updated_at: null },
-                  ]
+                  ].map(connectionView)
               : pathname === "/baboon/assistants/admin/vector-store-templates"
                 ? []
               : pathname === "/baboon/assistants/admin/mcp-servers"
                 ? [
-                    { id: 1, name: "Power BI (consultas)", description: "Servidor remoto da Microsoft para perguntar sobre os relatórios.", transport: "http", command: null, args: [], env: {}, url: "https://api.fabric.microsoft.com/v1/mcp/powerbi", headers: {}, auth_mode: "oauth_user", auth: { authorization_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize", token_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/token", client_id: "00000000-0000-0000-0000-000000000000", scopes: ["https://analysis.windows.net/powerbi/api/.default"] }, vault_credential_id: null, vault_credential_name: null, secret_env: {}, timeout_seconds: 60, protocol_version: "2025-11-25", device_ids: ["ia-01"], tools: [
+                    { id: 1, can_edit: canEditTool(false), name: "Power BI (consultas)", description: "Servidor remoto da Microsoft para perguntar sobre os relatórios.", transport: "http", command: null, args: [], env: {}, url: "https://api.fabric.microsoft.com/v1/mcp/powerbi", headers: {}, auth_mode: "oauth_user", auth: { authorization_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize", token_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/token", client_id: "00000000-0000-0000-0000-000000000000", scopes: ["https://analysis.windows.net/powerbi/api/.default"] }, vault_credential_id: null, vault_credential_name: null, secret_env: {}, timeout_seconds: 60, protocol_version: "2025-11-25", device_ids: ["ia-01"], tools: [
                       { name: "executar_consulta_dax", title: "Executar consulta DAX", description: "Roda uma consulta DAX num modelo semântico e devolve as linhas.", input_schema: { type: "object" }, annotations: { readOnlyHint: true }, policy: "read" },
                       { name: "listar_workspaces", title: null, description: "Lista os workspaces que a conta enxerga.", input_schema: { type: "object" }, annotations: {}, policy: "act" },
                       { name: "atualizar_conjunto_de_dados_com_nome_de_ferramenta_bem_longo", title: null, description: "Dispara a atualização de um conjunto de dados.", input_schema: { type: "object" }, annotations: { destructiveHint: true }, policy: "off" },
                     ], tools_updated_at: "2026-12-17T09:00:00", used_by: [{ id: 1, name: "Assistente de Normas Internas" }], updated_at: "2026-12-17T09:00:00" },
-                    { id: 2, name: "Arquivos da rede com nome de servidor bem longo para quebrar", description: null, transport: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "D:\\Compartilhado"], env: {}, url: null, headers: {}, auth_mode: "vault", auth: {}, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", secret_env: { API_KEY: "api_key" }, timeout_seconds: 120, protocol_version: null, device_ids: [], tools: [], tools_updated_at: null, used_by: [], updated_at: "2026-12-16T15:00:00" },
+                    { id: 2, can_edit: canEditTool(true), name: "Arquivos da rede com nome de servidor bem longo para quebrar", description: null, transport: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "D:\\Compartilhado"], env: {}, url: null, headers: {}, auth_mode: "vault", auth: {}, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", secret_env: { API_KEY: "api_key" }, timeout_seconds: 120, protocol_version: null, device_ids: [], tools: [], tools_updated_at: null, used_by: [], updated_at: "2026-12-16T15:00:00" },
                   ]
               : pathname === "/baboon/assistants/admin/mcp-server-options"
                 ? [{ id: 1, name: "Power BI (consultas)", description: null, transport: "http", auth_mode: "oauth_user", tools: [
@@ -880,6 +898,15 @@ try {
       await location.click();
       await page.getByRole("option", { name: "Na máquina de IA (Cheetah)" }).click();
       await page.getByText("O leitor próprio não roda no Lion.").waitFor({ state: "detached" });
+      // Enviar e excluir leitores fica em Ferramentas; aqui só se escolhe.
+      if (await page.getByRole("button", { name: "Enviar leitor" }).count()) throw new Error("Envio de leitor ainda em Configurações");
+      const readersTab = page.getByRole("link", { name: "Ferramentas, aba Leitores de PDF" });
+      if (await readersTab.getAttribute("href") !== "/agentes/ferramentas?aba=leitores") throw new Error("Configurações não leva aos leitores");
+      await readersTab.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "pdf-readers") {
+      await page.getByRole("tab", { name: "Leitores de PDF", selected: true }).waitFor();
       // Em uso não exclui; o outro pode ser testado.
       if (!(await page.getByRole("button", { name: "Excluir leitor OCR da Qualidade" }).isDisabled())) {
         throw new Error("Leitor em uso com Excluir liberado");
@@ -889,6 +916,59 @@ try {
       await page.getByRole("button", { name: "Ler este PDF" }).click();
       await page.getByText("Revisão 4, vigente desde março.").waitFor();
       await page.getByRole("heading", { name: "Leitores de PDF próprios" }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "ai-tools-dev") {
+      // Só AITools:create: cria tudo, mexe só no que é dele.
+      await page.getByRole("tab").first().waitFor();
+      const tabs = await page.getByRole("tab").allInnerTexts();
+      if (tabs.join("|") !== "Servidores MCP|Fontes Python|Leitores de PDF|Minhas contas") throw new Error(`Abas do dev: ${tabs.join("|")}`);
+      await page.getByRole("button", { name: "Nova fonte" }).first().waitFor();
+      const alheia = page.locator(".agent-entity").filter({ hasText: "Pasta de rede da Qualidade" }).first();
+      const propria = page.locator(".agent-entity").filter({ hasText: "Arquivo morto" }).first();
+      if (await alheia.getByRole("button", { name: /^Editar/ }).count()) throw new Error("Dev edita fonte de outra pessoa");
+      if (!await propria.getByRole("button", { name: /^Editar/ }).count()) throw new Error("Dev não edita a própria fonte");
+      await page.getByRole("tab", { name: "Leitores de PDF" }).click();
+      await page.getByRole("button", { name: "Testar leitor OCR da Qualidade" }).waitFor();
+      if (await page.getByRole("button", { name: /Leitor de notas/ }).count()) throw new Error("Dev mexe no leitor de outra pessoa");
+      await page.getByRole("button", { name: "Enviar leitor" }).waitFor();
+      await page.getByRole("tab", { name: "Fontes Python" }).click();
+      await propria.waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "ai-view-only-tools" || testCase.interaction === "ai-view-only-connections") {
+      // Só ver: nenhum botão de mexer e nenhum pedido que o servidor recusaria.
+      const semBotoes = async (onde) => {
+        const botoes = await page.getByRole("main").getByRole("button", { name: /^(?:Nov[oa] |Editar|Testar|Excluir|Enviar|Mais ações|Ações)/ }).allInnerTexts();
+        if (botoes.length) throw new Error(`Só visualização com botões em ${onde}: ${botoes.join("|")}`);
+      };
+      if (testCase.interaction === "ai-view-only-tools") {
+        await page.getByText("Power BI (consultas)").first().waitFor();
+        await semBotoes("Servidores MCP");
+        await page.getByRole("button", { name: /^Ferramentas/ }).first().click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByText("Executar consulta DAX").first().waitFor();
+        if (await dialog.getByRole("combobox").count() || await dialog.getByRole("button", { name: "Salvar ferramentas" }).count()) throw new Error("Só visualização muda ferramenta");
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "detached" });
+        await page.getByRole("tab", { name: "Leitores de PDF" }).click();
+        await page.getByText("OCR da Qualidade").first().waitFor();
+        await semBotoes("Leitores de PDF");
+        await page.getByRole("tab", { name: "Fontes Python" }).click();
+        await page.getByText("Pasta de rede da Qualidade").first().waitFor();
+        await semBotoes("Fontes Python");
+      } else {
+        await page.getByText("OpenAI da empresa").first().waitFor();
+        await semBotoes("Provedores");
+        // Os avisos de credencial são de quem configura.
+        if (await page.getByText(/credencial excluída/i).count()) throw new Error("Só visualização acusa credencial excluída");
+        await page.locator("#primary-navigation").getByRole("link", { name: "Conhecimento" }).click();
+        await page.getByText("PostgreSQL do datacenter").first().waitFor();
+        await semBotoes("Bancos de vetores");
+        if (await page.getByText(/credencial excluída/i).count()) throw new Error("Só visualização acusa credencial excluída");
+      }
+      const proibidos = apiPaths.filter((item) => /\/(?:vault-credentials|provider-templates|vector-store-templates|global-variables|ai-device-options)$/.test(item));
+      if (proibidos.length) throw new Error(`Só visualização pediu: ${proibidos.join(", ")}`);
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-catalog-empty") {
@@ -1315,7 +1395,17 @@ try {
       await card.waitFor();
       agentHealthAttentionWorks = await page.locator(".agent-card").count() === 1
         && await card.getByText("Heartbeat atrasado").isVisible()
-        && await card.getByText("Há 3 min").isVisible();
+        && await card.getByText("Há 3 min").isVisible()
+        // O nome aparece inteiro e não encosta no aviso de conexão.
+        && await card.evaluate((element) => {
+          const name = element.querySelector(".agent-card-identity h3");
+          const text = document.createRange();
+          text.selectNodeContents(name);
+          const a = text.getBoundingClientRect();
+          const b = element.querySelector(".agent-status").getBoundingClientRect();
+          const sameRow = a.bottom > b.top && b.bottom > a.top;
+          return name.scrollWidth <= name.clientWidth && (!sameRow || b.left - a.right >= 8);
+        });
       await page.waitForTimeout(180);
     }
     let agentDisplayEditorWorks = null;

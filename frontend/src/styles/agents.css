@@ -770,6 +770,28 @@
   gap: 11px;
 }
 
+.agent-card-identity > div:last-child {
+  min-width: 0;
+}
+
+/* Tela estreita: o aviso de conexão desce e o nome aparece inteiro. */
+@media (max-width: 480px) {
+  .agent-card-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .agent-card-identity {
+    flex: 1 1 100%;
+  }
+
+  .agent-card-header .agent-card-identity h3 {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 .agent-avatar {
   width: 38px;
   height: 38px;

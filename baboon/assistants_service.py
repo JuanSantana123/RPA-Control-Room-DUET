@@ -43,7 +43,7 @@ from sqlalchemy.orm import Session, object_session
 from agents.workload import AI_ROLES
 from auth.permissions import usuario_tem_permissao
 from baboon import (
-    ai_provider, ai_remote, assistant_runs, document_provider, document_template, embedding_provider,
+    ai_access, ai_provider, ai_remote, assistant_runs, document_provider, document_template, embedding_provider,
     embedding_template, knowledge_extract, pdf_reading, provider_session, provider_template, provider_values,
     release_devices, source_errors, source_remote, sources,
 )
@@ -1858,6 +1858,8 @@ def salvar_fonte(
     agora = _utcnow()
     if source_id:
         fonte = _obter_fonte(db, source_id)
+        exigir_edicao_de_ferramenta(db, actor, fonte)
+        _exigir_fora_do_ar(db, actor, "sources", "source_id", fonte.id)
         evento = "source.update"
     else:
         fonte = BaboonSource(created_at=agora, created_by_user_id=actor.id)
@@ -1904,6 +1906,7 @@ def _funcoes_que_agem(valor: list[str] | None) -> list[str] | None:
 
 def excluir_fonte(db: Session, actor: User, source_id: int) -> None:
     fonte = _obter_fonte(db, source_id)
+    exigir_edicao_de_ferramenta(db, actor, fonte)
     for assistente, snapshot in _versoes_no_ar(db):
         if any(item.get("source_id") == fonte.id for item in snapshot.get("sources") or []):
             raise AssistantServiceError(
@@ -1939,6 +1942,7 @@ def publicar_versao(
     notes: str | None,
 ) -> BaboonSourceVersion:
     fonte = _obter_fonte(db, source_id)
+    exigir_edicao_de_ferramenta(db, actor, fonte)
     try:
         pacote = sources.gravar_pacote(content)
     except sources.SourceError as erro:
@@ -2111,11 +2115,35 @@ _FALHAS_AO_VER_ERRO = {
 }
 
 
+def _pode_ver_o_erro(db: Session, usuario: User, etapa: BaboonAssistantRunStep) -> bool:
+    """O erro de uma conversa pode trazer dados dela: só Assistants:manage vê.
+
+    Erro de um teste: quem gerencia as ferramentas, ou quem fez o teste.
+    """
+
+    if pode_gerenciar(db, usuario):
+        return True
+    if etapa.run_id is not None:
+        return False
+    if ai_access.pode(db, usuario, ai_access.FERRAMENTAS, "manage"):
+        return True
+    return (
+        db.query(BaboonAssistantAuditEvent.id)
+        .filter(
+            BaboonAssistantAuditEvent.event == "source.test",
+            BaboonAssistantAuditEvent.actor_user_id == usuario.id,
+            BaboonAssistantAuditEvent.detail.like(f"%; etapa {etapa.id}"),
+        )
+        .first()
+        is not None
+    )
+
+
 def ver_erro_da_fonte(db: Session, actor: User, step_id: int) -> dict:
     """Busca na máquina o texto do erro de uma etapa. O conteúdo não é guardado."""
 
     etapa = db.get(BaboonAssistantRunStep, step_id)
-    if etapa is None:
+    if etapa is None or not _pode_ver_o_erro(db, actor, etapa):
         raise AssistantServiceError(404, "Etapa não encontrada.")
     if not source_errors.tem_detalhe(etapa):
         raise AssistantServiceError(409, "Esta etapa não tem detalhes do erro para mostrar.")
@@ -2148,6 +2176,7 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
     """
 
     fonte = _obter_fonte(db, source_id)
+    exigir_edicao_de_ferramenta(db, actor, fonte)
     pergunta = _pergunta(pergunta)
     pronta = _preparar_execucao(db, fonte, source_remote.ExecutorRemoto(db))
     capacidades = pronta.capacidades or {"tools": [], "responder": False}
@@ -2190,7 +2219,9 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
     registrar_auditoria(
         db, event="source.test", outcome="error" if erro else "allowed",
         message="Teste de fonte.", actor=actor, source_id=fonte.id,
-        detail=f"{escolhida or '-'}: " + (erro or f"{len(resultados)} trecho(s)"),
+        # A etapa fica no fim: é por ela que quem testou abre os detalhes do erro.
+        detail=f"{escolhida or '-'}: " + (erro or f"{len(resultados)} trecho(s)")
+        + (f"; etapa {passo_do_erro}" if passo_do_erro else ""),
     )
     db.commit()
     return {
@@ -2594,6 +2625,35 @@ def listar_assistentes_admin(db: Session) -> list[BaboonAssistant]:
 
 def pode_gerenciar(db: Session, usuario: User) -> bool:
     return usuario_tem_permissao(usuario, db, RESOURCE, "manage")
+
+
+def exigir_edicao_de_ferramenta(db: Session, usuario: User, item) -> None:
+    """Fonte, servidor MCP ou leitor de PDF: com AITools:create, só os próprios."""
+
+    if not ai_access.pode_editar(db, usuario, item):
+        raise AssistantServiceError(403, "Você só pode mexer no que foi criado por você.")
+
+
+def _exigir_fora_do_ar(db: Session, usuario: User, lista: str, chave: str, item_id: int) -> None:
+    """Configuração de Fonte e servidor MCP valem na hora para quem conversa.
+
+    Por isso, com um agente no ar usando o item, só quem gerencia muda. O
+    código da Fonte não entra aqui: a versão fica presa na publicação.
+    """
+
+    if ai_access.pode(db, usuario, ai_access.FERRAMENTAS, "manage"):
+        return
+    nomes = {
+        assistente.name
+        for assistente, copia in _versoes_no_ar(db)
+        if any(isinstance(i, dict) and i.get(chave) == item_id for i in copia.get(lista) or [])
+    }
+    if nomes:
+        raise AssistantServiceError(
+            409,
+            f"Em uso por agente no ar: {', '.join(sorted(nomes))[:300]}. A mudança valeria na hora para quem "
+            "conversa. Peça a quem tem a permissão AITools:manage.",
+        )
 
 
 def _exigir_edicao(db: Session, usuario: User, assistente: BaboonAssistant) -> None:

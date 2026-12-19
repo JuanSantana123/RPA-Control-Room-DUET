@@ -352,6 +352,47 @@ PERMISSOES_INICIAIS = [
     ("Assistants", "act"),
 
     # ========================================================
+    # FERRAMENTAS DE IA
+    # ========================================================
+    #
+    # Fontes, servidores MCP e leitores de PDF próprios.
+    # Assistants:manage já inclui tudo daqui.
+    #
+    # view:
+    #     Ver os cadastros, sem mudar nada.
+    #
+    # create:
+    #     Criar, testar, editar e excluir só o que a própria
+    #     pessoa criou. Uma Fonte lê as credenciais de
+    #     automação do Vault ligadas a ela: dar esta permissão
+    #     só para quem pode usar essas credenciais.
+    #
+    # manage:
+    #     Editar, testar e excluir os de qualquer pessoa.
+    # ========================================================
+
+    ("AITools", "view"),
+    ("AITools", "create"),
+    ("AITools", "manage"),
+
+    # ========================================================
+    # CONEXÕES DE IA
+    # ========================================================
+    #
+    # Provedores de IA e bancos de vetores.
+    # Assistants:manage já inclui tudo daqui.
+    #
+    # view:
+    #     Ver os cadastros, sem a chave nem a credencial.
+    #
+    # manage:
+    #     Criar, testar, editar e excluir.
+    # ========================================================
+
+    ("AIConnections", "view"),
+    ("AIConnections", "manage"),
+
+    # ========================================================
     # VARIÁVEIS GLOBAIS
     # ========================================================
     #

@@ -4,7 +4,7 @@ import { useAuth } from "../../context/useAuth";
 import { LayoutDashboard, Monitor, Workflow, PlayCircle, History, CalendarClock, KeyRound, ShieldCheck, Users, FileText, LayoutTemplate, LogOut, Sparkles, ChevronDown, Variable, X, type LucideIcon } from "lucide-react";
 import { BrandMark } from "../brand/BrandMark";
 import { Button, IconButton } from "../ui/Button";
-import { visibleSections } from "../baboon/assistants/agentSections";
+import { AGENT_PERMISSIONS, agentAccess, visibleSections } from "../baboon/assistants/agentSections";
 import { useAgentScreens } from "../../hooks/baboon/useAgentScreens";
 
 interface NavigationItem {
@@ -25,7 +25,6 @@ interface NavigationGroup {
 }
 
 const AI_GROUP_COLLAPSED_KEY = "savannaz.nav.ia.fechado";
-const ASSISTANT_PERMISSIONS = ["Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit"];
 
 function readCollapsed(): boolean {
   try { return window.localStorage.getItem(AI_GROUP_COLLAPSED_KEY) === "1"; } catch { return false; }
@@ -60,14 +59,9 @@ const navigationGroups: NavigationGroup[] = [
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { logout, can } = useAuth();
-  const canUse = can("Assistants:use");
-  const canCreate = can("Assistants:create");
-  const canManage = can("Assistants:manage");
-  const canAudit = can("Assistants:audit");
-  const anyAssistantAccess = ASSISTANT_PERMISSIONS.some(can);
   // Mesma regra da página: quem vê o quê vem de agentSections.ts.
-  const screens = useAgentScreens(anyAssistantAccess);
-  const agentItems: NavigationItem[] = visibleSections({ canUse, canCreate, canManage, canAudit, newScreens: screens.newScreens })
+  const screens = useAgentScreens(AGENT_PERMISSIONS.some(can));
+  const agentItems: NavigationItem[] = visibleSections(agentAccess(can, screens.newScreens))
     .map((section) => ({ to: section.path, label: section.label, permissions: [], icon: section.icon, end: section.id === "catalogo" }));
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggleCollapsed = () => {

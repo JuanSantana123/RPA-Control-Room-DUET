@@ -8,7 +8,9 @@
 #       Assistants:manage edita todos, publica e exclui);
 #     - pastas dos assistentes (Assistants:create ou manage
 #       lê; Assistants:manage cria, edita e exclui);
-#     - fontes e provedores de IA (Assistants:manage);
+#     - fontes, servidores MCP e leitores de PDF (AITools);
+#     - provedores de IA e bancos de vetores (AIConnections);
+#       nos dois, Assistants:manage também vale;
 #     - auditoria (Assistants:audit).
 #
 # As regras ficam em baboon/assistants_service.py.
@@ -27,6 +29,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from auth.permissions import get_db, get_usuario_atual, require_permission, usuario_tem_permissao
+from baboon import ai_access
 from baboon import assistants_service as service
 from baboon import chat_attachments, knowledge_service, sources
 from baboon import mcp_service, pdf_custom, pdf_remote, vector_store_service
@@ -160,6 +163,55 @@ def _exigir_algum_acesso(
         if usuario_tem_permissao(usuario, db, RESOURCE, acao):
             return usuario
     raise HTTPException(status_code=403, detail="Permissão insuficiente")
+
+
+def _exigir_ia(recurso: str, acao: str):
+    """Permissão separada de ferramentas ou conexões de IA (baboon/ai_access.py)."""
+
+    def conferir(
+        usuario: User = Depends(get_usuario_atual),
+        db: Session = Depends(get_db),
+    ) -> User:
+        if ai_access.pode(db, usuario, recurso, acao):
+            return usuario
+        raise HTTPException(status_code=403, detail="Permissão insuficiente")
+
+    return conferir
+
+
+def _exigir_um_destes(*opcoes: tuple[str, str], agentes: tuple[str, ...] = ()):
+    """Qualquer uma das permissões de IA, ou uma das ações dos Agentes."""
+
+    def conferir(
+        usuario: User = Depends(get_usuario_atual),
+        db: Session = Depends(get_db),
+    ) -> User:
+        if any(usuario_tem_permissao(usuario, db, RESOURCE, acao) for acao in agentes) or any(
+            ai_access.pode(db, usuario, recurso, acao) for recurso, acao in opcoes
+        ):
+            return usuario
+        raise HTTPException(status_code=403, detail="Permissão insuficiente")
+
+    return conferir
+
+
+# Só nomes de credenciais, para ligar a uma Fonte, servidor MCP ou conexão.
+_exigir_escolher_credencial = _exigir_um_destes(
+    (ai_access.FERRAMENTAS, "create"), (ai_access.CONEXOES, "manage")
+)
+_exigir_escolher_maquina = _exigir_um_destes((ai_access.FERRAMENTAS, "create"), agentes=("create", "manage"))
+# Saber quais telas existem não abre conversas, bases nem execuções.
+_exigir_alguma_tela = _exigir_um_destes(
+    (ai_access.FERRAMENTAS, "view"), (ai_access.CONEXOES, "view"), agentes=("use", "create", "manage", "audit")
+)
+# Testar um servidor com login por pessoa pede a conta de quem testa.
+_exigir_conta_mcp = _exigir_um_destes(
+    (ai_access.FERRAMENTAS, "create"), agentes=("use", "create", "manage", "audit")
+)
+
+
+def _fonte_para(db: Session, usuario: User, fonte) -> SourceItem:
+    return SourceItem(**service.serializar_fonte(db, fonte), can_edit=ai_access.pode_editar(db, usuario, fonte))
 
 
 # Campos novos do agente: o que não vier no pedido fica como está.
@@ -776,11 +828,11 @@ def capacidades(
     "/ui-flags",
     response_model=UiFlags,
     summary="Chaves das telas dos Agentes",
-    description="Se as telas novas de Agentes estão ligadas. Qualquer permissão dos Agentes lê.",
+    description="Se as telas novas de Agentes estão ligadas. Qualquer permissão dos Agentes, de ferramentas ou de conexões de IA lê.",
 )
 def ler_chaves_das_telas(
     db: Session = Depends(get_db),
-    usuario=Depends(_exigir_algum_acesso),
+    usuario=Depends(_exigir_alguma_tela),
 ):
     return UiFlags(new_screens=service.ler_telas_novas(db))
 
@@ -1203,7 +1255,7 @@ def listar_responsaveis(
 )
 def opcoes_maquinas_ia(
     db: Session = Depends(get_db),
-    usuario=Depends(_exigir_criar_ou_gerenciar),
+    usuario=Depends(_exigir_escolher_maquina),
 ):
     return [AiDeviceOption(**item) for item in service.opcoes_de_maquinas_ia(db)]
 
@@ -1242,22 +1294,22 @@ def opcoes_fontes(
 @router.get("/admin/sources", response_model=list[SourceItem], summary="Listar fontes")
 def listar_fontes(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "view")),
 ):
-    return [SourceItem(**service.serializar_fonte(db, f)) for f in service.listar_fontes(db)]
+    return [_fonte_para(db, usuario, f) for f in service.listar_fontes(db)]
 
 
 @router.post("/admin/sources", response_model=SourceItem, status_code=201, summary="Criar fonte")
 def criar_fonte(
     payload: SourceSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         fonte = service.salvar_fonte(db, usuario, source_id=None, **payload.model_dump())
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    return SourceItem(**service.serializar_fonte(db, fonte))
+    return _fonte_para(db, usuario, fonte)
 
 
 @router.put("/admin/sources/{source_id}", response_model=SourceItem, summary="Editar fonte")
@@ -1265,20 +1317,20 @@ def editar_fonte(
     source_id: int,
     payload: SourceSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         fonte = service.salvar_fonte(db, usuario, source_id=source_id, **payload.model_dump())
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    return SourceItem(**service.serializar_fonte(db, fonte))
+    return _fonte_para(db, usuario, fonte)
 
 
 @router.delete("/admin/sources/{source_id}", response_model=ActionResult, summary="Excluir fonte")
 def excluir_fonte(
     source_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         service.excluir_fonte(db, usuario, source_id)
@@ -1295,7 +1347,7 @@ def excluir_fonte(
 def listar_versoes(
     source_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "view")),
 ):
     try:
         versoes = service.listar_versoes(db, source_id)
@@ -1315,7 +1367,7 @@ async def publicar_versao(
     file: UploadFile = File(...),
     notes: str | None = Form(default=None),
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     conteudo = await file.read(sources.MAX_ZIP_BYTES + 1)
     try:
@@ -1341,7 +1393,7 @@ def testar_busca(
     source_id: int,
     payload: SourceTestRequest,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         return SourceTestResult(
@@ -1359,7 +1411,7 @@ def testar_busca(
 )
 def listar_credenciais(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_escolher_credencial),
 ):
     return [VaultCredentialOption(**item) for item in service.opcoes_de_credencial(db)]
 
@@ -1372,7 +1424,7 @@ def listar_credenciais(
 )
 def listar_variaveis_globais(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     return [GlobalVariableOption(**item) for item in service.opcoes_de_variavel(db)]
 
@@ -1388,9 +1440,9 @@ def listar_variaveis_globais(
 )
 def listar_leitores_de_pdf(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "view")),
 ):
-    return [PdfReaderPackageItem(**leitor) for leitor in pdf_custom.listar(db)]
+    return [PdfReaderPackageItem(**leitor) for leitor in pdf_custom.listar(db, usuario)]
 
 
 @router.post(
@@ -1400,14 +1452,14 @@ def listar_leitores_de_pdf(
     summary="Enviar leitor de PDF próprio (ZIP)",
     description=(
         "O código roda na máquina de IA, nunca no Lion. Fica na auditoria quem enviou. "
-        "Requer 'Assistants:manage'."
+        "Requer 'AITools:create' ou 'Assistants:manage'."
     ),
 )
 def enviar_leitor_de_pdf(
     name: str = Form(...),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         conteudo = _ler_envio(file, sources.MAX_ZIP_BYTES)
@@ -1424,7 +1476,7 @@ def enviar_leitor_de_pdf(
 def excluir_leitor_de_pdf(
     reader_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         pdf_custom.excluir(db, usuario, reader_id)
@@ -1444,7 +1496,7 @@ def testar_leitor_de_pdf(
     reader_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         conteudo = _ler_envio(file, pdf_remote.MAX_PDF_BYTES)
@@ -1506,14 +1558,15 @@ def previa_agentes_afetados(
     "/admin/vector-stores",
     response_model=list[VectorStoreItem],
     summary="Listar bancos de vetores",
-    description="O banco do Lion vem primeiro e nunca mostra o endereço. Requer 'Assistants:manage'.",
+    description="O banco do Lion vem primeiro e nunca mostra o endereço. Requer 'AIConnections:view' ou 'Assistants:manage'.",
 )
 def listar_bancos_de_vetores(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
 ):
+    configura = ai_access.pode(db, usuario, ai_access.CONEXOES, "manage")
     return [
-        VectorStoreItem(**vector_store_service.serializar_banco(db, b))
+        VectorStoreItem(**vector_store_service.serializar_banco(db, b, para_quem_configura=configura))
         for b in vector_store_service.listar_bancos(db)
     ]
 
@@ -1525,7 +1578,7 @@ def listar_bancos_de_vetores(
     description="Pontos de partida editáveis. Nenhum fica fixo no servidor.",
 )
 def moldes_prontos_de_banco(
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
 ):
     return [VectorStoreTemplatePreset(**m) for m in vector_store_service.moldes_prontos()]
 
@@ -1539,7 +1592,7 @@ def moldes_prontos_de_banco(
 def criar_banco_de_vetores(
     payload: VectorStoreSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         banco = vector_store_service.salvar_banco(db, usuario, store_id=None, **payload.model_dump())
@@ -1558,7 +1611,7 @@ def editar_banco_de_vetores(
     store_id: int,
     payload: VectorStoreSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         banco = vector_store_service.salvar_banco(db, usuario, store_id=store_id, **payload.model_dump())
@@ -1575,7 +1628,7 @@ def editar_banco_de_vetores(
 def excluir_banco_de_vetores(
     store_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         vector_store_service.excluir_banco(db, usuario, store_id)
@@ -1593,7 +1646,7 @@ def excluir_banco_de_vetores(
 def testar_banco_de_vetores(
     store_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         resposta = vector_store_service.testar_banco(db, usuario, store_id)
@@ -1610,13 +1663,13 @@ def testar_banco_de_vetores(
     "/admin/mcp-servers",
     response_model=list[McpServerItem],
     summary="Listar servidores MCP",
-    description="Nunca traz valores do Vault nem tokens. Requer 'Assistants:manage'.",
+    description="Nunca traz valores do Vault nem tokens. Requer 'AITools:view' ou 'Assistants:manage'.",
 )
 def listar_servidores_mcp(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "view")),
 ):
-    return [McpServerItem(**s) for s in mcp_service.listar_servidores(db)]
+    return [McpServerItem(**s) for s in mcp_service.listar_servidores(db, usuario)]
 
 
 @router.post(
@@ -1628,13 +1681,13 @@ def listar_servidores_mcp(
 def criar_servidor_mcp(
     payload: McpServerSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         servidor = mcp_service.salvar_servidor(db, usuario, server_id=None, **payload.model_dump())
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    return McpServerItem(**mcp_service.serializar_servidor(db, servidor))
+    return McpServerItem(**mcp_service.serializar_servidor(db, servidor, usuario))
 
 
 @router.put(
@@ -1647,13 +1700,13 @@ def editar_servidor_mcp(
     server_id: int,
     payload: McpServerSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         servidor = mcp_service.salvar_servidor(db, usuario, server_id=server_id, **payload.model_dump())
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    return McpServerItem(**mcp_service.serializar_servidor(db, servidor))
+    return McpServerItem(**mcp_service.serializar_servidor(db, servidor, usuario))
 
 
 @router.delete(
@@ -1665,7 +1718,7 @@ def editar_servidor_mcp(
 def excluir_servidor_mcp(
     server_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         mcp_service.excluir_servidor(db, usuario, server_id)
@@ -1685,7 +1738,7 @@ def testar_servidor_mcp(
     server_id: int,
     payload: McpTestRequest,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         resultado = mcp_service.testar_servidor(db, usuario, server_id, payload.agent_id)
@@ -1704,7 +1757,7 @@ def testar_servidor_mcp(
 def descobrir_login_mcp(
     payload: McpDiscoverRequest,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         resultado = mcp_service.descobrir_login(db, usuario, payload.url, payload.agent_id)
@@ -1733,7 +1786,7 @@ def opcoes_servidores_mcp(
 )
 def minhas_contas_mcp(
     db: Session = Depends(get_db),
-    usuario=Depends(_exigir_algum_acesso),
+    usuario=Depends(_exigir_conta_mcp),
 ):
     return [McpConnection(**c) for c in mcp_service.conexoes(db, usuario)]
 
@@ -1748,7 +1801,7 @@ def conectar_conta_mcp(
     server_id: int,
     payload: McpConnectRequest,
     db: Session = Depends(get_db),
-    usuario=Depends(_exigir_algum_acesso),
+    usuario=Depends(_exigir_conta_mcp),
 ):
     try:
         resultado = mcp_service.iniciar_login(db, usuario, server_id, payload.redirect_uri)
@@ -1767,7 +1820,7 @@ def conectar_conta_mcp(
 def concluir_conta_mcp(
     payload: McpOauthComplete,
     db: Session = Depends(get_db),
-    usuario=Depends(_exigir_algum_acesso),
+    usuario=Depends(_exigir_conta_mcp),
 ):
     try:
         resultado = mcp_service.concluir_login(db, usuario, payload.state, payload.code)
@@ -1784,7 +1837,7 @@ def concluir_conta_mcp(
 def desconectar_conta_mcp(
     server_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(_exigir_algum_acesso),
+    usuario=Depends(_exigir_conta_mcp),
 ):
     try:
         mcp_service.desconectar(db, usuario, server_id)
@@ -1800,9 +1853,13 @@ def desconectar_conta_mcp(
 @router.get("/admin/providers", response_model=list[ProviderItem], summary="Listar provedores de IA")
 def listar_provedores(
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
 ):
-    return [ProviderItem(**service.serializar_provedor(p)) for p in service.listar_provedores(db)]
+    configura = ai_access.pode(db, usuario, ai_access.CONEXOES, "manage")
+    return [
+        ProviderItem(**service.serializar_provedor(p, para_quem_configura=configura))
+        for p in service.listar_provedores(db)
+    ]
 
 
 @router.get(
@@ -1812,7 +1869,7 @@ def listar_provedores(
     description="Pontos de partida editáveis (Claude e formato OpenAI). Nenhum fica fixo no servidor.",
 )
 def moldes_prontos(
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
 ):
     return [ProviderTemplatePreset(**m) for m in service.moldes_prontos()]
 
@@ -1821,7 +1878,7 @@ def moldes_prontos(
 def criar_provedor(
     payload: ProviderSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         provedor = service.salvar_provedor(db, usuario, provider_id=None, **payload.model_dump())
@@ -1840,7 +1897,7 @@ def editar_provedor(
     provider_id: int,
     payload: ProviderSave,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         provedor = service.salvar_provedor(db, usuario, provider_id=provider_id, **payload.model_dump())
@@ -1853,7 +1910,7 @@ def editar_provedor(
 def excluir_provedor(
     provider_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         service.excluir_provedor(db, usuario, provider_id)
@@ -1871,7 +1928,7 @@ def excluir_provedor(
 def testar_provedor(
     provider_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         resultado = service.testar_provedor(db, usuario, provider_id)
@@ -1896,7 +1953,7 @@ def testar_provedor(
 def buscar_modelos(
     provider_id: int,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
 ):
     try:
         modelos = service.buscar_modelos_do_provedor(db, usuario, provider_id)
@@ -1982,7 +2039,7 @@ def ver_erro_da_fonte(
     step_id: int,
     response: Response,
     db: Session = Depends(get_db),
-    usuario=Depends(require_permission(RESOURCE, "manage")),
+    usuario=Depends(_exigir_ia(ai_access.FERRAMENTAS, "create")),
 ):
     try:
         detalhe = service.ver_erro_da_fonte(db, usuario, step_id)

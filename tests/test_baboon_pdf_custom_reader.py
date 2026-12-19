@@ -202,7 +202,7 @@ class CadastroTests(_ComPacotes):
         self.assertEqual(
             (leitor["name"], leitor["created_by"], leitor["in_use"]), ("Meu OCR", self.admin.username, False))
         self.assertGreater(leitor["size_bytes"], 0)
-        self.assertEqual(pdf_custom.listar(self.db), [leitor])
+        self.assertEqual(pdf_custom.listar(self.db, self.admin), [leitor])
         evento, = self._eventos("pdf_reader.upload")
         self.assertEqual(evento.actor_user_id, self.admin.id)
         self.assertIn(leitor["sha256"], evento.detail)
@@ -226,7 +226,7 @@ class CadastroTests(_ComPacotes):
         dados = self._configurar(
             pdf_reader_location="cheetah", pdf_reader="proprio", pdf_reader_package_id=leitor["id"])
         self.assertEqual((dados["pdf_reader"], dados["pdf_reader_package_id"]), ("proprio", leitor["id"]))
-        self.assertTrue(pdf_custom.listar(self.db)[0]["in_use"])
+        self.assertTrue(pdf_custom.listar(self.db, self.admin)[0]["in_use"])
         self.assertTrue(any(leitor["sha256"] in (e.detail or "") for e in self._eventos("settings.update")))
         dados = self._configurar(pdf_reader="pypdf")
         self.assertIsNone(dados["pdf_reader_package_id"])
@@ -244,7 +244,7 @@ class CadastroTests(_ComPacotes):
         arquivo = ai_remote.caminho_pacote(leitor["sha256"])
         self.assertTrue(arquivo.exists())
         pdf_custom.excluir(self.db, self.admin, leitor["id"])
-        self.assertEqual(pdf_custom.listar(self.db), [])
+        self.assertEqual(pdf_custom.listar(self.db, self.admin), [])
         self.assertFalse(arquivo.exists())
         self.assertIn(leitor["sha256"], self._eventos("pdf_reader.delete")[0].detail)
         self._recusa(404, "não encontrado", pdf_custom.excluir, self.db, self.admin, leitor["id"])

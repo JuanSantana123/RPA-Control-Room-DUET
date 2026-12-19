@@ -41,6 +41,17 @@ def test_assistants_act_permission_exists():
     assert assistants == {"use", "create", "manage", "audit", "act"}
 
 
+def test_ai_tools_and_connections_permissions():
+    from permissions import PERMISSOES_INICIAIS
+
+    def actions(name):
+        return {action for resource, action in PERMISSOES_INICIAIS if resource == name}
+
+    assert actions("AITools") == {"view", "create", "manage"}
+    # Provedor e banco de vetores não guardam quem criou: não existe "create".
+    assert actions("AIConnections") == {"view", "manage"}
+
+
 def test_global_variable_models_match_the_design():
     from models import Execution, GlobalVariable, GlobalVariableEvent, RobotVersion
 

@@ -35,6 +35,7 @@
 
 import { Lock, LockOpen, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
@@ -51,7 +52,6 @@ import { AgentHeaderActions } from "./agentUi";
 import { CheckList } from "./AssistantFormParts";
 import ContentFilterFields from "./ContentFilterFields";
 import { contentFilterDraftError, sameMasks, sameTerms, termsFromText, termsToText, type ContentFilterDraft } from "./contentFilter";
-import PdfReaderPackages from "./PdfReaderPackages";
 import { effectiveLimits, readingCeiling, readingNotice, summarizeLimits } from "./readingLimits";
 
 const CEILINGS_CONFIRMATION = "ALTERAR LIMITES";
@@ -72,7 +72,7 @@ const PDF_READERS: Array<{ id: PdfReader; name: string; hint: string }> = [
     { id: "pdfminer", name: "pdfminer.six", hint: "Mantém melhor a ordem do texto em colunas e tabelas." },
     { id: "pypdfium2", name: "pypdfium2", hint: "Rápido. Usa o motor de PDF do Chrome." },
     { id: "externo", name: "Leitor externo (provedor de documentos)", hint: "Um serviço por API, por exemplo para PDF escaneado. Configure em Provedores de IA, com a finalidade Documentos." },
-    { id: "proprio", name: "Leitor próprio (ZIP)", hint: "O código que você enviou em Leitores de PDF próprios. Só roda na máquina de IA." },
+    { id: "proprio", name: "Leitor próprio (ZIP)", hint: "O código enviado em Ferramentas, aba Leitores de PDF. Só roda na máquina de IA." },
 ];
 
 type NumberField = { key: NumberKey; label: string; description: string; min: number; max?: number };
@@ -499,8 +499,8 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                         </PremiumSelect>
                         <p className="ui-field__description">
                             {ownReaders.data?.length === 0
-                                ? "Nenhum leitor enviado. Envie o ZIP em Leitores de PDF próprios, logo abaixo."
-                                : "Teste o leitor antes de salvar, em Leitores de PDF próprios, logo abaixo."}
+                                ? "Nenhum leitor enviado."
+                                : "Teste o leitor antes de salvar."}
                         </p>
                         {pdfPackageError && <span className="ui-field__error" role="alert">{pdfPackageError}</span>}
                     </div>
@@ -516,9 +516,10 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                     error={errors[PDF_TIMEOUT_FIELD.key]}
                     onChange={(event) => set(PDF_TIMEOUT_FIELD.key, event.target.value)}
                 />
+                <p>
+                    Para enviar, testar ou excluir um leitor próprio, abra <Link to="/agentes/ferramentas?aba=leitores">Ferramentas, aba Leitores de PDF</Link>.
+                </p>
             </section>
-
-            <PdfReaderPackages readers={ownReaders} />
 
             <section className="assistant-settings__group" aria-labelledby="assistant-settings-attachments">
                 <h3 id="assistant-settings-attachments">Anexos do chat</h3>

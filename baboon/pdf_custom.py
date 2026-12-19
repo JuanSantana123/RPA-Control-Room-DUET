@@ -22,7 +22,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from baboon import ai_remote, knowledge_extract, pdf_remote, sources
+from baboon import ai_access, ai_remote, knowledge_extract, pdf_remote, sources
 from baboon import assistants_service as service
 from baboon.sources import SourceError
 from core.db_wait import soltar_banco
@@ -134,7 +134,7 @@ def em_uso(db: Session) -> int | None:
     return linha.pdf_reader_package_id if linha is not None else None
 
 
-def _serializar(leitor: BaboonPdfReaderPackage, usado: int | None) -> dict:
+def _serializar(db: Session, leitor: BaboonPdfReaderPackage, usado: int | None, usuario: User) -> dict:
     return {
         "id": leitor.id,
         "name": leitor.name,
@@ -143,13 +143,14 @@ def _serializar(leitor: BaboonPdfReaderPackage, usado: int | None) -> dict:
         "created_at": leitor.created_at,
         "created_by": leitor.created_by_username,
         "in_use": leitor.id == usado,
+        "can_edit": ai_access.pode_editar(db, usuario, leitor),
     }
 
 
-def listar(db: Session) -> list[dict]:
+def listar(db: Session, usuario: User) -> list[dict]:
     usado = em_uso(db)
     linhas = db.query(BaboonPdfReaderPackage).order_by(func.lower(BaboonPdfReaderPackage.name)).all()
-    return [_serializar(linha, usado) for linha in linhas]
+    return [_serializar(db, linha, usado, usuario) for linha in linhas]
 
 
 def _obter(db: Session, reader_id: int) -> BaboonPdfReaderPackage:
@@ -195,7 +196,7 @@ def enviar(db: Session, actor: User, *, name: str, content: bytes) -> dict:
     except IntegrityError:
         db.rollback()
         raise service.AssistantServiceError(409, "Este leitor acabou de ser enviado por outra pessoa.") from None
-    return _serializar(leitor, em_uso(db))
+    return _serializar(db, leitor, em_uso(db), actor)
 
 
 def _usado_por_fonte(db: Session, sha256: str) -> bool:
@@ -206,6 +207,7 @@ def _usado_por_fonte(db: Session, sha256: str) -> bool:
 
 def excluir(db: Session, actor: User, reader_id: int) -> None:
     leitor = _obter(db, reader_id)
+    service.exigir_edicao_de_ferramenta(db, actor, leitor)
     usado = service.AssistantServiceError(
         409, "Este leitor está em uso. Escolha outro leitor de PDF, salve e exclua de novo.")
     if em_uso(db) == leitor.id:
@@ -281,9 +283,10 @@ def ler_pdf(
 
 
 def testar(db: Session, actor: User, reader_id: int, conteudo: bytes) -> dict:
-    """Lê um PDF do administrador sem guardar nada dele."""
+    """Lê um PDF de quem testa sem guardar nada dele."""
 
     leitor = _obter(db, reader_id)
+    service.exigir_edicao_de_ferramenta(db, actor, leitor)
     if b"%PDF-" not in conteudo[:1024]:
         raise service.AssistantServiceError(422, "Escolha um arquivo PDF para o teste.")
     detalhe_da_auditoria = resumo(leitor)

@@ -2,8 +2,9 @@
 // SAVANNAZ BABOON - ASSISTENTES - ABA "FONTES DE CONHECIMENTO"
 // ============================================================
 //
-// Somente Assistants:manage. Uma fonte é o código Python que a TI
-// publica em ZIP (fonte.py). Cada envio vira uma versão nova,
+// AITools:view vê; AITools:create cria e mexe só nas próprias;
+// AITools:manage mexe em todas (o servidor manda can_edit em cada
+// uma). Uma fonte é o código Python publicado em ZIP (fonte.py). Cada envio vira uma versão nova,
 // imutável, com SHA-256.
 //
 // O modo vem do próprio fonte.py, lido no envio:
@@ -315,11 +316,11 @@ function SourceDetail({ source, onPublished }: { source: SourceItem; onPublished
                     headingLevel={3}
                     title="Versões"
                     icon={<History size={16} strokeWidth={1.8} />}
-                    actions={(
+                    actions={source.can_edit ? (
                         <Button variant="secondary" size="sm" onClick={() => setPublishing(true)}>
                             <Upload size={15} aria-hidden="true" />Nova versão
                         </Button>
-                    )}
+                    ) : undefined}
                 />
                 {versions.error && (
                     <FeedbackBanner
@@ -348,80 +349,82 @@ function SourceDetail({ source, onPublished }: { source: SourceItem; onPublished
                 )}
             </div>
 
-            <div className="assistant-source-detail__block">
-                <PanelHeader
-                    headingLevel={3}
-                    title={current?.mode === "responder" ? "Testar resposta" : "Testar função"}
-                    icon={<FlaskConical size={16} strokeWidth={1.8} />}
-                />
-                {functions.length > 1 && (
-                    <div className="ui-field">
-                        <label className="ui-field__label" htmlFor={`assistant-source-test-fn-${source.id}`}>Função</label>
-                        <PremiumSelect
-                            id={`assistant-source-test-fn-${source.id}`}
-                            aria-label="Função"
-                            value={testFunction ?? ""}
-                            onChange={(event) => setChosen(event.target.value)}
-                        >
-                            {functions.map((name) => <option key={name} value={name}>{name}</option>)}
-                        </PremiumSelect>
-                    </div>
-                )}
-                <form
-                    className="assistant-source-test"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        void runTest();
-                    }}
-                >
-                    <TextField
-                        id={`assistant-source-test-${source.id}`}
-                        label={current?.mode === "responder" ? "Pergunta de teste" : "Texto enviado à função"}
-                        maxLength={4000}
-                        value={question}
-                        onChange={(event) => setQuestion(event.target.value)}
+            {source.can_edit && (
+                <div className="assistant-source-detail__block">
+                    <PanelHeader
+                        headingLevel={3}
+                        title={current?.mode === "responder" ? "Testar resposta" : "Testar função"}
+                        icon={<FlaskConical size={16} strokeWidth={1.8} />}
                     />
-                    <Button type="submit" variant="secondary" busy={testing} loadingLabel="Testando" disabled={!question.trim() || !current}>
-                        Testar
-                    </Button>
-                </form>
-                {!source.current_version && <p className="assistant-chat__hint">Publique uma versão para testar.</p>}
-                {testError && <FeedbackBanner tone="error" title="Teste não concluído" message={testError} onDismiss={() => setTestError("")} />}
-                {testResult && !testResult.ok && (
-                    <FeedbackBanner
-                        tone="error"
-                        title={`A função ${testResult.function ?? ""} falhou`}
-                        message={testResult.error ?? "Erro na fonte."}
-                        hint={testResult.error_detail ?? undefined}
-                    />
-                )}
-                {testResult && testResult.error_step_id !== null && (
-                    <SourceErrorDetails key={testResult.error_step_id} stepId={testResult.error_step_id} />
-                )}
-                {testResult?.ok && testResult.text && (
-                    <div className="assistant-test-text">
-                        <strong>{`Retorno de ${testResult.function ?? "função"}`}</strong>
-                        <p>{testResult.text}</p>
-                    </div>
-                )}
-                {testResult?.ok && testResult.files.length > 0 && (
-                    <p className="assistant-chat__hint">{`Arquivos indicados: ${testResult.files.join(", ")}`}</p>
-                )}
-                {testResult?.ok && !testResult.text && (
-                    testResult.results.length === 0 ? (
-                        <p className="assistant-chat__hint">A função funcionou, mas não devolveu nada para esse texto.</p>
-                    ) : (
-                        <ol className="assistant-test-results">
-                            {testResult.results.map((item, index) => (
-                                <li key={`${item.file}-${index}`}>
-                                    <strong>{item.file}</strong>
-                                    <p>{item.text}</p>
-                                </li>
-                            ))}
-                        </ol>
-                    )
-                )}
-            </div>
+                    {functions.length > 1 && (
+                        <div className="ui-field">
+                            <label className="ui-field__label" htmlFor={`assistant-source-test-fn-${source.id}`}>Função</label>
+                            <PremiumSelect
+                                id={`assistant-source-test-fn-${source.id}`}
+                                aria-label="Função"
+                                value={testFunction ?? ""}
+                                onChange={(event) => setChosen(event.target.value)}
+                            >
+                                {functions.map((name) => <option key={name} value={name}>{name}</option>)}
+                            </PremiumSelect>
+                        </div>
+                    )}
+                    <form
+                        className="assistant-source-test"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void runTest();
+                        }}
+                    >
+                        <TextField
+                            id={`assistant-source-test-${source.id}`}
+                            label={current?.mode === "responder" ? "Pergunta de teste" : "Texto enviado à função"}
+                            maxLength={4000}
+                            value={question}
+                            onChange={(event) => setQuestion(event.target.value)}
+                        />
+                        <Button type="submit" variant="secondary" busy={testing} loadingLabel="Testando" disabled={!question.trim() || !current}>
+                            Testar
+                        </Button>
+                    </form>
+                    {!source.current_version && <p className="assistant-chat__hint">Publique uma versão para testar.</p>}
+                    {testError && <FeedbackBanner tone="error" title="Teste não concluído" message={testError} onDismiss={() => setTestError("")} />}
+                    {testResult && !testResult.ok && (
+                        <FeedbackBanner
+                            tone="error"
+                            title={`A função ${testResult.function ?? ""} falhou`}
+                            message={testResult.error ?? "Erro na fonte."}
+                            hint={testResult.error_detail ?? undefined}
+                        />
+                    )}
+                    {testResult && testResult.error_step_id !== null && (
+                        <SourceErrorDetails key={testResult.error_step_id} stepId={testResult.error_step_id} />
+                    )}
+                    {testResult?.ok && testResult.text && (
+                        <div className="assistant-test-text">
+                            <strong>{`Retorno de ${testResult.function ?? "função"}`}</strong>
+                            <p>{testResult.text}</p>
+                        </div>
+                    )}
+                    {testResult?.ok && testResult.files.length > 0 && (
+                        <p className="assistant-chat__hint">{`Arquivos indicados: ${testResult.files.join(", ")}`}</p>
+                    )}
+                    {testResult?.ok && !testResult.text && (
+                        testResult.results.length === 0 ? (
+                            <p className="assistant-chat__hint">A função funcionou, mas não devolveu nada para esse texto.</p>
+                        ) : (
+                            <ol className="assistant-test-results">
+                                {testResult.results.map((item, index) => (
+                                    <li key={`${item.file}-${index}`}>
+                                        <strong>{item.file}</strong>
+                                        <p>{item.text}</p>
+                                    </li>
+                                ))}
+                            </ol>
+                        )
+                    )}
+                </div>
+            )}
 
             {publishing && (
                 <VersionDialog
@@ -442,14 +445,14 @@ function SourceDetail({ source, onPublished }: { source: SourceItem; onPublished
 
 type SourceTab = "all" | "published" | "empty";
 
-export default function AssistantSourcesPanel() {
+export default function AssistantSourcesPanel({ canCreate }: { canCreate: boolean }) {
     const { confirm, notify } = useInteraction();
     const sources = useMcpResource(baboonAssistantsApi.listSources, {
         enabled: true,
         errorMessage: "Não foi possível carregar as fontes.",
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
-        enabled: true,
+        enabled: canCreate,
         errorMessage: "Não foi possível carregar as credenciais do Cofre.",
     });
     const [editing, setEditing] = useState<SourceItem | "new" | null>(null);
@@ -458,6 +461,9 @@ export default function AssistantSourcesPanel() {
     const [tab, setTab] = useState<SourceTab>("all");
     const [query, setQuery] = useState("");
     const list = sources.data ?? [];
+    // As credenciais só servem para cadastrar: quem só vê não pede a lista.
+    const reload = async () => { await Promise.all([sources.reload(), canCreate ? credentials.reload() : undefined]); };
+    const detailLabel = (item: SourceItem) => (item.can_edit ? "Versões e teste" : "Versões");
 
     const upsert = (item: SourceItem) => {
         sources.replace((current) => {
@@ -511,13 +517,15 @@ export default function AssistantSourcesPanel() {
                     size="sm"
                     busy={sources.loading}
                     loadingLabel="Atualizando"
-                    onClick={() => { void sources.reload(); void credentials.reload(); }}
+                    onClick={() => void reload()}
                 >
                     <RefreshCw size={15} aria-hidden="true" />Atualizar
                 </Button>
-                <Button variant="primary" size="sm" disabled={!credentials.data} onClick={() => setEditing("new")}>
-                    <Plus size={15} aria-hidden="true" />Nova fonte
-                </Button>
+                {canCreate && (
+                    <Button variant="primary" size="sm" disabled={!credentials.data} onClick={() => setEditing("new")}>
+                        <Plus size={15} aria-hidden="true" />Nova fonte
+                    </Button>
+                )}
             </AgentHeaderActions>
             <p className="agent-page-lead">
                 {`ZIP com código Python publicado pela TI. Dois tipos: "${SOURCE_MODE_LABELS.tools}" (busca e a IA do Lion responde) ou "${SOURCE_MODE_LABELS.responder}" (o código já traz a própria IA).`}
@@ -527,7 +535,7 @@ export default function AssistantSourcesPanel() {
                     tone="error"
                     title="Fontes desatualizadas"
                     message={sources.error || credentials.error}
-                    action={{ label: "Tentar de novo", onClick: async () => { await Promise.all([sources.reload(), credentials.reload()]); } }}
+                    action={{ label: "Tentar de novo", onClick: reload }}
                 />
             )}
             {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
@@ -550,7 +558,7 @@ export default function AssistantSourcesPanel() {
             )}
 
             {!sources.loading && !sources.error && list.length === 0 ? (
-                <EmptyState compact icon={<FileArchive size={20} strokeWidth={1.8} />} title="Nenhuma fonte" description="Cadastre uma fonte e publique o ZIP com o fonte.py." />
+                <EmptyState compact icon={<FileArchive size={20} strokeWidth={1.8} />} title="Nenhuma fonte" description={canCreate ? "Cadastre uma fonte e publique o ZIP com o fonte.py." : "Ninguém cadastrou uma fonte ainda."} />
             ) : !sources.loading && visible.length === 0 ? (
                 <EmptyState
                     compact
@@ -573,14 +581,14 @@ export default function AssistantSourcesPanel() {
                                 status={item.current_version
                                     ? { label: `Versão ${item.current_version.version_number}`, tone: "success" }
                                     : { label: "Sem versão", tone: "neutral" }}
-                                menu={(
+                                menu={item.can_edit ? (
                                     <AgentActionMenu
                                         label={`Mais ações de ${item.name}`}
                                         items={[
                                             { label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) },
                                         ]}
                                     />
-                                )}
+                                ) : undefined}
                                 details={(
                                     <div className="agent-entity__chips">
                                         {item.current_version && <AgentChip>{SOURCE_MODE_LABELS[item.current_version.mode]}</AgentChip>}
@@ -598,10 +606,10 @@ export default function AssistantSourcesPanel() {
                                         aria-controls={`assistant-source-detail-${item.id}`}
                                         onClick={() => setExpanded(open ? null : item.id)}
                                     >
-                                        <History size={15} aria-hidden="true" />{open ? "Fechar" : "Versões e teste"}
+                                        <History size={15} aria-hidden="true" />{open ? "Fechar" : detailLabel(item)}
                                     </Button>
                                 )}
-                                actions={(
+                                actions={item.can_edit ? (
                                     <IconButton
                                         size="sm"
                                         label={`Editar ${item.name}`}
@@ -610,7 +618,7 @@ export default function AssistantSourcesPanel() {
                                         icon={<Pencil size={15} aria-hidden="true" />}
                                         onClick={() => setEditing(item)}
                                     />
-                                )}
+                                ) : undefined}
                             />
                         );
                     })}
@@ -621,10 +629,10 @@ export default function AssistantSourcesPanel() {
                 <section
                     id={`assistant-source-detail-${opened.id}`}
                     className="agent-detail-panel assistant-source-row__detail"
-                    aria-label={`Versões e teste de ${opened.name}`}
+                    aria-label={`${detailLabel(opened)} de ${opened.name}`}
                 >
                     <PanelHeader
-                        title={`Versões e teste · ${opened.name}`}
+                        title={`${detailLabel(opened)} · ${opened.name}`}
                         icon={<History size={18} strokeWidth={1.8} />}
                         actions={(
                             <Button variant="ghost" size="sm" onClick={() => setExpanded(null)}>

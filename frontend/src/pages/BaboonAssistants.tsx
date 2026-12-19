@@ -8,8 +8,8 @@
 // - /agentes               -> Agentes (catálogo e editor);
 // - /agentes/conversas     -> Conversas;
 // - /agentes/conhecimento  -> Bases e Bancos de vetores;
-// - /agentes/ferramentas   -> Servidores MCP, Fontes Python e
-//                             Minhas contas;
+// - /agentes/ferramentas   -> Servidores MCP, Fontes Python,
+//                             Leitores de PDF e Minhas contas;
 // - /agentes/provedores    -> Provedores de IA;
 // - /agentes/execucoes     -> Execuções;
 // - /agentes/auditoria     -> Auditoria;
@@ -33,12 +33,14 @@ import AssistantVectorStoresPanel from "../components/baboon/assistants/Assistan
 import AssistantSettingsPanel from "../components/baboon/assistants/AssistantSettingsPanel";
 import AssistantSourcesPanel from "../components/baboon/assistants/AssistantSourcesPanel";
 import AssistantsAdminPanel from "../components/baboon/assistants/AssistantsAdminPanel";
+import PdfReaderPackages from "../components/baboon/assistants/PdfReaderPackages";
 import {
+    AGENT_PERMISSIONS,
+    agentAccess,
     allowedPanels,
     legacyPanelTarget,
     sectionById,
     visibleSections,
-    type AgentAccess,
     type AgentPanel,
     type AgentSectionId,
 } from "../components/baboon/assistants/agentSections";
@@ -52,15 +54,11 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
     const { can } = useAuth();
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
-    const canUse = can("Assistants:use");
-    const canCreate = can("Assistants:create");
-    const canManage = can("Assistants:manage");
     const canAct = can("Assistants:act");
-    const canAudit = can("Assistants:audit");
-    const anyAccess = canUse || canCreate || canManage || canAudit;
     // Chave "Telas novas de Agentes"; sem ela confirmada, as telas de antes.
-    const screens = useAgentScreens(anyAccess);
-    const access: AgentAccess = { canUse, canCreate, canManage, canAudit, newScreens: screens.newScreens };
+    const screens = useAgentScreens(AGENT_PERMISSIONS.some(can));
+    const access = agentAccess(can, screens.newScreens);
+    const { canUse, canCreate, canManage, canAudit } = access;
     const [focusTarget, setFocusTarget] = useState<AgentPanel | null>(null);
     // Lugar no cabeçalho onde cada painel põe os botões principais.
     const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
@@ -113,11 +111,12 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
             case "chat": return <AssistantChatPanel newScreens={screens.newScreens} />;
             case "assistants": return <AssistantsAdminPanel canManage={canManage} canAct={canAct} newScreens={screens.newScreens} />;
             case "knowledge": return <AssistantKnowledgePanel canCreate={canCreate || canManage} />;
-            case "vectors": return <AssistantVectorStoresPanel />;
-            case "sources": return <AssistantSourcesPanel />;
-            case "mcp": return <AssistantMcpServersPanel />;
+            case "vectors": return <AssistantVectorStoresPanel canManage={access.manageConnections} />;
+            case "sources": return <AssistantSourcesPanel canCreate={access.createTools} />;
+            case "readers": return <PdfReaderPackages canCreate={access.createTools} />;
+            case "mcp": return <AssistantMcpServersPanel canCreate={access.createTools} />;
             case "connections": return <AssistantMcpConnectionsPanel />;
-            case "providers": return <AssistantProvidersPanel showModelOptions={screens.newScreens} />;
+            case "providers": return <AssistantProvidersPanel canManage={access.manageConnections} showModelOptions={screens.newScreens} />;
             case "settings": return <AssistantSettingsPanel newScreens={screens.newScreens} onNewScreensChange={screens.save} />;
             case "runs": return <AssistantRunsPanel canAudit={canAudit} canEdit={canCreate || canManage} canManage={canManage} canUse={canUse} />;
             case "audit": return <AssistantAuditPanel showDuration={screens.newScreens} />;
@@ -139,7 +138,7 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
                     tone="error"
                     title="Acesso aos Agentes restrito"
                     message="Seu perfil não tem acesso aos Agentes."
-                    hint="Peça a permissão Assistants:use ao administrador do Lion."
+                    hint="Peça ao administrador do Lion a permissão Assistants:use, para conversar, ou AITools:view, para ver as ferramentas."
                 />
             ) : panels.length === 1 ? (
                 <div className="baboon-panel" id={`assistant-panel-${active.panel}`}>

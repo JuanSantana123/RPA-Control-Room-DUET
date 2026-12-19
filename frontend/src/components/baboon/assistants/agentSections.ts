@@ -5,6 +5,9 @@
 // Cada área dos Agentes é uma página própria no menu da esquerda
 // (Inteligência artificial). Este arquivo é a única fonte de
 // "quem vê o quê": o menu e a página usam as mesmas regras.
+// A autoridade é o servidor (baboon/ai_access.py); agentAccess()
+// espelha a regra dele: Assistants:manage inclui tudo, gerenciar
+// inclui criar e criar inclui ver.
 //
 // Páginas com mais de um painel (Conhecimento e Ferramentas)
 // mostram abas internas, escolhidas por ?aba=.
@@ -16,7 +19,7 @@ import { Activity, Bot, BookOpen, MessagesSquare, PlugZap, ScrollText, Settings2
 
 export type AgentPanel =
     | "chat" | "assistants" | "knowledge" | "vectors" | "sources"
-    | "mcp" | "connections" | "providers" | "settings" | "runs" | "audit";
+    | "readers" | "mcp" | "connections" | "providers" | "settings" | "runs" | "audit";
 
 export type AgentSectionId =
     | "catalogo" | "conversas" | "conhecimento" | "ferramentas"
@@ -27,7 +30,37 @@ export interface AgentAccess {
     canCreate: boolean;
     canManage: boolean;
     canAudit: boolean;
+    /** Fontes, Servidores MCP e Leitores de PDF. Editar um item depende de can_edit, que vem do servidor. */
+    viewTools: boolean;
+    createTools: boolean;
+    /** Provedores de IA e Bancos de vetores. */
+    viewConnections: boolean;
+    manageConnections: boolean;
     newScreens: boolean;
+}
+
+/** Permissões que abrem pelo menos uma página dos Agentes. */
+export const AGENT_PERMISSIONS = [
+    "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit",
+    "AITools:view", "AITools:create", "AITools:manage",
+    "AIConnections:view", "AIConnections:manage",
+];
+
+export function agentAccess(can: (permission: string) => boolean, newScreens: boolean): AgentAccess {
+    const canManage = can("Assistants:manage");
+    const createTools = canManage || can("AITools:manage") || can("AITools:create");
+    const manageConnections = canManage || can("AIConnections:manage");
+    return {
+        canUse: can("Assistants:use"),
+        canCreate: can("Assistants:create"),
+        canManage,
+        canAudit: can("Assistants:audit"),
+        createTools,
+        viewTools: createTools || can("AITools:view"),
+        manageConnections,
+        viewConnections: manageConnections || can("AIConnections:view"),
+        newScreens,
+    };
 }
 
 export interface AgentSubPanel {
@@ -71,11 +104,12 @@ export const AGENT_SECTIONS: AgentSection[] = [
     },
     {
         id: "ferramentas", path: "/agentes/ferramentas", label: "Ferramentas", title: "Ferramentas",
-        description: "Servidores MCP e fontes Python que os agentes chamam, e a sua conta nos servidores que pedem login.",
+        description: "Servidores MCP e fontes Python que os agentes chamam, leitores de PDF próprios e a sua conta nos servidores que pedem login.",
         icon: Wrench,
         panels: [
             { panel: "mcp", slug: "", label: "Servidores MCP" },
             { panel: "sources", slug: "fontes", label: "Fontes Python" },
+            { panel: "readers", slug: "leitores", label: "Leitores de PDF" },
             { panel: "connections", slug: "contas", label: "Minhas contas" },
         ],
     },
@@ -102,17 +136,18 @@ export const AGENT_SECTIONS: AgentSection[] = [
 ];
 
 export function panelAllowed(panel: AgentPanel, access: AgentAccess): boolean {
-    const { canUse, canCreate, canManage, canAudit, newScreens } = access;
+    const { canUse, canCreate, canManage, canAudit, viewTools, createTools, viewConnections, newScreens } = access;
     const anyAccess = canUse || canCreate || canManage || canAudit;
     switch (panel) {
         case "chat": return canUse;
         case "assistants": return canCreate || canManage;
         case "knowledge": return anyAccess && newScreens;
-        case "vectors": return canManage && newScreens;
-        case "sources": return canManage;
-        case "mcp": return canManage && newScreens;
-        case "connections": return anyAccess && newScreens;
-        case "providers": return canManage;
+        case "vectors": return viewConnections && newScreens;
+        case "sources": return viewTools;
+        case "readers": return viewTools;
+        case "mcp": return viewTools && newScreens;
+        case "connections": return (anyAccess || createTools) && newScreens;
+        case "providers": return viewConnections;
         case "settings": return canManage;
         case "runs": return anyAccess && newScreens;
         case "audit": return canAudit;

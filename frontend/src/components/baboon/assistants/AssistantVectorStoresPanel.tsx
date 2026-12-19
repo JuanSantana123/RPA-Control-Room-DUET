@@ -2,7 +2,8 @@
 // SAVANNAZ BABOON - AGENTES - ABA "BANCOS DE VETORES"
 // ============================================================
 //
-// Somente Assistants:manage. Onde as bases de conhecimento guardam
+// AIConnections:view vê; AIConnections:manage cria, testa, edita
+// e exclui. Onde as bases de conhecimento guardam
 // os vetores da busca por significado. Podem existir vários bancos
 // ao mesmo tempo; cada base escolhe o seu na tela da base.
 //
@@ -348,7 +349,7 @@ function VectorStoreDialog({
     );
 }
 
-export default function AssistantVectorStoresPanel() {
+export default function AssistantVectorStoresPanel({ canManage }: { canManage: boolean }) {
     const { confirm, notify } = useInteraction();
     const [editing, setEditing] = useState<VectorStoreItem | "new" | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
@@ -360,11 +361,11 @@ export default function AssistantVectorStoresPanel() {
         errorMessage: "Não foi possível carregar os bancos de vetores.",
     });
     const presets = useMcpResource(baboonAssistantsApi.vectorStoreTemplates, {
-        enabled: true,
+        enabled: canManage,
         errorMessage: "Não foi possível carregar os moldes prontos.",
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
-        enabled: true,
+        enabled: canManage,
         errorMessage: "Não foi possível carregar as credenciais do Cofre.",
     });
     const list = stores.data ?? [];
@@ -433,9 +434,11 @@ export default function AssistantVectorStoresPanel() {
                 <Button variant="ghost" size="sm" busy={stores.loading} loadingLabel="Atualizando" onClick={() => void stores.reload()}>
                     <RefreshCw size={15} aria-hidden="true" />Atualizar
                 </Button>
-                <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
-                    <Plus size={15} aria-hidden="true" />Novo banco
-                </Button>
+                {canManage && (
+                    <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
+                        <Plus size={15} aria-hidden="true" />Novo banco
+                    </Button>
+                )}
             </AgentHeaderActions>
             <p className="agent-page-lead">Onde as bases de conhecimento guardam os vetores da busca por significado. Cada base escolhe o seu banco.</p>
             {stores.error && (
@@ -463,12 +466,12 @@ export default function AssistantVectorStoresPanel() {
                     compact
                     icon={<Layers size={20} strokeWidth={1.8} />}
                     title="Nenhum banco de vetores"
-                    description="Cadastre um banco para ligar a busca por significado nas bases."
-                    action={(
+                    description={canManage ? "Cadastre um banco para ligar a busca por significado nas bases." : "Ninguém cadastrou um banco de vetores ainda."}
+                    action={canManage ? (
                         <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
                             <Plus size={15} aria-hidden="true" />Novo banco
                         </Button>
-                    )}
+                    ) : undefined}
                 />
             ) : visible.length === 0 && list.length > 0 ? (
                 <EmptyState
@@ -494,7 +497,7 @@ export default function AssistantVectorStoresPanel() {
                                 ? { label: "Disponível", tone: "success" }
                                 : { label: "Indisponível", tone: "warning" }}
                             flags={item.key_in_url ? [{ label: "Chave no endereço", tone: "warning" }] : undefined}
-                            menu={item.kind !== "lion" ? (
+                            menu={canManage && item.kind !== "lion" ? (
                                 <AgentActionMenu
                                     label={`Mais ações de ${item.name}`}
                                     items={[{ label: "Excluir banco", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) }]}
@@ -510,12 +513,12 @@ export default function AssistantVectorStoresPanel() {
                                     </AgentChip>
                                 </div>
                             )}
-                            primary={(
+                            primary={canManage ? (
                                 <Button variant="secondary" size="sm" busy={testingId === item.id} loadingLabel="Testando" onClick={() => void test(item)}>
                                     <Plug size={15} aria-hidden="true" />Testar conexão
                                 </Button>
-                            )}
-                            actions={(
+                            ) : undefined}
+                            actions={canManage ? (
                                 <IconButton
                                     size="sm"
                                     label={`Editar ${item.name}`}
@@ -523,7 +526,7 @@ export default function AssistantVectorStoresPanel() {
                                     icon={<Pencil size={15} aria-hidden="true" />}
                                     onClick={() => openDialog(item)}
                                 />
-                            )}
+                            ) : undefined}
                         />
                     ))}
                 </ul>

@@ -2,19 +2,22 @@
 // SAVANNAZ BABOON - AGENTES - LEITORES DE PDF PRÓPRIOS (ZIP)
 // ============================================================
 //
-// Fica em Configurações, só para Assistants:manage. O cliente
-// envia o código dele; quem roda é a máquina de IA (Cheetah),
-// nunca o Lion. O SAVANNAZ não traz nenhum OCR pronto.
+// Aba de Ferramentas. AITools:view vê; AITools:create envia, e
+// testa e exclui só os próprios; AITools:manage mexe em todos (o
+// servidor manda can_edit em cada um). O dev envia o código dele;
+// quem roda é a máquina de IA (Cheetah), nunca o Lion. O SAVANNAZ
+// não traz nenhum OCR pronto.
 //
 // Enviar, testar e excluir valem na hora. Passar a usar um leitor
-// é escolha do campo "Leitor de PDF", com Salvar configurações.
+// é escolha do campo "Leitor de PDF", em Configurações dos agentes
+// (só Assistants:manage).
 // ============================================================
 
-import { FlaskConical, Trash2, Upload } from "lucide-react";
+import { FlaskConical, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
-import type { McpResourceState } from "../../../hooks/baboon/useMcpResource";
+import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
 import type { PdfReaderPackageItem, PdfReaderPackageTest } from "../../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
@@ -22,6 +25,7 @@ import { Button } from "../../ui/Button";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import { FilePicker } from "../../ui/FilePicker";
 import { TextField } from "../../ui/TextField";
+import { AgentHeaderActions } from "./agentUi";
 import { formatAssistantDate, formatBytes } from "./assistantFormat";
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
@@ -95,29 +99,31 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
                         {reader.in_use ? "Em uso · " : ""}{formatBytes(reader.size_bytes)} · enviado por {reader.created_by} em {formatAssistantDate(reader.created_at)}
                     </span>
                 </div>
-                <div className="pdf-reader-item__actions">
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-expanded={testing}
-                        aria-label={`Testar leitor ${reader.name}`}
-                        onClick={() => setTesting((open) => !open)}
-                    >
-                        <FlaskConical size={15} aria-hidden="true" />Testar leitor
-                    </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        busy={busy === "delete"}
-                        loadingLabel="Excluindo"
-                        disabled={reader.in_use || busy !== null}
-                        title={reader.in_use ? "Escolha outro leitor de PDF e salve antes de excluir." : undefined}
-                        aria-label={`Excluir leitor ${reader.name}`}
-                        onClick={() => void remove()}
-                    >
-                        <Trash2 size={15} aria-hidden="true" />Excluir
-                    </Button>
-                </div>
+                {reader.can_edit && (
+                    <div className="pdf-reader-item__actions">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-expanded={testing}
+                            aria-label={`Testar leitor ${reader.name}`}
+                            onClick={() => setTesting((open) => !open)}
+                        >
+                            <FlaskConical size={15} aria-hidden="true" />Testar leitor
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            busy={busy === "delete"}
+                            loadingLabel="Excluindo"
+                            disabled={reader.in_use || busy !== null}
+                            title={reader.in_use ? "Em uso. Antes, escolha outro leitor em Configurações dos agentes." : undefined}
+                            aria-label={`Excluir leitor ${reader.name}`}
+                            onClick={() => void remove()}
+                        >
+                            <Trash2 size={15} aria-hidden="true" />Excluir
+                        </Button>
+                    </div>
+                )}
             </div>
             {error && <FeedbackBanner tone="error" title="Ação não concluída" message={error} onDismiss={() => setError("")} />}
             {testing && (
@@ -159,7 +165,11 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
     );
 }
 
-export default function PdfReaderPackages({ readers }: { readers: McpResourceState<PdfReaderPackageItem[]> }) {
+export default function PdfReaderPackages({ canCreate }: { canCreate: boolean }) {
+    const readers = useMcpResource(baboonAssistantsApi.listPdfReaders, {
+        enabled: true,
+        errorMessage: "Não foi possível carregar os leitores de PDF.",
+    });
     const { notify } = useInteraction();
     const [name, setName] = useState("");
     const [file, setFile] = useState<File | null>(null);
@@ -176,7 +186,7 @@ export default function PdfReaderPackages({ readers }: { readers: McpResourceSta
             const sent = await baboonAssistantsApi.uploadPdfReader(name.trim(), file);
             setName("");
             setFile(null);
-            notify({ title: "Leitor enviado", message: `Teste "${sent.name}" antes de escolher em Leitor de PDF.`, tone: "success" });
+            notify({ title: "Leitor enviado", message: `Teste "${sent.name}" antes de escolher em Configurações.`, tone: "success" });
             await readers.reload();
         } catch (err) {
             setError(getApiErrorMessage(err, "Não foi possível enviar o leitor."));
@@ -186,18 +196,15 @@ export default function PdfReaderPackages({ readers }: { readers: McpResourceSta
     };
 
     return (
-        <section className="assistant-settings__group" aria-labelledby="assistant-settings-own-readers">
-            <h3 id="assistant-settings-own-readers">Leitores de PDF próprios</h3>
-            <p>Envie em ZIP o seu código em Python para ler PDF, por exemplo com OCR. Ele roda na máquina de IA (Cheetah), num ambiente separado, e nunca no Lion. Envie só código em que você confia: ele roda com acesso à máquina. Quem enviou e quando ficam na auditoria.</p>
-            <div className="pdf-reader-help">
-                <strong>O que vai no ZIP</strong>
-                <ul>
-                    <li><code>leitor.py</code> na raiz, com a função <code>ler(arquivo, contexto)</code>.</li>
-                    <li><code>requirements.txt</code>, se usar bibliotecas. A máquina de IA instala sozinha.</li>
-                    <li>Programas que não são Python, como o Tesseract, precisam ser instalados antes em cada máquina de IA. No código, use o caminho completo do programa.</li>
-                </ul>
-                <pre tabIndex={0} aria-label="Exemplo de leitor.py">{EXAMPLE}</pre>
-            </div>
+        <section className="agent-page-section agent-settings-page" aria-label="Leitores de PDF">
+            <AgentHeaderActions>
+                <Button variant="ghost" size="sm" busy={readers.loading} loadingLabel="Atualizando" onClick={() => void readers.reload()}>
+                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                </Button>
+            </AgentHeaderActions>
+            <p className="agent-page-lead">
+                Código em Python que lê PDF, por exemplo com OCR. Roda na máquina de IA (Cheetah), num ambiente separado, e nunca no Lion. Quem gerencia os agentes escolhe o leitor em Configurações.
+            </p>
             {readers.error && (
                 <FeedbackBanner
                     tone="error"
@@ -206,41 +213,59 @@ export default function PdfReaderPackages({ readers }: { readers: McpResourceSta
                     action={{ label: "Tentar de novo", onClick: readers.reload, busy: readers.loading }}
                 />
             )}
-            {items.length > 0
-                ? <ul className="pdf-reader-list">{items.map((reader) => <ReaderRow key={reader.id} reader={reader} onDeleted={readers.reload} />)}</ul>
-                : !readers.loading && !readers.error && <p>Nenhum leitor enviado.</p>}
-            {error && <FeedbackBanner tone="error" title="Leitor não enviado" message={error} onDismiss={() => setError("")} />}
-            <TextField
-                id="assistant-settings-own-reader-name"
-                label="Nome do leitor"
-                description="Aparece na lista de leitores."
-                maxLength={80}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-            />
-            <FilePicker
-                label="ZIP do leitor"
-                description={`Até ${formatBytes(MAX_ZIP_BYTES)}.`}
-                accept=".zip,application/zip"
-                file={file}
-                onFileChange={setFile}
-                buttonLabel="Escolher ZIP"
-                emptyLabel="Nenhum arquivo escolhido"
-                error={fileError}
-                disabled={sending}
-            />
-            <div className="assistant-settings__actions">
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    busy={sending}
-                    loadingLabel="Enviando"
-                    disabled={!name.trim() || !file || Boolean(fileError)}
-                    onClick={() => void send()}
-                >
-                    <Upload size={15} aria-hidden="true" />Enviar leitor
-                </Button>
-            </div>
+            <section className="assistant-settings__group" aria-labelledby="pdf-readers-sent">
+                <h3 id="pdf-readers-sent">Leitores de PDF próprios</h3>
+                {items.length > 0
+                    ? <ul className="pdf-reader-list" aria-busy={readers.loading}>{items.map((reader) => <ReaderRow key={reader.id} reader={reader} onDeleted={readers.reload} />)}</ul>
+                    : !readers.loading && !readers.error && <p>Nenhum leitor enviado.</p>}
+            </section>
+            {canCreate && (
+                <section className="assistant-settings__group" aria-labelledby="pdf-readers-send">
+                    <h3 id="pdf-readers-send">Enviar um leitor</h3>
+                    <p>Envie só código em que você confia: ele roda com acesso à máquina. Quem enviou e quando ficam na auditoria.</p>
+                    <div className="pdf-reader-help">
+                        <strong>O que vai no ZIP</strong>
+                        <ul>
+                            <li><code>leitor.py</code> na raiz, com a função <code>ler(arquivo, contexto)</code>.</li>
+                            <li><code>requirements.txt</code>, se usar bibliotecas. A máquina de IA instala sozinha.</li>
+                            <li>Programas que não são Python, como o Tesseract, precisam ser instalados antes em cada máquina de IA. No código, use o caminho completo do programa.</li>
+                        </ul>
+                        <pre tabIndex={0} aria-label="Exemplo de leitor.py">{EXAMPLE}</pre>
+                    </div>
+                    {error && <FeedbackBanner tone="error" title="Leitor não enviado" message={error} onDismiss={() => setError("")} />}
+                    <TextField
+                        id="pdf-reader-name"
+                        label="Nome do leitor"
+                        description="Aparece na lista de leitores."
+                        maxLength={80}
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                    />
+                    <FilePicker
+                        label="ZIP do leitor"
+                        description={`Até ${formatBytes(MAX_ZIP_BYTES)}.`}
+                        accept=".zip,application/zip"
+                        file={file}
+                        onFileChange={setFile}
+                        buttonLabel="Escolher ZIP"
+                        emptyLabel="Nenhum arquivo escolhido"
+                        error={fileError}
+                        disabled={sending}
+                    />
+                    <div className="assistant-settings__actions">
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            busy={sending}
+                            loadingLabel="Enviando"
+                            disabled={!name.trim() || !file || Boolean(fileError)}
+                            onClick={() => void send()}
+                        >
+                            <Upload size={15} aria-hidden="true" />Enviar leitor
+                        </Button>
+                    </div>
+                </section>
+            )}
         </section>
     );
 }

@@ -9,14 +9,14 @@
 
 import { Navigate } from "react-router-dom";
 
+import { AGENT_PERMISSIONS } from "../components/baboon/assistants/agentSections";
 import { useAuth } from "../context/useAuth";
 
 const MCP_PERMISSIONS = ["MCP:access", "MCP:manage", "MCP:audit"];
-const ASSISTANT_PERMISSIONS = ["Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit"];
 
 export default function BaboonHome() {
     const { can } = useAuth();
-    const target = !MCP_PERMISSIONS.some((permission) => can(permission)) && ASSISTANT_PERMISSIONS.some((permission) => can(permission))
+    const target = !MCP_PERMISSIONS.some((permission) => can(permission)) && AGENT_PERMISSIONS.some((permission) => can(permission))
         ? "/agentes"
         : "/baboon/mcp";
     return <Navigate replace to={target} />;

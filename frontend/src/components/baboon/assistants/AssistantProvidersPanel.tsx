@@ -2,7 +2,8 @@
 // SAVANNAZ BABOON - ASSISTENTES - ABA "PROVEDORES DE IA"
 // ============================================================
 //
-// Somente Assistants:manage. Cadastro da IA que escreve as
+// AIConnections:view vê, sem a chave; AIConnections:manage cria,
+// testa, edita e exclui. Cadastro da IA que escreve as
 // respostas no modo ferramentas. Nenhum provedor fica fixo no
 // código: cada um tem um molde (JSON) que diz como montar o
 // pedido e onde ler a resposta. Claude e OpenAI são moldes
@@ -538,7 +539,7 @@ function ProviderDialog({
 }
 
 // showModelOptions: só com a chave "Telas novas de Agentes" ligada.
-export default function AssistantProvidersPanel({ showModelOptions = false }: { showModelOptions?: boolean }) {
+export default function AssistantProvidersPanel({ canManage, showModelOptions = false }: { canManage: boolean; showModelOptions?: boolean }) {
     const { confirm, notify } = useInteraction();
     const providers = useMcpResource(baboonAssistantsApi.listProviders, {
         enabled: true,
@@ -550,15 +551,15 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
     const [tab, setTab] = useState<"all" | ProviderPurpose>("all");
     const [query, setQuery] = useState("");
     const presets = useMcpResource(baboonAssistantsApi.providerTemplates, {
-        enabled: true,
+        enabled: canManage,
         errorMessage: "Não foi possível carregar os moldes prontos.",
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
-        enabled: true,
+        enabled: canManage,
         errorMessage: "Não foi possível carregar as credenciais do Cofre.",
     });
     const variables = useMcpResource(baboonAssistantsApi.listGlobalVariables, {
-        enabled: true,
+        enabled: canManage,
         errorMessage: "Não foi possível carregar as variáveis globais.",
     });
     const list = providers.data ?? [];
@@ -625,9 +626,11 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                 <Button variant="ghost" size="sm" busy={providers.loading} loadingLabel="Atualizando" onClick={() => void providers.reload()}>
                     <RefreshCw size={15} aria-hidden="true" />Atualizar
                 </Button>
-                <Button variant="primary" size="sm" disabled={presets.loading && !presets.data} onClick={() => openDialog("new")}>
-                    <Plus size={15} aria-hidden="true" />Novo provedor
-                </Button>
+                {canManage && (
+                    <Button variant="primary" size="sm" disabled={presets.loading && !presets.data} onClick={() => openDialog("new")}>
+                        <Plus size={15} aria-hidden="true" />Novo provedor
+                    </Button>
+                )}
             </AgentHeaderActions>
             <p className="agent-page-lead">A IA do Lion: chama as funções das fontes e escreve a resposta. Fontes do tipo Responde sozinha não usam provedor; a chave delas fica no Cofre.</p>
             {providers.error && (
@@ -655,12 +658,12 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                     compact
                     icon={<PlugZap size={20} strokeWidth={1.8} />}
                     title="Nenhum provedor"
-                    description="Cadastre um provedor para poder publicar agentes."
-                    action={(
+                    description={canManage ? "Cadastre um provedor para poder publicar agentes." : "Ninguém cadastrou um provedor ainda."}
+                    action={canManage ? (
                         <Button variant="primary" size="sm" disabled={presets.loading && !presets.data} onClick={() => openDialog("new")}>
                             <Plus size={15} aria-hidden="true" />Novo provedor
                         </Button>
-                    )}
+                    ) : undefined}
                 />
             ) : visible.length === 0 && list.length > 0 ? (
                 <EmptyState
@@ -692,12 +695,12 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                                         ? { label: "Pronto", tone: "success" }
                                         : { label: "Sem chave", tone: "neutral" }}
                                 flags={flags.length > 0 ? flags : undefined}
-                                menu={(
+                                menu={canManage ? (
                                     <AgentActionMenu
                                         label={`Mais ações de ${item.name}`}
                                         items={[{ label: "Excluir provedor", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) }]}
                                     />
-                                )}
+                                ) : undefined}
                                 details={(
                                     <div className="agent-entity__chips">
                                         <AgentChip icon={<Sparkles size={13} aria-hidden="true" />} title={item.model}>{item.model}</AgentChip>
@@ -709,12 +712,12 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                                         {purposeOf(item) === "documentos" && <AgentChip icon={<FileText size={13} aria-hidden="true" />}>Documentos</AgentChip>}
                                     </div>
                                 )}
-                                primary={(
+                                primary={canManage ? (
                                     <Button variant="secondary" size="sm" busy={testingId === item.id} loadingLabel="Testando" onClick={() => void test(item)}>
                                         <Plug size={15} aria-hidden="true" />Testar conexão
                                     </Button>
-                                )}
-                                actions={(
+                                ) : undefined}
+                                actions={canManage ? (
                                     <IconButton
                                         size="sm"
                                         label={`Editar ${item.name}`}
@@ -722,7 +725,7 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                                         icon={<Pencil size={15} aria-hidden="true" />}
                                         onClick={() => openDialog(item)}
                                     />
-                                )}
+                                ) : undefined}
                             />
                         );
                     })}

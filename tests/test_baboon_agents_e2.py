@@ -263,13 +263,13 @@ class TelasNovasTests(_Base):
 
     def test_rota_de_ler_aceita_quem_so_conversa(self):
         rota = self._rota("/baboon/assistants/ui-flags", "GET")
-        self.assertIn("_exigir_algum_acesso", self._dependencias(rota))
-        self.assertEqual(api._exigir_algum_acesso(usuario=self.ana, db=self.db), self.ana)
+        self.assertIn(api._exigir_alguma_tela, [d.call for d in rota.dependant.dependencies])
+        self.assertEqual(api._exigir_alguma_tela(usuario=self.ana, db=self.db), self.ana)
 
     def test_rota_de_ler_recusa_quem_nao_tem_acesso(self):
         sem = self._user("sem", self._role("Nada", []))
         with self.assertRaises(api.HTTPException) as contexto:
-            api._exigir_algum_acesso(usuario=sem, db=self.db)
+            api._exigir_alguma_tela(usuario=sem, db=self.db)
         self.assertEqual(contexto.exception.status_code, 403)
 
     def test_rota_de_mudar_exige_gerenciar(self):
