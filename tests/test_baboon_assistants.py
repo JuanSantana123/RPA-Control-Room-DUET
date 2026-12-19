@@ -267,6 +267,10 @@ class AssistantsServiceTests(unittest.TestCase):
                 model=kwargs["model"], tool_calls=1 if kwargs["tools"] else 0,
             )
 
+        # Limpeza (e não tearDown): as trocas feitas pelas classes filhas
+        # precisam ser desfeitas antes destas, senão a função falsa fica para
+        # os próximos arquivos de teste.
+        self.addCleanup(lambda: [patch.stop() for patch in reversed(self.patches)])
         self.patches += [
             mock.patch.object(service.sources, "executar_ferramenta", fake_ferramenta),
             mock.patch.object(service.sources, "baixar", fake_baixar),
@@ -276,8 +280,6 @@ class AssistantsServiceTests(unittest.TestCase):
             patch.start()
 
     def tearDown(self):
-        for patch in self.patches:
-            patch.stop()
         self.db.close()
         self.engine.dispose()
 
