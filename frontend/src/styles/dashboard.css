@@ -214,7 +214,10 @@ a.dash-alert > svg { flex: 0 0 auto; color: var(--color-text-muted); }
   .dash-kpi { min-height: 108px; padding: 12px 14px; }
   .dash-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .dash-capacity__body { flex-wrap: wrap; }
-  .dash-panel .ui-panel-header.ui-panel-header { padding: 12px 14px; }
+  .dash-panel .ui-panel-header.ui-panel-header { flex-wrap: wrap; gap: 8px; padding: 12px 14px; }
+  .dash-panel .ui-panel-header.ui-panel-header .ui-panel-header__identity { flex: 1 1 100%; }
+  .dash-panel .ui-panel-header.ui-panel-header .ui-panel-header__actions { flex: 0 1 auto; margin-inline-start: 46px; }
+  .dash-panel .ui-panel-header.ui-panel-header .ui-panel-header__actions > a { padding-inline-start: 0; }
   .dash-chart__body { padding-inline: 14px; }
   .dash-list__row { padding-inline: 14px; }
   .dash-list__copy > strong { white-space: normal; }

@@ -468,4 +468,4 @@ A rota `/` passou a seguir a ordem cabeçalho, indicadores, gráficos, execuçõ
 - O período "Personalizado" não foi oferecido.
 - `executions.finished_at` não tem índice; avaliar se o histórico crescer muito.
 
-**Verificação.** `test:dashboard` cobre as contas; `tests/test_dashboard_overview.py` cobre o contrato, permissões e estados; `dashboard-*` na auditoria visual cobre oito resoluções, os dois temas, zoom de 200%, falta de dados, permissões limitadas e servidor fora do ar, com dados simulados de `scripts/dashboard-fixtures.mjs`. Falta validar com leitor de tela e em VM instalada.
+**Verificação.** `test:dashboard` cobre as contas; `tests/test_dashboard_overview.py` cobre o contrato, permissões e estados; `tests/test_dashboard_frontend_contract.py` garante que a tela e o servidor usam os mesmos campos; `dashboard-*` na auditoria visual cobre oito resoluções, os dois temas, zoom de 200%, falta de dados, permissões limitadas e servidor fora do ar, com dados simulados de `scripts/dashboard-fixtures.mjs`. Falta validar com leitor de tela e em VM instalada.
