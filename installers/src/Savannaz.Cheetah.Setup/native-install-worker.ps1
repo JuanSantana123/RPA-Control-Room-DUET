@@ -125,6 +125,27 @@ function Remove-LegacyRunnerService {
     }
 }
 
+function Wait-CheetahPort {
+    # O serviço responde ao Windows antes de terminar de carregar; a porta só
+    # abre depois. Em máquina lenta isso pode levar mais de um minuto.
+    param([Parameter(Mandatory = $true)][int]$Port, [Parameter(Mandatory = $true)][int]$TimeoutSeconds)
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $probe = New-Object Net.Sockets.TcpClient
+        try {
+            $pending = $probe.BeginConnect('127.0.0.1', $Port, $null, $null)
+            if ($pending.AsyncWaitHandle.WaitOne(3000)) {
+                $probe.EndConnect($pending)
+                return
+            }
+        }
+        catch { }
+        finally { $probe.Dispose() }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "A porta do Cheetah não respondeu em $TimeoutSeconds segundos. Veja o motivo em $(Join-Path $dataRoot 'logs\agent_service.log')."
+}
+
 function Stop-ExistingCheetahService {
     $existing = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction Stop
     if ($null -ne $existing -and [string]$existing.State -ne 'Stopped') {
@@ -282,18 +303,16 @@ try {
     if ($LASTEXITCODE -ne 0) { & $service --startup auto update }
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao registrar o serviço Cheetah.' }
     $serviceWasInstalled = $true
+    # Se o Cheetah cair ou falhar ao carregar, o Windows religa em 1 minuto.
+    # Uma parada pedida pelo operador não conta como falha.
+    & sc.exe failure $serviceName reset= 86400 actions= restart/60000/restart/60000/restart/60000 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao configurar o religamento automático do Cheetah.' }
     & $service --wait 30 start
     if ($LASTEXITCODE -ne 0) { throw 'O serviço Cheetah não iniciou no tempo esperado.' }
     $runnerService = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction Stop
     if ($null -eq $runnerService) { throw 'O serviço Cheetah não foi registrado.' }
     if ([string]$runnerService.State -ne 'Running') { throw 'O serviço Cheetah não está em execução.' }
-    $probe = New-Object Net.Sockets.TcpClient
-    try {
-        $pending = $probe.BeginConnect('127.0.0.1', [int]$options.port, $null, $null)
-        if (-not $pending.AsyncWaitHandle.WaitOne(10000)) { throw 'A porta automática do Cheetah não respondeu no tempo esperado.' }
-        $probe.EndConnect($pending)
-    }
-    finally { $probe.Dispose() }
+    Wait-CheetahPort -Port ([int]$options.port) -TimeoutSeconds 180
     $configRoot = Join-Path $dataRoot 'config'
     [IO.Directory]::CreateDirectory($configRoot) | Out-Null
     @{ installPath = $installPath; removeData = $false } | ConvertTo-Json |

@@ -276,6 +276,29 @@ def test_runner_service_uses_the_savannaz_cheetah_identity():
     assert "& $service uninstall" not in worker
 
 
+def test_windows_restarts_the_runner_after_a_failure():
+    worker = _read_repo_file(INSTALL_WORKER)
+    body = worker.split("\ntry {", 1)[1]
+
+    recovery = "& sc.exe failure $serviceName reset= 86400 actions= restart/60000/restart/60000/restart/60000"
+    # Configurado depois do registro e antes da primeira partida.
+    assert body.index("--startup auto install") < body.index(recovery) < body.index("--wait 30 start")
+    assert "Falha ao configurar o religamento automático do Cheetah." in body
+
+
+def test_installer_waits_for_the_runner_to_finish_loading():
+    worker = _read_repo_file(INSTALL_WORKER)
+    body = worker.split("\ntry {", 1)[1]
+
+    # O serviço responde ao Windows antes de abrir a porta: a conferência
+    # precisa insistir até o prazo, e não tentar uma única vez.
+    probe = worker.split("function Wait-CheetahPort", 1)[1].split("\n}\n", 1)[0]
+    assert "while ([DateTime]::UtcNow -lt $deadline)" in probe
+    assert "Start-Sleep" in probe
+    assert "agent_service.log" in probe
+    assert body.index("--wait 30 start") < body.index("Wait-CheetahPort -Port ([int]$options.port) -TimeoutSeconds 180")
+
+
 def test_installer_migrates_legacy_service_and_token_copies():
     worker = _read_repo_file(INSTALL_WORKER)
     body = worker.split("\ntry {", 1)[1]
