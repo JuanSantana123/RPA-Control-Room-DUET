@@ -25,8 +25,8 @@
 //
 // "Leitura de PDF": onde o PDF é lido (Lion ou máquina de IA) e
 // qual leitor (pypdf, pdfminer.six, pypdfium2 ou um provedor de
-// documentos). Qualquer combinação vale; padrão Lion + pypdf. Vale
-// para as bases e para os anexos do chat.
+// documentos) ou um leitor próprio enviado em ZIP, que só roda na
+// máquina de IA. Vale para as bases e para os anexos do chat.
 //
 // Antes de salvar uma mudança de consultas, tempo total ou tetos,
 // a tela pergunta ao servidor quais agentes mudam de limite e
@@ -51,6 +51,7 @@ import { AgentHeaderActions } from "./agentUi";
 import { CheckList } from "./AssistantFormParts";
 import ContentFilterFields from "./ContentFilterFields";
 import { contentFilterDraftError, sameMasks, sameTerms, termsFromText, termsToText, type ContentFilterDraft } from "./contentFilter";
+import PdfReaderPackages from "./PdfReaderPackages";
 import { effectiveLimits, readingCeiling, readingNotice, summarizeLimits } from "./readingLimits";
 
 const CEILINGS_CONFIRMATION = "ALTERAR LIMITES";
@@ -58,7 +59,7 @@ const CEILINGS_CONFIRMATION = "ALTERAR LIMITES";
 // Os tipos de anexo são uma lista, não um número.
 type NumberKey = Exclude<
     keyof AssistantSettingsSave,
-    "confirmation" | "attachment_types" | "content_filter" | "pdf_reader_location" | "pdf_reader" | "pdf_reader_provider_id"
+    "confirmation" | "attachment_types" | "content_filter" | "pdf_reader_location" | "pdf_reader" | "pdf_reader_provider_id" | "pdf_reader_package_id"
 >;
 
 const PDF_LOCATIONS: Array<{ id: PdfReaderLocation; name: string; hint: string }> = [
@@ -71,6 +72,7 @@ const PDF_READERS: Array<{ id: PdfReader; name: string; hint: string }> = [
     { id: "pdfminer", name: "pdfminer.six", hint: "Mantém melhor a ordem do texto em colunas e tabelas." },
     { id: "pypdfium2", name: "pypdfium2", hint: "Rápido. Usa o motor de PDF do Chrome." },
     { id: "externo", name: "Leitor externo (provedor de documentos)", hint: "Um serviço por API, por exemplo para PDF escaneado. Configure em Provedores de IA, com a finalidade Documentos." },
+    { id: "proprio", name: "Leitor próprio (ZIP)", hint: "O código que você enviou em Leitores de PDF próprios. Só roda na máquina de IA." },
 ];
 
 type NumberField = { key: NumberKey; label: string; description: string; min: number; max?: number };
@@ -167,6 +169,14 @@ const KNOWLEDGE_FIELDS: NumberField[] = [
     },
 ];
 
+const PDF_TIMEOUT_FIELD: NumberField = {
+    key: "pdf_reader_timeout_seconds",
+    label: "Tempo para ler um PDF (segundos)",
+    description: "Quanto a máquina de IA pode levar em cada PDF. OCR costuma precisar de mais. Enquanto um PDF da base é lido, os outros esperam. Não vale para leitura no Lion nem para o leitor externo.",
+    min: 30,
+    max: 1200,
+};
+
 const ATTACHMENT_FIELDS: NumberField[] = [
     {
         key: "attachment_max_mb",
@@ -209,7 +219,7 @@ const ATTACHMENT_TYPES: Array<{ id: string; name: string }> = [
     { id: "html", name: "Página (HTML)" },
 ];
 
-const ALL_FIELDS = [...DEFAULT_FIELDS, ...SOURCE_FIELDS, ...CEILING_FIELDS, ...KNOWLEDGE_FIELDS, ...ATTACHMENT_FIELDS];
+const ALL_FIELDS = [...DEFAULT_FIELDS, ...SOURCE_FIELDS, ...CEILING_FIELDS, ...KNOWLEDGE_FIELDS, PDF_TIMEOUT_FIELD, ...ATTACHMENT_FIELDS];
 const ALL_KEYS: NumberKey[] = ALL_FIELDS.map((field) => field.key);
 
 // Campos que mudam o limite de verdade de um agente.
@@ -249,6 +259,11 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
     const [pdfLocation, setPdfLocation] = useState<PdfReaderLocation>(settings.pdf_reader_location);
     const [pdfReader, setPdfReader] = useState<PdfReader>(settings.pdf_reader);
     const [pdfProvider, setPdfProvider] = useState(settings.pdf_reader_provider_id ? String(settings.pdf_reader_provider_id) : "");
+    const [pdfPackage, setPdfPackage] = useState(settings.pdf_reader_package_id ? String(settings.pdf_reader_package_id) : "");
+    const ownReaders = useMcpResource(baboonAssistantsApi.listPdfReaders, {
+        enabled: true,
+        errorMessage: "Não foi possível carregar os leitores de PDF próprios.",
+    });
     const providers = useMcpResource(baboonAssistantsApi.listProviders, {
         enabled: true,
         errorMessage: "Não foi possível carregar os provedores de documentos.",
@@ -265,10 +280,20 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
     const typesError = types.length === 0 ? "Escolha pelo menos um tipo." : "";
     const filterError = contentFilterDraftError(filter, false);
     const pdfProviderError = pdfReader === "externo" && !pdfProvider ? "Escolha o provedor de documentos." : "";
-    const hasErrors = ALL_KEYS.some((key) => errors[key]) || Boolean(typesError) || Boolean(filterError) || Boolean(pdfProviderError);
+    // Só cobra a escolha com a lista carregada: o leitor salvo pode ter sido excluído por outra pessoa.
+    const pdfPackageError = pdfReader !== "proprio"
+        ? ""
+        : pdfLocation === "lion"
+            ? "O leitor próprio não roda no Lion. Em Onde ler, escolha Na máquina de IA (Cheetah)."
+            : !pdfPackage || (ownReaders.data && !ownReaders.data.some((item) => String(item.id) === pdfPackage))
+                ? "Escolha um leitor enviado."
+                : "";
+    const pdfPackageId = pdfReader === "proprio" && pdfPackage ? Number(pdfPackage) : null;
+    const hasErrors = ALL_KEYS.some((key) => errors[key]) || Boolean(typesError) || Boolean(filterError) || Boolean(pdfProviderError) || Boolean(pdfPackageError);
     const pdfProviderId = pdfReader === "externo" && pdfProvider ? Number(pdfProvider) : null;
     const pdfChanged = pdfLocation !== settings.pdf_reader_location
         || pdfReader !== settings.pdf_reader
+        || pdfPackageId !== (settings.pdf_reader === "proprio" ? settings.pdf_reader_package_id : null)
         || pdfProviderId !== (settings.pdf_reader === "externo" ? settings.pdf_reader_provider_id : null);
     const typesChanged = !sameTypes(types, settings.attachment_types);
     const filterChanged = !sameTerms(termsFromText(filter.blocked), settings.content_filter.blocked_terms)
@@ -319,6 +344,7 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
             pdf_reader_location: pdfLocation,
             pdf_reader: pdfReader,
             pdf_reader_provider_id: pdfProviderId,
+            pdf_reader_package_id: pdfPackageId,
             confirmation: ceilingsChanged ? CEILINGS_CONFIRMATION : null,
         };
         try {
@@ -457,7 +483,42 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                         {pdfProviderError && <span className="ui-field__error" role="alert">{pdfProviderError}</span>}
                     </div>
                 )}
+                {pdfReader === "proprio" && (
+                    <div className="ui-field">
+                        <label className="ui-field__label" htmlFor="assistant-settings-pdf-package">Leitor enviado</label>
+                        <PremiumSelect
+                            id="assistant-settings-pdf-package"
+                            aria-label="Leitor enviado"
+                            value={pdfPackage}
+                            onChange={(change) => setPdfPackage(change.target.value)}
+                        >
+                            <option value="">Escolha um leitor</option>
+                            {(ownReaders.data ?? []).map((item) => (
+                                <option key={item.id} value={String(item.id)}>{item.name}</option>
+                            ))}
+                        </PremiumSelect>
+                        <p className="ui-field__description">
+                            {ownReaders.data?.length === 0
+                                ? "Nenhum leitor enviado. Envie o ZIP em Leitores de PDF próprios, logo abaixo."
+                                : "Teste o leitor antes de salvar, em Leitores de PDF próprios, logo abaixo."}
+                        </p>
+                        {pdfPackageError && <span className="ui-field__error" role="alert">{pdfPackageError}</span>}
+                    </div>
+                )}
+                <TextField
+                    id={`assistant-settings-${PDF_TIMEOUT_FIELD.key}`}
+                    label={PDF_TIMEOUT_FIELD.label}
+                    description={PDF_TIMEOUT_FIELD.description}
+                    inputMode="numeric"
+                    maxLength={4}
+                    required
+                    value={form[PDF_TIMEOUT_FIELD.key]}
+                    error={errors[PDF_TIMEOUT_FIELD.key]}
+                    onChange={(event) => set(PDF_TIMEOUT_FIELD.key, event.target.value)}
+                />
             </section>
+
+            <PdfReaderPackages readers={ownReaders} />
 
             <section className="assistant-settings__group" aria-labelledby="assistant-settings-attachments">
                 <h3 id="assistant-settings-attachments">Anexos do chat</h3>

@@ -362,7 +362,28 @@ export interface ReadingCeiling {
 }
 
 export type PdfReaderLocation = "lion" | "cheetah";
-export type PdfReader = "pypdf" | "pdfminer" | "pypdfium2" | "externo";
+export type PdfReader = "pypdf" | "pdfminer" | "pypdfium2" | "externo" | "proprio";
+
+// Leitor de PDF que o cliente enviou em ZIP.
+export interface PdfReaderPackageItem {
+    id: number;
+    name: string;
+    sha256: string;
+    size_bytes: number;
+    created_at: string;
+    created_by: string;
+    in_use: boolean;
+}
+
+// Resultado do teste. O PDF usado não é guardado.
+export interface PdfReaderPackageTest {
+    ok: boolean;
+    pages: number;
+    preview: string;
+    error: string | null;
+    // Tipo do erro e "arquivo.py:linha" no código do cliente.
+    error_detail: string | null;
+}
 
 export interface AssistantSettings {
     max_tool_calls: number;
@@ -391,6 +412,9 @@ export interface AssistantSettings {
     pdf_reader_location: PdfReaderLocation;
     pdf_reader: PdfReader;
     pdf_reader_provider_id: number | null;
+    // "proprio": o leitor enviado em ZIP e quanto a leitura de um PDF pode demorar.
+    pdf_reader_package_id: number | null;
+    pdf_reader_timeout_seconds: number;
     reading_ceilings: ReadingCeiling[];
     updated_at: string | null;
 }
@@ -421,6 +445,8 @@ export interface AssistantSettingsSave {
     pdf_reader_location?: PdfReaderLocation | null;
     pdf_reader?: PdfReader | null;
     pdf_reader_provider_id?: number | null;
+    pdf_reader_package_id?: number | null;
+    pdf_reader_timeout_seconds?: number | null;
     // Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation?: string | null;
 }

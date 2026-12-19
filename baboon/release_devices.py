@@ -140,7 +140,7 @@ def pacotes_da_versao(db: Session, copia: dict) -> tuple[list[str], list[str]]:
     """
 
     from baboon import ai_remote, assistants_service, document_remote, mcp_bridge, mcp_service, pdf_remote
-    from models import BaboonSourceVersion
+    from models import BaboonPdfReaderPackage, BaboonSourceVersion
 
     obrigatorios = []
     if copia.get("provider"):
@@ -157,6 +157,10 @@ def pacotes_da_versao(db: Session, copia: dict) -> tuple[list[str], list[str]]:
     leitor = config["pdf_reader"]
     if config["pdf_reader_location"] == "cheetah":
         opcionais.append(ai_remote.garantir_pacote(document_remote.pacote()))
-        if leitor != assistants_service.LEITOR_PDF_EXTERNO:
+        if leitor == assistants_service.LEITOR_PDF_PROPRIO:
+            proprio = db.get(BaboonPdfReaderPackage, config["pdf_reader_package_id"] or 0)
+            if proprio is not None:
+                opcionais.append(proprio.sha256)
+        elif leitor != assistants_service.LEITOR_PDF_EXTERNO:
             opcionais.append(ai_remote.garantir_pacote(pdf_remote.pacote(leitor)))
     return list(dict.fromkeys(obrigatorios)), opcionais

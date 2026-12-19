@@ -159,10 +159,10 @@ def _nome_membro_seguro(nome: str) -> bool:
     return all(p not in ("..", ".") for p in partes)
 
 
-def validar_pacote(conteudo: bytes) -> dict:
+def conferir_zip(conteudo: bytes, entrada: str = ENTRY_FILE) -> ast.Module:
     """
-    Valida o ZIP sem executar nada e devolve as capacidades do
-    fonte.py. Lança SourceError com código.
+    Confere o ZIP sem executar nada e devolve a árvore do arquivo de
+    entrada, que precisa estar na raiz. Lança SourceError com código.
     """
 
     if not conteudo:
@@ -191,15 +191,15 @@ def validar_pacote(conteudo: bytes) -> dict:
             total += membro.file_size
             if total > MAX_UNCOMPRESSED_BYTES:
                 raise SourceError("pacote_grande")
-            if membro.filename.replace("\\", "/") == ENTRY_FILE:
+            if membro.filename.replace("\\", "/") == entrada:
                 tem_entrada = True
 
         if not tem_entrada:
             raise SourceError("pacote_sem_fonte")
 
         try:
-            codigo = arquivo_zip.read(ENTRY_FILE).decode("utf-8-sig")
-            arvore = ast.parse(codigo, filename=ENTRY_FILE)
+            codigo = arquivo_zip.read(entrada).decode("utf-8-sig")
+            arvore = ast.parse(codigo, filename=entrada)
         except (UnicodeDecodeError, SyntaxError, ValueError) as erro:
             raise SourceError("fonte_sintaxe") from erro
 
@@ -213,7 +213,16 @@ def validar_pacote(conteudo: bytes) -> dict:
     except zipfile.BadZipFile as erro:
         raise SourceError("pacote_nao_zip") from erro
 
-    return analisar_fonte(arvore)
+    return arvore
+
+
+def validar_pacote(conteudo: bytes) -> dict:
+    """
+    Valida o ZIP sem executar nada e devolve as capacidades do
+    fonte.py. Lança SourceError com código.
+    """
+
+    return analisar_fonte(conferir_zip(conteudo))
 
 
 def _assinatura_valida(no: ast.FunctionDef) -> bool:

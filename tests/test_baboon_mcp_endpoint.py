@@ -35,6 +35,7 @@ from core.http_middleware import RequestContextMiddleware
 from models import (
     Agent,
     BaboonAssistantDefaults,
+    BaboonPdfReaderPackage,
     BaboonAssistantSettings,
     Base,
     Execution,
@@ -97,6 +98,7 @@ class BaboonMcpEndpointTests(unittest.TestCase):
                 McpAuditEvent.__table__,
                 BaboonAssistantSettings.__table__,
                 BaboonAssistantDefaults.__table__,
+                BaboonPdfReaderPackage.__table__,
                 RobotFolder.__table__,
                 Robot.__table__,
                 RobotVersion.__table__,

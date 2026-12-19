@@ -37,6 +37,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from sqlalchemy import and_, func, or_, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
 
 from agents.workload import AI_ROLES
@@ -68,6 +69,7 @@ from models import (
     BaboonAssistantRole,
     BaboonAssistantDefaults,
     BaboonAssistantSettings,
+    BaboonPdfReaderPackage,
     BaboonAssistantSource,
     BaboonConversation,
     BaboonKnowledgeBase,
@@ -190,16 +192,24 @@ CAMPOS_DOS_ARQUIVOS = (
 CAMPOS_DO_FILTRO = ("content_filter",)
 # Leitura de PDF: onde e qual leitor. Cliente antigo que não manda
 # estes campos mantém os valores salvos.
-CAMPOS_DO_LEITOR_PDF = ("pdf_reader_location", "pdf_reader", "pdf_reader_provider_id")
+CAMPOS_DO_LEITOR_PDF = (
+    "pdf_reader_location",
+    "pdf_reader",
+    "pdf_reader_provider_id",
+    "pdf_reader_package_id",
+    "pdf_reader_timeout_seconds",
+)
 TODOS_OS_CAMPOS = CAMPOS_DA_CONFIGURACAO + CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_FILTRO + CAMPOS_DO_LEITOR_PDF
 CAMPOS_QUE_MANTEM = CAMPOS_DOS_TEMPOS_DAS_FONTES + CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_FILTRO + CAMPOS_DO_LEITOR_PDF
 
 # "lion": o próprio servidor lê. "cheetah": uma máquina de IA lê.
 LUGARES_DO_LEITOR_PDF = ("lion", "cheetah")
 # Os leitores locais vêm de knowledge_extract; "externo" chama um
-# provedor de documentos (molde livre).
+# provedor de documentos (molde livre); "proprio" é o ZIP enviado pelo
+# cliente (baboon.pdf_custom), que só roda na máquina de IA.
 LEITOR_PDF_EXTERNO = "externo"
-LEITORES_PDF = knowledge_extract.LEITORES_PDF + (LEITOR_PDF_EXTERNO,)
+LEITOR_PDF_PROPRIO = "proprio"
+LEITORES_PDF = knowledge_extract.LEITORES_PDF + (LEITOR_PDF_EXTERNO, LEITOR_PDF_PROPRIO)
 USO_DOCUMENTOS = "documentos"
 
 # Texto único de recusa: o mesmo da IA que recusa e do filtro, para a
@@ -208,6 +218,7 @@ RECUSA_DO_FILTRO = "O agente não pode responder a esta pergunta."
 
 FAIXA_ARQUIVO_MB = (1, 1024)
 FAIXA_TEMPO_SITE = (5, 600)
+FAIXA_TEMPO_PDF = (30, 1200)
 FAIXA_REDIRECIONAMENTOS = (0, 20)
 FAIXA_ANEXOS_POR_PERGUNTA = (1, 50)
 FAIXA_DIAS_DO_ANEXO = (1, 3650)
@@ -258,6 +269,8 @@ def _configuracao_padrao() -> dict:
         "pdf_reader_location": LUGAR_DE_LEITURA_PADRAO,
         "pdf_reader": knowledge_extract.LEITOR_PDF_PADRAO,
         "pdf_reader_provider_id": None,
+        "pdf_reader_package_id": None,
+        "pdf_reader_timeout_seconds": 300,
     }
 
 
@@ -346,7 +359,7 @@ def _conferir_configuracao(dados: dict) -> None:
     except ValueError as erro:
         raise AssistantServiceError(422, str(erro)) from erro
     if dados["pdf_reader_location"] not in LUGARES_DO_LEITOR_PDF:
-        raise AssistantServiceError(422, "Onde ler o PDF: escolha No Lion ou Na máquina de IA.")
+        raise AssistantServiceError(422, "Onde ler os arquivos: escolha No Lion ou Na máquina de IA.")
     if dados["pdf_reader"] not in LEITORES_PDF:
         raise AssistantServiceError(422, "Leitor de PDF: escolha " + ", ".join(LEITORES_PDF) + ".")
     provedor = dados["pdf_reader_provider_id"]
@@ -355,6 +368,11 @@ def _conferir_configuracao(dados: dict) -> None:
     if dados["pdf_reader"] != LEITOR_PDF_EXTERNO:
         # Leitor local: o provedor não vale nada e não fica guardado.
         dados["pdf_reader_provider_id"] = None
+    if dados["pdf_reader"] != LEITOR_PDF_PROPRIO:
+        dados["pdf_reader_package_id"] = None
+    elif dados["pdf_reader_location"] == "lion":
+        raise AssistantServiceError(422, "O leitor próprio só roda na máquina de IA. Escolha Na máquina de IA.")
+    _inteiro(dados["pdf_reader_timeout_seconds"], "Tempo para ler um PDF", FAIXA_TEMPO_PDF)
 
 
 def _conferir_leitor_externo(db: Session, dados: dict) -> None:
@@ -363,6 +381,19 @@ def _conferir_leitor_externo(db: Session, dados: dict) -> None:
     provedor = db.get(BaboonAiProvider, dados["pdf_reader_provider_id"]) if dados["pdf_reader_provider_id"] else None
     if provedor is None or provedor.purpose != USO_DOCUMENTOS:
         raise AssistantServiceError(422, "Leitor externo: escolha um provedor de IA com a finalidade documentos.")
+
+
+def _conferir_leitor_proprio(db: Session, dados: dict) -> str:
+    """Resumo do pacote escolhido, para a auditoria."""
+
+    if dados["pdf_reader"] != LEITOR_PDF_PROPRIO:
+        return ""
+    numero = dados["pdf_reader_package_id"]
+    valido = isinstance(numero, int) and not isinstance(numero, bool)
+    leitor = db.get(BaboonPdfReaderPackage, numero) if valido else None
+    if leitor is None:
+        raise AssistantServiceError(422, "Leitor próprio: escolha um dos leitores enviados.")
+    return f'leitor próprio "{leitor.name}", sha256={leitor.sha256}'
 
 
 def _resumo_do_filtro(filtro: dict | None) -> str:
@@ -390,6 +421,7 @@ def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None =
     }
     _conferir_configuracao(novos)
     _conferir_leitor_externo(db, novos)
+    leitor_proprio = _conferir_leitor_proprio(db, novos)
     novos["attachment_types"] = _tipos_em_ordem(novos["attachment_types"])
     tetos_mudaram = any(novos[c] != atuais[c] for c in CAMPOS_DOS_TETOS)
     if tetos_mudaram and (confirmation or "").strip() != CONFIRMACAO_TETOS:
@@ -405,6 +437,9 @@ def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None =
     linha.updated_by_user_id = actor.id
 
     mudancas = "; ".join(_mudanca(c, atuais[c], novos[c]) for c in TODOS_OS_CAMPOS if atuais[c] != novos[c])
+    if leitor_proprio and novos["pdf_reader_package_id"] != atuais["pdf_reader_package_id"]:
+        # Primeiro: o detalhe da auditoria é cortado no fim.
+        mudancas = f"{leitor_proprio}; {mudancas}"
     if tetos_mudaram:
         registrar_auditoria(
             db, event="settings.ceilings", outcome="changed",
@@ -415,7 +450,13 @@ def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None =
             db, event="settings.update", outcome="changed",
             message="Configurações dos Agentes salvas.", actor=actor, detail=mudancas or "sem mudança",
         )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise AssistantServiceError(
+            409, "As configurações ou o leitor escolhido mudaram neste instante. Atualize a tela e salve de novo."
+        ) from None
     return obter_configuracoes(db)
 
 

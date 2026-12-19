@@ -59,7 +59,13 @@ REQUISITOS = {
 
 
 class LeitorIndisponivel(knowledge_extract.ExtracaoFalhou):
-    """O leitor escolhido falhou (serviço, rede ou máquina), não o arquivo."""
+    """O leitor escolhido falhou (serviço, rede ou máquina), não o arquivo.
+
+    codigo e detalhe (tipo do erro e linha) vêm da máquina e só servem a
+    quem gerencia: a mensagem não os repete."""
+
+    codigo: str | None = None
+    detalhe: str | None = None
 
 
 class SemMaquinaDeIA(LeitorIndisponivel):
@@ -218,13 +224,17 @@ def falhou(mensagem: str, prefixo: str = "Leitor de PDF", classe=LeitorIndisponi
     return classe(f"{prefixo}: {mensagem}")
 
 
-def _falha_da_maquina(codigo: str, tamanho: int, alvo: str, prefixo: str) -> LeitorIndisponivel:
+def _falha_da_maquina(
+    codigo: str, tamanho: int, alvo: str, prefixo: str, detalhe: str | None = None,
+) -> LeitorIndisponivel:
     classe = LeitorIndisponivel
     if codigo in _CODIGOS_DE_ESPERA:
         classe = SemMaquinaDeIA
     elif codigo == "device_indisponivel":
         classe = MaquinaNaoRespondeu
-    return falhou(_mensagem(codigo, tamanho, alvo), prefixo, classe)
+    erro = falhou(_mensagem(codigo, tamanho, alvo), prefixo, classe)
+    erro.codigo, erro.detalhe = codigo, detalhe
+    return erro
 
 
 def conferir_tamanho(conteudo: bytes, alvo: str = "o PDF", prefixo: str = "Leitor de PDF") -> None:
@@ -269,7 +279,7 @@ def pedir(
                 return saida
             except SourceError as erro:
                 if erro.code != "device_ocupado":
-                    raise _falha_da_maquina(erro.code, tamanho, alvo, prefixo) from None
+                    raise _falha_da_maquina(erro.code, tamanho, alvo, prefixo, erro.detail) from None
         if relogio() >= prazo_final:
             raise falhou("as máquinas de IA estão ocupadas. Tente de novo em instantes.", prefixo, SemMaquinaDeIA)
         dormir(ESPERA_BASE_SECONDS + random.random() * ESPERA_SORTEIO_SECONDS)
@@ -287,6 +297,8 @@ def _ler_saida(saida: bytes) -> knowledge_extract.Extraido:
         raise knowledge_extract.ExtracaoFalhou(knowledge_extract._PDF_COM_SENHA)
     if dados.get("falha") == "corrompido":
         raise knowledge_extract.ExtracaoFalhou(knowledge_extract._PDF_CORROMPIDO)
+    if dados.get("falha") == "formato":
+        raise falhou("a função ler precisa devolver uma lista com o texto de cada página.")
     paginas = dados.get("paginas")
     if not isinstance(paginas, list) or not all(isinstance(texto, str) for texto in paginas):
         raise estranha
@@ -302,6 +314,7 @@ def ler_pdf(
     leitor: str,
     conteudo: bytes,
     *,
+    timeout: float = LEITURA_TIMEOUT_SECONDS,
     fila_segundos: float | None = None,
     relogio=None,
     dormir=None,
@@ -312,5 +325,5 @@ def ler_pdf(
     return _ler_saida(pedir(
         executor, pacote(leitor), REFERENCIA, {"leitor": leitor},
         {"documento": base64.b64encode(conteudo).decode("ascii")},
-        tamanho=len(conteudo), fila_segundos=fila_segundos, relogio=relogio, dormir=dormir,
+        tamanho=len(conteudo), timeout=timeout, fila_segundos=fila_segundos, relogio=relogio, dormir=dormir,
     ))

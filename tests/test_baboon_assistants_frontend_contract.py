@@ -53,6 +53,8 @@ MODELS = [
     "AssistantReleaseItem",
     "AssistantSettings",
     "AssistantSettingsSave",
+    "PdfReaderPackageItem",
+    "PdfReaderPackageTest",
     "FolderSave",
     "FolderItem",
     "RoleOption",

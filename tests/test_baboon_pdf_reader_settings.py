@@ -50,7 +50,10 @@ class ConfiguracaoDoLeitorTests(_Base):
         dados = service.obter_configuracoes(self.db)
         tetos = {(t["location"], t["reader"]): (t["file_max_mb"], t["site_max_mb"]) for t in dados["reading_ceilings"]}
         self.assertEqual(
-            set(tetos), {(onde, leitor) for onde in service.LUGARES_DO_LEITOR_PDF for leitor in service.LEITORES_PDF},
+            set(tetos),
+            # O leitor próprio (ZIP) nunca roda no Lion: essa dupla não existe.
+            {(onde, leitor) for onde in service.LUGARES_DO_LEITOR_PDF for leitor in service.LEITORES_PDF}
+            - {("lion", "proprio")},
         )
         for (onde, leitor), (arquivo, site) in tetos.items():
             with self.subTest(onde=onde, leitor=leitor):

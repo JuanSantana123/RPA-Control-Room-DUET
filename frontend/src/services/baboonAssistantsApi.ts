@@ -44,6 +44,8 @@ import type {
     KnowledgeDocumentItem,
     ProviderItem,
     ProviderModelOption,
+    PdfReaderPackageItem,
+    PdfReaderPackageTest,
     ProviderSave,
     ProviderTemplatePreset,
     RoleOption,
@@ -129,6 +131,10 @@ function fileNameFrom(disposition: unknown, fallback: string): string {
     const plain = /filename="([^"]+)"/i.exec(disposition);
     return plain?.[1] ?? fallback;
 }
+
+// A leitura pode esperar a vaga, a primeira instalação na máquina de IA (até
+// 21 min) e a leitura em si (até 20 min). Quem encerra antes é o servidor.
+const PDF_READING_TIMEOUT_MS = 45 * 60_000;
 
 function attachmentForm(file: File) {
     const form = new FormData();
@@ -286,6 +292,25 @@ export const baboonAssistantsApi = {
     listVersions: async (sourceId: number, signal?: AbortSignal) =>
         (await api.get<SourceVersionItem[]>(`${BASE}/admin/sources/${sourceId}/versions`, { signal })).data,
 
+    listPdfReaders: async (signal?: AbortSignal) =>
+        (await api.get<PdfReaderPackageItem[]>(`${BASE}/admin/pdf-readers`, { signal })).data,
+
+    uploadPdfReader: async (name: string, file: File) => {
+        const form = attachmentForm(file);
+        form.append("name", name);
+        return (await api.post<PdfReaderPackageItem>(`${BASE}/admin/pdf-readers`, form, { timeout: 120_000 })).data;
+    },
+
+    deletePdfReader: async (readerId: number) =>
+        (await api.delete<ActionResult>(`${BASE}/admin/pdf-readers/${readerId}`)).data,
+
+    testPdfReader: async (readerId: number, file: File) =>
+        (await api.post<PdfReaderPackageTest>(
+            `${BASE}/admin/pdf-readers/${readerId}/test`,
+            attachmentForm(file),
+            { timeout: PDF_READING_TIMEOUT_MS },
+        )).data,
+
     publishVersion: async (sourceId: number, file: File, notes: string) => {
         const form = new FormData();
         form.append("file", file);
@@ -333,7 +358,7 @@ export const baboonAssistantsApi = {
                 ? `${BASE}/admin/assistants/${assistantId}/draft/attachments`
                 : `${BASE}/available/${assistantId}/attachments`,
             attachmentForm(file),
-            { timeout: 120_000 },
+            { timeout: PDF_READING_TIMEOUT_MS },
         )).data,
 
     removeAttachment: async (attachmentId: number) => {

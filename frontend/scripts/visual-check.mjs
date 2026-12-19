@@ -182,6 +182,8 @@ const allCases = [
   { name: "assistants-mcp-return-error-320-dark", route: "/agentes/mcp-retorno?error=access_denied&error_description=O%20usu%C3%A1rio%20cancelou", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true },
   { name: "assistants-knowledge-dialog-320-light", route: "/agentes/conhecimento", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "knowledge-new-base" },
   { name: "assistants-settings-files-1440-light", route: "/agentes/configuracoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "settings-affected-agents" },
+  { name: "assistants-settings-own-reader-1440-light", route: "/agentes/configuracoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "settings-own-reader" },
+  { name: "assistants-settings-own-reader-320-dark", route: "/agentes/configuracoes", width: 320, height: 900, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "settings-own-reader" },
   { name: "assistants-settings-files-320-dark", route: "/agentes/configuracoes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true },
   // E3: execuções dos agentes, cancelar pergunta e ocupação das máquinas de IA.
   { name: "assistants-runs-1440-light", route: "/agentes/execucoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-steps" },
@@ -524,8 +526,15 @@ try {
                     { mode: "tools", tools: [{ name: "buscar", description: "Procura trechos nos documentos da pasta." }, { name: "listar", description: "Lista os arquivos de uma subpasta." }], can_download: true, id: 3, version_number: 2, sha256: "9f2c1a7b4e8d0c3f6a5b2e1d7c9f0a3b6e8d1c4f7a2b5e9d0c3f6a8b1e4d7c2f", size_bytes: 48213, original_filename: "fonte-pasta-rede.zip", notes: "Busca também em CSV.", published_at: "2026-12-12T08:00:00" },
                     { mode: "tools", tools: [{ name: "buscar", description: "" }], can_download: true, id: 2, version_number: 1, sha256: "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b", size_bytes: 40110, original_filename: "fonte-pasta-rede.zip", notes: null, published_at: "2026-12-01T08:00:00" },
                   ]
+              : pathname === "/baboon/assistants/admin/pdf-readers/2/test"
+                ? { ok: true, pages: 2, preview: "Norma de qualidade\n\nRevisão 4, vigente desde março.", error: null, error_detail: null }
+              : pathname === "/baboon/assistants/admin/pdf-readers"
+                ? [
+                    { id: 1, name: "OCR da Qualidade", sha256: "a".repeat(64), size_bytes: 48213, created_at: "2026-12-18T14:20:00", created_by: "operador", in_use: true },
+                    { id: 2, name: "Leitor de notas digitalizadas com nome bem comprido", sha256: "b".repeat(64), size_bytes: 1048576, created_at: "2026-12-10T09:00:00", created_by: "analista.qualidade", in_use: false },
+                  ]
               : pathname === "/baboon/assistants/admin/settings"
-                ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, source_tool_timeout_seconds: 20, source_answer_timeout_seconds: 150, source_download_timeout_seconds: 60, knowledge_max_file_mb: 50, site_max_mb: 10, site_timeout_seconds: 30, site_max_redirects: 5, attachment_types: ["pdf", "docx", "xlsx", "txt", "csv", "md", "html"], attachment_max_mb: 20, attachment_max_files: 5, attachment_expiry_days: 7, attachment_text_max_chars: 100000, content_filter: { blocked_terms: ["senha", "token de acesso"], mask: ["cpf", "email", "cartao"] }, pdf_reader_location: "cheetah", pdf_reader: "pypdf", pdf_reader_provider_id: null, reading_ceilings: [{ location: "lion", reader: "pypdf", file_max_mb: null, site_max_mb: null }, { location: "cheetah", reader: "pypdf", file_max_mb: 64, site_max_mb: 50 }], updated_at: null }
+                ? { max_tool_calls: 5, call_timeout_seconds: 120, answer_deadline_seconds: 150, max_response_mb: 5, questions_per_minute: 10, ceiling_tool_calls: 50, ceiling_deadline_seconds: 1800, ceiling_response_mb: 50, source_tool_timeout_seconds: 20, source_answer_timeout_seconds: 150, source_download_timeout_seconds: 60, knowledge_max_file_mb: 50, site_max_mb: 10, site_timeout_seconds: 30, site_max_redirects: 5, attachment_types: ["pdf", "docx", "xlsx", "txt", "csv", "md", "html"], attachment_max_mb: 20, attachment_max_files: 5, attachment_expiry_days: 7, attachment_text_max_chars: 100000, content_filter: { blocked_terms: ["senha", "token de acesso"], mask: ["cpf", "email", "cartao"] }, pdf_reader_location: "cheetah", pdf_reader: "proprio", pdf_reader_provider_id: null, pdf_reader_package_id: 1, pdf_reader_timeout_seconds: 300, reading_ceilings: [{ location: "lion", reader: "pypdf", file_max_mb: null, site_max_mb: null }, { location: "cheetah", reader: "pypdf", file_max_mb: 64, site_max_mb: 50 }, { location: "cheetah", reader: "proprio", file_max_mb: 64, site_max_mb: 50 }], updated_at: null }
               : pathname === "/baboon/assistants/admin/settings/affected-agents"
                 ? [
                     { id: 1, name: "Assistente de Normas Internas", reasons: ["Consultas às Fontes por pergunta: 5 → 8"] },
@@ -857,6 +866,26 @@ try {
       await page.getByLabel("Consultas às fontes por pergunta").fill("8");
       await page.getByRole("button", { name: "Salvar configurações" }).click();
       await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByText("2 agentes mudam de limite").waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "settings-own-reader") {
+      // O leitor próprio não roda no Lion: a tela avisa antes de salvar.
+      const location = page.getByRole("combobox", { name: "Onde ler" });
+      await location.click();
+      await page.getByRole("option", { name: "No Lion (servidor)" }).click();
+      await page.getByText("O leitor próprio não roda no Lion.").waitFor();
+      await location.click();
+      await page.getByRole("option", { name: "Na máquina de IA (Cheetah)" }).click();
+      await page.getByText("O leitor próprio não roda no Lion.").waitFor({ state: "detached" });
+      // Em uso não exclui; o outro pode ser testado.
+      if (!(await page.getByRole("button", { name: "Excluir leitor OCR da Qualidade" }).isDisabled())) {
+        throw new Error("Leitor em uso com Excluir liberado");
+      }
+      await page.getByRole("button", { name: "Testar leitor Leitor de notas" }).click();
+      await page.getByLabel("PDF para o teste").setInputFiles({ name: "nota.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+      await page.getByRole("button", { name: "Ler este PDF" }).click();
+      await page.getByText("Revisão 4, vigente desde março.").waitFor();
+      await page.getByRole("heading", { name: "Leitores de PDF próprios" }).scrollIntoViewIfNeeded();
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-catalog-empty") {

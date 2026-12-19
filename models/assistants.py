@@ -35,6 +35,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 
@@ -262,7 +263,7 @@ class BaboonAssistantSettings(Base):
             name="ck_baboon_assistant_settings_pdf_reader_location",
         ),
         CheckConstraint(
-            "pdf_reader IN ('pypdf', 'pdfminer', 'pypdfium2', 'externo')",
+            "pdf_reader IN ('pypdf', 'pdfminer', 'pypdfium2', 'externo', 'proprio')",
             name="ck_baboon_assistant_settings_pdf_reader",
         ),
     )
@@ -319,6 +320,14 @@ class BaboonAssistantSettings(Base):
         ForeignKey("baboon_ai_providers.id", ondelete="RESTRICT"),
         nullable=True,
     )
+    # "proprio" usa o ZIP enviado pelo cliente.
+    pdf_reader_package_id = Column(
+        Integer,
+        ForeignKey("baboon_pdf_reader_packages.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    # Segundos para ler um PDF na máquina de IA (OCR é demorado).
+    pdf_reader_timeout_seconds = Column(Integer, nullable=False, default=300, server_default="300")
 
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
@@ -327,6 +336,31 @@ class BaboonAssistantSettings(Base):
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,
     )
+
+
+class BaboonPdfReaderPackage(Base):
+    """
+    Leitor de PDF do cliente (ZIP com leitor.py), imutável.
+
+    sha256 é o do pacote pronto para o Cheetah (ZIP enviado mais o
+    fonte.py do SAVANNAZ), guardado junto dos pacotes das Fontes.
+    """
+
+    __tablename__ = "baboon_pdf_reader_packages"
+
+    __table_args__ = (
+        Index("uq_baboon_pdf_reader_packages_name", text("lower(name)"), unique=True),
+        UniqueConstraint("sha256", name="uq_baboon_pdf_reader_packages_sha256"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(80), nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    size_bytes = Column(Integer, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # Fica mesmo se a pessoa sair do SAVANNAZ.
+    created_by_username = Column(String(100), nullable=False)
 
 
 # ============================================================

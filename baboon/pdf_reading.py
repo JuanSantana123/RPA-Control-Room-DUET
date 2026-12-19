@@ -15,7 +15,15 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from baboon import ai_provider, ai_remote, document_provider, document_remote, knowledge_extract, pdf_remote
+from baboon import (
+    ai_provider,
+    ai_remote,
+    document_provider,
+    document_remote,
+    knowledge_extract,
+    pdf_custom,
+    pdf_remote,
+)
 from baboon.pdf_remote import LeitorIndisponivel, MaquinaNaoRespondeu, SemMaquinaDeIA
 from core.db_wait import soltar_banco
 
@@ -46,6 +54,7 @@ def tetos() -> list[dict]:
         }
         for onde in service.LUGARES_DO_LEITOR_PDF
         for leitor in service.LEITORES_PDF
+        if (onde, leitor) != ("lion", service.LEITOR_PDF_PROPRIO)
     ]
 
 
@@ -129,7 +138,14 @@ def extrair(
         if not no_lion:
             pdf_remote.conferir_tamanho(conteudo)
         return _pelo_provedor(db, config, conteudo)
-    return pdf_remote.ler_pdf(_executor(db), leitor, conteudo, fila_segundos=fila_segundos)
+    tempo = config["pdf_reader_timeout_seconds"]
+    if leitor == "proprio":
+        if no_lion:
+            raise LeitorIndisponivel(
+                "Leitor de PDF: o leitor próprio só roda na máquina de IA. Mude onde ler em Configurações.")
+        return pdf_custom.ler_pdf(
+            db, config["pdf_reader_package_id"], conteudo, timeout=tempo, fila_segundos=fila_segundos)
+    return pdf_remote.ler_pdf(_executor(db), leitor, conteudo, timeout=tempo, fila_segundos=fila_segundos)
 
 
 def ler_site(

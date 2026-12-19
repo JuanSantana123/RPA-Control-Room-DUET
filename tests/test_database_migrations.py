@@ -8,7 +8,7 @@ if RUN_DATABASE_TESTS:
     import models  # noqa: F401
     from database import Base, criar_banco, engine
     from sqlalchemy import inspect, text
-    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.exc import IntegrityError, OperationalError
     from sqlalchemy.orm import Session
 
     from auth.preauth_service import ChallengeError, consume_challenge, issue_challenge, resolve_challenge
@@ -20,7 +20,7 @@ if RUN_DATABASE_TESTS:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
     from baboon.assistants_service import _valores_configurados
-    from models import BaboonAssistantSettings, User
+    from models import BaboonAssistantSettings, BaboonPdfReaderPackage, User
 
 
 @unittest.skipUnless(
@@ -289,6 +289,33 @@ class DatabaseMigrationTests(unittest.TestCase):
         self._alembic(command.downgrade, "e9b4c1d7a350")
         self._alembic(command.upgrade, "head")
         self.assertEqual(self._lugar_de_leitura(), "cheetah")
+
+    def test_downgrade_of_custom_pdf_reader_goes_back_to_pypdf(self):
+        self._alembic(command.upgrade, "head")
+        with Session(engine) as session:
+            leitor = BaboonPdfReaderPackage(
+                name="Meu OCR", sha256="a" * 64, size_bytes=1, created_by_username="admin")
+            session.add(leitor)
+            session.flush()
+            valores = _valores_configurados(session) | {
+                "pdf_reader_location": "cheetah", "pdf_reader": "proprio", "pdf_reader_package_id": leitor.id}
+            session.add(BaboonAssistantSettings(id=1, **valores))
+            session.commit()
+            # Nome repetido (sem diferenciar maiúsculas) e leitor em uso: o banco recusa.
+            session.add(BaboonPdfReaderPackage(
+                name="MEU ocr", sha256="b" * 64, size_bytes=1, created_by_username="admin"))
+            with self.assertRaises(IntegrityError):
+                session.commit()
+            session.rollback()
+            session.delete(session.get(BaboonPdfReaderPackage, leitor.id))
+            with self.assertRaises(IntegrityError):
+                session.commit()
+        self._alembic(command.downgrade, "a3d6f2b8c471")
+        with engine.connect() as connection:
+            lido = connection.execute(text("SELECT pdf_reader FROM baboon_assistant_settings")).scalar_one()
+            self.assertEqual(lido, "pypdf")
+            self.assertNotIn("baboon_pdf_reader_packages", inspect(connection).get_table_names())
+        self._alembic(command.upgrade, "head")
 
     def test_postgresql_challenge_serializes_consumption(self):
         criar_banco()

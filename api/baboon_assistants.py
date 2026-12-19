@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 from auth.permissions import get_db, get_usuario_atual, require_permission, usuario_tem_permissao
 from baboon import assistants_service as service
 from baboon import chat_attachments, knowledge_service, sources
-from baboon import mcp_service, vector_store_service
+from baboon import mcp_service, pdf_custom, pdf_remote, vector_store_service
 from models import Role, User, VaultCredential
 from schemas.baboon_assistants import (
     ActionResult,
@@ -72,6 +72,8 @@ from schemas.baboon_assistants import (
     KnowledgeSemanticOptions,
     KnowledgeSiteAdd,
     NewScreensSave,
+    PdfReaderPackageItem,
+    PdfReaderPackageTest,
     ProviderItem,
     ProviderModelOption,
     ProviderSave,
@@ -1378,6 +1380,78 @@ def listar_variaveis_globais(
 # ============================================================
 # CONFIGURAÇÕES (LIMITES PADRÃO E TETOS)
 # ============================================================
+
+@router.get(
+    "/admin/pdf-readers",
+    response_model=list[PdfReaderPackageItem],
+    summary="Leitores de PDF próprios",
+)
+def listar_leitores_de_pdf(
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return [PdfReaderPackageItem(**leitor) for leitor in pdf_custom.listar(db)]
+
+
+@router.post(
+    "/admin/pdf-readers",
+    response_model=PdfReaderPackageItem,
+    status_code=201,
+    summary="Enviar leitor de PDF próprio (ZIP)",
+    description=(
+        "O código roda na máquina de IA, nunca no Lion. Fica na auditoria quem enviou. "
+        "Requer 'Assistants:manage'."
+    ),
+)
+def enviar_leitor_de_pdf(
+    name: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        conteudo = _ler_envio(file, sources.MAX_ZIP_BYTES)
+        return PdfReaderPackageItem(**pdf_custom.enviar(db, usuario, name=name, content=conteudo))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.delete(
+    "/admin/pdf-readers/{reader_id}",
+    response_model=ActionResult,
+    summary="Excluir leitor de PDF próprio",
+)
+def excluir_leitor_de_pdf(
+    reader_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        pdf_custom.excluir(db, usuario, reader_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Leitor excluído.")
+
+
+@router.post(
+    "/admin/pdf-readers/{reader_id}/test",
+    response_model=PdfReaderPackageTest,
+    summary="Testar leitor de PDF próprio",
+    description="Lê o PDF enviado numa máquina de IA e mostra o começo do texto. O PDF não é guardado.",
+)
+@_fora_da_fila_comum
+def testar_leitor_de_pdf(
+    reader_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        conteudo = _ler_envio(file, pdf_remote.MAX_PDF_BYTES)
+        return PdfReaderPackageTest(**pdf_custom.testar(db, usuario, reader_id, conteudo))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
 
 @router.get(
     "/admin/settings",

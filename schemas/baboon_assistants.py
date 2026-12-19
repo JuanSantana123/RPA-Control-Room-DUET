@@ -439,11 +439,37 @@ class AssistantSettings(BaseModel):
     content_filter: ContentFilterCompany = Field(default_factory=ContentFilterCompany)
     # Onde os arquivos e sites são lidos, e o leitor de PDF ("externo" usa o provedor).
     pdf_reader_location: Literal["lion", "cheetah"]
-    pdf_reader: Literal["pypdf", "pdfminer", "pypdfium2", "externo"] = "pypdf"
+    pdf_reader: Literal["pypdf", "pdfminer", "pypdfium2", "externo", "proprio"] = "pypdf"
     pdf_reader_provider_id: int | None = None
+    # "proprio": o leitor enviado em ZIP e quanto ele pode demorar por PDF.
+    pdf_reader_package_id: int | None = None
+    pdf_reader_timeout_seconds: int = 300
     # Para a tela avisar o limite que vale de verdade em cada opção.
     reading_ceilings: list[ReadingCeiling]
     updated_at: datetime | None
+
+
+class PdfReaderPackageItem(BaseModel):
+    """Leitor de PDF que o cliente enviou em ZIP."""
+
+    id: int
+    name: str
+    sha256: str
+    size_bytes: int
+    created_at: datetime
+    created_by: str
+    in_use: bool
+
+
+class PdfReaderPackageTest(BaseModel):
+    """Resultado do teste. O PDF usado não é guardado."""
+
+    ok: bool
+    pages: int
+    preview: str
+    error: str | None
+    # Tipo do erro e "arquivo.py:linha" no código do cliente.
+    error_detail: str | None
 
 
 class AssistantSettingsSave(BaseModel):
@@ -474,6 +500,8 @@ class AssistantSettingsSave(BaseModel):
     pdf_reader_location: str | None = Field(default=None, max_length=20)
     pdf_reader: str | None = Field(default=None, max_length=20)
     pdf_reader_provider_id: int | None = None
+    pdf_reader_package_id: int | None = None
+    pdf_reader_timeout_seconds: int | None = None
     # Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation: str | None = Field(default=None, max_length=40)
 

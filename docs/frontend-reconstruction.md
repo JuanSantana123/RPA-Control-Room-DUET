@@ -397,3 +397,14 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - **Ajuste de backend:** migração `a3d6f2b8c471` (tabela com o padrão de leitura da instalação) e campo novo `reading_ceilings` na resposta de Configurações. Os campos `pdf_reader_*` mantêm o nome por compatibilidade, mesmo valendo para todos os arquivos.
 - **Evidência:** `tests/test_baboon_document_remote.py`, `tests/test_baboon_pdf_reader_settings.py`, `test:reading-limits` e casos visuais `assistants-settings-*`.
 - **Falta validar:** leitura de cada tipo e de site com Cheetah 1.0.14 real em VM.
+
+## Agentes: leitor de PDF próprio em ZIP (2026-12-19)
+
+- **O que é:** em Configurações, o grupo "Leitores de PDF próprios" recebe um ZIP com `leitor.py` (função `ler(arquivo, contexto)`, que devolve o texto de cada página) e `requirements.txt` opcional. O SAVANNAZ não traz nenhum OCR pronto; a tela explica o formato e avisa que programas como o Tesseract precisam estar instalados na máquina de IA.
+- **Onde roda:** só na máquina de IA (Cheetah), em ambiente separado. Com "No Lion", a tela mostra o motivo e não deixa salvar; o servidor recusa também.
+- **Testar leitor:** lê um PDF escolhido na hora, sem guardar, e mostra páginas, começo do texto ou o erro. Enviar não passa a usar: a troca é no campo "Leitor de PDF", com Salvar.
+- **Permissão e auditoria:** tudo exige `Assistants:manage`. Envio, teste e exclusão ficam na Auditoria. Leitor em uso não pode ser excluído.
+- **Tempo para ler um PDF:** campo novo (30 a 1200 s, padrão 300), usado em toda leitura de PDF na máquina de IA. Uma leitura longa ainda viva não é tratada como travada.
+- **Ajuste de backend:** migração `c5e8a1d4f962`, rotas `/baboon/assistants/admin/pdf-readers` e campos `pdf_reader_package_id` e `pdf_reader_timeout_seconds`, opcionais ao salvar.
+- **Evidência:** `tests/test_baboon_pdf_custom_reader.py`, `tests/test_database_migrations.py`, contrato em `tests/test_baboon_assistants_frontend_contract.py` e casos visuais `assistants-settings-own-reader-*`.
+- **Falta validar:** ZIP real com OCR em Cheetah 1.0.14 numa VM e leitor de tela.

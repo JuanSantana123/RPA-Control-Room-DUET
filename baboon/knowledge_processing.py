@@ -35,6 +35,8 @@ logger = logging.getLogger("control_room")
 
 # Processando há mais que isso = o processo caiu no meio.
 TRAVADO_APOS = timedelta(minutes=30)
+# Além da leitura: primeira instalação na máquina, fila e gravação.
+FOLGA_DA_LEITURA_SEGUNDOS = 1500
 MAX_TENTATIVAS = 3
 
 SITE_PADRAO = {"site_max_mb": 10, "site_timeout_seconds": 30, "site_max_redirects": 5}
@@ -54,6 +56,13 @@ def _limites_do_site(db: Session) -> dict:
             if valor:
                 limites[nome] = int(valor)
     return limites
+
+
+def _travado_apos(db: Session) -> timedelta:
+    """Uma leitura longa de PDF (OCR) ainda viva não conta como travada."""
+
+    leitura = pdf_reading.configuracao(db)["pdf_reader_timeout_seconds"]
+    return max(TRAVADO_APOS, timedelta(seconds=leitura + FOLGA_DA_LEITURA_SEGUNDOS))
 
 
 def pegar_proximo(db: Session) -> BaboonKnowledgeDocument | None:
@@ -82,7 +91,7 @@ def pegar_proximo(db: Session) -> BaboonKnowledgeDocument | None:
 def reiniciar_travados(db: Session) -> int:
     """Processando há muito tempo volta a pendente (ou falha após 3 vezes)."""
 
-    limite = _utcnow() - TRAVADO_APOS
+    limite = _utcnow() - _travado_apos(db)
     travados = (
         db.query(BaboonKnowledgeDocument)
         .filter(
