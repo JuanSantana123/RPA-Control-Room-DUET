@@ -97,12 +97,14 @@ assert.equal(bucketLabel("2026-12-19T00:00:00", "day"), "19/12");
 }
 assert.equal(
   explicarEspera({ reason: "agent_busy", execution_id: 160, execution_active: true }, "Financeiro 03"),
-  "Máquina ocupada pela execução #160. Esta execução foi enviada para Financeiro 03 e só roda nesse dispositivo, mesmo com outros disponíveis.",
+  "Máquina ocupada pela execução #160. Esta execução foi enviada para Financeiro 03 e só roda nele, mesmo que outro dispositivo esteja livre.",
 );
 assert.equal(
   explicarEspera(null, "Financeiro 03"),
-  "Aguardando a máquina ficar disponível. Esta execução foi enviada para Financeiro 03 e só roda nesse dispositivo, mesmo com outros disponíveis.",
+  "Aguardando a máquina ficar disponível. Esta execução foi enviada para Financeiro 03 e só roda nele, mesmo que outro dispositivo esteja livre.",
 );
+// Sem dispositivo conhecido, só o motivo.
+assert.equal(explicarEspera(null, null), "Aguardando a máquina ficar disponível.");
 assert.equal(alertsSummary([]), "Situações que pedem atenção");
 assert.equal(alertsSummary([{ severity: "warning" }, { severity: "warning" }]), "2 de atenção");
 assert.equal(alertsSummary([{ severity: "critical" }, { severity: "warning" }]), "1 crítico e 1 de atenção");

@@ -19,9 +19,10 @@ export function execucaoPresa(execution: Execution): number | null {
 }
 
 /** Motivo da espera e a regra da fila: cada execução pertence ao dispositivo escolhido. */
-export function explicarEspera(wait: ExecutionQueueWait | null | undefined, dispositivo: string): string {
+export function explicarEspera(wait: ExecutionQueueWait | null | undefined, dispositivo: string | null | undefined): string {
   const motivo = wait ? descreverEspera(wait) : TEXTOS.unknown;
-  return `${motivo} Esta execução foi enviada para ${dispositivo} e só roda nesse dispositivo, mesmo com outros disponíveis.`;
+  if (!dispositivo) return motivo;
+  return `${motivo} Esta execução foi enviada para ${dispositivo} e só roda nele, mesmo que outro dispositivo esteja livre.`;
 }
 
 export function descreverEspera(wait: ExecutionQueueWait): string {

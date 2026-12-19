@@ -1563,6 +1563,9 @@ try {
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "execution-queue-details") {
+      // O motivo completo abre pelo teclado já na lista.
+      await page.getByRole("button", { name: "Entenda: Espera da execução 142" }).focus();
+      await page.getByRole("tooltip").filter({ hasText: "foi enviada para Financeiro 03 e só roda nele" }).waitFor();
       await page.getByRole("button", { name: "Ver detalhes da execução 142" }).click();
       const dialog = page.getByRole("dialog", { name: "Execução #142" });
       await dialog.waitFor();

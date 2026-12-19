@@ -35,12 +35,14 @@ export default function InfoTip({ subject, text }: InfoTipProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") hide(); };
+    // O foco pelo teclado pode rolar a página: com foco, o balão acompanha o botão.
+    const onScroll = () => { if (document.activeElement === button.current) show(); else hide(); };
     document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", hide, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", hide);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", hide);
     };
   }, [open]);
