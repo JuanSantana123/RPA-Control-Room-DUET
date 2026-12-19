@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 
 interface PageHeaderProps {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description: string;
   actions?: ReactNode;
@@ -17,7 +17,7 @@ export default function PageHeader({ eyebrow, title, description, actions, class
       aria-labelledby={titleId}
     >
       <div className="ui-page-header__copy">
-        <p className="page-eyebrow ui-page-header__eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="page-eyebrow ui-page-header__eyebrow">{eyebrow}</p>}
         <h1 id={titleId}>{title}</h1>
         <p className="ui-page-header__description">{description}</p>
       </div>

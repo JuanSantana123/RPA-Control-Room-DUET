@@ -149,8 +149,8 @@ table { width: 100%; border-collapse: collapse; }
 .section-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: var(--radius-md); color: var(--color-primary); background: var(--color-primary-soft); }
 .panel-header-meta { display: flex; align-items: center; gap: 9px; }
 .development-toolbar-search { padding: 0 22px; }
-.content-panel, .panel, .dashboard-module, .executions-table-card, .roles-panel, .users-panel, .vault-panel, .vault-form-panel, .libraries-catalog-panel { color: var(--color-text-primary); background: var(--color-surface) !important; border: 1px solid var(--color-border) !important; border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-xs) !important; }
-.content-panel-header, .panel-header, .dashboard-module-header, .executions-table-header, .roles-panel-header, .users-panel-header, .vault-panel-header { border-color: var(--color-border-light) !important; }
+.content-panel, .executions-table-card, .roles-panel, .users-panel, .vault-panel, .vault-form-panel, .libraries-catalog-panel { color: var(--color-text-primary); background: var(--color-surface) !important; border: 1px solid var(--color-border) !important; border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-xs) !important; }
+.content-panel-header, .panel-header, .executions-table-header, .roles-panel-header, .users-panel-header, .vault-panel-header { border-color: var(--color-border-light) !important; }
 .page-heading, .roles-page-header h1, .users-page-header h1, .page-header h1 { color: var(--color-text-primary) !important; letter-spacing: -.03em; }
 .page-eyebrow, .roles-eyebrow, .users-page-eyebrow { color: var(--color-primary) !important; letter-spacing: .1em; }
 .form-input, input:not([type="checkbox"]):not([type="radio"]), textarea, select { color: var(--color-text-primary); border-color: var(--color-border); background: var(--color-surface); }
@@ -204,7 +204,7 @@ tbody tr:hover td { background: var(--color-surface-muted) !important; }
   .content { padding: 20px 14px 34px; }
   .sidebar { width: min(88vw, 292px); }
   .cards { grid-template-columns: 1fr !important; gap: 12px !important; }
-  .content-panel-header, .panel-header, .dashboard-module-header, .executions-table-header { align-items: flex-start !important; gap: 12px; padding: 17px !important; }
+  .content-panel-header, .panel-header, .executions-table-header { align-items: flex-start !important; gap: 12px; padding: 17px !important; }
   .page-header, .roles-page-header, .users-page-header { align-items: flex-start !important; flex-direction: column; }
   .page-heading { gap: 14px; margin-bottom: 20px; }
   .page-heading h1 { font-size: 1.75rem; }

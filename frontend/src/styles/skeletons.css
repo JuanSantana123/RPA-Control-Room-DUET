@@ -50,9 +50,10 @@
 .skeleton-panel__row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border-radius: var(--radius-md); background: var(--color-surface-muted); }
 .skeleton-panel__row > span { display: grid; gap: 8px; }
 .dashboard-skeleton, .page-skeleton { display: grid; gap: 20px; }
-.dashboard-skeleton__hero, .page-skeleton__heading { display: flex; min-height: 132px; align-items: center; justify-content: space-between; gap: 24px; padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); }
+.page-skeleton__heading { display: flex; min-height: 132px; align-items: center; justify-content: space-between; gap: 24px; padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); }
 .skeleton-orbit { width: 82px; height: 82px; flex: 0 0 auto; border-radius: 50%; }
 .dashboard-skeleton__panel { display: grid; gap: 20px; padding: 22px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.dashboard-skeleton__panel--chart { min-height: 280px; align-content: start; }
 .page-skeleton { min-height: 52vh; }
 .page-skeleton > .skeleton-card-grid, .dashboard-skeleton > .skeleton-card-grid { padding: 0; }
 
@@ -61,7 +62,7 @@
 @media (max-width: 640px) {
   .skeleton-card-grid { grid-template-columns: 1fr; padding: 16px; }
   .skeleton-card { min-height: 158px; padding: 17px; }
-  .dashboard-skeleton__hero, .page-skeleton__heading { min-height: 112px; padding: 18px; }
+  .page-skeleton__heading { min-height: 112px; padding: 18px; }
   .skeleton-orbit { width: 58px; height: 58px; }
   .skeleton-table__row { grid-template-columns: 1fr 1fr; }
   .skeleton-table__row > :nth-child(n + 3) { display: none; }

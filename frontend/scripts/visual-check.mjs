@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
+import { dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
+
 const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "frontend-rebuild");
@@ -209,6 +211,31 @@ const allCases = [
   { name: "assistants-chat-cancel-1440-light", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-cancel" },
   { name: "agents-ai-occupancy-320-dark", route: "/devices", width: 320, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-ai-occupancy" },
   { name: "agents-ai-occupancy-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-ai-occupancy" },
+  { name: "dashboard-full-1920-dark", route: "/", width: 1920, height: 1080, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-1600-dark", route: "/", width: 1600, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-1366-dark", route: "/", width: 1366, height: 768, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-1280-dark", route: "/", width: 1280, height: 720, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-1024-dark", route: "/", width: 1024, height: 768, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-390-dark", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-320-light", route: "/", width: 320, height: 720, colorScheme: "light", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default" },
+  { name: "dashboard-full-zoom200-light", route: "/", width: 640, height: 360, colorScheme: "light", authenticated: true, dashboard: "default", deviceScaleFactor: 2 },
+  { name: "dashboard-empty-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "empty" },
+  { name: "dashboard-empty-390-light", route: "/", width: 390, height: 844, colorScheme: "light", authenticated: true, dashboard: "empty" },
+  { name: "dashboard-offline-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "offline" },
+  { name: "dashboard-busy-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "busy" },
+  { name: "dashboard-idle-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "idle" },
+  { name: "dashboard-many-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "many" },
+  { name: "dashboard-failures-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "failures" },
+  { name: "dashboard-failures-390-dark", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, dashboard: "failures" },
+  { name: "dashboard-limited-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", limitedPermissions: ["Dashboard:view", "Vault:view"] },
+  { name: "dashboard-operator-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default", limitedPermissions: ["Dashboard:view", "Executions:view"] },
+  { name: "dashboard-down-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-down" },
+  { name: "dashboard-down-390-light", route: "/", width: 390, height: 844, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-down" },
+  { name: "dashboard-stale-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-stale" },
+  { name: "dashboard-period-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-period" },
+  { name: "dashboard-details-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-details" },
 ];
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
@@ -246,7 +273,8 @@ try {
     const apiPaths = [];
     page.on("request", (request) => apiPaths.push(new URL(request.url()).pathname));
     page.on("console", (message) => {
-      if (message.type() === "error" && !message.text().includes("ERR_CONNECTION_REFUSED")) {
+      const expectedFailure = /^dashboard-(?:down|stale)$/.test(testCase.interaction ?? "") && message.text().includes("503");
+      if (message.type() === "error" && !message.text().includes("ERR_CONNECTION_REFUSED") && !expectedFailure) {
         consoleErrors.push(message.text());
       }
     });
@@ -257,6 +285,7 @@ try {
     });
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
+    let dashboardFails = testCase.interaction === "dashboard-down";
     const mockApi = async (route) => {
         const pathname = new URL(route.request().url()).pathname;
         const method = route.request().method();
@@ -312,8 +341,10 @@ try {
           ? testCase.authenticated
             ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions } }
             : { status: "unauthenticated" }
-          : pathname === "/dashboard/stats"
-            ? { total_agents: 12, agents_online: 9, total_robots: 48 }
+          : pathname === "/dashboard/overview"
+            ? dashboardOverview(testCase.dashboard, new URL(route.request().url()).searchParams.get("period") ?? "24h", permissions)
+          : pathname === "/executions" && testCase.dashboard
+            ? { status: "success", total: dashboardExecutions(testCase.dashboard).length, queue_warning_seconds: 900, executions: dashboardExecutions(testCase.dashboard) }
           : pathname === "/agents" && method === "POST" && testCase.interaction === "agent-create-error"
             ? { status: "error", error_code: "agent_token_key_unavailable", message: "O dispositivo não pôde ser criado porque a chave de proteção dos tokens dos Agents não está configurada no Control Room." }
           : pathname === "/agents/provisioning"
@@ -671,6 +702,10 @@ try {
         if (testCase.slowCapabilities && pathname === "/baboon/assistants/admin/capabilities") {
           await new Promise((resolve) => setTimeout(resolve, 1500));
         }
+        if (dashboardFails && pathname === "/dashboard/overview") {
+          await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Visão geral indisponível." }) });
+          return;
+        }
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     };
     await context.route("http://127.0.0.1:9000/**", mockApi);
@@ -697,6 +732,56 @@ try {
       continue;
     }
     await page.waitForTimeout(120);
+    if (testCase.dashboard && testCase.width > 640) {
+      // Rolagem dentro da tabela esconderia as ações sem acusar sobra na página.
+      const clipped = await page.locator(".dash-executions .table-container").evaluateAll((items) => items.some((item) => item.scrollWidth > item.clientWidth + 1));
+      if (clipped) throw new Error("A tabela de execuções cortou colunas.");
+    }
+    if (testCase.interaction === "dashboard-down") {
+      // Sem resposta, nenhum número: zero leria como operação parada.
+      await page.getByText("Não foi possível atualizar a Visão geral").waitFor();
+      if (await page.locator(".dash-kpi").count()) throw new Error("A Visão geral mostrou indicadores sem ter recebido dados.");
+      if (testCase.width > 1000) {
+        dashboardFails = false;
+        await page.getByRole("button", { name: "Tentar novamente" }).click();
+        await page.locator(".dash-kpi__value").first().waitFor();
+        dashboardFails = true;
+        await page.reload({ waitUntil: "networkidle" });
+        await page.getByText("Não foi possível atualizar a Visão geral").waitFor();
+      }
+    }
+    if (testCase.interaction === "dashboard-stale") {
+      const before = await page.locator(".dash-kpi__value").allInnerTexts();
+      dashboardFails = true;
+      await page.getByRole("button", { name: "Atualizar" }).click();
+      await page.getByText(/Conexão instável/).waitFor();
+      const after = await page.locator(".dash-kpi__value").allInnerTexts();
+      if (before.join() !== after.join()) throw new Error("A falha de atualização apagou os últimos dados.");
+    }
+    if (testCase.interaction === "dashboard-period") {
+      const available = page.locator(".dash-kpi--available .dash-kpi__value");
+      const before = await available.innerText();
+      await page.getByRole("combobox", { name: /Período/ }).click();
+      await page.getByRole("option", { name: "Últimos 30 dias" }).click();
+      await page.waitForFunction(() => document.querySelectorAll(".dash-column").length === 30);
+      if (!page.url().includes("periodo=30d")) throw new Error("O período não ficou no endereço da página.");
+      if (await available.innerText() !== before) throw new Error("O período alterou o estado atual.");
+      const series = page.getByRole("button", { name: /Sucesso/ });
+      await series.click();
+      if (await page.locator(".dash-bar.dash-series--success").count()) throw new Error("A legenda não ocultou a série.");
+      await series.click();
+      await page.locator(".dash-column").nth(20).hover();
+      await page.locator(".dash-tooltip").waitFor();
+    }
+    if (testCase.interaction === "dashboard-details") {
+      const elapsed = page.locator(".dash-elapsed").first();
+      const before = await elapsed.innerText();
+      await page.waitForTimeout(2100);
+      if (await elapsed.innerText() === before) throw new Error("A duração não avançou sozinha.");
+      await page.getByRole("button", { name: "Ver detalhes da execução 160" }).click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForTimeout(300);
+    }
     if (testCase.interaction === "baboon-token-create") {
       await page.getByRole("button", { name: "Novo token" }).first().click();
       await page.getByRole("dialog", { name: "Novo token MCP" }).waitFor();

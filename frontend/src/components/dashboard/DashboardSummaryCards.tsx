@@ -1,193 +1,79 @@
-// ============================================================
-// SAVANNAZ CORE - DASHBOARD - SUMMARY CARDS
-// ============================================================
-//
-// Conjunto de indicadores principais apresentados no topo
-// do Dashboard.
-//
-// Responsabilidade:
-// - apresentar total de Agents;
-// - apresentar Agents online;
-// - apresentar total de robôs;
-// - apresentar quantidade de execuções em andamento.
-//
-// Os dados são recebidos da página. Este componente NÃO:
-// - executa chamadas HTTP;
-// - mantém estado operacional;
-// - calcula informações além das já fornecidas.
-// ============================================================
+import type { ReactNode } from "react";
+import { Activity, ArrowDownRight, ArrowUpRight, CircleAlert, Minus, Monitor, MonitorCheck, Workflow, type LucideIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 
-import {
-    Activity,
-    Bot,
-    Monitor,
-    PlayCircle,
-} from "lucide-react";
-
-import type {
-    DashboardStats,
-} from "../../types/dashboard";
-
-
-// ============================================================
-// PROPS
-// ============================================================
+import { useAuth } from "../../context/useAuth";
+import type { DashboardOverview } from "../../types/dashboard";
+import { capacity, failureTrend, periodLabel } from "../../utils/dashboardOverview";
 
 interface DashboardSummaryCardsProps {
-    stats:
-        DashboardStats | null;
-
-    activeExecutions:
-        number;
+  overview: DashboardOverview;
+  /** Nulo: sem permissão. Indefinido: a consulta falhou, então não há número a mostrar. */
+  running: number | null | undefined;
+  queued: number;
 }
 
-
-// ============================================================
-// COMPONENTE
-// ============================================================
-
-function DashboardSummaryCards({
-    stats,
-    activeExecutions,
-}: DashboardSummaryCardsProps) {
-
-    return (
-        <section className="cards">
-
-            {/* ==================================================
-                TOTAL DE AGENTS
-                ================================================== */}
-
-            <div className="card">
-
-                <div className="card-top">
-
-                    <span className="card-title">
-                        Dispositivos
-                    </span>
-
-                    <div className="card-icon">
-                        <Monitor
-                            size={21}
-                            strokeWidth={1.8}
-                        />
-                    </div>
-
-                </div>
-
-                <div className="card-value">
-                    {stats?.total_agents ?? 0}
-                </div>
-
-                <div className="card-info">
-                    Dispositivos cadastrados
-                </div>
-
-            </div>
-
-
-            {/* ==================================================
-                AGENTS ONLINE
-                ================================================== */}
-
-            <div className="card">
-
-                <div className="card-top">
-
-                    <span className="card-title">
-                        Dispositivos online
-                    </span>
-
-                    <div className="card-icon card-icon-success">
-                        <Activity
-                            size={21}
-                            strokeWidth={1.8}
-                        />
-                    </div>
-
-                </div>
-
-                <div className="card-value">
-                    {stats?.agents_online ?? 0}
-                </div>
-
-                <div className="card-info">
-                    Dispositivos disponíveis
-                </div>
-
-            </div>
-
-
-            {/* ==================================================
-                TOTAL DE ROBÔS
-                ================================================== */}
-
-            <div className="card">
-
-                <div className="card-top">
-
-                    <span className="card-title">
-                        Robôs
-                    </span>
-
-                    <div className="card-icon">
-                        <Bot
-                            size={21}
-                            strokeWidth={1.8}
-                        />
-                    </div>
-
-                </div>
-
-                <div className="card-value">
-                    {stats?.total_robots ?? 0}
-                </div>
-
-                <div className="card-info">
-                    Robôs cadastrados
-                </div>
-
-            </div>
-
-
-            {/* ==================================================
-                EXECUÇÕES
-                ================================================== */}
-
-            <div className="card">
-
-                <div className="card-top">
-
-                    <span className="card-title">
-                        Execuções
-                    </span>
-
-                    <div className="card-icon">
-                        <PlayCircle
-                            size={21}
-                            strokeWidth={1.8}
-                        />
-                    </div>
-
-                </div>
-
-                <div className="card-value">
-                    {activeExecutions}
-                </div>
-
-                <div className="card-info">
-                    Execuções em andamento
-                </div>
-
-            </div>
-
-        </section>
-    );
+interface IndicatorProps {
+  label: string;
+  value: number | undefined;
+  detail: string;
+  trend?: ReactNode;
+  icon: LucideIcon;
+  tone: "device" | "available" | "automation" | "running" | "failure";
+  to: string;
+  permission: string;
 }
 
+function Indicator({ label, value, detail, trend, icon: Icon, tone, to, permission }: IndicatorProps) {
+  const { can } = useAuth();
+  const content = (
+    <>
+      <span className="dash-kpi__head">
+        <span className="dash-kpi__label">{label}</span>
+        <span className="dash-kpi__icon" aria-hidden="true"><Icon size={19} strokeWidth={1.9} /></span>
+      </span>
+      <span className="dash-kpi__figure">
+        <strong className="dash-kpi__value">{value === undefined ? "—" : value.toLocaleString("pt-BR")}</strong>
+        {trend}
+      </span>
+      <span className="dash-kpi__detail">{value === undefined ? "Indisponível agora" : detail}</span>
+    </>
+  );
+  const className = `dash-kpi dash-kpi--${tone}`;
+  return can(permission)
+    ? <Link to={to} className={className}>{content}</Link>
+    : <div className={className}>{content}</div>;
+}
 
-// ============================================================
-// EXPORTAÇÃO
-// ============================================================
+export default function DashboardSummaryCards({ overview, running, queued }: DashboardSummaryCardsProps) {
+  const { devices, history } = overview;
+  const trend = history && failureTrend(history.totals.error, history.previous_errors);
+  const TrendIcon = trend?.direction === "up" ? ArrowUpRight : trend?.direction === "down" ? ArrowDownRight : Minus;
 
-export default DashboardSummaryCards;
+  return (
+    <section className="dash-kpis" aria-label="Indicadores da operação">
+      <Indicator label="Dispositivos" tone="device" icon={Monitor} to="/devices" permission="Agents:view"
+        value={devices.total} detail={devices.total === 1 ? "Cadastrado" : "Cadastrados"} />
+      <Indicator label="Disponíveis" tone="available" icon={MonitorCheck} to="/devices" permission="Agents:view"
+        value={capacity(devices.states).available} detail="Prontos para executar" />
+      <Indicator label="Automações" tone="automation" icon={Workflow} to="/automations/catalog/robots" permission="Robots:view"
+        value={overview.robots_total} detail="Robôs publicados" />
+      {running !== null && (
+        <Indicator label="Em execução" tone="running" icon={Activity} to="/executions" permission="Executions:view"
+          value={running} detail={queued === 0 ? "Nenhuma na fila" : `${queued} na fila`} />
+      )}
+      {history && trend && (
+        <Indicator label="Falhas" tone="failure" icon={CircleAlert} to="/history" permission="History:view"
+          value={history.totals.error}
+          detail={periodLabel(history.period)}
+          trend={history.totals.error + history.previous_errors > 0 && (
+            <span className="dash-kpi__trend" title={trend.label}>
+              <TrendIcon size={13} aria-hidden="true" />
+              <span aria-hidden="true">{Math.abs(history.totals.error - history.previous_errors)}</span>
+              <span className="sr-only">{trend.label}</span>
+            </span>
+          )} />
+      )}
+    </section>
+  );
+}

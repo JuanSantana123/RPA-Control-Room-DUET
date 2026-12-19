@@ -1,210 +1,139 @@
-// ============================================================
-// SAVANNAZ CORE - DASHBOARD PAGE
-// ============================================================
-//
-// Página principal do Dashboard do Control Room.
-//
-// Responsabilidade:
-// - coordenar o carregamento dos dados do Dashboard;
-// - apresentar os estados globais de loading e erro;
-// - compor os módulos visuais do Dashboard.
-//
-// Arquitetura:
-//
-// Dashboard
-//   │
-//   ├── useDashboardData
-//   │     ├── GET /dashboard/stats
-//   │     └── GET /executions
-//   │
-//   ├── DashboardSummaryCards
-//   ├── DashboardExecutionsPanel
-//   ├── DashboardOperationalStatus
-//   └── DashboardPlatformSummary
-//
-// Esta página NÃO:
-// - executa chamadas HTTP diretamente;
-// - formata datas;
-// - renderiza linhas da tabela diretamente;
-// - mantém regras visuais dos cards;
-// - realiza polling.
-//
-// O objetivo é manter Dashboard.tsx como camada fina de
-// composição, preservando o comportamento existente.
-// ============================================================
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
-import DashboardSummaryCards
-    from "../components/dashboard/DashboardSummaryCards";
-
-import DashboardExecutionsPanel
-    from "../components/dashboard/DashboardExecutionsPanel";
-
-import DashboardOperationalStatus
-    from "../components/dashboard/DashboardOperationalStatus";
-
-import DashboardPlatformSummary
-    from "../components/dashboard/DashboardPlatformSummary";
-
-import DashboardCommandCenter
-    from "../components/dashboard/DashboardCommandCenter";
-
-import { DashboardSkeleton }
-    from "../components/ui/Skeletons";
+import DashboardAlerts from "../components/dashboard/DashboardAlerts";
+import DashboardCapacity from "../components/dashboard/DashboardCapacity";
+import DashboardExecutionsChart from "../components/dashboard/DashboardExecutionsChart";
+import DashboardExecutionsPanel from "../components/dashboard/DashboardExecutionsPanel";
+import DashboardHeaderActions from "../components/dashboard/DashboardHeaderActions";
+import DashboardSummaryCards from "../components/dashboard/DashboardSummaryCards";
+import DashboardUpcoming from "../components/dashboard/DashboardUpcoming";
+import ExecutionDetailsModal from "../components/executions/ExecutionDetailsModal";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import PageHeader from "../components/ui/PageHeader";
+import { DashboardSkeleton } from "../components/ui/Skeletons";
+import { useAuth } from "../context/useAuth";
+import { useDashboardOverview } from "../hooks/dashboard/useDashboardOverview";
+import { useExecutionsData } from "../hooks/executions/useExecutionsData";
+import type { DashboardPeriod } from "../types/dashboard";
+import { DEFAULT_DASHBOARD_PERIOD, parsePeriod } from "../utils/dashboardOverview";
 
-import {
-    useDashboardData,
-} from "../hooks/dashboard/useDashboardData";
+/**
+ * Visão geral: o agora (dispositivos, execuções, agenda e alertas) e os
+ * resultados do período escolhido. O período nunca altera o estado atual.
+ */
+export default function Dashboard() {
+  const { can } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const period = parsePeriod(searchParams.get("periodo"));
+  const canViewExecutions = can("Executions:view");
+  const { overview, receivedAt, error, refreshing, reload } = useDashboardOverview(period);
+  const executionsData = useExecutionsData({ enabled: canViewExecutions });
+  const { executions, loading: loadingExecutions, error: executionsError } = executionsData;
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selected = executions.find((execution) => execution.id === selectedId) ?? null;
 
+  const changePeriod = (next: DashboardPeriod) => {
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (next === DEFAULT_DASHBOARD_PERIOD) params.delete("periodo");
+      else params.set("periodo", next);
+      return params;
+    }, { replace: true });
+    void reload(next);
+  };
 
-// ============================================================
-// DASHBOARD
-// ============================================================
+  const refresh = () => {
+    void reload();
+    if (canViewExecutions) void executionsData.carregarExecucoes();
+  };
 
-function Dashboard() {
+  const header = (
+    <PageHeader
+      title="Visão geral"
+      description="Acompanhe sua operação em tempo real."
+      actions={<DashboardHeaderActions period={period} showPeriod={can("History:view")} refreshing={refreshing} onPeriodChange={changePeriod} onRefresh={refresh} />}
+    />
+  );
 
-    // ========================================================
-    // DADOS
-    // ========================================================
-    //
-    // Toda a comunicação com a API permanece encapsulada no
-    // hook especializado do Dashboard.
-    // ========================================================
+  if (!overview && !error) {
+    return <div className="page-container dashboard-page">{header}<DashboardSkeleton /></div>;
+  }
 
-    const {
-        stats,
-        executions,
-        loading,
-        refreshing,
-        error,
-        executionsError,
-        recarregar,
-    } = useDashboardData();
+  const executionsUnknown = loadingExecutions || (Boolean(executionsError) && executions.length === 0);
+  const running = executions.filter((execution) => execution.status === "running").length;
+  const updatedAt = receivedAt === null ? null : new Date(receivedAt).toLocaleTimeString("pt-BR");
+  const problem = error || (canViewExecutions ? executionsError : "");
 
+  return (
+    <div className="page-container dashboard-page">
+      {header}
 
-    // ========================================================
-    // ESTADO DE CARREGAMENTO
-    // ========================================================
-    //
-    // Preserva exatamente o comportamento da página original:
-    // enquanto as estatísticas estão sendo carregadas, nenhum
-    // outro módulo do Dashboard é apresentado.
-    // ========================================================
+      {updatedAt && (
+        <p className={`dash-live${problem ? " dash-live--stale" : ""}`}>
+          <span aria-hidden="true" />{problem ? `Conexão instável. Últimos dados das ${updatedAt}` : `Atualizado às ${updatedAt}`}
+        </p>
+      )}
 
-    if (loading) {
-        return <DashboardSkeleton />;
-    }
+      {problem && (
+        <FeedbackBanner
+          tone="error"
+          title={error ? "Não foi possível atualizar a Visão geral" : "Não foi possível atualizar as execuções"}
+          message={problem}
+          hint={overview ? "Os dados na tela são os últimos recebidos. A tela tenta de novo sozinha." : "A tela tenta de novo sozinha em alguns segundos."}
+          action={{ label: "Tentar novamente", onClick: refresh, busy: refreshing }}
+        />
+      )}
 
+      {overview && (
+        <>
+          <DashboardSummaryCards
+            overview={overview}
+            running={!canViewExecutions ? null : executionsUnknown ? undefined : running}
+            queued={executions.length - running}
+          />
 
-    // ========================================================
-    // ESTADO DE ERRO
-    // ========================================================
-    //
-    // A mensagem de erro global continua relacionada somente
-    // ao carregamento das estatísticas do Dashboard.
-    // ========================================================
+          <div className={`dash-grid${overview.history ? " dash-grid--analysis" : ""}`}>
+            {overview.history && <DashboardExecutionsChart history={overview.history} outdated={overview.history.period !== period} />}
+            <DashboardCapacity devices={overview.devices} />
+          </div>
 
-    if (error) {
-
-        return (
-            <div className="page-container">
-                <FeedbackBanner
-                    tone="error"
-                    title="Não foi possível carregar a visão geral"
-                    message={error}
-                    hint="Verifique a conexão com o Control Room e tente atualizar a página."
-                    action={{
-                        label: "Tentar novamente",
-                        onClick: recarregar,
-                        busy: refreshing,
-                    }}
-                />
-            </div>
-        );
-    }
-
-
-    // ========================================================
-    // INTERFACE
-    // ========================================================
-
-    return (
-        <div className="page-container dashboard-page">
-
-            <PageHeader eyebrow="OPERAÇÃO" title="Visão geral" description="Acompanhe capacidade, automações e atividade do Control Room." />
-
-            {executionsError && (
-                <div className="dashboard-partial-warning">
-                    <FeedbackBanner
-                        tone="error"
-                        title="Execuções temporariamente indisponíveis"
-                        message={executionsError}
-                        hint="Os demais indicadores continuam disponíveis."
-                        action={{
-                            label: "Atualizar",
-                            onClick: recarregar,
-                            busy: refreshing,
-                        }}
-                    />
-                </div>
-            )}
-
-            <DashboardCommandCenter
-                stats={stats}
-                activeExecutions={executions.length}
-            />
-
-            {/* ==================================================
-                CARDS DE RESUMO
-                ================================================== */}
-
-            <DashboardSummaryCards
-                stats={stats}
-                activeExecutions={
-                    executions.length
-                }
-            />
-
-
-            {/* ==================================================
-                EXECUÇÕES EM ANDAMENTO
-                ================================================== */}
-
+          {canViewExecutions && (
             <DashboardExecutionsPanel
-                executions={
-                    executions
-                }
+              data={executionsData}
+              generatedAt={overview.generated_at}
+              receivedAt={receivedAt}
+              canStop={can("Executions:stop")}
+              canCancel={can("Executions:cancel")}
+              onViewDetails={(execution) => setSelectedId(execution.id)}
             />
+          )}
 
+          <div className={`dash-grid${overview.schedules && overview.alerts ? " dash-grid--halves" : ""}`}>
+            {overview.schedules && <DashboardUpcoming schedules={overview.schedules} generatedAt={overview.generated_at} receivedAt={receivedAt} />}
+            {overview.alerts && <DashboardAlerts alerts={overview.alerts} />}
+          </div>
+        </>
+      )}
 
-            {/* ==================================================
-                RESUMO OPERACIONAL
-                ================================================== */}
-
-            <section className="dashboard-lower-grid">
-
-                <DashboardOperationalStatus
-                    stats={stats}
-                    activeExecutions={
-                        executions.length
-                    }
-                />
-
-
-                <DashboardPlatformSummary
-                    stats={stats}
-                />
-
-            </section>
-
-        </div>
-    );
+      {selected && (
+        <ExecutionDetailsModal
+          execution={selected}
+          onClose={() => setSelectedId(null)}
+          stopping={executionsData.parandoExecucao === selected.id}
+          cancelling={executionsData.cancelandoExecucao === selected.id}
+          updatingPriority={executionsData.updatingPriority === selected.id}
+          queueWarningSeconds={executionsData.queueWarningSeconds}
+          canStop={can("Executions:stop")}
+          canCancel={can("Executions:cancel")}
+          canUpdatePriority={can("Executions:execute")}
+          onStopExecution={executionsData.pararExecucao}
+          releasing={executionsData.liberandoExecucao !== null}
+          onReleaseMachine={executionsData.liberarMaquina}
+          onCancelExecution={executionsData.cancelarExecucao}
+          onUpdatePriority={executionsData.alterarPrioridade}
+        />
+      )}
+    </div>
+  );
 }
-
-
-// ============================================================
-// EXPORTAÇÃO
-// ============================================================
-
-export default Dashboard;

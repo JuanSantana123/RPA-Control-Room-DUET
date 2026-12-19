@@ -1,0 +1,132 @@
+import { useState, type KeyboardEvent } from "react";
+import { ChartColumn } from "lucide-react";
+
+import type { DashboardHistory, DashboardOutcomes } from "../../types/dashboard";
+import { axisTicks, axisTop, bucketLabel, bucketTitle, labelStep, periodLabel, successRate } from "../../utils/dashboardOverview";
+import EmptyState from "../ui/EmptyState";
+import PanelHeader from "../ui/PanelHeader";
+
+type Series = keyof DashboardOutcomes;
+
+/** Da base para o topo. O cinza separa o verde do vermelho para quem não os distingue. */
+const SERIES: { key: Series; label: string }[] = [
+  { key: "success", label: "Sucesso" },
+  { key: "cancelled", label: "Canceladas ou paradas" },
+  { key: "unknown", label: "Sem resultado confirmado" },
+  { key: "error", label: "Falha" },
+];
+
+interface DashboardExecutionsChartProps {
+  history: DashboardHistory;
+  /** Outro período foi pedido e a resposta ainda não chegou. */
+  outdated: boolean;
+}
+
+export default function DashboardExecutionsChart({ history, outdated }: DashboardExecutionsChartProps) {
+  const [hidden, setHidden] = useState<Series[]>([]);
+  const [active, setActive] = useState<number | null>(null);
+  const { buckets, totals, unit } = history;
+
+  // "Sem resultado confirmado" é raro: só aparece quando existe.
+  const series = SERIES.filter(({ key }) => key !== "unknown" || totals.unknown > 0);
+  const shown = series.filter(({ key }) => !hidden.includes(key));
+  const visible = shown.length > 0 ? shown : series;
+  const finished = totals.success + totals.error + totals.cancelled + totals.unknown;
+  const rate = successRate(totals);
+  const top = axisTop(Math.max(0, ...buckets.map((bucket) => visible.reduce((sum, { key }) => sum + bucket[key], 0))));
+  const step = labelStep(buckets.length, 8);
+  const current = active === null ? undefined : buckets[active];
+
+  // Esconder a última série volta a mostrar todas: gráfico vazio pareceria falta de dados.
+  const toggle = (key: Series) => setHidden(() => {
+    const next = visible.some((item) => item.key === key)
+      ? visible.filter((item) => item.key !== key)
+      : [...visible, ...series.filter((item) => item.key === key)];
+    return next.length === 0 ? [] : series.filter((item) => !next.includes(item)).map((item) => item.key);
+  });
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const last = buckets.length - 1;
+    const next = event.key === "ArrowRight" ? Math.min(last, (active ?? -1) + 1)
+      : event.key === "ArrowLeft" ? Math.max(0, (active ?? last + 1) - 1)
+        : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+    if (next === null) return;
+    event.preventDefault();
+    setActive(next);
+  };
+
+  return (
+    <section className="dash-panel dash-chart" aria-busy={outdated || undefined}>
+      <PanelHeader
+        icon={<ChartColumn size={18} aria-hidden="true" />}
+        title="Execuções por período"
+        description={`${periodLabel(history.period)}, pela hora em que terminaram`}
+        actions={finished > 0 && (
+          <p className="dash-chart__summary" title="Sucessos divididos por sucessos mais falhas. Canceladas e paradas não entram.">
+            <strong>{rate === null ? "—" : `${rate}%`}</strong><span>de sucesso</span>
+          </p>
+        )}
+      />
+      {finished === 0 ? (
+        <EmptyState fill icon={<ChartColumn size={22} aria-hidden="true" />} title="Nenhuma execução terminou neste período" description="Os resultados aparecem aqui quando um robô terminar." />
+      ) : (
+        <div className="dash-chart__body">
+          <div className="dash-legend" role="group" aria-label="Mostrar ou ocultar resultados">
+            {series.map((item) => (
+              <button key={item.key} type="button" className={`dash-legend__item dash-series--${item.key}`} aria-pressed={visible.includes(item)} onClick={() => toggle(item.key)}>
+                <span className="dash-swatch" aria-hidden="true" />{item.label}<strong>{totals[item.key].toLocaleString("pt-BR")}</strong>
+              </button>
+            ))}
+          </div>
+          <div
+            className="dash-plot"
+            role="group"
+            tabIndex={0}
+            aria-label={`Gráfico de execuções. Use as setas para percorrer ${unit === "hour" ? "as horas" : "os dias"}.`}
+            onKeyDown={onKeyDown}
+            onBlur={() => setActive(null)}
+            onPointerLeave={() => setActive(null)}
+          >
+            <div className="dash-plot__axis" aria-hidden="true">
+              {axisTicks(top).reverse().map((tick) => <span key={tick}>{tick.toLocaleString("pt-BR")}</span>)}
+            </div>
+            <div className="dash-plot__area">
+              <div className="dash-plot__grid" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+              <div className="dash-plot__columns" aria-hidden="true">
+                {buckets.map((bucket, index) => (
+                  <div key={bucket.start} className={`dash-column${index === active ? " is-active" : ""}`} onPointerEnter={() => setActive(index)} onPointerDown={() => setActive(index)}>
+                    <div className="dash-column__stack">
+                      {visible.filter(({ key }) => bucket[key] > 0).map(({ key }) => (
+                        <span key={key} className={`dash-bar dash-series--${key}`} style={{ height: `${(bucket[key] / top) * 100}%` }} />
+                      ))}
+                    </div>
+                    {index % step === 0 && <span className="dash-column__label">{bucketLabel(bucket.start, unit)}</span>}
+                  </div>
+                ))}
+              </div>
+              {current && active !== null && (
+                <div className="dash-tooltip" role="status" data-side={active >= buckets.length / 2 ? "left" : "right"} style={{ left: `${((active + 0.5) / buckets.length) * 100}%` }}>
+                  <strong>{bucketTitle(current.start, unit)}</strong>
+                  {[...visible].reverse().map(({ key, label }) => (
+                    <span key={key} className={`dash-series--${key}`}><i className="dash-swatch" aria-hidden="true" />{label}<b>{current[key].toLocaleString("pt-BR")}</b></span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="sr-only">
+            <table>
+              <caption>Execuções terminadas por {unit === "hour" ? "hora" : "dia"}</caption>
+              <thead><tr><th scope="col">Quando</th>{series.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}</tr></thead>
+              <tbody>
+                {buckets.map((bucket) => (
+                  <tr key={bucket.start}><th scope="row">{bucketTitle(bucket.start, unit)}</th>{series.map(({ key }) => <td key={key}>{bucket[key]}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

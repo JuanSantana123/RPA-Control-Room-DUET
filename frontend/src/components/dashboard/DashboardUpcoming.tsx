@@ -1,0 +1,48 @@
+import { CalendarClock } from "lucide-react";
+import { Link } from "react-router-dom";
+
+import { useServerNow } from "../../hooks/dashboard/useServerNow";
+import type { DashboardOverview } from "../../types/dashboard";
+import { formatDateTime, formatRemaining } from "../../utils/dashboardOverview";
+import { buttonClassName } from "../ui/buttonClasses";
+import EmptyState from "../ui/EmptyState";
+import PanelHeader from "../ui/PanelHeader";
+
+interface DashboardUpcomingProps {
+  schedules: NonNullable<DashboardOverview["schedules"]>;
+  generatedAt: string;
+  receivedAt: number | null;
+}
+
+export default function DashboardUpcoming({ schedules, generatedAt, receivedAt }: DashboardUpcomingProps) {
+  const now = useServerNow(generatedAt, receivedAt, 15_000);
+
+  return (
+    <section className="dash-panel">
+      <PanelHeader
+        icon={<CalendarClock size={18} aria-hidden="true" />}
+        title="Próximos agendamentos"
+        description={schedules.total_active === 0 ? "Nenhum agendamento ativo" : schedules.total_active === 1 ? "1 agendamento ativo" : `${schedules.total_active} agendamentos ativos`}
+        actions={<Link to="/schedules" className={buttonClassName({ variant: "ghost", size: "sm" })}>Ver agendamentos</Link>}
+      />
+      {schedules.upcoming.length === 0 ? (
+        <EmptyState compact icon={<CalendarClock size={22} aria-hidden="true" />} title="Nenhum agendamento próximo" description="Os horários marcados aparecem aqui." />
+      ) : (
+        <ul className="dash-list">
+          {schedules.upcoming.map((schedule) => (
+            <li key={schedule.id} className="dash-list__row">
+              <span className="dash-list__copy">
+                <strong title={schedule.robot_name}>{schedule.robot_name}</strong>
+                {schedule.agent_name && <small>{schedule.agent_name}</small>}
+              </span>
+              <span className="dash-list__when">
+                <strong>{formatDateTime(schedule.next_run_at)}</strong>
+                <small>{formatRemaining((new Date(schedule.next_run_at).getTime() - now) / 1000)}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

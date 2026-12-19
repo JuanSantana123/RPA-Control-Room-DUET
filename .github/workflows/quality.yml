@@ -47,6 +47,7 @@ jobs:
           npm run test:login
           npm run test:agent-provisioning
           npm run test:reading-limits
+          npm run test:dashboard
 
       - name: Verificar tipos e build
         run: npm run build

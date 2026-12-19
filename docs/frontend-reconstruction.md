@@ -17,7 +17,7 @@ O shell compartilhado organiza Operação, Construção e Administração, prese
 | Entrada | Finalidade, superfícies e permissões | Integrações preservadas | Implementação e validação |
 |---|---|---|---|
 | `/login` | Autenticação pública; formulário, envio, erro e ajuda | `POST /auth/login`, `GET /auth/me` | Reconstruída; login real, sessão, claro/escuro e 320/390/768/1440 validados. |
-| `/` | `Dashboard:view`; indicadores, saúde, resumo, loading/erro/vazio | `/dashboard/stats`, `/executions` | Reconstruída e integrada; desktop/tablet/mobile e ambos os temas validados. |
+| `/` | `Dashboard:view`; indicadores, resultados por período, capacidade, execuções ativas, agenda, alertas, loading/erro/vazio | `/dashboard/overview`, `/executions` | Reconstruída e integrada; desktop/tablet/mobile e ambos os temas validados. |
 | `/devices` (`/agents` redireciona) | `Agents:view/create/edit/delete/bootstrap`; dispositivos, cadastro, disponibilidade, saúde, ambiente, download e exclusão | `/agents`, `/agents/{id}/availability`, `/workload-role`, `/ai-settings`, `/execution-credential`, `/display`, `/environment`, `/download`, `/vault/device-credentials` | Reconstruída e integrada; ganhou busca, filtros, indicadores de capacidade/atenção, saúde derivada do heartbeat, atualização sem sobreposição e manutenção com motivo obrigatório. Cada mutação usa sua capacidade específica; leitura preserva saúde, manutenção e configuração sem expor switches, bootstrap ou comandos administrativos. Falhas de refresh preservam dados úteis; a pausa é atômica com a reserva. Cards, ações e estados foram validados em 390/768/1440 e nos dois temas. Cada card mostra a Credencial Windows de execução (somente o ID vindo de `execution_credential_id`; nunca segredo) e, com `Agents:edit` + `DeviceCredentials:view`, permite associá-la via `PATCH /agents/{id}/execution-credential`; `status: error` com HTTP 200 é tratado como falha. Fluxo Associar → escolher → Salvar verificado em navegador contra o build empacotado com API simulada; a execução real na VM permanece pendente. Cada card mostra a Função (RPA, IA ou RPA e IA); com `Agents:edit` ela muda via `PATCH /agents/{id}/workload-role`, com aviso de lentidão do chat em "RPA e IA". O servidor recusa tirar RPA de um Device com robô na fila, em execução ou com agendamento ativo, e nenhum seletor, agendamento, fila ou reserva envia robô a um Device só de IA. Devices com Função IA ou RPA e IA mostram as Fontes de IA: modo (Sem tela, padrão, ou Sessão aberta, com aviso de que a sessão Windows fica aberta) e Perguntas ao mesmo tempo (1 a 32, padrão 4), alterados com `Agents:edit` via `PATCH /agents/{id}/ai-settings`; o Cheetah recebe o limite no heartbeat. O editor foi verificado em 320 e 1440 px nos dois temas com API simulada (aviso, rejeição de 33, aceite de 8, sem estouro horizontal). Lint, build e auditorias passaram; a validação da tela em navegador e na VM permanece pendente. |
 | `/automations/overview` | Entrada do ciclo; prioridades, capacidade, continuidade e atalhos conforme RBAC | projetos ativos, robôs da raiz, pastas e Devices disponíveis | Nova visão geral com payloads externos estreitados em runtime, requisições paralelas somente para domínios permitidos, skeleton contextual, falha parcial recuperável e atualização que preserva dados anteriores. Projetos recentes abrem diretamente o Studio. |
 | `/automations/build` (`/development` compatível) | `Development:view`; projetos, busca, criação, Kanban e ciclo de aprovação | `/development/projects`, `/workflow/board`, preview/publish | Área de Construção do módulo. Mantém resumo, filtros e alternância entre Projetos, Kanban e Lixeira. A criação virou fluxo guiado e focado: ao abrir, métricas, filtros e grade cedem espaço ao formulário sem perder o estado do domínio; a ação por URL permite entrada direta e responsiva. |
@@ -442,3 +442,30 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - **Visão geral:** a tabela de execuções em andamento ganhou o espaçamento padrão das outras tabelas.
 - **Evidência:** casos visuais `shell-rail-*`, `shell-search-*`, `shell-user-menu-*`, `assistants-nav-*` e a matriz visual completa.
 - **Falta validar:** VM real, leitor de tela e as próximas etapas (Ferramentas, Conversas, Detalhes e demais telas).
+
+## Visão geral reestruturada (2026-12-19)
+
+A rota `/` passou a seguir a ordem cabeçalho, indicadores, gráficos, execuções em andamento, agenda e alertas. O banner "Centro de comando" e os cards "Status operacional" e "Resumo da plataforma" saíram.
+
+**Por que um endpoint novo.** `/dashboard/stats` só devolvia contagens, sem estado dos dispositivos, resultados por período, agenda ou alertas. Montar isso no navegador exigiria várias consultas e repetiria a regra de saúde do dispositivo fora do servidor. `GET /dashboard/overview?period=today|24h|7d|30d` só lê dados, exige `Dashboard:view`, não altera o banco e mantém `/dashboard/stats` disponível. A única mudança em `/dashboard/stats` foi retirar o texto cru da exceção.
+
+**Regras**
+
+- O período vale só para resultados terminados (`finished_at`). Dispositivos, execuções ativas e fila mostram sempre o momento atual.
+- Cada dispositivo ativo fica em um único estado, nesta ordem: manutenção, desconectado, sem sinal recente, só para IA, ocupado, disponível. A saúde vem da política compartilhada de heartbeat.
+- Capacidade disponível = disponíveis ÷ (total − só para IA). Cada dispositivo executa um robô por vez.
+- Sucesso = sucesso ÷ (sucesso + falha), arredondado para baixo. Canceladas, paradas e sem resultado confirmado não entram.
+- A variação de falhas compara com o período anterior de mesma duração.
+- Automações = robôs publicados. Projetos em desenvolvimento não entram.
+- Blocos sem permissão voltam nulos e não aparecem na tela. Nunca viram zero.
+- Falha de consulta mantém os últimos dados com aviso. Sem nenhum dado recebido, a tela mostra só o erro e "Tentar novamente".
+
+**Limites dos dados**
+
+- Não há tempo máximo por execução, então não existe alerta de "tempo excedido".
+- O sistema não guarda logs ligados a uma execução; a ação abre os detalhes, sem atalho de logs.
+- Só Execuções aceita filtro pela URL; os indicadores abrem as outras páginas sem filtro.
+- O período "Personalizado" não foi oferecido.
+- `executions.finished_at` não tem índice; avaliar se o histórico crescer muito.
+
+**Verificação.** `test:dashboard` cobre as contas; `tests/test_dashboard_overview.py` cobre o contrato, permissões e estados; `dashboard-*` na auditoria visual cobre oito resoluções, os dois temas, zoom de 200%, falta de dados, permissões limitadas e servidor fora do ar, com dados simulados de `scripts/dashboard-fixtures.mjs`. Falta validar com leitor de tela e em VM instalada.

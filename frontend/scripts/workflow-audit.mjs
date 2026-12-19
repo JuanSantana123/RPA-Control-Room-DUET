@@ -89,7 +89,7 @@ try {
   requestFailures.length = 0;
 
   await page.goto(`${baseUrl}/devices`, { waitUntil: "networkidle" });
-  await page.route("**/dashboard/stats", async (route) => {
+  await page.route("**/dashboard/overview", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1_200));
     await route.continue();
   });
@@ -100,7 +100,7 @@ try {
     throw new Error("O dashboard não exibiu o skeleton contextual esperado.");
   }
   await page.locator(".dashboard-skeleton").waitFor({ state: "detached", timeout: 10_000 });
-  await page.unroute("**/dashboard/stats");
+  await page.unroute("**/dashboard/overview");
 
   if ((await page.locator('.theme-switcher__option').count()) !== 3) throw new Error("O seletor de tema não exibiu os três ícones esperados.");
   await page.getByRole("button", { name: "Usar tema escuro" }).click();

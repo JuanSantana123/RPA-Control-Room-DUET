@@ -64,18 +64,21 @@ export function PanelSkeleton({ lines = 4 }: { lines?: number }) {
 export function DashboardSkeleton() {
   return (
     <div className="dashboard-skeleton" role="status" aria-label="Carregando visão geral">
-      <div className="dashboard-skeleton__hero" aria-hidden="true">
-        <div>
-          <Skeleton className="skeleton-chip" />
-          <Skeleton className="skeleton-line skeleton-line--heading" />
-          <Skeleton className="skeleton-line" />
-        </div>
-        <Skeleton className="skeleton-orbit" />
+      <div className="dash-kpis" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className="dash-kpi">
+            <Skeleton className="skeleton-line" />
+            <Skeleton className="skeleton-line skeleton-line--heading" />
+          </div>
+        ))}
       </div>
-      <CardGridSkeleton count={4} />
+      <div className="dash-grid dash-grid--analysis" aria-hidden="true">
+        <div className="dashboard-skeleton__panel dashboard-skeleton__panel--chart"><Skeleton className="skeleton-line skeleton-line--title" /></div>
+        <div className="dashboard-skeleton__panel dashboard-skeleton__panel--chart"><Skeleton className="skeleton-line skeleton-line--title" /></div>
+      </div>
       <div className="dashboard-skeleton__panel" aria-hidden="true">
         <Skeleton className="skeleton-line skeleton-line--title" />
-        <TableSkeleton rows={4} columns={4} />
+        <TableSkeleton rows={2} columns={4} />
       </div>
       <span className="sr-only">Preparando indicadores e atividade operacional…</span>
     </div>

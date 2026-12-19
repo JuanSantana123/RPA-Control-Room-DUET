@@ -1,152 +1,108 @@
-// ============================================================
-// SAVANNAZ CORE - DASHBOARD - EXECUTIONS PANEL
-// ============================================================
-//
-// Painel de execuções atualmente processadas pelos Agents.
-//
-// Responsabilidade:
-// - apresentar quantidade de execuções ativas;
-// - apresentar estado vazio;
-// - apresentar tabela quando existirem execuções;
-// - compor DashboardExecutionRow.
-//
-// Este componente NÃO:
-// - executa GET /executions;
-// - mantém estado da API;
-// - realiza polling;
-// - altera execuções.
-// ============================================================
+import { Activity, CircleStop, Eye, Unlock, X } from "lucide-react";
+import { Link } from "react-router-dom";
 
-import {
-    Activity,
-} from "lucide-react";
-
-import DashboardExecutionRow
-    from "./DashboardExecutionRow";
-
-import type {
-    DashboardExecution,
-} from "../../types/dashboard";
+import { useServerNow } from "../../hooks/dashboard/useServerNow";
+import type { useExecutionsData } from "../../hooks/executions/useExecutionsData";
+import type { Execution } from "../../types/executions";
+import { activeExecutionsLabel, formatDateTime, formatElapsed } from "../../utils/dashboardOverview";
+import ExecutionStatusBadge from "../executions/ExecutionStatusBadge";
+import { descreverEspera, execucaoPresa } from "../executions/queueWait";
+import { Button, IconButton } from "../ui/Button";
+import { buttonClassName } from "../ui/buttonClasses";
 import EmptyState from "../ui/EmptyState";
 import PanelHeader from "../ui/PanelHeader";
+import { TableSkeleton } from "../ui/Skeletons";
 
-
-// ============================================================
-// PROPS
-// ============================================================
+const MAX_ROWS = 6;
 
 interface DashboardExecutionsPanelProps {
-    executions:
-        DashboardExecution[];
+  data: ReturnType<typeof useExecutionsData>;
+  generatedAt: string;
+  receivedAt: number | null;
+  canStop: boolean;
+  canCancel: boolean;
+  onViewDetails: (execution: Execution) => void;
 }
 
-
-// ============================================================
-// COMPONENTE
-// ============================================================
-
-function DashboardExecutionsPanel({
-    executions,
-}: DashboardExecutionsPanelProps) {
-
-    return (
-        <section className="panel dashboard-panel">
-
-            {/* ==================================================
-                CABEÇALHO
-                ================================================== */}
-
-            <PanelHeader
-                title="Execuções em andamento"
-                description="Execuções atualmente processadas pelos dispositivos"
-                actions={(
-                    <div className="panel-header-meta">
-                        <span className="panel-count">{executions.length}</span>
-                        <span className="panel-count-label">ativas</span>
-                    </div>
-                )}
-            />
-
-
-            {/* ==================================================
-                CONTEÚDO
-                ================================================== */}
-
-            {executions.length === 0 ? (
-
-                <EmptyState
-                    icon={<Activity />}
-                    title="Nenhuma execução em andamento"
-                    description="O ambiente está livre. Novas execuções aparecerão aqui assim que forem iniciadas."
-                />
-
-            ) : (
-
-                <div className="table-container">
-
-                    <table>
-
-                        <thead>
-
-                            <tr>
-
-                                <th>
-                                    ID
-                                </th>
-
-                                <th>
-                                    Robô
-                                </th>
-
-                                <th>
-                                    Dispositivo
-                                </th>
-
-                                <th>
-                                    Início
-                                </th>
-
-                                <th>
-                                    Situação
-                                </th>
-
-                            </tr>
-
-                        </thead>
-
-
-                        <tbody>
-
-                            {executions.map(
-                                (execution) => (
-
-                                    <DashboardExecutionRow
-                                        key={
-                                            execution.id
-                                        }
-                                        execution={
-                                            execution
-                                        }
-                                    />
-
-                                )
-                            )}
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            )}
-
-        </section>
-    );
+function Elapsed({ since, generatedAt, receivedAt }: { since: string | null; generatedAt: string; receivedAt: number | null }) {
+  const now = useServerNow(generatedAt, receivedAt, 1000);
+  return <span className="dash-elapsed">{since ? formatElapsed((now - new Date(since).getTime()) / 1000) : "—"}</span>;
 }
 
+export default function DashboardExecutionsPanel({ data, generatedAt, receivedAt, canStop, canCancel, onViewDetails }: DashboardExecutionsPanelProps) {
+  const { executions, loading, error } = data;
+  const running = executions.filter((execution) => execution.status === "running");
+  const waiting = executions.filter((execution) => execution.status !== "running");
+  const rows = [...running, ...waiting].slice(0, MAX_ROWS);
+  // Falha sem dado anterior: não se sabe quantas existem, então não se diz "nenhuma".
+  const unknown = Boolean(error) && executions.length === 0;
+  const summary = waiting.length > 0
+    ? `${activeExecutionsLabel(executions.length)}: ${running.length} em execução e ${waiting.length} na fila`
+    : activeExecutionsLabel(executions.length);
 
-// ============================================================
-// EXPORTAÇÃO
-// ============================================================
-
-export default DashboardExecutionsPanel;
+  return (
+    <section className="dash-panel dashboard-panel dash-executions" aria-busy={loading || undefined}>
+      <PanelHeader
+        icon={<Activity size={18} aria-hidden="true" />}
+        title="Execuções em andamento"
+        description={loading ? "Carregando execuções" : unknown ? "Consulta indisponível" : summary}
+        actions={<Link to="/executions" className={buttonClassName({ variant: "ghost", size: "sm" })}>Ver todas</Link>}
+      />
+      {loading ? <TableSkeleton rows={2} columns={6} /> : unknown ? (
+        <EmptyState compact icon={<Activity size={22} aria-hidden="true" />} title="Execuções indisponíveis agora" description="A tela tenta de novo sozinha em alguns segundos." />
+      ) : rows.length === 0 ? (
+        <EmptyState compact icon={<Activity size={22} aria-hidden="true" />} title="Nenhuma execução ativa" description="Quando um robô começar, ele aparece aqui." />
+      ) : (
+        <div className="table-container">
+          <table>
+            <thead><tr><th scope="col">ID</th><th scope="col">Automação</th><th scope="col">Dispositivo</th><th scope="col">Início</th><th scope="col">Duração</th><th scope="col">Situação</th><th scope="col" className="dash-actions-col">Ações</th></tr></thead>
+            <tbody>
+              {rows.map((execution) => {
+                const queued = execution.status === "queued";
+                const held = execucaoPresa(execution);
+                return (
+                  <tr key={execution.id}>
+                    <td data-label="ID" className="dash-id">#{execution.id}</td>
+                    <td data-label="Automação"><strong className="dash-name" title={execution.robot_name}>{execution.robot_name}</strong></td>
+                    <td data-label="Dispositivo"><span className="dash-name" title={execution.agent_name}>{execution.agent_name}</span></td>
+                    <td data-label="Início">{queued ? "Não iniciada" : formatDateTime(execution.started_at)}</td>
+                    <td data-label="Duração">
+                      <span>
+                        <Elapsed since={queued ? execution.queued_at : execution.started_at} generatedAt={generatedAt} receivedAt={receivedAt} />
+                        {queued && <small className="dash-waiting">na fila</small>}
+                      </span>
+                    </td>
+                    <td data-label="Situação">
+                      <span className="dash-status" title={execution.queue_wait ? descreverEspera(execution.queue_wait) : undefined}><ExecutionStatusBadge status={execution.status} /></span>
+                    </td>
+                    <td data-label="Ações" className="dash-actions-col">
+                      <div className="dash-row-actions">
+                        {canStop && execution.status === "running" && (
+                          <Button size="sm" variant="danger" busy={data.parandoExecucao === execution.id} loadingLabel="Parando execução" onClick={() => data.pararExecucao(execution.id, execution.agent_id)}>
+                            <CircleStop size={14} aria-hidden="true" />Parar
+                          </Button>
+                        )}
+                        {canStop && held !== null && (
+                          <Button size="sm" busy={data.liberandoExecucao === held} loadingLabel="Liberando máquina" onClick={() => data.liberarMaquina(held, execution.agent_id)}>
+                            <Unlock size={14} aria-hidden="true" />Liberar máquina
+                          </Button>
+                        )}
+                        {canCancel && queued && (
+                          <Button size="sm" variant="danger" busy={data.cancelandoExecucao === execution.id} loadingLabel="Cancelando execução" onClick={() => data.cancelarExecucao(execution.id)}>
+                            <X size={14} aria-hidden="true" />Cancelar
+                          </Button>
+                        )}
+                        <IconButton size="sm" label={`Ver detalhes da execução ${execution.id}`} tooltip="Ver detalhes" icon={<Eye size={16} aria-hidden="true" />} onClick={() => onViewDetails(execution)} />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {executions.length > rows.length && <p className="dash-more">Mostrando {rows.length} de {executions.length} execuções ativas.</p>}
+    </section>
+  );
+}

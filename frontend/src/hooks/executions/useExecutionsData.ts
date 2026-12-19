@@ -40,7 +40,8 @@ import type {
 } from "../../types/executions";
 
 
-export function useExecutionsData() {
+/** `enabled: false` não consulta o servidor: quem não pode ver execuções não gera pedidos negados. */
+export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}) {
 
     const { confirm, notify } = useInteraction();
 
@@ -249,7 +250,7 @@ export function useExecutionsData() {
 
     usePollingTask(
         (signal) => carregarExecucoesComSinal(signal),
-        { intervalMs: 5000 },
+        { enabled, intervalMs: 5000 },
     );
 
 
