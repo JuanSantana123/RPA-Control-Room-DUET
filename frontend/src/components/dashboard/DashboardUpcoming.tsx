@@ -33,11 +33,11 @@ export default function DashboardUpcoming({ schedules, generatedAt, receivedAt }
             <li key={schedule.id} className="dash-list__row">
               <span className="dash-list__copy">
                 <strong title={schedule.robot_name}>{schedule.robot_name}</strong>
-                {schedule.agent_name && <small>{schedule.agent_name}</small>}
+                {schedule.agent_name && <small title={schedule.agent_name}>{schedule.agent_name}</small>}
               </span>
               <span className="dash-list__when">
                 <strong>{formatDateTime(schedule.next_run_at)}</strong>
-                <small>{formatRemaining((new Date(schedule.next_run_at).getTime() - now) / 1000)}</small>
+                {now !== null && <small>{formatRemaining((new Date(schedule.next_run_at).getTime() - now) / 1000)}</small>}
               </span>
             </li>
           ))}

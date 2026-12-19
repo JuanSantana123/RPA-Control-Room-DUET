@@ -1,6 +1,8 @@
 import type {
-  DashboardAlert, DashboardAlertKind, DashboardDeviceStates, DashboardOutcomes, DashboardPeriod,
+  DashboardAlert, DashboardAlertKind, DashboardDeviceStates, DashboardHistory, DashboardOutcomes, DashboardPeriod,
 } from "../types/dashboard";
+
+const pad = (value: number) => String(value).padStart(2, "0");
 
 export const DASHBOARD_PERIODS: { value: DashboardPeriod; label: string }[] = [
   { value: "today", label: "Hoje" },
@@ -42,10 +44,52 @@ export function capacity(states: DashboardDeviceStates) {
 
 export function failureTrend(current: number, previous: number) {
   const difference = current - previous;
-  if (difference === 0) return { direction: "same" as const, label: "Igual ao período anterior" };
+  if (difference === 0) return { direction: "same" as const, short: "sem variação", label: "Igual ao período anterior" };
+  const amount = Math.abs(difference);
+  const unit = amount === 1 ? "falha" : "falhas";
   return difference > 0
-    ? { direction: "up" as const, label: `${difference} a mais que no período anterior` }
-    : { direction: "down" as const, label: `${-difference} a menos que no período anterior` };
+    ? { direction: "up" as const, short: `+${amount} ${unit}`, label: `${amount} a mais que no período anterior` }
+    : { direction: "down" as const, short: `−${amount} ${unit}`, label: `${amount} a menos que no período anterior` };
+}
+
+/** Espera antes da próxima tentativa, conforme as falhas seguidas. */
+export function retryDelayMs(failures: number): number {
+  return Math.min(60_000, 5_000 * 2 ** (Math.max(1, failures) - 1));
+}
+
+/**
+ * Converte um instante do navegador para o relógio do servidor, a partir do
+ * último horário que o servidor informou. Nulo enquanto não houver referência.
+ */
+export function serverTimeAt(generatedAt: string | null, receivedAt: number | null, browserMs: number): number | null {
+  const server = generatedAt ? new Date(generatedAt).getTime() : Number.NaN;
+  return receivedAt === null || Number.isNaN(server) ? null : server + (browserMs - receivedAt);
+}
+
+export function formatClock(ms: number): string {
+  const date = new Date(ms);
+  return [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(":");
+}
+
+export function explainSuccessRate({ period, totals }: DashboardHistory): string {
+  const rate = successRate(totals);
+  const rule = `${periodLabel(period)}. Sucessos ÷ (sucessos + falhas)`;
+  const left = "Canceladas, paradas e sem resultado confirmado não entram na conta.";
+  return rate === null
+    ? `${rule}. Nenhuma execução terminou com sucesso ou falha. ${left}`
+    : `${rule}: ${totals.success} ÷ (${totals.success} + ${totals.error}) = ${rate}%, arredondado para baixo. ${left}`;
+}
+
+export function explainFailures({ period, totals, previous_errors: previous }: DashboardHistory): string {
+  return `Execuções que terminaram com falha. Período: ${periodLabel(period)}. A variação compara com o período anterior de mesma duração (${previous} antes, ${totals.error} agora) e é em quantidade, não em percentual.`;
+}
+
+export function explainCapacity(states: DashboardDeviceStates): string {
+  const { available, total, percent } = capacity(states);
+  const rule = "Cada dispositivo executa um robô por vez. Ocupados, em manutenção e sem conexão contam no total; os que atendem só IA ficam fora.";
+  return percent === null
+    ? `Nenhum dispositivo executa robôs. ${rule}`
+    : `${available} de ${total} dispositivos livres agora = ${percent}%. ${rule}`;
 }
 
 /** Topo do eixo: múltiplo de 4, para as quatro divisões serem números inteiros. */
@@ -65,8 +109,6 @@ export function axisTicks(top: number): number[] {
 export function labelStep(count: number, maxLabels: number): number {
   return Math.max(1, Math.ceil(count / maxLabels));
 }
-
-const pad = (value: number) => String(value).padStart(2, "0");
 
 export function bucketLabel(start: string, unit: "hour" | "day"): string {
   const date = new Date(start);

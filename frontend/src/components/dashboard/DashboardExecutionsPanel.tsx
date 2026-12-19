@@ -1,4 +1,4 @@
-import { Activity, CircleStop, Eye, Unlock, X } from "lucide-react";
+import { Activity, CircleStop, Eye, TriangleAlert, Unlock, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { useServerNow } from "../../hooks/dashboard/useServerNow";
@@ -10,6 +10,7 @@ import { descreverEspera, execucaoPresa } from "../executions/queueWait";
 import { Button, IconButton } from "../ui/Button";
 import { buttonClassName } from "../ui/buttonClasses";
 import EmptyState from "../ui/EmptyState";
+import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
 import { TableSkeleton } from "../ui/Skeletons";
 
@@ -19,17 +20,23 @@ interface DashboardExecutionsPanelProps {
   data: ReturnType<typeof useExecutionsData>;
   generatedAt: string;
   receivedAt: number | null;
+  /** Horário do servidor na última leitura das execuções, quando elas pararam de atualizar. */
+  frozenAt: number | null;
+  /** Por que parar, cancelar e liberar estão suspensos. Nulo: liberados. */
+  blockedReason: string | null;
+  onRetry: () => void;
   canStop: boolean;
   canCancel: boolean;
   onViewDetails: (execution: Execution) => void;
 }
 
-function Elapsed({ since, generatedAt, receivedAt }: { since: string | null; generatedAt: string; receivedAt: number | null }) {
-  const now = useServerNow(generatedAt, receivedAt, 1000);
-  return <span className="dash-elapsed">{since ? formatElapsed((now - new Date(since).getTime()) / 1000) : "—"}</span>;
+function Elapsed({ since, generatedAt, receivedAt, frozenAt }: { since: string | null; generatedAt: string; receivedAt: number | null; frozenAt: number | null }) {
+  const live = useServerNow(generatedAt, receivedAt, 1000);
+  const now = frozenAt ?? live;
+  return <span className="dash-elapsed">{since && now !== null ? formatElapsed((now - new Date(since).getTime()) / 1000) : "—"}</span>;
 }
 
-export default function DashboardExecutionsPanel({ data, generatedAt, receivedAt, canStop, canCancel, onViewDetails }: DashboardExecutionsPanelProps) {
+export default function DashboardExecutionsPanel({ data, generatedAt, receivedAt, frozenAt, blockedReason, onRetry, canStop, canCancel, onViewDetails }: DashboardExecutionsPanelProps) {
   const { executions, loading, error } = data;
   const running = executions.filter((execution) => execution.status === "running");
   const waiting = executions.filter((execution) => execution.status !== "running");
@@ -48,8 +55,15 @@ export default function DashboardExecutionsPanel({ data, generatedAt, receivedAt
         description={loading ? "Carregando execuções" : unknown ? "Consulta indisponível" : summary}
         actions={<Link to="/executions" className={buttonClassName({ variant: "ghost", size: "sm" })}>Ver todas</Link>}
       />
+      {blockedReason && (
+        <div className="dash-executions__stale" role="status">
+          <TriangleAlert size={16} aria-hidden="true" /><span>{blockedReason}</span>
+          <Button size="sm" busy={data.refreshing} loadingLabel="Tentando novamente" onClick={onRetry}>Tentar novamente</Button>
+        </div>
+      )}
       {loading ? <TableSkeleton rows={2} columns={6} /> : unknown ? (
-        <EmptyState compact icon={<Activity size={22} aria-hidden="true" />} title="Execuções indisponíveis agora" description="A tela tenta de novo sozinha em alguns segundos." />
+        <EmptyState compact icon={<Activity size={22} aria-hidden="true" />} title="Execuções indisponíveis agora" description="A tela tenta de novo sozinha. Os demais dados continuam válidos."
+          action={<Button size="sm" busy={data.refreshing} loadingLabel="Tentando novamente" onClick={onRetry}>Tentar novamente</Button>} />
       ) : rows.length === 0 ? (
         <EmptyState compact icon={<Activity size={22} aria-hidden="true" />} title="Nenhuma execução ativa" description="Quando um robô começar, ele aparece aqui." />
       ) : (
@@ -68,27 +82,30 @@ export default function DashboardExecutionsPanel({ data, generatedAt, receivedAt
                     <td data-label="Início">{queued ? "Não iniciada" : formatDateTime(execution.started_at)}</td>
                     <td data-label="Duração">
                       <span>
-                        <Elapsed since={queued ? execution.queued_at : execution.started_at} generatedAt={generatedAt} receivedAt={receivedAt} />
+                        <Elapsed since={queued ? execution.queued_at : execution.started_at} generatedAt={generatedAt} receivedAt={receivedAt} frozenAt={frozenAt} />
                         {queued && <small className="dash-waiting">na fila</small>}
                       </span>
                     </td>
                     <td data-label="Situação">
-                      <span className="dash-status" title={execution.queue_wait ? descreverEspera(execution.queue_wait) : undefined}><ExecutionStatusBadge status={execution.status} /></span>
+                      <span className="dash-status">
+                        <ExecutionStatusBadge status={execution.status} />
+                        {execution.queue_wait && <InfoTip subject={`Espera da execução ${execution.id}`} text={descreverEspera(execution.queue_wait)} />}
+                      </span>
                     </td>
                     <td data-label="Ações" className="dash-actions-col">
                       <div className="dash-row-actions">
                         {canStop && execution.status === "running" && (
-                          <Button size="sm" variant="danger" busy={data.parandoExecucao === execution.id} loadingLabel="Parando execução" onClick={() => data.pararExecucao(execution.id, execution.agent_id)}>
+                          <Button size="sm" variant="danger" disabled={blockedReason !== null} busy={data.parandoExecucao === execution.id} loadingLabel="Parando execução" onClick={() => data.pararExecucao(execution.id, execution.agent_id)}>
                             <CircleStop size={14} aria-hidden="true" />Parar
                           </Button>
                         )}
                         {canStop && held !== null && (
-                          <Button size="sm" busy={data.liberandoExecucao === held} loadingLabel="Liberando máquina" onClick={() => data.liberarMaquina(held, execution.agent_id)}>
+                          <Button size="sm" disabled={blockedReason !== null} busy={data.liberandoExecucao === held} loadingLabel="Liberando máquina" onClick={() => data.liberarMaquina(held, execution.agent_id)}>
                             <Unlock size={14} aria-hidden="true" />Liberar máquina
                           </Button>
                         )}
                         {canCancel && queued && (
-                          <Button size="sm" variant="danger" busy={data.cancelandoExecucao === execution.id} loadingLabel="Cancelando execução" onClick={() => data.cancelarExecucao(execution.id)}>
+                          <Button size="sm" variant="danger" disabled={blockedReason !== null} busy={data.cancelandoExecucao === execution.id} loadingLabel="Cancelando execução" onClick={() => data.cancelarExecucao(execution.id)}>
                             <X size={14} aria-hidden="true" />Cancelar
                           </Button>
                         )}

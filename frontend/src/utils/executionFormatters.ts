@@ -29,13 +29,15 @@
  *
  * @param inicio Data/hora inicial recebida da API.
  * @param fim Data/hora final ou null para execução em andamento.
+ * @param agora Horário atual do servidor. Nulo quando ele é desconhecido.
  */
 export function calcularDuracao(
     inicio: string | null,
-    fim: string | null
+    fim: string | null,
+    agora: number | null = Date.now()
 ): string {
 
-    if (!inicio) {
+    if (!inicio || (!fim && agora === null)) {
         return "-";
     }
 
@@ -47,7 +49,7 @@ export function calcularDuracao(
     const dataFim =
         fim
             ? new Date(fim)
-            : new Date();
+            : new Date(agora ?? Date.now());
 
 
     const diferenca =
@@ -170,11 +172,11 @@ export function formatarStatus(
 }
 
 
-export function calcularTempoDeFila(queuedAt: string | null): {
+export function calcularTempoDeFila(queuedAt: string | null, agora: number | null = Date.now()): {
     seconds: number;
     label: string;
 } {
-    if (!queuedAt) {
+    if (!queuedAt || agora === null) {
         return { seconds: 0, label: "Aguardando despacho" };
     }
 
@@ -183,7 +185,7 @@ export function calcularTempoDeFila(queuedAt: string | null): {
         return { seconds: 0, label: "Aguardando despacho" };
     }
 
-    const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+    const seconds = Math.max(0, Math.floor((agora - timestamp) / 1000));
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
 

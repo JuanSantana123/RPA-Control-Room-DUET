@@ -150,6 +150,9 @@ export const getApiErrorMessage = (
     return fallback;
 };
 
+/** A conta atual não tem permissão para ver estes dados. */
+export const isAccessDenied = (error: unknown): boolean => readApiResponse(error).status === 403;
+
 export const getApiErrorDetails = (
     error: unknown,
     fallback: string,

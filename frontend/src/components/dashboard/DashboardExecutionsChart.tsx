@@ -2,8 +2,9 @@ import { useState, type KeyboardEvent } from "react";
 import { ChartColumn } from "lucide-react";
 
 import type { DashboardHistory, DashboardOutcomes } from "../../types/dashboard";
-import { axisTicks, axisTop, bucketLabel, bucketTitle, labelStep, periodLabel, successRate } from "../../utils/dashboardOverview";
+import { axisTicks, axisTop, bucketLabel, bucketTitle, explainSuccessRate, labelStep, periodLabel, successRate } from "../../utils/dashboardOverview";
 import EmptyState from "../ui/EmptyState";
+import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
 
 type Series = keyof DashboardOutcomes;
@@ -62,9 +63,12 @@ export default function DashboardExecutionsChart({ history, outdated }: Dashboar
         title="Execuções por período"
         description={`${periodLabel(history.period)}, pela hora em que terminaram`}
         actions={finished > 0 && (
-          <p className="dash-chart__summary" title="Sucessos divididos por sucessos mais falhas. Canceladas e paradas não entram.">
-            <strong>{rate === null ? "—" : `${rate}%`}</strong><span>de sucesso</span>
-          </p>
+          <>
+            <p className="dash-chart__summary">
+              <strong>{rate === null ? "—" : `${rate}%`}</strong><span>de sucesso</span>
+            </p>
+            <InfoTip subject="Taxa de sucesso" text={explainSuccessRate(history)} />
+          </>
         )}
       />
       {finished === 0 ? (

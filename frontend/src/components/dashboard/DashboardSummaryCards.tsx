@@ -4,19 +4,26 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "../../context/useAuth";
 import type { DashboardOverview } from "../../types/dashboard";
-import { capacity, failureTrend, periodLabel } from "../../utils/dashboardOverview";
+import { capacity, explainCapacity, explainFailures, failureTrend, periodLabel } from "../../utils/dashboardOverview";
+import InfoTip from "../ui/InfoTip";
 
 interface DashboardSummaryCardsProps {
   overview: DashboardOverview;
   /** Nulo: sem permissão. Indefinido: a consulta falhou, então não há número a mostrar. */
   running: number | null | undefined;
   queued: number;
+  /** Último horário confirmado, quando as execuções pararam de atualizar. */
+  executionsStaleSince: string | null;
 }
 
 interface IndicatorProps {
   label: string;
   value: number | undefined;
   detail: string;
+  /** Texto completo quando o detalhe é resumido. */
+  detailTitle?: string;
+  /** O que o número conta e como é calculado. */
+  help: string;
   trend?: ReactNode;
   icon: LucideIcon;
   tone: "device" | "available" | "automation" | "running" | "failure";
@@ -24,7 +31,7 @@ interface IndicatorProps {
   permission: string;
 }
 
-function Indicator({ label, value, detail, trend, icon: Icon, tone, to, permission }: IndicatorProps) {
+function Indicator({ label, value, detail, detailTitle, help, trend, icon: Icon, tone, to, permission }: IndicatorProps) {
   const { can } = useAuth();
   const content = (
     <>
@@ -36,16 +43,21 @@ function Indicator({ label, value, detail, trend, icon: Icon, tone, to, permissi
         <strong className="dash-kpi__value">{value === undefined ? "—" : value.toLocaleString("pt-BR")}</strong>
         {trend}
       </span>
-      <span className="dash-kpi__detail">{value === undefined ? "Indisponível agora" : detail}</span>
+      <span className="dash-kpi__detail" title={value === undefined ? undefined : detailTitle ?? detail}>{value === undefined ? "Indisponível agora" : detail}</span>
     </>
   );
   const className = `dash-kpi dash-kpi--${tone}`;
-  return can(permission)
-    ? <Link to={to} className={className}>{content}</Link>
-    : <div className={className}>{content}</div>;
+  return (
+    <div className="dash-kpi-cell">
+      {can(permission)
+        ? <Link to={to} className={className}>{content}</Link>
+        : <div className={className}>{content}</div>}
+      <InfoTip subject={label} text={help} />
+    </div>
+  );
 }
 
-export default function DashboardSummaryCards({ overview, running, queued }: DashboardSummaryCardsProps) {
+export default function DashboardSummaryCards({ overview, running, queued, executionsStaleSince }: DashboardSummaryCardsProps) {
   const { devices, history } = overview;
   const trend = history && failureTrend(history.totals.error, history.previous_errors);
   const TrendIcon = trend?.direction === "up" ? ArrowUpRight : trend?.direction === "down" ? ArrowDownRight : Minus;
@@ -53,23 +65,28 @@ export default function DashboardSummaryCards({ overview, running, queued }: Das
   return (
     <section className="dash-kpis" aria-label="Indicadores da operação">
       <Indicator label="Dispositivos" tone="device" icon={Monitor} to="/devices" permission="Agents:view"
-        value={devices.total} detail={devices.total === 1 ? "Cadastrado" : "Cadastrados"} />
+        value={devices.total} detail={devices.total === 1 ? "Cadastrado" : "Cadastrados"}
+        help="Todos os dispositivos cadastrados, em qualquer situação: disponíveis, ocupados, em manutenção, sem conexão e só para IA." />
       <Indicator label="Disponíveis" tone="available" icon={MonitorCheck} to="/devices" permission="Agents:view"
-        value={capacity(devices.states).available} detail="Prontos para executar" />
+        value={capacity(devices.states).available} detail="Prontos para executar" help={explainCapacity(devices.states)} />
       <Indicator label="Automações" tone="automation" icon={Workflow} to="/automations/catalog/robots" permission="Robots:view"
-        value={overview.robots_total} detail="Robôs publicados" />
+        value={overview.robots_total} detail="Publicadas no catálogo"
+        help="Automações publicadas no catálogo de robôs. Projetos que ainda estão em desenvolvimento não entram." />
       {running !== null && (
         <Indicator label="Em execução" tone="running" icon={Activity} to="/executions" permission="Executions:view"
-          value={running} detail={queued === 0 ? "Nenhuma na fila" : `${queued} na fila`} />
+          value={running} detail={executionsStaleSince ? "Desatualizado" : queued === 0 ? "Nenhuma na fila" : `${queued} na fila`}
+          detailTitle={executionsStaleSince ? `Desatualizado desde ${executionsStaleSince}` : undefined}
+          help="Execuções em andamento agora. Cada execução da fila espera o dispositivo escolhido para ela: outro dispositivo livre não a recebe." />
       )}
       {history && trend && (
         <Indicator label="Falhas" tone="failure" icon={CircleAlert} to="/history" permission="History:view"
           value={history.totals.error}
           detail={periodLabel(history.period)}
+          help={explainFailures(history)}
           trend={history.totals.error + history.previous_errors > 0 && (
-            <span className="dash-kpi__trend" title={trend.label}>
+            <span className={`dash-kpi__trend dash-kpi__trend--${trend.direction}`} title={trend.label}>
               <TrendIcon size={13} aria-hidden="true" />
-              <span aria-hidden="true">{Math.abs(history.totals.error - history.previous_errors)}</span>
+              <span aria-hidden="true">{trend.short}</span>
               <span className="sr-only">{trend.label}</span>
             </span>
           )} />

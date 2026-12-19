@@ -233,6 +233,16 @@ const allCases = [
   { name: "dashboard-operator-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default", limitedPermissions: ["Dashboard:view", "Executions:view"] },
   { name: "dashboard-down-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-down" },
   { name: "dashboard-down-390-light", route: "/", width: 390, height: 844, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-down" },
+  { name: "dashboard-partial-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-partial" },
+  { name: "dashboard-partial-first-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-partial-first" },
+  { name: "dashboard-reconnect-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-reconnect" },
+  { name: "dashboard-forbidden-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-forbidden" },
+  { name: "dashboard-user-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-user" },
+  { name: "dashboard-session-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-session" },
+  { name: "dashboard-tips-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-tips" },
+  { name: "dashboard-tips-390-light", route: "/", width: 390, height: 844, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-tips" },
+  { name: "dashboard-clock-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-clock", browserAheadMinutes: 95 },
+  { name: "dashboard-stale-390-light", route: "/", width: 390, height: 844, colorScheme: "light", authenticated: true, dashboard: "default", interaction: "dashboard-stale" },
   { name: "dashboard-stale-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-stale" },
   { name: "dashboard-period-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-period" },
   { name: "dashboard-details-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-details" },
@@ -278,7 +288,7 @@ try {
     const apiPaths = [];
     page.on("request", (request) => apiPaths.push(new URL(request.url()).pathname));
     page.on("console", (message) => {
-      const expectedFailure = /^dashboard-(?:down|stale)$/.test(testCase.interaction ?? "") && message.text().includes("503");
+      const expectedFailure = /^dashboard-(?:down|stale|partial|partial-first|reconnect|forbidden|session)$/.test(testCase.interaction ?? "") && /\b(?:401|403|503)\b/.test(message.text());
       if (message.type() === "error" && !message.text().includes("ERR_CONNECTION_REFUSED") && !expectedFailure) {
         consoleErrors.push(message.text());
       }
@@ -290,7 +300,11 @@ try {
     });
     page.on("pageerror", (error) => pageErrors.push(error.message));
 
-    let dashboardFails = testCase.interaction === "dashboard-down";
+    let dashboardFails = /^dashboard-(?:down|reconnect)$/.test(testCase.interaction ?? "");
+    let executionsFail = testCase.interaction === "dashboard-partial-first";
+    let dashboardStatus = 503;
+    // Conta conectada no servidor simulado: 0 é sem sessão.
+    let viewer = 1;
     const mockApi = async (route) => {
         const pathname = new URL(route.request().url()).pathname;
         const method = route.request().method();
@@ -343,7 +357,9 @@ try {
         const body = method === "PATCH" && pathname.endsWith("/availability")
           ? { status: "success", message: "Device colocado em manutenção.", agent: { agent_id: "runner-fin-01", name: "Financeiro 01", environment: "production", host: "FIN-RPA-01", port: 8000, rpa_directory: "C:\\SAVANNAZ\\Robots", status: "online", accepting_work: false, maintenance_reason: "Atualização preventiva do runtime", availability_updated_at: "2026-09-26T15:00:00", last_heartbeat: "2026-09-26T14:58:30", heartbeat_age_seconds: 8, health_state: "healthy", session_status: "ready", username: "savannaz.rpa", execution_username: "savannaz.rpa", execution_domain: "CORP", display_width: 1920, display_height: 1080, display_scale: 100, display_current: { width: 1920, height: 1080 }, display_supported: [{ width: 1920, height: 1080 }] } }
           : pathname === "/auth/me"
-          ? testCase.authenticated
+          ? testCase.authenticated && viewer === 2
+            ? { status: "success", user: { id: 2, username: "consulta", name: "Consulta SAVANNAZ", is_active: 1, permissions: ["Dashboard:view", "Agents:view"] } }
+            : testCase.authenticated && viewer === 1
             ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions } }
             : { status: "unauthenticated" }
           : pathname === "/dashboard/overview"
@@ -708,7 +724,22 @@ try {
           await new Promise((resolve) => setTimeout(resolve, 1500));
         }
         if (dashboardFails && pathname === "/dashboard/overview") {
-          await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Visão geral indisponível." }) });
+          await route.fulfill({ status: dashboardStatus, contentType: "application/json", body: JSON.stringify({ detail: dashboardStatus === 403 ? "Permissão insuficiente." : "Visão geral indisponível." }) });
+          return;
+        }
+        if (executionsFail && pathname === "/executions") {
+          await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Execuções indisponíveis." }) });
+          return;
+        }
+        if (pathname === "/auth/logout") viewer = 0;
+        if (pathname === "/auth/login") {
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "success" }) });
+          return;
+        }
+        if (testCase.interaction === "dashboard-user" && viewer === 2 && pathname === "/dashboard/overview") {
+          // Resposta lenta para a segunda conta: nada da primeira pode aparecer enquanto isso.
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(dashboardOverview("idle", "24h", ["Dashboard:view", "Agents:view"], dashboardNow())) });
           return;
         }
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -744,7 +775,8 @@ try {
     }
     if (testCase.interaction === "dashboard-down") {
       // Sem resposta, nenhum número: zero leria como operação parada.
-      await page.getByText("Não foi possível atualizar a Visão geral").waitFor();
+      await page.getByText("Não foi possível carregar a Visão geral").waitFor();
+      await page.getByText(/Próxima tentativa automática em \d+ s/).waitFor();
       if (await page.locator(".dash-kpi").count()) throw new Error("A Visão geral mostrou indicadores sem ter recebido dados.");
       if (testCase.width > 1000) {
         dashboardFails = false;
@@ -752,16 +784,122 @@ try {
         await page.locator(".dash-kpi__value").first().waitFor();
         dashboardFails = true;
         await page.reload({ waitUntil: "networkidle" });
-        await page.getByText("Não foi possível atualizar a Visão geral").waitFor();
+        await page.getByText("Não foi possível carregar a Visão geral").waitFor();
       }
     }
     if (testCase.interaction === "dashboard-stale") {
       const before = await page.locator(".dash-kpi__value").allInnerTexts();
       dashboardFails = true;
+      const updated = (await page.locator(".dash-live").innerText()).match(/\d{2}:\d{2}:\d{2}/)[0];
       await page.getByRole("button", { name: "Atualizar" }).click();
-      await page.getByText(/Conexão instável/).waitFor();
+      await page.getByText("Comunicação com o servidor interrompida").waitFor();
+      const notice = await page.locator(".dash-live--stale").innerText();
+      const shown = notice.match(/\d{2}:\d{2}:\d{2}/)?.[0] ?? "";
+      if (!notice.includes("Desatualizado") || shown < updated) throw new Error("O aviso não traz a última atualização bem-sucedida.");
       const after = await page.locator(".dash-kpi__value").allInnerTexts();
       if (before.join() !== after.join()) throw new Error("A falha de atualização apagou os últimos dados.");
+    }
+    if (testCase.interaction === "dashboard-partial") {
+      // Só as execuções falham: o restante segue atual e as ações ficam suspensas com motivo.
+      executionsFail = true;
+      await page.getByText(/Execuções desatualizadas: última leitura às/).waitFor({ timeout: 15000 });
+      if (await page.locator(".dash-stale").count()) throw new Error("A falha de uma fonte marcou a página inteira como desatualizada.");
+      if (!await page.locator(".dash-row-actions .ui-button--danger").first().isDisabled()) throw new Error("Parar continuou ativo com dados antigos.");
+      const frozen = await page.locator(".dash-elapsed").first().innerText();
+      await page.waitForTimeout(1300);
+      if (await page.locator(".dash-elapsed").first().innerText() !== frozen) throw new Error("A duração avançou sem confirmação do servidor.");
+      await page.getByRole("button", { name: "Ver detalhes da execução 160" }).click();
+      const dialog = page.getByRole("dialog");
+      if (!await dialog.getByRole("button", { name: "Parar execução" }).isDisabled()) throw new Error("Os detalhes permitiram parar com dados antigos.");
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: path.join(outputDir, `${testCase.name}-details.png`) });
+      await dialog.getByRole("button", { name: "Fechar", exact: true }).last().click();
+      executionsFail = false;
+      await page.locator(".dash-executions__stale").getByRole("button", { name: "Tentar novamente" }).click();
+      await page.locator(".dash-executions__stale").waitFor({ state: "detached" });
+      if (await page.locator(".dash-row-actions .ui-button--danger").first().isDisabled()) throw new Error("Parar não voltou depois da reconexão.");
+      executionsFail = true;
+      await page.locator(".dash-executions__stale").waitFor({ timeout: 15000 });
+    }
+    if (testCase.interaction === "dashboard-partial-first") {
+      await page.getByText("Execuções indisponíveis agora").waitFor();
+      if (await page.locator(".dash-kpi--running .dash-kpi__value").innerText() !== "—") throw new Error("Sem resposta, o indicador mostrou um número.");
+      await page.locator(".dash-capacity").waitFor();
+    }
+    if (testCase.interaction === "dashboard-reconnect") {
+      // Sem nenhum clique: a página volta sozinha quando o servidor responde.
+      await page.getByText("Não foi possível carregar a Visão geral").waitFor();
+      dashboardFails = false;
+      await page.locator(".dash-kpi__value").first().waitFor({ timeout: 20000 });
+      dashboardFails = true;
+      await page.getByText("Comunicação com o servidor interrompida").waitFor({ timeout: 20000 });
+      dashboardFails = false;
+      await page.getByText("Comunicação com o servidor interrompida").waitFor({ state: "detached", timeout: 20000 });
+      await page.getByText(/^Atualizado às/).waitFor();
+    }
+    if (testCase.interaction === "dashboard-forbidden") {
+      // Permissão retirada durante o uso: os números anteriores somem.
+      dashboardFails = true;
+      dashboardStatus = 403;
+      await page.getByRole("button", { name: "Atualizar" }).click();
+      await page.locator(".dash-unavailable").waitFor();
+      if (await page.locator(".dash-kpi").count()) throw new Error("Dados sem permissão continuaram na tela.");
+    }
+    if (testCase.interaction === "dashboard-user" || testCase.interaction === "dashboard-session") {
+      const robot = await page.locator(".dash-executions .dash-name").first().innerText();
+      await page.locator(".sidebar-user > button, .sidebar-user button").last().click();
+      await page.getByRole("menuitem", { name: "Sair" }).click();
+      await page.locator("#access-title").waitFor();
+      if (await page.locator(".dash-kpi").count() || await page.getByText(robot).count()) throw new Error("Dados da sessão encerrada continuaram na tela.");
+      if (testCase.interaction === "dashboard-user") {
+        viewer = 2;
+        await page.getByLabel("Usuário").fill("consulta");
+        await page.locator("input[type=password]").fill("valor-de-teste");
+        await page.getByRole("button", { name: "Entrar" }).click();
+        await page.getByText("Consulta SAVANNAZ").first().waitFor();
+        const leaked = [await page.locator(".dash-kpi__value").allInnerTexts(), await page.getByText(robot).count()];
+        if (leaked[0].length || leaked[1]) throw new Error(`A segunda conta viu dados da primeira: ${JSON.stringify(leaked)}`);
+        const loading = await page.evaluate(() => [...document.querySelectorAll(".dashboard-skeleton .dash-kpi")]
+          .some((card) => [...card.children].some((item) => item.getBoundingClientRect().right > card.getBoundingClientRect().right)));
+        if (loading) throw new Error("O carregamento vazou para fora dos cartões.");
+        await page.locator(".dash-kpi__value").first().waitFor();
+        await page.waitForTimeout(400);
+        if (await page.locator(".dash-executions").count()) throw new Error("A segunda conta viu execuções sem permissão.");
+      }
+    }
+    if (testCase.interaction === "dashboard-tips") {
+      const tip = page.getByRole("tooltip");
+      const help = page.getByRole("button", { name: "Entenda: Taxa de sucesso" });
+      await help.focus();
+      if (!/sucessos \+ falhas/.test(await tip.innerText())) throw new Error("A explicação da taxa não traz o cálculo.");
+      await page.keyboard.press("Escape");
+      await tip.waitFor({ state: "detached" });
+      for (const name of await page.getByRole("button", { name: /^Entenda:/ }).all()) {
+        await name.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(60);
+        await name.hover();
+        await tip.waitFor();
+        const box = await tip.boundingBox();
+        if (box.x < 0 || box.y < 0 || box.x + box.width > testCase.width || box.y + box.height > testCase.height) throw new Error("Uma explicação saiu da tela.");
+        await page.mouse.move(1, 1);
+        await tip.waitFor({ state: "detached" });
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(150);
+      await page.getByRole("button", { name: "Entenda: Falhas" }).hover();
+      await tip.waitFor();
+      await page.screenshot({ path: path.join(outputDir, `${testCase.name}-open.png`) });
+    }
+    if (testCase.interaction === "dashboard-clock") {
+      // Computador 95 minutos adiantado: tudo segue o horário do servidor.
+      const header = await page.locator(".dash-live").innerText();
+      if (!header.includes("15:0")) throw new Error(`A atualização seguiu o relógio do computador: ${header}`);
+      const elapsed = await page.locator(".dash-elapsed").first().innerText();
+      if (/h/.test(elapsed)) throw new Error(`A duração seguiu o relógio do computador: ${elapsed}`);
+      if (await page.getByText("Aguardando início").count()) throw new Error("Agendamentos futuros viraram passados.");
+      await page.getByRole("button", { name: "Ver detalhes da execução 160" }).click();
+      const duration = await page.getByRole("dialog").locator(".execution-detail-card", { hasText: "Duração" }).innerText();
+      if (/\dh/.test(duration)) throw new Error(`Os detalhes seguiram o relógio do computador: ${duration}`);
     }
     if (testCase.interaction === "dashboard-period") {
       const available = page.locator(".dash-kpi--available .dash-kpi__value");
@@ -1941,7 +2079,8 @@ try {
       await page.waitForTimeout(180);
     }
 
-    const expectedProduct = expectedProductForRoute(testCase.route);
+    // Depois de sair, a página é a de login e não tem menu de produto.
+    const expectedProduct = testCase.interaction === "dashboard-session" ? null : expectedProductForRoute(testCase.route);
     const activeProduct = expectedProduct
       ? await page.evaluate(() => document.querySelector("[data-product-context]")?.getAttribute("data-product-id") ?? null)
       : null;

@@ -2,46 +2,60 @@ import { useRef, useState } from "react";
 
 import api from "../../services/api";
 import type { DashboardOverview, DashboardPeriod } from "../../types/dashboard";
-import { getApiErrorMessage } from "../../utils/apiErrors";
+import { getApiErrorMessage, isAccessDenied } from "../../utils/apiErrors";
+import { retryDelayMs } from "../../utils/dashboardOverview";
 import { usePollingTask } from "../async/usePollingTask";
 
 const REFRESH_MS = 10_000;
 
 /**
  * Uma única consulta alimenta indicadores, gráficos, agenda e alertas. Em falha,
- * os últimos dados válidos continuam na tela junto com o aviso.
+ * os últimos dados válidos continuam na tela junto com o aviso, e as novas
+ * tentativas ficam cada vez mais espaçadas.
  */
 export function useDashboardOverview(period: DashboardPeriod) {
   const [overview, setOverview] = useState<DashboardOverview | null>(null);
   const [receivedAt, setReceivedAt] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const sequence = useRef(0);
+  /** Horário do navegador da próxima tentativa automática; nulo durante uma consulta. */
+  const [nextAttemptAt, setNextAttemptAt] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const failures = useRef(0);
 
-  const load = async (selected: DashboardPeriod, signal?: AbortSignal) => {
-    const request = ++sequence.current;
+  const load = async (signal: AbortSignal) => {
+    setNextAttemptAt(null);
     try {
-      const { data } = await api.get<DashboardOverview>("/dashboard/overview", { params: { period: selected }, signal });
-      if (request !== sequence.current) return;
+      const { data } = await api.get<DashboardOverview>("/dashboard/overview", { params: { period }, signal });
+      if (signal.aborted) return;
+      failures.current = 0;
       setOverview(data);
       setReceivedAt(Date.now());
       setError("");
     } catch (failure) {
-      if (signal?.aborted || request !== sequence.current) return;
+      if (signal.aborted) return;
+      failures.current += 1;
+      // Permissão retirada: o que estava na tela não pode continuar visível.
+      if (isAccessDenied(failure)) {
+        setOverview(null);
+        setReceivedAt(null);
+      }
       setError(getApiErrorMessage(failure, "Não foi possível carregar a Visão geral."));
+      setNextAttemptAt(Date.now() + retryDelayMs(failures.current));
     }
+    setRefreshing(false);
   };
 
-  usePollingTask((signal) => load(period, signal), { intervalMs: REFRESH_MS });
+  usePollingTask(load, {
+    intervalMs: REFRESH_MS,
+    nextDelayMs: () => failures.current === 0 ? REFRESH_MS : retryDelayMs(failures.current),
+    restartKey: `${period}:${attempt}`,
+  });
 
-  const reload = async (selected: DashboardPeriod = period) => {
+  const refresh = () => {
     setRefreshing(true);
-    try {
-      await load(selected);
-    } finally {
-      setRefreshing(false);
-    }
+    setAttempt((current) => current + 1);
   };
 
-  return { overview, receivedAt, error, refreshing, reload };
+  return { overview, receivedAt, error, refreshing, nextAttemptAt, refresh };
 }

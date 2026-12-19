@@ -4,6 +4,10 @@ interface PollingTaskOptions {
     enabled?: boolean;
     intervalMs: number;
     refreshWhenVisible?: boolean;
+    /** Espera até a próxima consulta, lida depois de cada uma. Serve para espaçar novas tentativas após falhas. */
+    nextDelayMs?: () => number;
+    /** Ao mudar, interrompe a consulta atual e começa outra na hora. */
+    restartKey?: string;
 }
 
 /**
@@ -17,9 +21,12 @@ export function usePollingTask(
         enabled = true,
         intervalMs,
         refreshWhenVisible = true,
+        nextDelayMs,
+        restartKey,
     }: PollingTaskOptions,
 ) {
     const runLatestTask = useEffectEvent(task);
+    const readDelay = useEffectEvent(() => nextDelayMs?.() ?? intervalMs);
 
     useEffect(() => {
         if (!enabled) {
@@ -42,7 +49,7 @@ export function usePollingTask(
             clearTimer();
 
             if (!disposed && document.visibilityState === "visible") {
-                timer = window.setTimeout(run, intervalMs);
+                timer = window.setTimeout(run, readDelay());
             }
         };
 
@@ -91,5 +98,5 @@ export function usePollingTask(
             document.removeEventListener("visibilitychange", handleVisibilityChange);
             window.removeEventListener("online", handleOnline);
         };
-    }, [enabled, intervalMs, refreshWhenVisible]);
+    }, [enabled, intervalMs, refreshWhenVisible, restartKey]);
 }

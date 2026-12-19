@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
+  explainCapacity, explainFailures, explainSuccessRate, formatClock, retryDelayMs, serverTimeAt,
   activeExecutionsLabel, axisTop, axisTicks, bucketLabel, capacity, describeAlert, failureTrend,
   formatElapsed, formatRemaining, labelStep, successRate,
 } from "../src/utils/dashboardOverview.ts";
+import { calcularDuracao, calcularTempoDeFila } from "../src/utils/executionFormatters.ts";
 import { DASHBOARD_NOW, QUEUE_WARNING_SECONDS, dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
 
 // Plural correto.
@@ -23,9 +26,39 @@ assert.deepEqual(capacity(states), { available: 6, total: 10, percent: 60 });
 assert.equal(capacity({ ...states, available: 0, busy: 0, maintenance: 0, offline: 0 }).percent, null);
 
 // Comparação só com o período anterior real.
-assert.deepEqual(failureTrend(5, 2), { direction: "up", label: "3 a mais que no período anterior" });
-assert.deepEqual(failureTrend(1, 4), { direction: "down", label: "3 a menos que no período anterior" });
-assert.deepEqual(failureTrend(0, 0), { direction: "same", label: "Igual ao período anterior" });
+// Diferença em quantidade, com sinal: nunca pode ser lida como percentual.
+assert.deepEqual(failureTrend(5, 2), { direction: "up", short: "+3 falhas", label: "3 a mais que no período anterior" });
+assert.deepEqual(failureTrend(2, 1), { direction: "up", short: "+1 falha", label: "1 a mais que no período anterior" });
+assert.deepEqual(failureTrend(1, 4), { direction: "down", short: "−3 falhas", label: "3 a menos que no período anterior" });
+assert.deepEqual(failureTrend(2, 2), { direction: "same", short: "sem variação", label: "Igual ao período anterior" });
+
+// Novas tentativas cada vez mais espaçadas, sem passar de um minuto.
+assert.deepEqual([1, 2, 3, 4, 5, 50].map(retryDelayMs), [5000, 10000, 20000, 40000, 60000, 60000]);
+
+// O horário exibido é o do servidor, mesmo com o computador adiantado.
+{
+  const received = 5_000_000;
+  const at = serverTimeAt("2026-09-26T15:00:00", received, received + 65_000);
+  assert.equal(formatClock(at), "15:01:05");
+  assert.equal(serverTimeAt("2026-09-26T15:00:00", null, received), null);
+  assert.equal(serverTimeAt(null, received, received), null);
+  assert.equal(calcularDuracao("2026-09-26T14:58:00", null, at), calcularDuracao("2026-09-26T14:58:00", "2026-09-26T15:01:05"));
+  assert.equal(calcularDuracao("2026-09-26T14:58:00", null, null), "-");
+  assert.equal(calcularTempoDeFila("2026-09-26T14:49:00", at).label, "12min na fila");
+}
+
+// Explicações: cálculo, período e o que fica de fora.
+{
+  const day = dashboardOverview("default", "24h", ["Dashboard:view", "History:view", "Agents:view", "Executions:view", "Schedules:view"]);
+  const { success, error, cancelled } = day.history.totals;
+  assert.match(explainSuccessRate(day.history), new RegExp(`${success} ÷ \\(${success} \\+ ${error}\\)`));
+  assert.match(explainSuccessRate(day.history), /Canceladas, paradas e sem resultado confirmado não entram/);
+  assert.ok(cancelled > 0);
+  assert.match(explainFailures(day.history), /Últimas 24 horas/);
+  assert.match(explainFailures(day.history), /quantidade, não em percentual/);
+  assert.match(explainCapacity(day.devices.states), new RegExp(`${day.devices.states.available} de `));
+  assert.doesNotMatch(explainCapacity({ available: 0, busy: 0, maintenance: 0, offline: 0, stale: 0, ai_only: 2 }), /%|NaN/);
+}
 
 // Eixo com números inteiros.
 assert.equal(axisTop(0), 4);
@@ -94,5 +127,36 @@ for (const name of ["default", "empty", "offline", "busy", "idle", "many", "fail
   const errors = ["today", "24h", "7d", "30d"].map((period) => dashboardOverview(name, period, ALL).history.totals.error);
   assert.ok(errors[0] <= errors[1] && errors[1] <= errors[2] && errors[2] <= errors[3], `${name}: período maior com menos falhas`);
 }
+
+// Legibilidade: contraste mínimo de 4,5 e nenhum texto menor que 12 px.
+const styles = (file) => readFileSync(new URL(`../src/styles/${file}`, import.meta.url), "utf8");
+const [lightTokens, darkTokens] = styles("tokens.css").split(/(?=\[data-theme="dark"\])/);
+assert.ok(darkTokens, "tema escuro não encontrado em tokens.css");
+const token = (theme, name) => {
+  const value = theme.match(new RegExp(`--${name}:\\s*([^;]+);`))?.[1].trim();
+  const alias = value?.match(/^var\(--([\w-]+)\)$/)?.[1];
+  return alias ? token(theme, alias) : value;
+};
+const luminance = (hex) => [1, 3, 5]
+  .map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+  .map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, part, index) => sum + part * [0.2126, 0.7152, 0.0722][index], 0);
+const contrast = (theme, text, back) => {
+  const [high, low] = [luminance(token(theme, text)), luminance(token(theme, back))].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+};
+for (const [name, theme] of [["claro", lightTokens], ["escuro", darkTokens]]) {
+  for (const [text, back] of [
+    ["text-muted", "surface-canvas"], ["text-muted", "color-surface"], ["text-muted", "surface-raised"], ["text-muted", "surface-inset"],
+    ["color-danger", "color-danger-soft"], ["color-success", "color-success-soft"], ["color-warning", "color-warning-soft"], ["color-warning", "surface-canvas"],
+  ]) {
+    const ratio = contrast(theme, text, back);
+    assert.ok(ratio >= 4.5, `${name}: --${text} sobre --${back} tem contraste ${ratio.toFixed(2)}`);
+  }
+}
+const sizes = [...styles("dashboard.css").matchAll(/font-size:\s*([\d.]+)(rem|px)/g)]
+  .map(([, size, unit]) => Number(size) * (unit === "rem" ? 16 : 1));
+assert.ok(sizes.length > 10, "tamanhos de texto não lidos");
+assert.deepEqual(sizes.filter((size) => size < 12), [], "texto menor que 12 px na Visão geral");
 
 console.log("dashboard contract: ok");

@@ -32,7 +32,8 @@ import {
 import api from "../../services/api";
 import { useInteraction } from "../../context/useInteraction";
 import { usePollingTask } from "../async/usePollingTask";
-import { getApiErrorMessage } from "../../utils/apiErrors";
+import { getApiErrorMessage, isAccessDenied } from "../../utils/apiErrors";
+import { retryDelayMs } from "../../utils/dashboardOverview";
 
 import type {
     Execution,
@@ -67,6 +68,11 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
     ] = useState("");
 
     const [refreshing, setRefreshing] = useState(false);
+    /** Horário do navegador na última leitura que deu certo. */
+    const [receivedAt, setReceivedAt] = useState<number | null>(null);
+    const failures = useRef(0);
+    /** Sobe quando uma leitura manual encerra a falha: a consulta automática volta ao ritmo normal. */
+    const [recoveries, setRecoveries] = useState(0);
     const [queueWarningSeconds, setQueueWarningSeconds] = useState(900);
     const requestSequence = useRef(0);
 
@@ -206,6 +212,12 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
                 }
 
 
+                if (!signal && failures.current > 0) {
+                    setRecoveries((current) => current + 1);
+                }
+
+                failures.current = 0;
+                setReceivedAt(Date.now());
                 setError("");
 
             } catch (err) {
@@ -219,6 +231,14 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
                     err
                 );
 
+
+                failures.current += 1;
+
+                // Permissão retirada: o que estava na tela não pode continuar visível.
+                if (isAccessDenied(err)) {
+                    setExecutions([]);
+                    setReceivedAt(null);
+                }
 
                 setError(getApiErrorMessage(
                     err,
@@ -250,7 +270,12 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
     usePollingTask(
         (signal) => carregarExecucoesComSinal(signal),
-        { enabled, intervalMs: 5000 },
+        {
+            enabled,
+            intervalMs: 5000,
+            restartKey: String(recoveries),
+            nextDelayMs: () => failures.current === 0 ? 5000 : retryDelayMs(failures.current),
+        },
     );
 
 
@@ -592,6 +617,7 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
         executions,
         loading,
         refreshing,
+        receivedAt,
         error,
         queueWarningSeconds,
 

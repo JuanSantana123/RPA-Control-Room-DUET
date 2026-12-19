@@ -41,7 +41,7 @@
   --color-sidebar-accent: #43e5c5;
   --text-primary: #161b22;
   --text-secondary: #4b5665;
-  --text-muted: #647082;
+  --text-muted: #596577;
   --text-disabled: #939dab;
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
@@ -59,7 +59,7 @@
   --selection-text: #10201d;
   --color-success: #23785c;
   --color-success-soft: #e2f2e9;
-  --color-warning: #996118;
+  --color-warning: #8c5713;
   --color-warning-soft: #f8ecd5;
   --color-danger: #b63846;
   --color-danger-soft: #f9e6e8;

@@ -1,8 +1,9 @@
 import { Gauge, Monitor } from "lucide-react";
 
 import type { DashboardDeviceStates, DashboardOverview } from "../../types/dashboard";
-import { capacity } from "../../utils/dashboardOverview";
+import { capacity, explainCapacity } from "../../utils/dashboardOverview";
 import EmptyState from "../ui/EmptyState";
+import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
 
 /** Estados exclusivos: cada dispositivo aparece em um só. */
@@ -28,7 +29,8 @@ export default function DashboardCapacity({ devices }: { devices: DashboardOverv
 
   return (
     <section className="dash-panel dash-capacity">
-      <PanelHeader icon={<Gauge size={18} aria-hidden="true" />} title="Capacidade dos dispositivos" description="Agora, um robô por dispositivo" />
+      <PanelHeader icon={<Gauge size={18} aria-hidden="true" />} title="Capacidade dos dispositivos" description="Agora, um robô por dispositivo"
+        actions={<InfoTip subject="Capacidade dos dispositivos" text={explainCapacity(states)} />} />
       {devices.total === 0 ? (
         <EmptyState fill icon={<Monitor size={22} aria-hidden="true" />} title="Nenhum dispositivo cadastrado" description="Cadastre um dispositivo para executar automações." />
       ) : (
@@ -53,7 +55,7 @@ export default function DashboardCapacity({ devices }: { devices: DashboardOverv
           <ul className="dash-states">
             {STATES.filter(({ key, always }) => always || states[key] > 0).map(({ key, label, hint }) => (
               <li key={key} className={`dash-state--${key}`} title={hint}>
-                <span className="dash-swatch" aria-hidden="true" /><span>{label}</span><strong>{states[key].toLocaleString("pt-BR")}</strong>
+                <span className="dash-swatch" aria-hidden="true" /><span>{label}<span className="sr-only">: {hint}.</span></span><strong>{states[key].toLocaleString("pt-BR")}</strong>
               </li>
             ))}
           </ul>

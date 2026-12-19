@@ -26,6 +26,10 @@ interface ExecutionDetailsModalProps {
   onReleaseMachine: (executionId: number, agentId: string) => void | Promise<void>;
   onCancelExecution: (executionId: number) => void | Promise<void>;
   onUpdatePriority: (executionId: number, priority: Execution["priority"]) => void | Promise<void>;
+  /** Relógio do servidor. Sem ele, vale o do navegador; nulo quando é desconhecido. */
+  now?: number | null;
+  /** Por que as ações estão suspensas. Nulo: liberadas. */
+  actionsBlockedReason?: string | null;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -52,12 +56,15 @@ export default function ExecutionDetailsModal({
   onReleaseMachine,
   onCancelExecution,
   onUpdatePriority,
+  now,
+  actionsBlockedReason = null,
 }: ExecutionDetailsModalProps) {
   const { notify } = useInteraction();
+  const blocked = actionsBlockedReason !== null;
   const busy = stopping || cancelling || updatingPriority || releasing;
   const paraLiberar = execution.status === "running" ? execution.id : execucaoPresa(execution);
   const dialogRef = useDialogFocus<HTMLDivElement>({ open: true, onClose, closeOnEscape: !busy });
-  const queueWait = calcularTempoDeFila(execution.queued_at);
+  const queueWait = calcularTempoDeFila(execution.queued_at, now);
   const queueDelayed = execution.status === "queued" && queueWait.seconds > queueWarningSeconds;
 
   const copyDiagnostics = async () => {
@@ -111,7 +118,7 @@ export default function ExecutionDetailsModal({
             <Detail label="Usuário" value={execution.user_name || execution.username || "Usuário desconhecido"} />
             <Detail label="PID" value={String(execution.pid ?? "Não iniciado")} />
             <Detail label="Início" value={formatarData(execution.started_at)} />
-            <Detail label="Duração" value={calcularDuracao(execution.started_at, execution.finished_at)} />
+            <Detail label="Duração" value={calcularDuracao(execution.started_at, execution.finished_at, now)} />
           </div>
 
           {execution.status === "queued" && (
@@ -140,7 +147,7 @@ export default function ExecutionDetailsModal({
                 <PremiumSelect
                   id={`execution-priority-${execution.id}`}
                   value={execution.priority}
-                  disabled={updatingPriority}
+                  disabled={updatingPriority || blocked}
                   onChange={(event) => void onUpdatePriority(execution.id, event.target.value as Execution["priority"])}
                 >
                   <option value="low">Baixa — pode aguardar</option>
@@ -177,6 +184,7 @@ export default function ExecutionDetailsModal({
           )}
         </div>
 
+        {actionsBlockedReason && <p className="execution-modal-blocked" role="status">{actionsBlockedReason}</p>}
         <footer className="execution-modal-actions ui-modal-footer">
           <Button variant="ghost" size="sm" onClick={() => void copyDiagnostics()}>
             <Copy size={15} aria-hidden="true" /> Copiar resumo
@@ -184,17 +192,17 @@ export default function ExecutionDetailsModal({
           <div>
             <Button variant="secondary" onClick={onClose} disabled={busy}>Fechar</Button>
             {canStop && paraLiberar !== null && (
-              <Button variant="secondary" busy={releasing} loadingLabel="Liberando máquina"
+              <Button variant="secondary" disabled={blocked} busy={releasing} loadingLabel="Liberando máquina"
                 onClick={() => void onReleaseMachine(paraLiberar, execution.agent_id)}>
                 <Unlock size={15} aria-hidden="true" /> Liberar máquina
               </Button>
             )}
             {canCancel && execution.status === "queued" && (
-              <Button variant="danger" busy={cancelling} loadingLabel="Cancelando execução"
+              <Button variant="danger" disabled={blocked} busy={cancelling} loadingLabel="Cancelando execução"
                 onClick={() => void onCancelExecution(execution.id)}>Cancelar da fila</Button>
             )}
             {canStop && execution.status === "running" && (
-              <Button variant="danger" busy={stopping} loadingLabel="Parando execução"
+              <Button variant="danger" disabled={blocked} busy={stopping} loadingLabel="Parando execução"
                 onClick={() => void onStopExecution(execution.id, execution.agent_id)}>
                 <CircleStop size={15} aria-hidden="true" /> Parar execução
               </Button>

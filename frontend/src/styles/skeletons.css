@@ -19,6 +19,8 @@
 .skeleton-line--short { width: 58%; }
 .skeleton-line--title { width: 72%; height: 15px; }
 .skeleton-line--heading { width: min(330px, 72vw); height: 28px; margin-top: 14px; }
+.dashboard-skeleton .dash-kpi { grid-template-columns: minmax(0, 1fr); }
+.dashboard-skeleton .skeleton-line { max-width: 100%; }
 .skeleton-icon { width: 36px; height: 36px; border-radius: var(--radius-md); }
 .skeleton-icon--large { width: 48px; height: 48px; border-radius: var(--radius-lg); }
 .skeleton-chip { width: 88px; height: 18px; border-radius: var(--radius-pill); }
