@@ -167,7 +167,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Não foi possível provisionar o superadministrador.' }
         Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
     }
-    Remove-SavannazUnusedSourceFolders -Root $installPath | Out-Null
+    try { Remove-SavannazUnusedSourceFolders -Root $installPath | Out-Null } catch { }
     $currentStage = 'resumo_final'
     $serviceNames = @('SavannazLion')
     if ([string]$options.databaseMode -eq 'local') { $serviceNames += 'SavannazPostgreSQL' }

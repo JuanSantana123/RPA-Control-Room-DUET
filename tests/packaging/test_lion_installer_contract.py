@@ -1294,8 +1294,29 @@ def test_lion_update_never_follows_a_link_when_cleaning_sources(tmp_path: Path):
     assert (outside / "dado.txt").is_file()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion installer scripts are Windows-specific")
+def test_lion_update_never_follows_a_link_inside_the_old_sources(tmp_path: Path):
+    outside = tmp_path / "fora"
+    (outside / "sub").mkdir(parents=True)
+    (outside / "sub" / "dado.txt").write_text("dado", encoding="utf-8")
+    inner = tmp_path / "install" / "app" / "storage" / "baboon_sources" / "extracted" / "abc"
+    inner.mkdir(parents=True)
+    made = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(inner / "atalho"), str(outside)], capture_output=True, check=False
+    )
+    assert made.returncode == 0
+    literal = str(tmp_path / "install").replace("'", "''")
+
+    result = _run_lion_common(f"Remove-SavannazUnusedSourceFolders -Root '{literal}'")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (outside / "sub" / "dado.txt").is_file()
+
+
 def test_lion_cleans_unused_sources_only_after_the_new_version_is_healthy():
     root = Path(__file__).resolve().parents[2]
     worker = (root / "installers/src/Savannaz.Lion.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
     clean = worker.index("Remove-SavannazUnusedSourceFolders -Root $installPath")
     assert worker.index("scripts\\health.ps1") < clean < worker.index("code = 'lion_installed'")
+    # Uma falha na limpeza não pode reprovar uma instalação que já está de pé.
+    assert "try { Remove-SavannazUnusedSourceFolders -Root $installPath | Out-Null } catch { }" in worker
