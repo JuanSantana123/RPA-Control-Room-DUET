@@ -165,6 +165,6 @@ def test_devices_route_keeps_the_old_address_as_redirect():
     app = (root / "App.tsx").read_text(encoding="utf-8")
     assert '<Route path="/devices" element={<LazyPage><Agents /></LazyPage>} />' in app
     assert '<Route path="/agents" element={<RedirectKeepingQuery to="/devices" />} />' in app
-    sidebar = (root / "components" / "navigation" / "Sidebar.tsx").read_text(encoding="utf-8")
+    sidebar = (root / "components" / "navigation" / "navigationModel.ts").read_text(encoding="utf-8")
     assert 'to: "/devices"' in sidebar
     assert 'to: "/agents"' not in sidebar

@@ -1,14 +1,19 @@
-import { Menu } from "lucide-react";
-import { useAuth } from "../../context/useAuth";
+import { Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import { IconButton } from "../ui/Button";
-import { ProductMark } from "../brand/ProductMark";
 import { useProductContext } from "./useProductContext";
 
-function Header({ onMenuOpen }: { onMenuOpen: () => void }) {
-  const { user } = useAuth();
-  const displayName = user?.name || user?.username || "Usuário";
+interface HeaderProps {
+  trail: string[];
+  rail: boolean;
+  onMenuOpen: () => void;
+  onRailToggle: () => void;
+  onSearchOpen: () => void;
+}
+
+function Header({ trail, rail, onMenuOpen, onRailToggle, onSearchOpen }: HeaderProps) {
   const { productId, product } = useProductContext();
+  const steps = trail.length ? trail : [product.name];
 
   return (
     <header className="app-header">
@@ -19,23 +24,28 @@ function Header({ onMenuOpen }: { onMenuOpen: () => void }) {
         aria-controls="primary-navigation"
         onClick={onMenuOpen}
       />
-      <div className="header-product-context" data-product-context data-product-id={productId}>
-        <ProductMark product={productId} size={38} />
-        <div className="header-product-copy">
-          <span className="header-product-name">{product.name}</span>
-          <span className="header-product-subtitle">{product.role}</span>
-        </div>
-      </div>
+      <IconButton
+        className="rail-toggle"
+        label={rail ? "Expandir menu" : "Recolher menu"}
+        icon={rail ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
+        aria-controls="primary-navigation"
+        aria-expanded={!rail}
+        onClick={onRailToggle}
+      />
+      <nav className="header-trail" aria-label="Caminho da página" data-product-context data-product-id={productId}>
+        <ol>
+          {steps.map((step, index) => (
+            <li key={`${index}-${step}`} aria-current={index === steps.length - 1 ? "page" : undefined}>{step}</li>
+          ))}
+        </ol>
+      </nav>
       <div className="header-actions">
+        <button type="button" className="header-search" aria-label="Buscar páginas" aria-keyshortcuts="Control+K" onClick={onSearchOpen}>
+          <Search size={16} strokeWidth={1.8} aria-hidden="true" />
+          <span>Buscar...</span>
+          <kbd>Ctrl K</kbd>
+        </button>
         <ThemeSwitcher />
-        <div className="header-divider" aria-hidden="true" />
-        <div className="header-user" title={displayName}>
-          <div className="header-user-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</div>
-          <div className="header-user-info">
-            <span className="header-user-name">{displayName}</span>
-            <span className="header-user-role">{user?.username || "Sessão ativa"}</span>
-          </div>
-        </div>
       </div>
     </header>
   );

@@ -1,7 +1,5 @@
 /* Refinamentos transversais: alinhamento, densidade e linguagem visual monocrática. */
 
-.app-header { min-height: var(--header-height); justify-content: flex-end; }
-.header-spacer { flex: 1 1 auto; }
 
 .theme-switcher {
   display: inline-flex;
@@ -366,6 +364,9 @@
   text-transform: uppercase;
   vertical-align: middle;
 }
+
+.dashboard-panel th { text-align: left; }
+.dashboard-panel td { font-size: var(--font-size-sm); }
 
 :where(.history-table, .executions-table, .schedules-table, .users-table, .dashboard-panel table) td {
   min-height: 54px;

@@ -1,125 +1,96 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
-import { useAuth } from "../../context/useAuth";
-import { LayoutDashboard, Monitor, Workflow, PlayCircle, History, CalendarClock, KeyRound, ShieldCheck, Users, FileText, LayoutTemplate, LogOut, Sparkles, ChevronDown, Variable, X, type LucideIcon } from "lucide-react";
+import { NavLink, useLocation } from "react-router-dom";
+import { ChevronDown, X } from "lucide-react";
 import { BrandMark } from "../brand/BrandMark";
-import { Button, IconButton } from "../ui/Button";
-import { AGENT_PERMISSIONS, agentAccess, visibleSections } from "../baboon/assistants/agentSections";
-import { useAgentScreens } from "../../hooks/baboon/useAgentScreens";
+import { IconButton } from "../ui/Button";
+import { matchesPath, type NavigationItem, type NavigationTree } from "./navigationModel";
+import { SidebarUserMenu } from "./SidebarUserMenu";
 
-interface NavigationItem {
-  to: string;
-  label: string;
-  permissions: string[];
-  icon: LucideIcon;
-  end?: boolean;
+const CLOSED_GROUPS_KEY = "savannaz.nav.grupos.fechados";
+/** Chave antiga, de quando só o grupo de IA fechava. */
+const LEGACY_AI_CLOSED_KEY = "savannaz.nav.ia.fechado";
+
+function readClosedGroups(): string[] {
+  try {
+    const saved = window.localStorage.getItem(CLOSED_GROUPS_KEY);
+    if (saved === null) return window.localStorage.getItem(LEGACY_AI_CLOSED_KEY) === "1" ? ["ia"] : [];
+    const parsed: unknown = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
-interface NavigationGroup {
-  label: string;
-  items: NavigationItem[];
-  /** Grupo que abre e fecha; a escolha fica guardada neste navegador. */
-  collapsible?: boolean;
-  /** Acrescenta as páginas dos Agentes que a pessoa pode ver. */
-  agentPages?: boolean;
+function SidebarLink({ item, rail, onClose }: { item: NavigationItem; rail: boolean; onClose: () => void }) {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      title={rail ? item.label : undefined}
+      onClick={onClose}
+      className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
+    >
+      <span className="nav-icon"><Icon size={18} strokeWidth={1.8} aria-hidden="true" /></span>
+      <span className="nav-label">{item.label}</span>
+    </NavLink>
+  );
 }
 
-const AI_GROUP_COLLAPSED_KEY = "savannaz.nav.ia.fechado";
-
-function readCollapsed(): boolean {
-  try { return window.localStorage.getItem(AI_GROUP_COLLAPSED_KEY) === "1"; } catch { return false; }
+interface SidebarProps {
+  tree: NavigationTree;
+  open: boolean;
+  /** Menu encolhido: só ícones, com o nome na dica. */
+  rail: boolean;
+  onClose: () => void;
 }
 
-const navigationGroups: NavigationGroup[] = [
-  { label: "Automação", items: [
-    { to: "/", label: "Visão geral", permissions: ["Dashboard:view"], icon: LayoutDashboard, end: true },
-    { to: "/automations", label: "Automações", permissions: ["Development:view", "Robots:view", "Libraries:view"], icon: Workflow },
-    { to: "/templates", label: "Templates", permissions: ["Templates:view"], icon: LayoutTemplate },
-    { to: "/schedules", label: "Agendamentos", permissions: ["Schedules:view"], icon: CalendarClock },
-  ]},
-  { label: "Operações", items: [
-    { to: "/devices", label: "Dispositivos", permissions: ["Agents:view"], icon: Monitor },
-    { to: "/executions", label: "Execuções", permissions: ["Executions:view"], icon: PlayCircle },
-    { to: "/history", label: "Histórico", permissions: ["History:view"], icon: History },
-    { to: "/logs", label: "Logs do sistema", permissions: ["Logs:view"], icon: FileText },
-  ]},
-  // Inteligência artificial: o MCP do Lion e as páginas dos Agentes
-  // (Agentes, Conversas, Conhecimento, Ferramentas, Provedores de IA,
-  // Execuções, Auditoria e Configurações), cada uma no seu item.
-  { label: "Inteligência artificial", collapsible: true, agentPages: true, items: [
-    { to: "/baboon/mcp", label: "MCP", permissions: ["MCP:access", "MCP:manage", "MCP:audit"], icon: Sparkles },
-  ]},
-  { label: "Administração", items: [
-    { to: "/variables", label: "Variáveis", permissions: ["Variables:view"], icon: Variable },
-    { to: "/vault", label: "Credenciais", permissions: ["Vault:view"], icon: KeyRound },
-    { to: "/roles", label: "Perfis de acesso", permissions: ["Roles:view"], icon: ShieldCheck },
-    { to: "/users", label: "Usuários", permissions: ["Users:view"], icon: Users },
-  ]},
-];
+function Sidebar({ tree, open, rail, onClose }: SidebarProps) {
+  const { pathname } = useLocation();
+  const [closedGroups, setClosedGroups] = useState(readClosedGroups);
 
-function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { logout, can } = useAuth();
-  // Mesma regra da página: quem vê o quê vem de agentSections.ts.
-  const screens = useAgentScreens(AGENT_PERMISSIONS.some(can));
-  const agentItems: NavigationItem[] = visibleSections(agentAccess(can, screens.newScreens))
-    .map((section) => ({ to: section.path, label: section.label, permissions: [], icon: section.icon, end: section.id === "catalogo" }));
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggleCollapsed = () => {
-    setCollapsed((current) => {
-      const next = !current;
-      try { window.localStorage.setItem(AI_GROUP_COLLAPSED_KEY, next ? "1" : "0"); } catch { /* sem armazenamento: só nesta tela */ }
-      return next;
-    });
+  const toggleGroup = (id: string) => {
+    const next = closedGroups.includes(id) ? closedGroups.filter((item) => item !== id) : [...closedGroups, id];
+    setClosedGroups(next);
+    try { window.localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next)); } catch { /* sem armazenamento: só nesta tela */ }
   };
+
   return (
     <aside id="primary-navigation" className={`sidebar${open ? " sidebar--open" : ""}`} aria-label="Navegação principal">
       <div className="sidebar-brand">
         <BrandMark />
         <IconButton className="sidebar-close" label="Fechar navegação" icon={<X size={20} aria-hidden="true" />} onClick={onClose} />
       </div>
-      <nav className="sidebar-nav">
-        {navigationGroups.map((group) => {
-          const allowedItems = [
-            ...group.items.filter((item) => item.permissions.some(can)),
-            ...(group.agentPages ? agentItems : []),
-          ];
-          if (!allowedItems.length) return null;
-          const isClosed = Boolean(group.collapsible && collapsed);
-          const listId = `nav-group-${group.label.normalize("NFD").replace(/[^a-zA-Z]+/g, "-").toLowerCase()}`;
+      <nav className="sidebar-nav" aria-label="Páginas">
+        {tree.groups.map((group) => {
+          // Encolhido não há título para reabrir o grupo: mostra todos.
+          const isClosed = Boolean(group.label) && !rail && closedGroups.includes(group.id);
+          const listId = `nav-group-${group.id}`;
+          const hasActive = group.items.some((item) => matchesPath(item, pathname));
           return (
-            <div className="nav-group" key={group.label}>
-              {group.collapsible ? (
+            <div className="nav-group" key={group.id}>
+              {group.label && !rail && (
                 <button
                   type="button"
-                  className="nav-group-label nav-group-toggle"
+                  className={`nav-group-label nav-group-toggle${isClosed && hasActive ? " has-active" : ""}`}
                   aria-expanded={!isClosed}
                   aria-controls={listId}
-                  onClick={toggleCollapsed}
+                  onClick={() => toggleGroup(group.id)}
                 >
                   <span>{group.label}</span>
                   <ChevronDown size={14} aria-hidden="true" className="nav-group-chevron" />
                 </button>
-              ) : (
-                <span className="nav-group-label">{group.label}</span>
               )}
               <div id={listId} hidden={isClosed}>
-              {allowedItems.map(({ to, label, icon: Icon, end }) => (
-                <NavLink key={to} to={to} end={end} onClick={onClose} className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
-                  <span className="nav-icon"><Icon size={18} strokeWidth={1.8} /></span>
-                  <span>{label}</span>
-                </NavLink>
-              ))}
+                {group.items.map((item) => <SidebarLink key={item.to} item={item} rail={rail} onClose={onClose} />)}
               </div>
             </div>
           );
         })}
       </nav>
       <div className="sidebar-footer">
-        <div className="system-indicator">
-          <span className="status-dot" aria-hidden="true" />
-          <div><strong>SAVANNAZ Lion</strong><small>Sessão conectada</small></div>
-        </div>
-        <Button variant="ghost" onClick={() => void logout()} className="sidebar-logout"><LogOut size={17} aria-hidden="true" /><span>Sair</span></Button>
+        {tree.settings && <SidebarLink item={tree.settings} rail={rail} onClose={onClose} />}
+        <SidebarUserMenu rail={rail} />
       </div>
     </aside>
   );

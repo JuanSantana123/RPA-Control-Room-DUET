@@ -5,19 +5,6 @@
 }
 
 .app-main { position: relative; isolation: isolate; }
-.app-main::before {
-  position: fixed;
-  inset: var(--header-height) 0 0 var(--sidebar-width);
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 78% 8%, color-mix(in srgb, var(--brand-olive) 10%, transparent), transparent 38%),
-    repeating-radial-gradient(ellipse at 76% -10%, transparent 0 31px, color-mix(in srgb, var(--brand-olive) 4.5%, transparent) 32px 33px);
-  background-size: auto;
-  content: "";
-  mask-image: linear-gradient(to bottom, black, transparent 88%);
-}
-
 .content { position: relative; }
 .route-transition { min-width: 0; animation: route-enter var(--transition-page) both; }
 
@@ -96,7 +83,6 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
 @keyframes icon-arrive { from { opacity: 0; transform: scale(.82) rotate(-5deg); } to { opacity: 1; transform: none; } }
 @keyframes button-busy { to { background-position: -220% 0; } }
 
-@media (max-width: 1024px) { .app-main::before { left: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -105,7 +91,7 @@ button[aria-busy="true"] { cursor: progress; background-image: linear-gradient(1
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
-  .app-main::before, .route-transition, .section-icon, .card-icon, .robot-card-context-menu, .robot-folder-context-menu, .libraries-module .library-catalog-context-menu, [role="menu"] { animation: none !important; }
+  .route-transition, .section-icon, .card-icon, .robot-card-context-menu, .robot-folder-context-menu, .libraries-module .library-catalog-context-menu, [role="menu"] { animation: none !important; }
   button:not(:disabled):hover, button:not(:disabled):active, .card:hover, .agent-card:hover, .robot-card:hover, .role-card:hover, .vault-credential-card:hover, .device-credential-card:hover, .folder-card:hover, .library-card:hover { transform: none; }
   .ui-button--primary::after { display: none; }
 }

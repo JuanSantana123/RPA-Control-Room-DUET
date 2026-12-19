@@ -433,3 +433,12 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - **Ajuste de backend:** `baboon/ai_access.py` concentra a regra; sem migração. O contrato ganhou `can_edit` em Fontes, Servidores MCP e Leitores de PDF.
 - **Evidência:** `tests/test_baboon_ai_permissions.py`, `tests/test_permission_catalog.py` e casos visuais `assistants-readers-*`, `assistants-dev-tools-*`, `assistants-view-only-*` e `agents-health-attention-*`.
 - **Falta validar:** papel "Dev" real na VM e leitor de tela.
+
+## Redesign: cores, menu lateral e topo (2026-12-19)
+
+- **O que é:** etapas 1 a 3 do novo visual. Paleta escura preto azulado com equivalente clara, ouro só na marca e letra Inter servida pelo próprio Lion (licença em `frontend/public/licenses/inter-OFL.txt`).
+- **Menu lateral:** grupos que abrem e fecham, menu que encolhe para 72 px e lembra a escolha no navegador. Configurações e usuário ficam no rodapé; "Sair" fica no menu do usuário. O mapa de itens e permissões está em `navigationModel.ts`.
+- **Topo:** caminho da página, busca `Ctrl+K` só com páginas que a pessoa pode abrir e troca de tema.
+- **Visão geral:** a tabela de execuções em andamento ganhou o espaçamento padrão das outras tabelas.
+- **Evidência:** casos visuais `shell-rail-*`, `shell-search-*`, `shell-user-menu-*`, `assistants-nav-*` e a matriz visual completa.
+- **Falta validar:** VM real, leitor de tela e as próximas etapas (Ferramentas, Conversas, Detalhes e demais telas).

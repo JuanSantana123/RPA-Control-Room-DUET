@@ -25,7 +25,7 @@ TYPES_FILE = FRONTEND / "types" / "variables.ts"
 SERVICE_FILE = FRONTEND / "services" / "variablesApi.ts"
 ROBOT_TYPES_FILE = FRONTEND / "types" / "robots.ts"
 APP_FILE = FRONTEND / "App.tsx"
-SIDEBAR_FILE = FRONTEND / "components" / "navigation" / "Sidebar.tsx"
+SIDEBAR_FILE = FRONTEND / "components" / "navigation" / "navigationModel.ts"
 
 # interface TypeScript -> modelo Pydantic
 MODELS = {

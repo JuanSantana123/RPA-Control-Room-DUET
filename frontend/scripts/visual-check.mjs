@@ -14,6 +14,10 @@ const allCases = [
   { name: "dashboard-1440-dark", route: "/", width: 1440, height: 1000, colorScheme: "dark", authenticated: true },
   { name: "dashboard-390-reduced-motion", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, reducedMotion: "reduce" },
   { name: "shell-rbac-390-dark", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, limitedPermissions: ["Dashboard:view", "Vault:view"] },
+  { name: "shell-rail-1440-dark", route: "/agentes/ferramentas", width: 1440, height: 900, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "shell-rail" },
+  { name: "shell-search-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, interaction: "shell-search" },
+  { name: "shell-search-320-light", route: "/", width: 320, height: 720, colorScheme: "light", authenticated: true, interaction: "shell-search" },
+  { name: "shell-user-menu-1440-light", route: "/", width: 1440, height: 900, colorScheme: "light", authenticated: true, interaction: "shell-user-menu" },
   { name: "shell-long-labels-320-light", route: "/", width: 320, height: 720, colorScheme: "light", authenticated: true, longLabels: true },
   { name: "agents-390-dark", route: "/devices", width: 390, height: 844, colorScheme: "dark", authenticated: true },
   { name: "agents-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
@@ -743,7 +747,7 @@ try {
       await page.getByRole("region", { name: "Auditoria dos Agentes" }).waitFor();
     }
     if (testCase.interaction === "assistant-nav") {
-      const nav = page.getByRole("navigation").first();
+      const nav = page.locator("#primary-navigation");
       const expected = ["/agentes", "/agentes/conversas", "/agentes/conhecimento", "/agentes/ferramentas", "/agentes/provedores", "/agentes/execucoes", "/agentes/auditoria", "/agentes/configuracoes"];
       const hrefs = await nav.locator('a[href^="/agentes"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
       if (JSON.stringify(hrefs) !== JSON.stringify(expected)) throw new Error(`Menu dos Agentes diferente do esperado: ${hrefs.join(", ")}`);
@@ -1804,6 +1808,43 @@ try {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(260);
     }
+    // Casca: menu que encolhe, busca por Ctrl+K e menu da pessoa.
+    if (testCase.interaction === "shell-rail") {
+      const trail = await page.getByRole("navigation", { name: "Caminho da página" }).innerText();
+      if (!trail.includes("Ferramentas")) throw new Error(`caminho sem a página: ${trail}`);
+      await page.getByRole("button", { name: "Recolher menu" }).click();
+      await page.reload();
+      await page.getByRole("button", { name: "Expandir menu" }).waitFor();
+      await page.waitForTimeout(260);
+      const width = await page.locator("#primary-navigation").evaluate((element) => element.getBoundingClientRect().width);
+      if (width > 80) throw new Error(`menu não encolheu: ${width}`);
+      const unnamed = await page.locator("#primary-navigation .nav-item").evaluateAll((items) => items.filter((item) => !item.textContent?.trim() || !item.getAttribute("title")).length);
+      if (unnamed) throw new Error(`${unnamed} itens sem nome no menu encolhido`);
+    }
+    if (testCase.interaction === "shell-search") {
+      await page.keyboard.press("Control+k");
+      const dialog = page.getByRole("dialog", { name: "Buscar páginas" });
+      await dialog.waitFor();
+      await page.keyboard.type("credenc");
+      await dialog.getByRole("option", { name: /Credenciais/ }).waitFor();
+      if (await dialog.getByRole("option").count() !== 1) throw new Error("a busca não filtrou");
+      await page.keyboard.press("Enter");
+      await page.waitForURL("**/vault");
+      await page.keyboard.press("Control+k");
+      await dialog.waitFor();
+      await page.keyboard.type("visao");
+      await dialog.getByRole("option", { name: /Visão geral/ }).waitFor();
+      await page.keyboard.press("Enter");
+      await page.waitForURL((url) => url.pathname === "/");
+      await page.keyboard.press("Control+k");
+      await dialog.waitFor();
+      await page.waitForTimeout(260);
+    }
+    if (testCase.interaction === "shell-user-menu") {
+      await page.locator("#primary-navigation").getByRole("button", { name: /Menu de/ }).click();
+      await page.getByRole("menuitem", { name: "Sair" }).waitFor();
+      await page.waitForTimeout(200);
+    }
     if (testCase.interaction === "template-create") {
       await page.getByRole("button", { name: "Novo template" }).click();
       await page.getByRole("dialog", { name: "Novo template" }).waitFor();
@@ -1824,6 +1865,10 @@ try {
     const navigationPermissionWorks = testCase.limitedPermissions
       ? await page.locator("#primary-navigation .nav-item").evaluateAll((items, expected) => items.length === expected, testCase.expectedNavItems ?? 2)
       : null;
+    if (testCase.name === "dashboard-1440-dark") {
+      const padding = await page.locator(".table-container td").first().evaluate((cell) => parseFloat(getComputedStyle(cell).paddingLeft));
+      if (padding < 12) throw new Error(`Tabela da Visão geral sem espaçamento: ${padding}px.`);
+    }
     const longShellLabelsFit = testCase.longLabels
       ? await page.locator(".app-header").evaluate((header) => header.scrollWidth <= header.clientWidth)
       : null;

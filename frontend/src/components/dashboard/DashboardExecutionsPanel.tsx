@@ -50,7 +50,7 @@ function DashboardExecutionsPanel({
 }: DashboardExecutionsPanelProps) {
 
     return (
-        <section className="panel">
+        <section className="panel dashboard-panel">
 
             {/* ==================================================
                 CABEÇALHO

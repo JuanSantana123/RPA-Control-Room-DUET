@@ -470,7 +470,7 @@
   min-width: 0;
 }
 .assistant-chat__picker,
-.assistant-chat__sidebar { position: sticky; top: var(--space-4); min-width: 0; }
+.assistant-chat__sidebar { position: sticky; top: calc(var(--header-height) + var(--space-4)); min-width: 0; }
 .assistant-chat__picker { max-height: calc(100vh - var(--space-8)); overflow-y: auto; }
 .assistant-chat__sidebar { display: grid; align-content: start; gap: var(--space-2); }
 .assistant-chat__sidebar > .ui-button { justify-self: stretch; }

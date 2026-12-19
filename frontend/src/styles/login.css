@@ -53,22 +53,23 @@
 
 .access-brand__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
 .access-brand__environment { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; color: #a8bbb4; border: 1px solid rgba(234,244,240,.12); border-radius: var(--radius-pill); background: rgba(8,19,16,.48); font-size: .72rem; }
-.access-brand__environment svg { color: #5ee2d1; }
+.access-brand__environment svg { color: #43e5c5; }
 .access-brand__content { width: min(100%, 680px); margin-block: auto; padding-block: 48px; }
-.access-brand__kicker, .access-eyebrow { color: #5ee2d1; font-size: .72rem; font-weight: var(--weight-bold); letter-spacing: .13em; text-transform: uppercase; }
+.access-brand__kicker, .access-eyebrow { color: #43e5c5; font-size: .72rem; font-weight: var(--weight-bold); letter-spacing: .13em; text-transform: uppercase; }
+.access-eyebrow { color: var(--color-primary); }
 .access-brand h1 { max-width: 680px; margin: 20px 0; color: #f2f7f4; font-size: clamp(3rem, 5.5vw, 5.25rem); font-weight: 720; line-height: .98; letter-spacing: -.06em; }
-.access-brand h1 strong { color: #5ee2d1; font-weight: inherit; }
+.access-brand h1 strong { color: #43e5c5; font-weight: inherit; }
 .access-brand__content > p { max-width: 590px; color: #adc0ba; font-size: clamp(.95rem, 1.15vw, 1.08rem); line-height: 1.7; }
 .access-brand__signals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 42px; }
 .access-brand__signals article { display: grid; grid-template-columns: auto 1fr; gap: 7px 8px; padding-top: 15px; border-top: 1px solid #1f3b34; }
-.access-brand__signals svg { grid-row: 1 / span 2; color: #5ee2d1; }
+.access-brand__signals svg { grid-row: 1 / span 2; color: #43e5c5; }
 .access-brand__signals strong { color: #eef6f2; font-size: .76rem; }
 .access-brand__signals span { color: #6f857e; font-size: .68rem; line-height: 1.45; }
 .access-brand__footer { display: flex; justify-content: space-between; gap: var(--space-4); color: #6e837c; font-size: .68rem; }
 .access-brand__online { display: inline-flex; align-items: center; gap: 8px; color: #9eb5ae; }
-.access-brand__online::before { width: 7px; height: 7px; border-radius: 50%; background: #5ee2d1; box-shadow: 0 0 0 5px rgba(94,226,209,.08); content: ""; }
+.access-brand__online::before { width: 7px; height: 7px; border-radius: 50%; background: #43e5c5; box-shadow: 0 0 0 5px rgba(67,229,197,.08); content: ""; }
 .access-brand__circuit { position: absolute; inset: 23% auto auto 8%; z-index: -1; width: 72%; height: 48%; opacity: .18; }
-.access-brand__circuit span { position: absolute; display: block; width: 8px; height: 8px; border: 1px solid #5ee2d1; border-radius: 50%; }
+.access-brand__circuit span { position: absolute; display: block; width: 8px; height: 8px; border: 1px solid #43e5c5; border-radius: 50%; }
 .access-brand__circuit span:nth-child(1) { top: 8%; left: 5%; }
 .access-brand__circuit span:nth-child(2) { top: 35%; left: 38%; }
 .access-brand__circuit span:nth-child(3) { top: 20%; right: 8%; border-color: #d9aa4b; }
