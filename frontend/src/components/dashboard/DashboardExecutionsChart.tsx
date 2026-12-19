@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { ChartColumn } from "lucide-react";
 
 import type { DashboardHistory, DashboardOutcomes } from "../../types/dashboard";
-import { axisTicks, axisTop, bucketLabel, bucketTitle, explainSuccessRate, labelStep, periodLabel, successRate } from "../../utils/dashboardOverview";
+import { axisTicks, axisTop, bucketLabel, bucketTitle, dayMarks, explainSuccessRate, labelStep, periodLabel, successRate } from "../../utils/dashboardOverview";
 import EmptyState from "../ui/EmptyState";
 import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
@@ -19,11 +19,13 @@ const SERIES: { key: Series; label: string }[] = [
 
 interface DashboardExecutionsChartProps {
   history: DashboardHistory;
+  /** Momento da leitura no servidor: fim real do último intervalo. */
+  until: string;
   /** Outro período foi pedido e a resposta ainda não chegou. */
   outdated: boolean;
 }
 
-export default function DashboardExecutionsChart({ history, outdated }: DashboardExecutionsChartProps) {
+export default function DashboardExecutionsChart({ history, until, outdated }: DashboardExecutionsChartProps) {
   const [hidden, setHidden] = useState<Series[]>([]);
   const [active, setActive] = useState<number | null>(null);
   const { buckets, totals, unit } = history;
@@ -36,6 +38,7 @@ export default function DashboardExecutionsChart({ history, outdated }: Dashboar
   const rate = successRate(totals);
   const top = axisTop(Math.max(0, ...buckets.map((bucket) => visible.reduce((sum, { key }) => sum + bucket[key], 0))));
   const step = labelStep(buckets.length, 8);
+  const days = dayMarks(buckets, unit);
   const current = active === null ? undefined : buckets[active];
 
   // Esconder a última série volta a mostrar todas: gráfico vazio pareceria falta de dados.
@@ -83,7 +86,7 @@ export default function DashboardExecutionsChart({ history, outdated }: Dashboar
             ))}
           </div>
           <div
-            className="dash-plot"
+            className={`dash-plot${days.length > 0 ? " dash-plot--days" : ""}`}
             role="group"
             tabIndex={0}
             aria-label={`Gráfico de execuções. Use as setas para percorrer ${unit === "hour" ? "as horas" : "os dias"}.`}
@@ -108,9 +111,12 @@ export default function DashboardExecutionsChart({ history, outdated }: Dashboar
                   </div>
                 ))}
               </div>
+              {days.map(({ index, label }) => (
+                <span key={label} className={`dash-day${index > 0 ? " dash-day--change" : ""}`} data-side={index > buckets.length - 6 ? "left" : "right"} style={{ left: `${(index / buckets.length) * 100}%` }} aria-hidden="true"><span>{label}</span></span>
+              ))}
               {current && active !== null && (
                 <div className="dash-tooltip" role="status" data-side={active >= buckets.length / 2 ? "left" : "right"} style={{ left: `${((active + 0.5) / buckets.length) * 100}%` }}>
-                  <strong>{bucketTitle(current.start, unit)}</strong>
+                  <strong>{bucketTitle(current.start, unit, history.start, until)}</strong>
                   {[...visible].reverse().map(({ key, label }) => (
                     <span key={key} className={`dash-series--${key}`}><i className="dash-swatch" aria-hidden="true" />{label}<b>{current[key].toLocaleString("pt-BR")}</b></span>
                   ))}
@@ -124,7 +130,7 @@ export default function DashboardExecutionsChart({ history, outdated }: Dashboar
               <thead><tr><th scope="col">Quando</th>{series.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}</tr></thead>
               <tbody>
                 {buckets.map((bucket) => (
-                  <tr key={bucket.start}><th scope="row">{bucketTitle(bucket.start, unit)}</th>{series.map(({ key }) => <td key={key}>{bucket[key]}</td>)}</tr>
+                  <tr key={bucket.start}><th scope="row">{bucketTitle(bucket.start, unit, history.start, until)}</th>{series.map(({ key }) => <td key={key}>{bucket[key]}</td>)}</tr>
                 ))}
               </tbody>
             </table>

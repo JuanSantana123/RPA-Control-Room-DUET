@@ -93,7 +93,7 @@ export default function Dashboard() {
       />
 
       <div className={`dash-grid${overview.history ? " dash-grid--analysis" : ""}`}>
-        {overview.history && <DashboardExecutionsChart history={overview.history} outdated={overview.history.period !== period} />}
+        {overview.history && <DashboardExecutionsChart history={overview.history} until={overview.generated_at} outdated={overview.history.period !== period} />}
         <DashboardCapacity devices={overview.devices} />
       </div>
 

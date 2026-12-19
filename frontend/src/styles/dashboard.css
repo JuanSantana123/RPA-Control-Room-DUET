@@ -84,7 +84,7 @@ a.dash-kpi:hover { border-color: color-mix(in srgb, var(--tone) 48%, var(--color
 .dash-kpi__label { color: var(--color-text-secondary); font-size: .85rem; font-weight: 600; }
 .dash-kpi__icon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: var(--radius-md); color: var(--tone); background: color-mix(in srgb, var(--tone) 14%, transparent); }
 .dash-kpi__figure { display: flex; align-items: center; gap: 10px; }
-.dash-kpi__value { font-size: 1.75rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dash-kpi__value { font-size: 1.875rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .dash-kpi__trend { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 6px; color: var(--color-text-secondary); background: var(--color-surface-subtle); font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .dash-kpi__trend--up { color: var(--color-danger); background: var(--color-danger-soft); }
 .dash-kpi__trend--down { color: var(--color-success); background: var(--color-success-soft); }
@@ -135,6 +135,13 @@ a.dash-kpi:hover { border-color: color-mix(in srgb, var(--tone) 48%, var(--color
 .dash-column__stack { display: flex; width: 100%; min-height: 0; flex: 1; flex-direction: column-reverse; align-items: center; margin-bottom: var(--axis); position: relative; }
 .dash-bar { position: relative; width: min(62%, 24px); min-height: 5px; border-top: 2px solid var(--color-surface); background: var(--mark); background-clip: padding-box; }
 .dash-bar:last-child { border-radius: 5px 5px 0 0; }
+/* Segunda linha do eixo: data de cada dia e divisória na meia-noite. */
+.dash-plot--days { --axis: 38px; }
+.dash-plot--days .dash-column__label { bottom: 16px; }
+.dash-day { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
+.dash-day--change::before { position: absolute; top: 0; bottom: var(--axis); border-left: 1px dashed var(--color-border-strong); content: ""; }
+.dash-day > span { position: absolute; bottom: 0; left: 5px; color: var(--color-text-secondary); font-size: .75rem; font-weight: 600; line-height: 14px; white-space: nowrap; }
+.dash-day[data-side="left"] > span { right: 5px; left: auto; }
 .dash-column__label { position: absolute; bottom: 0; color: var(--color-text-muted); font-size: .75rem; line-height: 14px; white-space: nowrap; }
 .dash-tooltip { position: absolute; z-index: 5; top: 4px; display: grid; min-width: 190px; gap: 5px; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-raised); box-shadow: var(--shadow-md); color: var(--color-text-secondary); font-size: .75rem; pointer-events: none; transform: translateX(14px); }
 .dash-tooltip[data-side="left"] { transform: translateX(calc(-100% - 14px)); }
@@ -189,6 +196,8 @@ strong.dash-name { color: var(--color-text-primary); font-weight: 600; }
 .dash-list__row small { color: var(--color-text-muted); font-size: .75rem; }
 .dash-alert { --level: var(--color-warning); --level-soft: var(--color-warning-soft); }
 .dash-alert--critical { --level: var(--color-danger); --level-soft: var(--color-danger-soft); }
+.dash-alert--critical { background: color-mix(in srgb, var(--color-danger) 6%, transparent); box-shadow: inset 3px 0 0 var(--color-danger); }
+.dash-alert--critical .dash-alert__level { color: var(--color-surface); background: var(--color-danger); }
 a.dash-alert:hover { background: var(--color-surface-muted); }
 a.dash-alert > svg { flex: 0 0 auto; color: var(--color-text-muted); }
 .dash-alert__icon { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border-radius: var(--radius-md); color: var(--level); background: var(--level-soft); }

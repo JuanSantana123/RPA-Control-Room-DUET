@@ -50,7 +50,7 @@ import {
 
 import ExecutionStatusBadge from "./ExecutionStatusBadge";
 import { Button, IconButton } from "../ui/Button";
-import { descreverEspera, execucaoPresa } from "./queueWait";
+import { descreverEspera, execucaoPresa, explicarEspera } from "./queueWait";
 
 
 // ============================================================
@@ -277,7 +277,7 @@ function ExecutionRow({
                                 {execution.queue_position && <span>#{execution.queue_position} no dispositivo</span>}
                                 <span>{wait.label}</span>
                                 {execution.queue_wait && (
-                                    <span className="execution-queue-reason">
+                                    <span className="execution-queue-reason" title={explicarEspera(execution.queue_wait, execution.agent_name)}>
                                         {descreverEspera(execution.queue_wait)}
                                     </span>
                                 )}

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "../../context/useAuth";
 import type { DashboardAlert } from "../../types/dashboard";
-import { describeAlert, formatDateTime } from "../../utils/dashboardOverview";
+import { alertsSummary, describeAlert, formatDateTime } from "../../utils/dashboardOverview";
 import EmptyState from "../ui/EmptyState";
 import PanelHeader from "../ui/PanelHeader";
 
@@ -12,7 +12,7 @@ export default function DashboardAlerts({ alerts }: { alerts: DashboardAlert[] }
 
   return (
     <section className="dash-panel">
-      <PanelHeader icon={<BellRing size={18} aria-hidden="true" />} title="Alertas operacionais" description="Situações que pedem atenção" />
+      <PanelHeader icon={<BellRing size={18} aria-hidden="true" />} title="Alertas operacionais" description={alertsSummary(alerts)} />
       {alerts.length === 0 ? (
         <EmptyState compact icon={<CircleCheck size={22} aria-hidden="true" />} title="Nenhum alerta operacional no momento." description="Dispositivos, fila e agenda sem pendências." />
       ) : (

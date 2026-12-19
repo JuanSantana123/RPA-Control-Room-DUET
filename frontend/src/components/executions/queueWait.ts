@@ -18,6 +18,12 @@ export function execucaoPresa(execution: Execution): number | null {
   return wait && !wait.execution_active ? wait.execution_id : null;
 }
 
+/** Motivo da espera e a regra da fila: cada execução pertence ao dispositivo escolhido. */
+export function explicarEspera(wait: ExecutionQueueWait | null | undefined, dispositivo: string): string {
+  const motivo = wait ? descreverEspera(wait) : TEXTOS.unknown;
+  return `${motivo} Esta execução foi enviada para ${dispositivo} e só roda nesse dispositivo, mesmo com outros disponíveis.`;
+}
+
 export function descreverEspera(wait: ExecutionQueueWait): string {
   if (wait.reason !== "agent_busy" && wait.reason !== "agent_reserved") {
     return TEXTOS[wait.reason];

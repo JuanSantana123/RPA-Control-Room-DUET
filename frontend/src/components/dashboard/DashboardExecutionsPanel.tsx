@@ -6,7 +6,7 @@ import type { useExecutionsData } from "../../hooks/executions/useExecutionsData
 import type { Execution } from "../../types/executions";
 import { activeExecutionsLabel, formatDateTime, formatElapsed } from "../../utils/dashboardOverview";
 import ExecutionStatusBadge from "../executions/ExecutionStatusBadge";
-import { descreverEspera, execucaoPresa } from "../executions/queueWait";
+import { execucaoPresa, explicarEspera } from "../executions/queueWait";
 import { Button, IconButton } from "../ui/Button";
 import { buttonClassName } from "../ui/buttonClasses";
 import EmptyState from "../ui/EmptyState";
@@ -89,7 +89,7 @@ export default function DashboardExecutionsPanel({ data, generatedAt, receivedAt
                     <td data-label="Situação">
                       <span className="dash-status">
                         <ExecutionStatusBadge status={execution.status} />
-                        {execution.queue_wait && <InfoTip subject={`Espera da execução ${execution.id}`} text={descreverEspera(execution.queue_wait)} />}
+                        {queued && <InfoTip subject={`Espera da execução ${execution.id}`} text={explicarEspera(execution.queue_wait, execution.agent_name)} />}
                       </span>
                     </td>
                     <td data-label="Ações" className="dash-actions-col">

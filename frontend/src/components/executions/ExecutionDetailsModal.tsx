@@ -9,7 +9,7 @@ import { Button, IconButton } from "../ui/Button";
 import PremiumSelect from "../ui/PremiumSelect";
 import ExecutionStatusBadge from "./ExecutionStatusBadge";
 import ExecutionTimeline from "./ExecutionTimeline";
-import { descreverEspera, execucaoPresa } from "./queueWait";
+import { execucaoPresa, explicarEspera } from "./queueWait";
 
 interface ExecutionDetailsModalProps {
   execution: Execution;
@@ -132,7 +132,7 @@ export default function ExecutionDetailsModal({
                     {execution.queue_position ? `${execution.queue_position}ª posição neste dispositivo` : "Posição sendo calculada"}
                   </strong>
                   {execution.queue_wait && (
-                    <p className="execution-queue-reason">{descreverEspera(execution.queue_wait)}</p>
+                    <p className="execution-queue-reason">{explicarEspera(execution.queue_wait, execution.agent_name)}</p>
                   )}
                   <p>{queueWait.label}. A prioridade pode ser ajustada até o início da execução.</p>
                 </div>

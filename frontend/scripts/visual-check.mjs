@@ -905,7 +905,7 @@ try {
     if (testCase.interaction === "dashboard-clock") {
       // Computador 95 minutos adiantado: tudo segue o horário do servidor.
       const header = await page.locator(".dash-live").innerText();
-      if (!header.includes("15:0")) throw new Error(`A atualização seguiu o relógio do computador: ${header}`);
+      if (!header.includes("15:3")) throw new Error(`A atualização seguiu o relógio do computador: ${header}`);
       const elapsed = await page.locator(".dash-elapsed").first().innerText();
       if (/h/.test(elapsed)) throw new Error(`A duração seguiu o relógio do computador: ${elapsed}`);
       if (await page.getByText("Aguardando início").count()) throw new Error("Agendamentos futuros viraram passados.");
@@ -916,6 +916,9 @@ try {
     if (testCase.interaction === "dashboard-period") {
       const available = page.locator(".dash-kpi--available .dash-kpi__value");
       const before = await available.innerText();
+      if (await page.locator(".dash-day--change").count() !== 1) throw new Error("A mudança de dia não está marcada no gráfico.");
+      await page.locator(".dash-column").first().hover();
+      await page.getByText("25/09, 15:30 às 16:00").first().waitFor();
       // O cartão de falhas segue o período; o alerta é sempre das últimas 24 horas.
       const failures = page.locator(".dash-kpi").filter({ hasText: "Falhas" });
       const failureAlert = page.locator(".dash-alert").filter({ hasText: "com falha nas últimas 24 horas" });

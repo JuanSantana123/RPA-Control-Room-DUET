@@ -115,10 +115,40 @@ export function bucketLabel(start: string, unit: "hour" | "day"): string {
   return unit === "hour" ? `${pad(date.getHours())}h` : `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
 }
 
-export function bucketTitle(start: string, unit: "hour" | "day"): string {
+/** Intervalo que a coluna realmente cobre: a primeira e a última podem ser parciais. */
+export function bucketTitle(start: string, unit: "hour" | "day", from: string, until: string): string {
   const date = new Date(start);
-  const day = `${pad(date.getDate())}/${pad(date.getMonth() + 1)}`;
-  return unit === "hour" ? `${day}, ${pad(date.getHours())}h às ${pad((date.getHours() + 1) % 24)}h` : day;
+  const day = bucketLabel(start, "day");
+  const clock = (value: Date) => `${pad(value.getHours())}:${pad(value.getMinutes())}`;
+  const end = new Date(date);
+  if (unit === "hour") end.setHours(end.getHours() + 1);
+  else end.setDate(end.getDate() + 1);
+  const first = new Date(Math.max(date.getTime(), new Date(from).getTime()));
+  const last = new Date(Math.min(end.getTime(), new Date(until).getTime()));
+  if (unit === "day") return last < end ? `${day}, até ${clock(last)}` : day;
+  const whole = first.getTime() === date.getTime() && last.getTime() === end.getTime();
+  return whole ? `${day}, ${pad(first.getHours())}h às ${pad(last.getHours())}h` : `${day}, ${clock(first)} às ${clock(last)}`;
+}
+
+/** Colunas mínimas entre duas datas para os textos não se sobreporem no celular. */
+const DAY_LABEL_COLUMNS = 6;
+
+/** Datas sob o eixo quando o gráfico por hora passa da meia-noite. */
+export function dayMarks(buckets: { start: string }[], unit: "hour" | "day"): { index: number; label: string }[] {
+  if (unit !== "hour") return [];
+  const marks = buckets
+    .map(({ start }, index) => ({ index, label: bucketLabel(start, "day") }))
+    .filter((mark, position, all) => position === 0 || mark.label !== all[position - 1]?.label);
+  const [first, second] = marks;
+  if (!first || !second) return [];
+  return second.index - first.index < DAY_LABEL_COLUMNS ? marks.slice(1) : marks;
+}
+
+export function alertsSummary(alerts: Pick<DashboardAlert, "severity">[]): string {
+  const critical = alerts.filter(({ severity }) => severity === "critical").length;
+  const warning = alerts.length - critical;
+  const parts = [critical > 0 && `${critical} ${critical === 1 ? "crítico" : "críticos"}`, warning > 0 && `${warning} de atenção`].filter(Boolean);
+  return parts.join(" e ") || "Situações que pedem atenção";
 }
 
 export function formatDateTime(value: string | null): string {

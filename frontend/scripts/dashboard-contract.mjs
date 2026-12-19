@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 
 import {
   explainCapacity, explainFailures, explainSuccessRate, formatClock, retryDelayMs, serverTimeAt,
-  activeExecutionsLabel, axisTop, axisTicks, bucketLabel, capacity, describeAlert, failureTrend,
+  activeExecutionsLabel, alertsSummary, axisTop, axisTicks, bucketLabel, bucketTitle, dayMarks, capacity, describeAlert, failureTrend,
   formatElapsed, formatRemaining, labelStep, successRate,
 } from "../src/utils/dashboardOverview.ts";
 import { calcularDuracao, calcularTempoDeFila } from "../src/utils/executionFormatters.ts";
+import { explicarEspera } from "../src/components/executions/queueWait.ts";
 import { DASHBOARD_NOW, QUEUE_WARNING_SECONDS, dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
 
 // Plural correto.
@@ -74,6 +75,38 @@ assert.equal(labelStep(24, 8), 3);
 assert.equal(labelStep(7, 8), 1);
 assert.equal(bucketLabel("2026-12-19T08:00:00", "hour"), "08h");
 assert.equal(bucketLabel("2026-12-19T00:00:00", "day"), "19/12");
+
+// Limites reais: a primeira e a última hora das "Últimas 24 horas" são parciais.
+{
+  const from = "2026-09-25T15:30:12", until = "2026-09-26T15:30:12";
+  assert.equal(bucketTitle("2026-09-25T15:00:00", "hour", from, until), "25/09, 15:30 às 16:00");
+  assert.equal(bucketTitle("2026-09-25T23:00:00", "hour", from, until), "25/09, 23h às 00h");
+  assert.equal(bucketTitle("2026-09-26T15:00:00", "hour", from, until), "26/09, 15:00 às 15:30");
+  assert.equal(bucketTitle("2026-09-25T00:00:00", "day", "2026-09-20T00:00:00", until), "25/09");
+  assert.equal(bucketTitle("2026-09-26T00:00:00", "day", "2026-09-20T00:00:00", until), "26/09, até 15:30");
+}
+// Mudança de dia: só em gráfico por hora que passa da meia-noite.
+{
+  const hours = (first, count) => Array.from({ length: count }, (_, index) => ({ start: new Date(new Date(first).getTime() + index * 3_600_000) }))
+    .map(({ start }) => ({ start: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}T${String(start.getHours()).padStart(2, "0")}:00:00` }));
+  assert.deepEqual(dayMarks(hours("2026-09-25T15:00:00", 25), "hour"), [{ index: 0, label: "25/09" }, { index: 9, label: "26/09" }]);
+  // Perto demais da borda, a data do primeiro dia cederia lugar e as duas ficariam sobrepostas.
+  assert.deepEqual(dayMarks(hours("2026-09-25T22:00:00", 25), "hour"), [{ index: 2, label: "26/09" }]);
+  assert.deepEqual(dayMarks(hours("2026-09-26T00:00:00", 16), "hour"), []);
+  assert.deepEqual(dayMarks([{ start: "2026-09-25T00:00:00" }, { start: "2026-09-26T00:00:00" }], "day"), []);
+}
+assert.equal(
+  explicarEspera({ reason: "agent_busy", execution_id: 160, execution_active: true }, "Financeiro 03"),
+  "Máquina ocupada pela execução #160. Esta execução foi enviada para Financeiro 03 e só roda nesse dispositivo, mesmo com outros disponíveis.",
+);
+assert.equal(
+  explicarEspera(null, "Financeiro 03"),
+  "Aguardando a máquina ficar disponível. Esta execução foi enviada para Financeiro 03 e só roda nesse dispositivo, mesmo com outros disponíveis.",
+);
+assert.equal(alertsSummary([]), "Situações que pedem atenção");
+assert.equal(alertsSummary([{ severity: "warning" }, { severity: "warning" }]), "2 de atenção");
+assert.equal(alertsSummary([{ severity: "critical" }, { severity: "warning" }]), "1 crítico e 1 de atenção");
+assert.equal(alertsSummary([{ severity: "critical" }, { severity: "critical" }]), "2 críticos");
 
 // Duração e tempo restante.
 assert.equal(formatElapsed(-5), "0s");

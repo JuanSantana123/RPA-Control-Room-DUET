@@ -5,7 +5,7 @@
  * Tudo sai de uma operação só e de um relógio só: dispositivos ocupados, fila,
  * alertas e totais são contados das mesmas execuções, como no servidor.
  */
-export const DASHBOARD_NOW = "2026-09-26T15:00:00";
+export const DASHBOARD_NOW = "2026-09-26T15:30:00";
 export const QUEUE_WARNING_SECONDS = 900;
 
 const pad = (value) => String(value).padStart(2, "0");
@@ -55,7 +55,7 @@ const history = (period, scenario) => {
   const span = { today: hours + 1, "24h": 25, "7d": 7, "30d": 30 }[period];
   const buckets = Array.from({ length: span }, (_, index) => {
     const ago = span - 1 - index;
-    if (hourly) return { start: shifted(-ago * 60), ...hourResult(ago, scenario) };
+    if (hourly) return { start: shifted(-ago * 60).replace(/:\d\d:\d\d$/, ":00:00"), ...hourResult(ago, scenario) };
     const first = ago === 0 ? 0 : hours + 1 + (ago - 1) * 24;
     const size = ago === 0 ? hours + 1 : 24;
     return {
@@ -64,7 +64,7 @@ const history = (period, scenario) => {
     };
   });
   const totals = add(buckets);
-  return { period, unit: hourly ? "hour" : "day", start: buckets[0].start, buckets, previous_errors: scenario.quiet ? 0 : 11, totals };
+  return { period, unit: hourly ? "hour" : "day", start: period === "24h" ? shifted(-1440) : buckets[0].start, buckets, previous_errors: scenario.quiet ? 0 : 11, totals };
 };
 
 const alert = (kind, severity, names, occurredAt, count = names.length) => (count ? [{ kind, severity, count, names: [...new Set(names)].slice(0, 3), occurred_at: occurredAt }] : []);
