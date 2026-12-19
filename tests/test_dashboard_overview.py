@@ -330,3 +330,70 @@ def test_operacao_vazia(db):
     assert result.history.totals.success == 0
     assert result.schedules.upcoming == []
     assert result.alerts == []
+
+
+@database
+def test_execucoes_em_andamento_ocupam_o_mesmo_numero_de_devices(db):
+    for agent_id in ("a", "b", "c"):
+        _agent(db, agent_id)
+    _execution(db, "a", "running")
+    _execution(db, "b", "running")
+    states = _load(db).devices.states
+    assert (states.busy, states.available) == (2, 1)
+
+
+@database
+def test_execucao_em_device_sem_sinal_conta_no_estado_do_device(db):
+    """Diferença legítima: há execução, mas o estado que aparece é o pior."""
+    _agent(db, "a", last_heartbeat=NOW - timedelta(hours=1))
+    _execution(db, "a", "running")
+    states = _load(db).devices.states
+    assert states.busy == 0
+    assert states.stale + states.offline == 1
+
+
+@database
+def test_fila_presa_a_um_device_nao_usa_os_livres(db):
+    """Cada execução já nasce com o Device escolhido; outro livre não a recebe."""
+    _agent(db, "a")
+    _agent(db, "b")
+    _execution(db, "a", "running")
+    _execution(db, "a", "queued", queued_at=NOW - timedelta(minutes=1))
+    states = _load(db).devices.states
+    assert (states.busy, states.available) == (1, 1)
+
+
+@database
+def test_falhas_do_alerta_sao_as_do_indicador_de_24h(db):
+    _agent(db, "a")
+    for hours in (1, 2, 20, 30):
+        _execution(db, "a", "error", finished=NOW - timedelta(hours=hours))
+    day, today = _load(db, "24h"), _load(db, "today")
+    alert = next(item for item in day.alerts if item.kind == "executions_failed")
+    assert alert.count == day.history.totals.error == 3
+    # "Hoje" começa à meia-noite; o alerta continua olhando as últimas 24 horas.
+    assert today.history.totals.error == 2
+    assert next(item for item in today.alerts if item.kind == "executions_failed").count == 3
+
+
+@database
+def test_resultado_enviado_com_relogio_adiantado_continua_no_historico(db):
+    """O fim vinha do relógio do Device: adiantado, a execução sumia do período."""
+    from agent_executions import service
+    from core.timezone import local_now_naive
+    from models import Execution
+    from schemas.agent_executions import ExecutionResultRequest
+
+    agent = _agent(db, "a")
+    start = local_now_naive() - timedelta(minutes=10)
+    execution = _execution(db, "a", "running", started_at=start)
+    ahead = (local_now_naive() + timedelta(hours=3)).isoformat()
+    request = ExecutionResultRequest(
+        execution_id=execution.id, agent_id="a", status="error", message="x",
+        started_at=start.isoformat(), finished_at=ahead,
+    )
+    with patch.object(service, "agendar_verificacao_bloqueio_idle"):
+        service.receber_resultado_execucao_service(execution.id, request, agent)
+    db.expire_all()
+    finished = db.get(Execution, execution.id).finished_at
+    assert start <= finished <= local_now_naive()

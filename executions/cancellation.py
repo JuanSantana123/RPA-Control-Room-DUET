@@ -16,11 +16,11 @@ endpoint POST /executions/{id}/cancel.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Literal
 
 from sqlalchemy.orm import Session
 
+from core.timezone import local_now_naive
 from models import Execution
 
 
@@ -52,7 +52,7 @@ def cancelar_execucao_na_fila(
         .update(
             {
                 Execution.status: "cancelled",
-                Execution.finished_at: datetime.now(),
+                Execution.finished_at: local_now_naive(),
                 Execution.error_message: error_message,
             },
             synchronize_session=False,

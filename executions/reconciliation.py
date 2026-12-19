@@ -11,6 +11,7 @@ import time
 
 import requests
 from core.agent_transport import agent_get
+from core.timezone import bound_reported_end, local_now_naive
 from database import SessionLocal
 from models import (
     Agent,
@@ -487,7 +488,7 @@ def _reconciliar_execucao_running(
                 }
 
             execucao.status = "unknown"
-            execucao.finished_at = datetime.now()
+            execucao.finished_at = local_now_naive()
             execucao.error_message = (
                 "Estado final desconhecido. "
                 "O processo não está mais presente no Agent."
@@ -575,14 +576,16 @@ def _reconciliar_execucao_running(
             "finished_at"
         )
 
-        finished_at_db = datetime.now()
+        finished_at_db = local_now_naive()
 
         if finished_at:
 
             try:
 
-                finished_at_db = datetime.fromisoformat(
-                    finished_at
+                finished_at_db = bound_reported_end(
+                    datetime.fromisoformat(finished_at),
+                    execucao.started_at,
+                    finished_at_db,
                 )
 
             except (TypeError, ValueError):
@@ -685,7 +688,7 @@ def _finalizar_sem_rastreio(execution_id: int):
 
         agent_id = execucao.agent_id
         execucao.status = "unknown"
-        execucao.finished_at = datetime.now()
+        execucao.finished_at = local_now_naive()
         execucao.error_message = (
             "Estado final desconhecido. "
             "O Agent não acompanha mais esta execução "

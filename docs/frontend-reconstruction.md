@@ -469,3 +469,27 @@ A rota `/` passou a seguir a ordem cabeçalho, indicadores, gráficos, execuçõ
 - `executions.finished_at` não tem índice; avaliar se o histórico crescer muito.
 
 **Verificação.** `test:dashboard` cobre as contas; `tests/test_dashboard_overview.py` cobre o contrato, permissões e estados; `tests/test_dashboard_frontend_contract.py` garante que a tela e o servidor usam os mesmos campos; `dashboard-*` na auditoria visual cobre oito resoluções, os dois temas, zoom de 200%, falta de dados, permissões limitadas e servidor fora do ar, com dados simulados de `scripts/dashboard-fixtures.mjs`. Falta validar com leitor de tela e em VM instalada.
+
+### Refinamento e auditoria dos indicadores (2026-12-19)
+
+Os números contraditórios das capturas vinham quase todos do cenário simulado do teste visual
+(`frontend/scripts/dashboard-fixtures.mjs`). A auditoria também achou dois erros reais de relógio no servidor.
+
+| Divergência observada | Causa | Natureza | Tratamento |
+| --- | --- | --- | --- |
+| Automações com "Robôs publicados" | O cartão conta a tabela de robôs publicados (`dashboard/overview.py`). Projetos em desenvolvimento ficam fora. | Nomenclatura | O texto explica o que é contado. A regra não mudou. |
+| Duas execuções em andamento e um dispositivo ocupado | O cenário declarava um ocupado e entregava duas execuções em dispositivos diferentes. | Dado simulado | Os dois números saem da mesma lista. |
+| Atualização, início e duração divergentes | O cenário tinha data fixa e o navegador usava a data de hoje. Além disso, a tela usava o relógio do navegador, e o servidor gravava início e fim com `datetime.now()` da máquina, enquanto fila e agenda seguiam `SAVANNAZ_TIMEZONE`. | Simulado e real | Relógio único descrito abaixo. |
+| Agendamentos passados como próximos | O cenário tinha data fixa. O servidor só devolve `next_run_at >= agora`. Com dados antigos na tela, um horário pode vencer entre duas leituras. | Simulado; caso real restrito a dados antigos | Horário vencido aparece como "Aguardando início", nunca como futuro. |
+| Falhas do cartão diferentes do alerta | O cartão segue o período escolhido; o alerta é sempre das últimas 24 horas. No cenário, o total do alerta era um número solto. | Regra legítima e dado simulado | Os textos dizem o período. Em 24 horas os dois números são iguais, com teste no banco. |
+| Fila com dispositivos disponíveis | Cada execução fica presa ao dispositivo escolhido. Outro dispositivo livre não a recebe. O cenário, porém, apontava para dispositivos livres. | Regra legítima e dado simulado | O motivo da espera fica acessível na linha. A regra não mudou. |
+
+Diferença que pode ocorrer com dados reais: uma execução em dispositivo desconectado, sem sinal ou em manutenção
+conta no estado dele, não em "ocupados". A Visão geral é lida a cada 10 segundos e a lista de execuções a cada 5.
+
+**Mudança no servidor.** `executions/*` passou a usar `core.timezone.local_now_naive`, como a agenda e a própria
+Visão geral. O fim informado pelo Cheetah vem do relógio do dispositivo: `core.timezone.bound_reported_end` converte
+horários com fuso e, se o fim for posterior ao momento atual ou anterior ao início, usa o horário do Control Room.
+Sem isso, um dispositivo adiantado fazia a falha sumir dos resultados até o relógio alcançar o valor gravado.
+Nenhum endpoint, campo ou estado mudou. Registros antigos não são reescritos. Um relógio de dispositivo levemente
+atrasado, com fim ainda posterior ao início, não é detectável e continua aceito.

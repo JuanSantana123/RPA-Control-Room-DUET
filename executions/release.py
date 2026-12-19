@@ -6,12 +6,12 @@ confirmar; nesse caso a mensagem diz isso. Execuções na fila nunca são
 alteradas aqui.
 """
 
-from datetime import datetime
 
 import requests
 
 from agents.token_security import descriptografar_agent_token
 from core.agent_transport import agent_post
+from core.timezone import local_now_naive
 from database import SessionLocal
 from executions.dispatch_tracking import despacho_em_andamento
 from executions.reconciliation import reconciliar_execucao_running
@@ -52,7 +52,7 @@ def _finalizar_como_desconhecida(execution_id: int) -> str | None:
             .update(
                 {
                     Execution.status: "unknown",
-                    Execution.finished_at: datetime.now(),
+                    Execution.finished_at: local_now_naive(),
                     Execution.error_message: MENSAGEM_LIBERADA,
                 },
                 synchronize_session=False,

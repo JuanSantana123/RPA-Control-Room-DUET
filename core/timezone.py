@@ -42,6 +42,27 @@ def local_now_naive() -> datetime:
     return datetime.now(get_control_room_timezone()).replace(tzinfo=None)
 
 
+def bound_reported_end(
+    reported: datetime,
+    started_at: datetime | None,
+    now: datetime,
+) -> datetime:
+    """Fim informado por um Device, aceito só entre o início e agora.
+
+    O relógio do Device não é o do Control Room. Adiantado, a execução sumiria
+    do histórico até a hora chegar; atrasado, terminaria antes de começar. Nos
+    dois casos vale a hora em que o resultado chegou.
+    """
+
+    if reported.tzinfo is not None:
+        reported = reported.astimezone(get_control_room_timezone()).replace(tzinfo=None)
+
+    if reported > now or (started_at is not None and reported < started_at):
+        return now
+
+    return reported
+
+
 def validate_local_wall_time(value: datetime, timezone_name: str | None = None) -> None:
     """Rejeita horários inexistentes ou ambíguos em transições de DST."""
 

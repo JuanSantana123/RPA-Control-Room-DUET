@@ -28,6 +28,7 @@
 from datetime import datetime
 import logging
 
+from core.timezone import bound_reported_end, local_now_naive
 from database import SessionLocal
 from models import Execution
 # ============================================================
@@ -398,8 +399,10 @@ def receber_resultado_execucao_service(
         # finalizar a mesma Execution.
         # ====================================================
 
-        finished_at = datetime.fromisoformat(
-            request.finished_at
+        finished_at = bound_reported_end(
+            datetime.fromisoformat(request.finished_at),
+            execucao.started_at,
+            local_now_naive(),
         )
 
         if request.status == "error":

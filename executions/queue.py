@@ -56,6 +56,7 @@ from agents.token_security import (
     descriptografar_agent_token,
 )
 from core.queue_policy import PRIORITY_RANK
+from core.timezone import local_now_naive
 from agents.workload import aceita_robo
 
 from executions.queue_observability import (
@@ -195,10 +196,7 @@ def _finalizar_queued_com_erro(
                     Execution.status:
                         "error",
 
-                    Execution.finished_at:
-                        __import__(
-                            "datetime"
-                        ).datetime.now(),
+                    Execution.finished_at: local_now_naive(),
 
                     Execution.error_message:
                         mensagem,
@@ -481,10 +479,7 @@ def _processar_execucao_queued(
                         Execution.status:
                             "error",
 
-                        Execution.finished_at:
-                            __import__(
-                                "datetime"
-                            ).datetime.now(),
+                        Execution.finished_at: local_now_naive(),
 
                         Execution.error_message:
                             (
@@ -569,10 +564,7 @@ def _processar_execucao_queued(
                         Execution.status:
                             "error",
 
-                        Execution.finished_at:
-                            __import__(
-                                "datetime"
-                            ).datetime.now(),
+                        Execution.finished_at: local_now_naive(),
 
                         Execution.error_message:
                             resultado.get(

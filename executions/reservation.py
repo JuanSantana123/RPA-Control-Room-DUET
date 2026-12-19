@@ -5,10 +5,10 @@ Extraído de executions/service.py sem mudança de comportamento;
 executions.service continua reexportando estas funções.
 """
 
-from datetime import datetime
 from sqlalchemy import text
 from database import SessionLocal
 from agents.workload import aceita_robo
+from core.timezone import local_now_naive
 from models import (
     Agent,
     Execution,
@@ -154,7 +154,7 @@ def _reservar_execucao_direta(
             # Development: nomes declarados no pacote; Robot: None.
             declared_variables=declared_variables,
             status="running",
-            started_at=datetime.now(),
+            started_at=local_now_naive(),
         )
 
         db.add(execucao)
@@ -211,7 +211,7 @@ def _finalizar_reserva_execucao(
             .update(
                 {
                     Execution.status: "error",
-                    Execution.finished_at: datetime.now(),
+                    Execution.finished_at: local_now_naive(),
                     Execution.error_message: message,
                 },
                 synchronize_session=False,
@@ -370,7 +370,7 @@ def _claim_execucao_queued(
         # PROMOVE QUEUED -> RUNNING
         # --------------------------------------------------------
 
-        started_at = datetime.now()
+        started_at = local_now_naive()
 
         linhas_atualizadas = (
             db.query(Execution)

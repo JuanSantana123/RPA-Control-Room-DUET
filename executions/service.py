@@ -37,7 +37,6 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from datetime import datetime
 
 import requests
 
@@ -1928,7 +1927,7 @@ def _iniciar_execucao_device(contexto: _ContextoDespacho):
 
             if execucao:
                 execucao.status = "error"
-                execucao.finished_at = datetime.now()
+                execucao.finished_at = local_now_naive()
                 execucao.error_message = (
                     "Agent recusou o comando de execução. "
                     f"HTTP {response.status_code}."
@@ -1989,7 +1988,7 @@ def _iniciar_execucao_device(contexto: _ContextoDespacho):
 
             if execucao:
                 execucao.status = "error"
-                execucao.finished_at = datetime.now()
+                execucao.finished_at = local_now_naive()
                 execucao.error_message = (
                     "Agent retornou uma resposta inválida "
                     "ao iniciar a execução."
@@ -2059,7 +2058,7 @@ def _iniciar_execucao_device(contexto: _ContextoDespacho):
             if execucao and execucao.status == "running":
 
                 execucao.status = "error"
-                execucao.finished_at = datetime.now()
+                execucao.finished_at = local_now_naive()
                 execucao.error_message = (
                     "Agent informou início da execução "
                     "sem disponibilizar o PID do processo."
@@ -2151,7 +2150,7 @@ def _iniciar_execucao_device(contexto: _ContextoDespacho):
 
             if execucao:
                 execucao.status = "error"
-                execucao.finished_at = datetime.now()
+                execucao.finished_at = local_now_naive()
 
                 execucao.error_message = execution_response.get(
                     "message",
