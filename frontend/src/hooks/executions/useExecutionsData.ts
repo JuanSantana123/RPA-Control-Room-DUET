@@ -36,6 +36,7 @@ import { getApiErrorMessage } from "../../utils/apiErrors";
 
 import type {
     Execution,
+    ExecutionReleaseResponse,
 } from "../../types/executions";
 
 
@@ -255,6 +256,50 @@ export function useExecutionsData() {
     // ========================================================
     // PARAR EXECUÇÃO
     // ========================================================
+
+    const [liberandoExecucao, setLiberandoExecucao] = useState<number | null>(null);
+
+    const liberarMaquina = async (
+        executionId: number,
+        agentId: string,
+    ) => {
+        const confirmar = await confirm({
+            title: `Liberar a máquina da execução #${executionId}?`,
+            description: "Use quando o robô travou ou a máquina ficou ocupada sem motivo. Se o robô ainda estiver aberto, ele será encerrado.",
+            detail: "O robô pode ter feito parte do trabalho. Sem confirmação da máquina, a execução termina como Desconhecido e o próximo robô da fila pode começar.",
+            confirmLabel: "Liberar máquina",
+            tone: "danger",
+            requireText: { expected: "LIBERAR" },
+        });
+        if (!confirmar) return;
+
+        setLiberandoExecucao(executionId);
+        try {
+            const { data } = await api.post<ExecutionReleaseResponse>(
+                `/agents/${agentId}/execution/release`,
+                null,
+                { params: { execution_id: executionId }, timeout: 45_000 },
+            );
+            await carregarExecucoes();
+            if (data.status !== "success") {
+                notify({ tone: "danger", title: "Máquina não liberada", message: data.message });
+            } else if (data.release_status === "database_only") {
+                notify({ tone: "warning", title: "Fila liberada sem confirmação da máquina", message: data.message });
+            } else if (data.release_status === "stopping") {
+                notify({ tone: "info", title: "Encerrando o robô", message: data.message });
+            } else {
+                notify({ tone: "success", title: "Máquina liberada", message: data.message });
+            }
+        } catch {
+            notify({
+                tone: "danger",
+                title: "Falha de comunicação",
+                message: "Não foi possível confirmar se a máquina foi liberada. Atualize a lista e confira.",
+            });
+        } finally {
+            setLiberandoExecucao(null);
+        }
+    };
 
     const pararExecucao =
         async (
@@ -555,6 +600,8 @@ export function useExecutionsData() {
 
         carregarExecucoes,
         pararExecucao,
+        liberandoExecucao,
+        liberarMaquina,
         cancelarExecucao,
         alterarPrioridade,
     };

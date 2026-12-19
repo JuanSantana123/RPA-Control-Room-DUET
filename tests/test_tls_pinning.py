@@ -110,3 +110,37 @@ def test_impressao_digital_e_normalizada_e_validada(servidor_tls):
         normalizar_fingerprint("abc")
     with pytest.raises(TlsPinningError):
         normalizar_fingerprint(None)
+
+
+def test_corpo_lido_aos_poucos_chega_inteiro_depois_que_a_sessao_fecha(tmp_path):
+    """requisicao_fixada fecha a sessão antes de quem chamou ler o corpo."""
+
+    corpo = b"0123456789abcdef" * 40_000
+
+    class _HandlerGrande(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(corpo)))
+            self.end_headers()
+            self.wfile.write(corpo)
+
+        def log_message(self, *args):
+            return
+
+    cert, chave, fingerprint = _gerar_certificado(tmp_path, "grande")
+    servidor = HTTPServer(("127.0.0.1", 0), _HandlerGrande)
+    contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    contexto.load_cert_chain(cert, chave)
+    servidor.socket = contexto.wrap_socket(servidor.socket, server_side=True)
+    tarefa = threading.Thread(target=servidor.serve_forever, daemon=True)
+    tarefa.start()
+    try:
+        resposta = requisicao_fixada(
+            "GET", f"https://127.0.0.1:{servidor.server_port}/", fingerprint, timeout=5, stream=True,
+        )
+        with resposta:
+            assert b"".join(resposta.iter_content(64 * 1024)) == corpo
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+        tarefa.join(timeout=5)

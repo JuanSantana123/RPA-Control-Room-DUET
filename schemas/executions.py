@@ -64,6 +64,35 @@ class ExecutionPriorityUpdateResponse(BaseModel):
     status_atual: str | None = None
 
 
+class ExecutionQueueWait(BaseModel):
+    """Por que uma execução continua na fila."""
+
+    reason: Literal[
+        "agent_offline",
+        "agent_maintenance",
+        "agent_workload_role",
+        "agent_unreachable",
+        "agent_status_http_error",
+        "agent_invalid_json",
+        "agent_busy",
+        "agent_reserved",
+        "unknown",
+    ]
+    # Execução que ocupa a máquina, quando conhecida.
+    execution_id: int | None
+    # False: a máquina ainda segura uma execução já encerrada aqui.
+    execution_active: bool
+
+
+class ExecutionReleaseResponse(BaseModel):
+    status: Literal["success", "error"]
+    message: str
+    agent_id: str
+    execution_id: int
+    release_status: Literal["released", "stopping", "database_only"] | None
+    execution_status: str | None
+
+
 class ExecutionListItem(BaseModel):
     id: int = Field(..., gt=0)
     source_type: str
@@ -85,6 +114,7 @@ class ExecutionListItem(BaseModel):
     priority: Literal["low", "normal", "high", "urgent"]
     queued_at: str | None
     queue_position: int | None
+    queue_wait: ExecutionQueueWait | None = None
     started_at: str | None
     finished_at: str | None
     error_message: str | None

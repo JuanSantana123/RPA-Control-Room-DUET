@@ -1244,3 +1244,58 @@ def test_lion_install_and_runtime_scripts_wire_the_vector_database():
     assert "Set-SavannazVectorDatabase -Settings $settings" in run_lion
     assert "savannaz_vetores" not in uninstall
     assert "dropdb" not in uninstall.lower()
+
+
+def test_lion_launcher_marks_the_logs_as_production():
+    root = Path(__file__).resolve().parents[2]
+    launcher = (root / "packaging/windows/lion/scripts/run-lion.ps1").read_text(encoding="utf-8-sig")
+    assert launcher.index("$env:APP_ENVIRONMENT = 'production'") < launcher.index("-m uvicorn main:app")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion installer scripts are Windows-specific")
+def test_lion_update_removes_only_the_unused_source_folders(tmp_path: Path):
+    install = tmp_path / "install"
+    sources = install / "app" / "storage" / "baboon_sources"
+    for name in ("extracted", "work", "packages"):
+        (sources / name / "abc").mkdir(parents=True)
+        (sources / name / "abc" / "fonte.py").write_text("x = 1\n", encoding="utf-8")
+    other = install / "app" / "storage" / "work"
+    other.mkdir(parents=True)
+    (other / "dado.txt").write_text("dado", encoding="utf-8")
+    literal = str(install).replace("'", "''")
+
+    for expected in ("2", "0"):
+        result = _run_lion_common(f"Remove-SavannazUnusedSourceFolders -Root '{literal}'")
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout.strip() == expected
+
+    assert sorted(item.name for item in sources.iterdir()) == ["packages"]
+    assert (sources / "packages" / "abc" / "fonte.py").is_file()
+    assert (other / "dado.txt").is_file()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Lion installer scripts are Windows-specific")
+def test_lion_update_never_follows_a_link_when_cleaning_sources(tmp_path: Path):
+    outside = tmp_path / "fora"
+    outside.mkdir()
+    (outside / "dado.txt").write_text("dado", encoding="utf-8")
+    sources = tmp_path / "install" / "app" / "storage" / "baboon_sources"
+    sources.mkdir(parents=True)
+    made = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(sources / "work"), str(outside)], capture_output=True, check=False
+    )
+    assert made.returncode == 0
+    literal = str(tmp_path / "install").replace("'", "''")
+
+    result = _run_lion_common(f"Remove-SavannazUnusedSourceFolders -Root '{literal}'")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == "0"
+    assert (outside / "dado.txt").is_file()
+
+
+def test_lion_cleans_unused_sources_only_after_the_new_version_is_healthy():
+    root = Path(__file__).resolve().parents[2]
+    worker = (root / "installers/src/Savannaz.Lion.Setup/native-install-worker.ps1").read_text(encoding="utf-8")
+    clean = worker.index("Remove-SavannazUnusedSourceFolders -Root $installPath")
+    assert worker.index("scripts\\health.ps1") < clean < worker.index("code = 'lion_installed'")

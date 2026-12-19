@@ -31,9 +31,11 @@ Segurança:
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 import threading
+from collections.abc import Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -64,6 +66,8 @@ from vault.device_credentials_runtime import (
 )
 
 
+logger = logging.getLogger("control_room")
+
 _COMPONENT = "BABOON_ASSISTANTS"
 
 MODO_SEM_TELA = "sem_tela"
@@ -81,6 +85,8 @@ INSTALL_TIMEOUT_SECONDS = 1260
 RUN_MARGIN_SECONDS = 60
 
 _CODIGO_VALIDO = re.compile(r"^[a-z][a-z0-9_]{1,47}$")
+# O que o Cheetah aceita como id do pedido; fora disso ele cria outro.
+_ID_DO_PEDIDO = re.compile(r"[A-Za-z0-9_.\-]{1,64}")
 
 # Falhas desta máquina: outra máquina pode dar certo.
 CODIGOS_DE_MAQUINA = frozenset({
@@ -255,6 +261,9 @@ def _modo_do_device(agent: Agent) -> str:
     return modo if modo in AI_RUN_MODES else MODO_SEM_TELA
 
 
+modo_do_device = _modo_do_device
+
+
 def _limite_do_device(agent: Agent) -> int:
     limite = agent.ai_max_concurrent
     # bool é int em Python; True não é um limite.
@@ -346,6 +355,29 @@ def _codigo_da_resposta(resposta: requests.Response) -> str:
     if isinstance(codigo, str) and _CODIGO_VALIDO.match(codigo):
         return codigo
     return "device_indisponivel"
+
+
+def _id_do_pedido() -> str | None:
+    """Id que o Cheetah usa para guardar o erro, se ele o aceitar."""
+
+    request_id = get_request_id()
+    return request_id if request_id and _ID_DO_PEDIDO.fullmatch(request_id) else None
+
+
+def _erro_da_saida(saida: bytes) -> str | None:
+    """Código do erro quando a Fonte rodou e respondeu ok: false.
+
+    Só para o estado da etapa. Quem interpreta a saída é baboon.sources.
+    """
+
+    try:
+        cabecalho = json.loads(saida.split(b"\n", 1)[0])
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(cabecalho, dict) or cabecalho.get("ok") is not False:
+        return None
+    codigo = cabecalho.get("erro")
+    return codigo if isinstance(codigo, str) and _CODIGO_VALIDO.match(codigo) else "execucao"
 
 
 class _Conversa:
@@ -519,6 +551,47 @@ def _executar_no_device(
         return conversa.executar(sha256, pedido, timeout, limite, age)
 
 
+class PreparoFalhou(Exception):
+    """A máquina não ficou pronta. Só código seguro."""
+
+    def __init__(self, code: str, credential_id: int | None = None):
+        super().__init__(code)
+        self.code = code
+        self.credential_id = credential_id
+
+
+def preparar_maquina(
+    db: Session, device: DeviceIa, pacotes: list[str], opcionais: Iterable[str] = (),
+    ao_avancar: Callable[[], None] | None = None,
+) -> bool:
+    """Envia e instala tudo na máquina. Devolve se ela aceitou a conta Windows.
+
+    opcionais: falhar num deles não impede a máquina de atender.
+    """
+
+    try:
+        conversa = _Conversa(db, device)
+        for sha256, opcional in [*((p, False) for p in pacotes), *((p, True) for p in opcionais)]:
+            # Confere de verdade: a memória deste processo pode estar velha.
+            _marcar_pronto((device.agent_id, sha256, device.modo), False)
+            try:
+                _garantir_pronto(conversa, sha256)
+            except (_Falha, SourceError) as falha:
+                if not opcional or falha.code in CODIGOS_DA_CONTA:
+                    raise
+                logger.warning(
+                    "Item opcional não foi preparado na máquina de IA",
+                    extra={"event": "release_device_optional_failed", "status": falha.code},
+                )
+            if ao_avancar is not None:
+                ao_avancar()
+    except _Falha as falha:
+        raise PreparoFalhou(falha.code, falha.credential_id) from None
+    except SourceError as erro:
+        raise PreparoFalhou(erro.code) from None
+    return conversa._conta is not None
+
+
 # ============================================================
 # EXECUTOR USADO PELAS FONTES
 # ============================================================
@@ -551,6 +624,8 @@ class ExecutorRemoto:
         self._fixo: _Conversa | None = None
         self.device_usado: str | None = None
         self.papel = papel
+        # Etapa da última tentativa, para "Ver detalhes do erro".
+        self.ultimo_passo: int | None = None
 
     def _candidatos(self) -> list[DeviceIa]:
         if self._devices is None:
@@ -613,13 +688,16 @@ class ExecutorRemoto:
             passo = assistant_runs.abrir_passo(
                 self.db, self.papel, pedido.get("funcao"),
                 agent_id=device.agent_id, device_name=device.name, tentativa=tentativas,
+                request_id=_id_do_pedido(),
             )
+            self.ultimo_passo = passo
             resultado_do_passo, codigo_do_passo = "falhou", "execucao"
             _ocupar(device.agent_id)
             try:
                 conversa = item if isinstance(item, _Conversa) else _Conversa(self.db, device)
                 saida = _executar_no_device(conversa, sha256, pedido, timeout, limite_saida, age)
-                resultado_do_passo, codigo_do_passo = "ok", None
+                codigo_do_passo = _erro_da_saida(saida)
+                resultado_do_passo = "falhou" if codigo_do_passo else "ok"
             except _Falha as falha:
                 codigo_do_passo = falha.code
                 ultimo_codigo = falha.code
@@ -663,8 +741,11 @@ __all__ = [
     "CODIGOS_DE_MAQUINA",
     "DeviceIa",
     "ExecutorRemoto",
+    "PreparoFalhou",
     "limpar_estado",
     "listar_devices_ia",
+    "modo_do_device",
     "ocupacao",
+    "preparar_maquina",
     "tirar_maquinas_usadas",
 ]

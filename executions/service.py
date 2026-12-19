@@ -68,6 +68,7 @@ from packaging.project_packager import (
 
 from schemas.executions import ExecutionRequest
 
+from executions.dispatch_tracking import acompanhar_despacho
 from executions.logging_context import (
     obter_contexto_execucao_log,
 )
@@ -203,6 +204,23 @@ def _mensagem_recusa_deploy_segura(
     return "Consulte o log do Device para detalhes."
 
 
+# Início ainda sem resultado: o Cheetah continua preparando ou já
+# recebeu uma parada e enviará o estado final pelo callback.
+INICIO_SEM_RESULTADO = frozenset({"preparing", "stopped"})
+
+# Cheetah até 1.0.13 informa "error" neste caso, mas segue preparando.
+MENSAGEM_INICIO_DEMORADO_LEGADA = (
+    "O processo do Robot não disponibilizou um PID dentro do tempo esperado."
+)
+
+
+def _inicio_sem_resultado(execution_response: dict) -> bool:
+    return (
+        execution_response.get("execution_status") in INICIO_SEM_RESULTADO
+        or execution_response.get("message") == MENSAGEM_INICIO_DEMORADO_LEGADA
+    )
+
+
 def _executar_robot(
     agent_id: str,
     request: ExecutionRequest
@@ -230,19 +248,22 @@ def _executar_robot(
         request=request,
     )
 
-    for fase in (
-        _carregar_contexto_execucao,
-        _validar_artefato_execucao,
-        _validar_device_execucao,
-        _reservar_device_execucao,
-        _enviar_pacote_device,
-    ):
-        resultado = fase(contexto)
+    with acompanhar_despacho() as marcar_despacho:
+        marcar_despacho(request.execution_id)
 
-        if resultado is not None:
-            return resultado
+        for fase in (
+            _carregar_contexto_execucao,
+            _validar_artefato_execucao,
+            _validar_device_execucao,
+            _reservar_device_execucao,
+            _enviar_pacote_device,
+        ):
+            resultado = fase(contexto)
+            if resultado is not None:
+                return resultado
+            marcar_despacho(contexto.execution_id)
 
-    return _iniciar_execucao_device(contexto)
+        return _iniciar_execucao_device(contexto)
 
 
 @dataclass
@@ -2093,6 +2114,22 @@ def _iniciar_execucao_device(contexto: _ContextoDespacho):
     # ========================================================
     # 12.1 VALIDA STATUS DA EXECUÇÃO
     # ========================================================
+
+    if (
+        execution_response.get("status") != "success"
+        and _inicio_sem_resultado(execution_response)
+    ):
+        return {
+            "status": "running",
+            "message": (
+                "O Robot ainda está sendo preparado na máquina. "
+                "A execução será atualizada automaticamente."
+            ),
+            "agent_id": agent_id,
+            "robot_id": robot_id,
+            "execution_id": execution_id,
+            "confirmation_pending": True
+        }
 
     if execution_response.get("status") != "success":
 

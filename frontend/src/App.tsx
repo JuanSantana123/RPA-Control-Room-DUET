@@ -63,7 +63,8 @@ function App() {
             <Route path="/development/:projectId/studio" element={<ProtectedRoute><LazyPage><RobotStudio /></LazyPage></ProtectedRoute>} />
             <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
               <Route path="/" element={<LazyPage><Dashboard /></LazyPage>} />
-              <Route path="/agents" element={<LazyPage><Agents /></LazyPage>} />
+              <Route path="/devices" element={<LazyPage><Agents /></LazyPage>} />
+              <Route path="/agents" element={<RedirectKeepingQuery to="/devices" />} />
               <Route path="/automations" element={<Navigate replace to="/automations/overview" />} />
               <Route path="/automations/overview" element={<LazyPage><Automations /></LazyPage>} />
               <Route path="/automations/build" element={<LazyPage><Automations /></LazyPage>} />

@@ -34,6 +34,7 @@ import {
     Eye,
     Server,
     Clock3,
+    Unlock,
 } from "lucide-react";
 
 import type {
@@ -49,6 +50,7 @@ import {
 
 import ExecutionStatusBadge from "./ExecutionStatusBadge";
 import { Button, IconButton } from "../ui/Button";
+import { descreverEspera, execucaoPresa } from "./queueWait";
 
 
 // ============================================================
@@ -79,6 +81,13 @@ interface ExecutionRowProps {
     ) => void | Promise<void>;
 
     // Solicita cancelamento de execução da fila.
+    // Solta a máquina presa por uma execução.
+    releasingExecutionId: number | null;
+    onReleaseMachine: (
+        executionId: number,
+        agentId: string
+    ) => void | Promise<void>;
+
     onCancelExecution: (
         executionId: number
     ) => void | Promise<void>;
@@ -98,8 +107,13 @@ function ExecutionRow({
     canCancel,
     onViewDetails,
     onStopExecution,
+    releasingExecutionId,
+    onReleaseMachine,
     onCancelExecution,
 }: ExecutionRowProps) {
+
+    // Execução já encerrada aqui, mas ainda presa na máquina.
+    const presa = execucaoPresa(execution);
 
     return (
         <tr>
@@ -262,6 +276,11 @@ function ExecutionRow({
                                 </span>
                                 {execution.queue_position && <span>#{execution.queue_position} no dispositivo</span>}
                                 <span>{wait.label}</span>
+                                {execution.queue_wait && (
+                                    <span className="execution-queue-reason">
+                                        {descreverEspera(execution.queue_wait)}
+                                    </span>
+                                )}
                             </div>
                         );
                     })()}
@@ -308,6 +327,21 @@ function ExecutionRow({
                         >
                             <CircleStop size={14} aria-hidden="true" />
                             Parar
+                        </Button>
+                    )}
+
+
+                    {/* A máquina segura uma execução já encerrada. */}
+                    {canStop && presa !== null && (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => onReleaseMachine(presa, execution.agent_id)}
+                            busy={releasingExecutionId === presa}
+                            loadingLabel="Liberando máquina"
+                        >
+                            <Unlock size={14} aria-hidden="true" />
+                            Liberar máquina
                         </Button>
                     )}
 

@@ -76,6 +76,9 @@ QUEUE_POLL_SECONDS = 5
 # Evita repetir o mesmo log a cada ciclo; é podado a cada ciclo
 # para conter somente as Executions ainda na fila.
 _motivos_espera_registrados: dict[int, str] = {}
+
+# Execução que ocupa o Device, segundo o próprio Cheetah.
+_execucao_bloqueante: dict[int, int | None] = {}
 _motivos_espera_lock = threading.Lock()
 queue_stop_event = threading.Event()
 
@@ -417,6 +420,7 @@ def _processar_execucao_queued(
         return {
             "status": "waiting",
             "reason": "agent_busy",
+            "blocking_execution_id": _execucao_ocupando_device(status_data),
         }
 
     # ========================================================
@@ -662,6 +666,33 @@ def reconciliar_execucoes_running():
 # MOTIVO DE ESPERA
 # ============================================================
 
+def _execucao_ocupando_device(status_data: dict) -> int | None:
+    """
+    Identifica quem ocupa o Device.
+
+    Cheetah 1.0.14+ informa active_execution_id. Nos anteriores só a
+    última execução ainda "running" é prova; uma já finalizada não é.
+    """
+    execution_id = status_data.get("active_execution_id")
+    if execution_id is None:
+        ultima = status_data.get("last_execution") or {}
+        if ultima.get("status") == "running":
+            execution_id = ultima.get("execution_id")
+    try:
+        return int(execution_id)
+    except (TypeError, ValueError):
+        return None
+
+
+def obter_espera_fila(execution_id: int) -> tuple[str, int | None] | None:
+    """Motivo mais recente da espera e a execução que ocupa o Device."""
+    with _motivos_espera_lock:
+        reason = _motivos_espera_registrados.get(execution_id)
+        if reason is None:
+            return None
+        return reason, _execucao_bloqueante.get(execution_id)
+
+
 def _podar_motivos_espera(
     execution_ids_na_fila: set,
 ) -> None:
@@ -669,6 +700,7 @@ def _podar_motivos_espera(
         for execution_id in list(_motivos_espera_registrados):
             if execution_id not in execution_ids_na_fila:
                 del _motivos_espera_registrados[execution_id]
+                _execucao_bloqueante.pop(execution_id, None)
 
 
 def _registrar_motivo_espera(
@@ -686,6 +718,7 @@ def _registrar_motivo_espera(
     reason = resultado.get("reason") or "unknown"
 
     with _motivos_espera_lock:
+        _execucao_bloqueante[execution_id] = resultado.get("blocking_execution_id")
         if _motivos_espera_registrados.get(execution_id) == reason:
             return
         _motivos_espera_registrados[execution_id] = reason

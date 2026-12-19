@@ -238,7 +238,7 @@ def _obter_servidor(db: Session, server_id: int) -> BaboonMcpServer:
     return servidor
 
 
-def _maquinas_do_servidor(db: Session, server_id: int) -> list[str]:
+def maquinas_do_servidor(db: Session, server_id: int) -> list[str]:
     return sorted(
         agent_id
         for (agent_id,) in db.query(BaboonMcpServerDevice.agent_id).filter(BaboonMcpServerDevice.server_id == server_id)
@@ -399,7 +399,7 @@ def serializar_servidor(db: Session, servidor: BaboonMcpServer) -> dict:
         "secret_env": dict(servidor.secret_env or {}),
         "timeout_seconds": servidor.timeout_seconds,
         "protocol_version": servidor.protocol_version,
-        "device_ids": _maquinas_do_servidor(db, servidor.id),
+        "device_ids": maquinas_do_servidor(db, servidor.id),
         "tools": ferramentas,
         "tools_updated_at": servidor.tools_updated_at,
         "used_by": _em_uso(db, servidor.id),
@@ -586,7 +586,7 @@ def testar_servidor(db: Session, actor: User, server_id: int, agent_id: str | No
     if agent_id:
         maquinas = service._maquinas_de_ia_validas(db, [agent_id])  # noqa: SLF001
     else:
-        maquinas = _maquinas_do_servidor(db, servidor.id) or None
+        maquinas = maquinas_do_servidor(db, servidor.id) or None
     executor = _executor(db, maquinas)
     nome, sid, tempo, modo = servidor.name, servidor.id, servidor.timeout_seconds, servidor.auth_mode
     config = _config_da_ponte(servidor, "listar")
@@ -747,7 +747,7 @@ def concluir_login(db: Session, usuario: User, state, code, agent_id: str | None
         if segredo:
             credencial["client_secret"] = segredo
         maquinas = (
-            service._maquinas_de_ia_validas(db, [agent_id]) if agent_id else _maquinas_do_servidor(db, sid) or None  # noqa: SLF001
+            service._maquinas_de_ia_validas(db, [agent_id]) if agent_id else maquinas_do_servidor(db, sid) or None  # noqa: SLF001
         )
         resposta = _rodar(config, credencial, _executor(db, maquinas), tempo, funcao=f"{nome}: login")
     except sources.SourceError as falha:
@@ -963,7 +963,7 @@ def kit_do_agente(db: Session, usuario: User | None, config, avisos: list[str] |
         atuais = {t.get("name"): t for t in servidor.tools or [] if isinstance(t, dict)}
         politicas_hoje = servidor.tool_policies or {}
         politicas_versao = item.get("policies") or {}
-        maquinas = _maquinas_do_servidor(db, servidor.id) or list(getattr(config, "ai_devices", None) or [])
+        maquinas = maquinas_do_servidor(db, servidor.id) or list(getattr(config, "ai_devices", None) or [])
         for tool in item.get("tools") or []:
             atual = atuais.get(tool)
             if atual is None:

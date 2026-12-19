@@ -45,6 +45,7 @@ import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
 import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions } from "./agentUi";
 import AssistantFormDialog from "./AssistantFormDialog";
+import SourceErrorDetails from "./SourceErrorDetails";
 import { SOURCE_MODE_LABELS, formatAssistantDate, formatBytes } from "./assistantFormat";
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
@@ -393,6 +394,9 @@ function SourceDetail({ source, onPublished }: { source: SourceItem; onPublished
                         message={testResult.error ?? "Erro na fonte."}
                         hint={testResult.error_detail ?? undefined}
                     />
+                )}
+                {testResult && testResult.error_step_id !== null && (
+                    <SourceErrorDetails key={testResult.error_step_id} stepId={testResult.error_step_id} />
                 )}
                 {testResult?.ok && testResult.text && (
                     <div className="assistant-test-text">

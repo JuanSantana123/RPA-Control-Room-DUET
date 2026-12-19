@@ -312,3 +312,43 @@ def registrar_stop_recusado_agent(
             "agent_message": agent_message,
         },
     )
+
+
+# ============================================================
+# MÁQUINA LIBERADA PELO OPERADOR
+# ============================================================
+
+def registrar_liberacao_maquina(
+    *,
+    execution_id: int,
+    agent_id: str,
+    user_id: int | None,
+    status: str,
+    release_status: str | None,
+    execution_status: str | None,
+) -> None:
+    """Registra quem pediu para liberar a máquina e o resultado."""
+
+    logger.warning(
+        "Liberação de máquina solicitada pelo operador",
+        extra={
+            "event": "execution.control.release",
+
+            "category": "INTEGRATION",
+            "component": "execution_control",
+            "ui_visible": True,
+
+            "status": status,
+            "action": "release_device",
+            "reason": release_status or "release_refused",
+
+            "execution_id": execution_id,
+            "agent_id": agent_id,
+            "user_id": user_id,
+
+            "resource_type": "execution",
+            "resource_id": execution_id,
+
+            "execution_status": execution_status,
+        },
+    )

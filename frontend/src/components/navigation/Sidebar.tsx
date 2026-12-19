@@ -39,7 +39,7 @@ const navigationGroups: NavigationGroup[] = [
     { to: "/schedules", label: "Agendamentos", permissions: ["Schedules:view"], icon: CalendarClock },
   ]},
   { label: "Operações", items: [
-    { to: "/agents", label: "Dispositivos", permissions: ["Agents:view"], icon: Monitor },
+    { to: "/devices", label: "Dispositivos", permissions: ["Agents:view"], icon: Monitor },
     { to: "/executions", label: "Execuções", permissions: ["Executions:view"], icon: PlayCircle },
     { to: "/history", label: "Histórico", permissions: ["History:view"], icon: History },
     { to: "/logs", label: "Logs do sistema", permissions: ["Logs:view"], icon: FileText },

@@ -270,6 +270,7 @@ class RotasDoChatTests(unittest.TestCase):
             ("enviar_pergunta", "POST", "/admin/assistants/1/draft/ask", pergunta),
             ("decidir_acao", "POST", "/admin/conversations/1/decision", {"approve": True}),
             ("testar_fonte", "POST", "/admin/sources/1/test", {"question": "oi"}),
+            ("ver_erro_da_fonte", "GET", "/admin/run-steps/1/error", None),
             ("testar_provedor", "POST", "/admin/providers/1/test", None),
         ]
         for funcao, metodo, caminho, corpo in casos:

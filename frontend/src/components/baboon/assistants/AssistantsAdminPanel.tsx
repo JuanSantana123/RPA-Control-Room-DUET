@@ -37,6 +37,7 @@ import { FolderPlus, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
+import { usePollingTask } from "../../../hooks/async/usePollingTask";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
 import type {
@@ -45,6 +46,7 @@ import type {
     AssistantSave,
     FolderItem,
     ProviderItem,
+    PublishWait,
     RoleOption,
     SourceItem,
 } from "../../../types/baboonAssistants";
@@ -56,6 +58,7 @@ import PremiumSelect from "../../ui/PremiumSelect";
 import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
+import { AssistantDevicesDialog, AssistantPublishDialog } from "./AssistantDevicesDialog";
 import AssistantFolderTree, { type AssistantTreeItem } from "./AssistantFolderTree";
 import {
     AI_ROLE_LABELS,
@@ -446,6 +449,8 @@ export default function AssistantsAdminPanel({
         errorMessage: "Não foi possível carregar os servidores MCP.",
     });
     const [editing, setEditing] = useState<AssistantAdminItem | "new" | null>(null);
+    const [publishing, setPublishing] = useState<AssistantAdminItem | null>(null);
+    const [devicesOf, setDevicesOf] = useState<AssistantAdminItem | null>(null);
     const [releasesOf, setReleasesOf] = useState<AssistantAdminItem | null>(null);
     const [testingDraft, setTestingDraft] = useState<AssistantAdminItem | null>(null);
     const [busyId, setBusyId] = useState<number | null>(null);
@@ -556,17 +561,31 @@ export default function AssistantsAdminPanel({
         });
     };
 
-    const togglePublication = async (item: AssistantAdminItem) => {
+    const publish = async (item: AssistantAdminItem, waitFor: PublishWait) => {
+        const updated = await baboonAssistantsApi.publishAssistant(item.id, { published: true, wait_for: waitFor });
+        upsert(updated);
+        setPublishing(null);
+        if (updated.pending_version) {
+            notify({ title: `Preparando a v${updated.pending_version}`, message: `${updated.name}: instalando nas máquinas de IA.`, tone: "info" });
+            setDevicesOf(updated);
+        } else {
+            notify({
+                title: "Agente publicado",
+                message: updated.published_version ? `${updated.name} · v${updated.published_version}` : updated.name,
+                tone: "success",
+            });
+        }
+    };
+
+    const changePublication = async (
+        item: AssistantAdminItem, run: () => Promise<AssistantAdminItem>, title: string,
+    ) => {
         setBusyId(item.id);
         setActionError("");
         try {
-            const updated = await baboonAssistantsApi.publishAssistant(item.id, !item.published);
+            const updated = await run();
             upsert(updated);
-            notify({
-                title: updated.published ? "Agente publicado" : "Agente despublicado",
-                message: updated.published && updated.published_version ? `${updated.name} · v${updated.published_version}` : updated.name,
-                tone: "success",
-            });
+            notify({ title, message: updated.name, tone: "success" });
         } catch (err) {
             setActionError(getApiErrorMessage(err, "Não foi possível mudar a publicação."));
         } finally {
@@ -574,24 +593,33 @@ export default function AssistantsAdminPanel({
         }
     };
 
-    // Já publicado e com rascunho mudado: publica de novo (nova versão).
-    const publishDraft = async (item: AssistantAdminItem) => {
-        setBusyId(item.id);
-        setActionError("");
+    const cancelPublication = async (item: AssistantAdminItem) => {
+        const accepted = await confirm({
+            title: `Cancelar a publicação da v${item.pending_version}?`,
+            description: item.published
+                ? `A v${item.published_version} continua respondendo. O rascunho não muda.`
+                : "O agente continua sem publicação. O rascunho não muda.",
+            detail: item.name,
+            confirmLabel: "Cancelar publicação",
+            cancelLabel: "Voltar",
+            tone: "danger",
+        });
+        if (accepted) await changePublication(item, () => baboonAssistantsApi.cancelPublication(item.id), "Publicação cancelada");
+    };
+
+    // Versão esperando máquinas entra no ar sozinha, sem ninguém clicar.
+    const refreshAssistants = async (signal?: AbortSignal) => {
         try {
-            const updated = await baboonAssistantsApi.publishAssistant(item.id, true);
-            upsert(updated);
-            notify({
-                title: "Nova versão publicada",
-                message: updated.published_version ? `${updated.name} · v${updated.published_version}` : updated.name,
-                tone: "success",
-            });
-        } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível publicar as mudanças."));
-        } finally {
-            setBusyId(null);
+            const next = await baboonAssistantsApi.listAssistants(signal);
+            if (!signal?.aborted) assistants.replace(() => next);
+        } catch {
+            // Mantém a lista; a próxima leitura tenta de novo.
         }
     };
+    usePollingTask(refreshAssistants, {
+        enabled: busyId === null && list.some((item) => item.pending_version),
+        intervalMs: 5000,
+    });
 
     const unpublish = async (item: AssistantAdminItem) => {
         const accepted = await confirm({
@@ -601,7 +629,9 @@ export default function AssistantsAdminPanel({
             confirmLabel: "Retirar publicação",
             tone: "danger",
         });
-        if (accepted) await togglePublication(item);
+        if (accepted) {
+            await changePublication(item, () => baboonAssistantsApi.publishAssistant(item.id, { published: false }), "Agente despublicado");
+        }
     };
 
     const duplicate = async (item: AssistantAdminItem) => {
@@ -774,9 +804,10 @@ export default function AssistantsAdminPanel({
                 onReleases={setReleasesOf}
                 onDuplicate={(item) => void duplicate(item)}
                 onFavorite={(item) => void toggleFavorite(item)}
-                onPublish={(item) => void togglePublication(item)}
+                onPublish={setPublishing}
+                onCancelPublication={(item) => void cancelPublication(item)}
+                onDevices={setDevicesOf}
                 onUnpublish={(item) => void unpublish(item)}
-                onPublishDraft={(item) => void publishDraft(item)}
                 onRemove={(item) => void remove(item)}
             />
             </div>
@@ -854,6 +885,24 @@ export default function AssistantsAdminPanel({
                             tone: "success",
                         });
                     }}
+                />
+            )}
+
+            {publishing && (
+                <AssistantPublishDialog
+                    assistant={publishing}
+                    onPublish={(waitFor) => publish(publishing, waitFor)}
+                    onClose={() => setPublishing(null)}
+                />
+            )}
+
+            {devicesOf && (
+                <AssistantDevicesDialog
+                    assistant={devicesOf}
+                    aiDevices={aiDevices.data ?? []}
+                    canManage={canManage}
+                    onChanged={() => void refreshAssistants()}
+                    onClose={() => setDevicesOf(null)}
                 />
             )}
 

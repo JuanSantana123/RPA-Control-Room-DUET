@@ -111,6 +111,8 @@ class ProviderError(Exception):
         self.code = code
         self.detalhe = detalhe
         self.mensagem = mensagem
+        # Provedores reserva que também falharam: [(nome, ProviderError)].
+        self.reservas: list = []
 
 
 @dataclass(frozen=True)
@@ -379,9 +381,15 @@ def sem_valores_escondidos(texto: str) -> str:
     return texto
 
 
-def _erro_http(status: int) -> ProviderError:
+# Conta sem crédito ou cota: cada provedor usa um status (400, 402, 403).
+_SEM_CREDITO = re.compile(r"credit balance|billing|insufficient[ _](?:quota|credits?|funds|balance)", re.IGNORECASE)
+
+
+def _erro_http(status: int, mensagem: str = "") -> ProviderError:
     if status == 401:
         return ProviderError("chave_invalida")
+    if status in (400, 402, 403) and _SEM_CREDITO.search(mensagem):
+        return ProviderError("limite_provedor")
     if status == 403:
         return ProviderError("sem_permissao")
     if status == 404:
@@ -515,8 +523,9 @@ def _enviar(
                 dados = {}
             return dados if isinstance(dados, (dict, list)) else {}
         if resposta.status_code != 200:
-            erro = _erro_http(resposta.status_code)
-            erro.mensagem = _registrar_erro(molde, resposta.status_code, resposta, segredos)
+            mensagem = _registrar_erro(molde, resposta.status_code, resposta, segredos)
+            erro = _erro_http(resposta.status_code, mensagem)
+            erro.mensagem = mensagem
             raise erro
         if len(resposta.content) > max_bytes:
             raise ProviderError("provedor_indisponivel")

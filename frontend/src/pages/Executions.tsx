@@ -81,6 +81,8 @@ function Executions() {
 
         carregarExecucoes,
         pararExecucao,
+        liberandoExecucao,
+        liberarMaquina,
         cancelarExecucao,
         alterarPrioridade,
     } = useExecutionsData();
@@ -274,6 +276,8 @@ function Executions() {
                 onStopExecution={
                     pararExecucao
                 }
+                releasingExecutionId={liberandoExecucao}
+                onReleaseMachine={liberarMaquina}
                 onCancelExecution={
                     cancelarExecucao
                 }
@@ -303,6 +307,8 @@ function Executions() {
                     canCancel={canCancelExecutions}
                     canUpdatePriority={canPrioritizeExecutions}
                     onStopExecution={pararExecucao}
+                    releasing={liberandoExecucao !== null}
+                    onReleaseMachine={liberarMaquina}
                     onCancelExecution={cancelarExecucao}
                     onUpdatePriority={alterarPrioridade}
                 />

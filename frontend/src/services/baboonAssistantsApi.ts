@@ -15,6 +15,8 @@ import type {
     AskResult,
     DecisionRequest,
     AssistantAdminItem,
+    AssistantDevicesStatus,
+    AssistantPublish,
     AssistantAuditPage,
     AuditAssistantOption,
     AssistantPublicItem,
@@ -48,6 +50,7 @@ import type {
     UserOption,
     SourceItem,
     SourceSave,
+    SourceErrorDetail,
     SourceTestResult,
     SourceVersionItem,
     UiFlags,
@@ -202,8 +205,23 @@ export const baboonAssistantsApi = {
     setFavorite: async (assistantId: number, favorite: boolean) =>
         (await api.put<ActionResult>(`${BASE}/admin/assistants/${assistantId}/favorite`, { favorite })).data,
 
-    publishAssistant: async (assistantId: number, published: boolean) =>
-        (await api.put<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/publication`, { published })).data,
+    publishAssistant: async (assistantId: number, payload: AssistantPublish) =>
+        (await api.put<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/publication`, payload)).data,
+
+    cancelPublication: async (assistantId: number) =>
+        (await api.delete<AssistantAdminItem>(`${BASE}/admin/assistants/${assistantId}/publication/pending`)).data,
+
+    assistantDevices: async (assistantId: number, signal?: AbortSignal) =>
+        (await api.get<AssistantDevicesStatus>(`${BASE}/admin/assistants/${assistantId}/devices`, { signal })).data,
+
+    addAssistantDevice: async (assistantId: number, agentId: string) =>
+        (await api.post<AssistantDevicesStatus>(`${BASE}/admin/assistants/${assistantId}/devices`, { agent_id: agentId })).data,
+
+    removeAssistantDevice: async (assistantId: number, agentId: string) =>
+        (await api.delete<AssistantDevicesStatus>(`${BASE}/admin/assistants/${assistantId}/devices/${encodeURIComponent(agentId)}`)).data,
+
+    retryAssistantDevice: async (assistantId: number, agentId: string) =>
+        (await api.post<AssistantDevicesStatus>(`${BASE}/admin/assistants/${assistantId}/devices/${encodeURIComponent(agentId)}/retry`)).data,
 
     listReleases: async (assistantId: number, signal?: AbortSignal) =>
         (await api.get<AssistantReleaseItem[]>(`${BASE}/admin/assistants/${assistantId}/releases`, { signal })).data,
@@ -461,6 +479,10 @@ export const baboonAssistantsApi = {
 
     getRun: async (runId: number, signal?: AbortSignal) =>
         (await api.get<AssistantRunDetail>(`${BASE}/runs/${runId}`, { signal })).data,
+
+    // Busca na máquina: o servidor espera até 30 s e registra quem abriu.
+    getSourceError: async (stepId: number, signal?: AbortSignal) =>
+        (await api.get<SourceErrorDetail>(`${BASE}/admin/run-steps/${stepId}/error`, { signal, timeout: 45_000 })).data,
 
     cancelRun: async (payload: AssistantRunCancel) =>
         (await api.post<AssistantRunItem>(`${BASE}/runs/cancel`, payload)).data,

@@ -129,3 +129,42 @@ def test_agent_pages_open_on_reload_in_the_packaged_frontend(tmp_path: Path, mon
         resposta = client.get(rota, headers=navegador)
         assert resposta.status_code == 200, rota
         assert "SAVANNAZ" in resposta.text, rota
+
+
+def test_devices_page_is_separate_from_the_agents_api(tmp_path: Path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from core.frontend_assets import SPA_NAVIGATION_PATHS, mount_packaged_frontend
+
+    dist = tmp_path / "web"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<main>SAVANNAZ</main>", encoding="utf-8")
+    monkeypatch.setenv("SAVANNAZ_FRONTEND_DIST", str(dist))
+
+    app = FastAPI()
+
+    @app.get("/agents")
+    def listar_agents():
+        return {"status": "success", "agents": []}
+
+    mount_packaged_frontend(app)
+    client = TestClient(app)
+    navegador = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+    assert SPA_NAVIGATION_PATHS.match("/devices")
+    # O endereço antigo continua abrindo a tela, que leva a /devices.
+    for rota in ("/devices", "/agents"):
+        assert "SAVANNAZ" in client.get(rota, headers=navegador).text, rota
+    # A API não mudou de endereço.
+    assert client.get("/agents", headers={"Accept": "application/json"}).json()["status"] == "success"
+
+
+def test_devices_route_keeps_the_old_address_as_redirect():
+    root = Path(__file__).resolve().parents[1] / "frontend" / "src"
+    app = (root / "App.tsx").read_text(encoding="utf-8")
+    assert '<Route path="/devices" element={<LazyPage><Agents /></LazyPage>} />' in app
+    assert '<Route path="/agents" element={<RedirectKeepingQuery to="/devices" />} />' in app
+    sidebar = (root / "components" / "navigation" / "Sidebar.tsx").read_text(encoding="utf-8")
+    assert 'to: "/devices"' in sidebar
+    assert 'to: "/agents"' not in sidebar

@@ -13,7 +13,7 @@ export type ProviderKind = "anthropic" | "openai_compatible";
 
 // conversa: responde nos agentes. embeddings: transforma texto em vetores
 // para a busca por significado das bases de conhecimento.
-export type ProviderPurpose = "conversa" | "embeddings";
+export type ProviderPurpose = "conversa" | "embeddings" | "documentos";
 
 // tools: a IA do Lion usa as funções da Fonte.
 // responder: o código da Fonte escreve a resposta sozinho.
@@ -72,6 +72,12 @@ export interface ProviderItem {
     // Modelos que os agentes podem escolher ([] = só o do provedor).
     model_options: string[];
     purpose: ProviderPurpose;
+}
+
+// Provedor reserva do agente. Modelo null = o do provedor.
+export interface FallbackProvider {
+    provider_id: number;
+    model: string | null;
 }
 
 // Modelo devolvido pelo provedor em "Buscar modelos".
@@ -151,6 +157,8 @@ export interface SourceTestResult {
     results: SourceTestExcerpt[];
     text: string | null;
     files: string[];
+    // Etapa com detalhes do erro guardados na máquina, quando a função falhou.
+    error_step_id: number | null;
 }
 
 export interface VaultCredentialOption {
@@ -221,6 +229,8 @@ export interface AssistantSave {
     memory_mode?: MemoryMode | null;
     memory_turns?: number | null;
     fallback_model?: string | null;
+    // Na ordem de uso. Ausente mantém; [] tira todos.
+    fallback_providers?: FallbackProvider[];
     chat_files_mode?: ChatFilesMode | null;
     chat_files_base_id?: number | null;
 }
@@ -238,8 +248,35 @@ export interface AssistantStats {
     avg_duration_ms: number | null;
 }
 
+// "all": espera todas as máquinas de IA; "any": entra com a primeira pronta.
+export type PublishWait = "all" | "any";
+
 export interface AssistantPublish {
     published: boolean;
+    wait_for?: PublishWait | null;
+}
+
+export interface AssistantDeviceAdd {
+    agent_id: string;
+}
+
+export interface AssistantDeviceStatus {
+    agent_id: string;
+    name: string;
+    status: "pendente" | "instalando" | "pronta" | "falhou";
+    error: string | null;
+    // Online e aceitando trabalho agora.
+    available: boolean;
+    // false = deixou de ter Função IA ou foi excluída.
+    is_ai: boolean;
+}
+
+// Máquinas da versão que está entrando no ar; sem ela, da publicada.
+export interface AssistantDevicesStatus {
+    live_version: number | null;
+    pending_version: number | null;
+    pending_mode: PublishWait | null;
+    devices: AssistantDeviceStatus[];
 }
 
 export interface AssistantAdminItem {
@@ -268,6 +305,9 @@ export interface AssistantAdminItem {
     can_act: boolean;
     // Versão que quem conversa usa (null = nunca publicado).
     published_version: number | null;
+    // Versão esperando as máquinas de IA ficarem prontas.
+    pending_version: number | null;
+    pending_mode: PublishWait | null;
     // O rascunho tem mudanças ainda não publicadas.
     draft_changed: boolean;
     // Número que a próxima publicação recebe.
@@ -289,6 +329,7 @@ export interface AssistantAdminItem {
     memory_mode: MemoryMode;
     memory_turns: number | null;
     fallback_model: string | null;
+    fallback_providers: FallbackProvider[];
     chat_files_mode: ChatFilesMode;
     chat_files_base_id: number | null;
     // Favorito de quem pede a lista.
@@ -304,12 +345,17 @@ export interface AssistantReleaseItem {
     published_by_username: string | null;
     // É a versão que quem conversa usa agora.
     live: boolean;
+    // Esperando as máquinas de IA para entrar no ar.
+    pending: boolean;
     provider_name: string | null;
     model: string | null;
     instructions: string;
 }
 
 // Limites padrão das perguntas e os tetos.
+export type PdfReaderLocation = "lion" | "cheetah";
+export type PdfReader = "pypdf" | "pdfminer" | "pypdfium2" | "externo";
+
 export interface AssistantSettings {
     max_tool_calls: number;
     call_timeout_seconds: number;
@@ -333,6 +379,10 @@ export interface AssistantSettings {
     attachment_expiry_days: number;
     attachment_text_max_chars: number;
     content_filter: ContentFilterCompany;
+    // Leitura de PDF: onde e qual leitor ("externo" usa o provedor).
+    pdf_reader_location: PdfReaderLocation;
+    pdf_reader: PdfReader;
+    pdf_reader_provider_id: number | null;
     updated_at: string | null;
 }
 
@@ -358,6 +408,10 @@ export interface AssistantSettingsSave {
     attachment_expiry_days?: number | null;
     attachment_text_max_chars?: number | null;
     content_filter?: ContentFilterCompany | null;
+    // Leitura de PDF. Ausente mantém o salvo.
+    pdf_reader_location?: PdfReaderLocation | null;
+    pdf_reader?: PdfReader | null;
+    pdf_reader_provider_id?: number | null;
     // Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation?: string | null;
 }
@@ -545,7 +599,7 @@ export type AssistantRunStatus =
     | "falhou"
     | "cancelada"
     | "interrompida";
-export type AssistantRunStepKind = "ia" | "fonte" | "conhecimento" | "aprovacao" | "mcp";
+export type AssistantRunStepKind = "ia" | "fonte" | "conhecimento" | "aprovacao" | "mcp" | "leitor_pdf";
 export type AssistantRunStepStatus =
     | "rodando"
     | "ok"
@@ -591,6 +645,21 @@ export interface AssistantRunStep {
     started_at: string;
     finished_at: string | null;
     duration_ms: number | null;
+    has_error_detail: boolean;
+}
+
+export interface SourceErrorItem {
+    when: string | null;
+    operation: string | null;
+    result: string | null;
+    // Escrito pela Fonte: conteúdo não confiável, mostrar só como texto.
+    text: string;
+}
+
+export interface SourceErrorDetail {
+    step_id: number;
+    device_name: string | null;
+    items: SourceErrorItem[];
 }
 
 export interface AssistantRunDetail extends AssistantRunItem {

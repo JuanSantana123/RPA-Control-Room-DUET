@@ -32,10 +32,14 @@
 // Uso "Embeddings": o provedor transforma texto em vetores para a
 // busca por significado das bases de conhecimento. O molde é outro
 // (pedido/resposta.vetores) e o provedor não aparece nos agentes.
+//
+// Uso "Documentos": o provedor recebe um PDF e devolve o texto
+// (pedido/resposta.texto). Ele é escolhido em Configurações,
+// "Leitura de PDF", e não aparece nos agentes.
 // ============================================================
 
-import { Cloud, KeyRound, Layers, Pencil, Plug, PlugZap, Plus, RefreshCw, Server, Sparkles, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Cloud, FileText, KeyRound, Layers, Pencil, Plug, PlugZap, Plus, RefreshCw, Server, Sparkles, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
@@ -71,11 +75,31 @@ const MAX_MODEL_OPTIONS = 200;
 const PURPOSE_LABELS: Record<ProviderPurpose, string> = {
     conversa: "Conversa (responde nos agentes)",
     embeddings: "Embeddings (busca por significado nas bases)",
+    documentos: "Documentos (lê o texto de PDFs)",
+};
+
+const PURPOSE_HELP: Record<ProviderPurpose, string> = {
+    conversa: "Escreve as respostas dos agentes. Aparece na escolha do provedor do agente.",
+    embeddings: "Transforma os trechos dos documentos e as perguntas em vetores. Aparece só na configuração das bases de conhecimento, não nos agentes.",
+    documentos: "Recebe um PDF e devolve o texto dele. Aparece em Configurações, na Leitura de PDF, não nos agentes. O PDF inteiro é enviado a este provedor.",
+};
+
+const MODEL_HELP: Record<ProviderPurpose, string> = {
+    conversa: "Nome do modelo no provedor. Ex.: claude-opus-5-5, gpt-5, llama3.1",
+    embeddings: "Nome do modelo de embeddings no provedor, como está na documentação dele.",
+    documentos: "Nome do modelo de leitura no provedor, como está na documentação dele.",
+};
+
+const PURPOSE_ICONS: Record<ProviderPurpose, ReactNode> = {
+    conversa: <PlugZap size={22} strokeWidth={1.8} />,
+    embeddings: <Layers size={22} strokeWidth={1.8} />,
+    documentos: <FileText size={22} strokeWidth={1.8} />,
 };
 
 const TEMPLATE_HELP: Record<ProviderPurpose, string> = {
     conversa: "Como montar o pedido (pedido, mensagens, ferramenta) e onde ler a resposta (resposta). Variáveis como {{modelo}} e {{mensagens}} são preenchidas pelo Lion; {{global:NOME}} usa uma Variável global e pode ficar no meio de um texto. {chave} vai nos cabeçalhos; depois do ? em pedido.caminho só com a opção abaixo ligada. Valores fixos depois do ? são aceitos, ex.: /chat/completions?api-version=2024-10-21. Em sessao, os passos são livres: crie quantos quiser, com o nome, o método e o caminho que o provedor pedir, e diga em momentos quais rodam ao abrir, perguntar, ouvir, aprovar, negar e encerrar.",
     embeddings: "Como pedir os vetores de uma lista de textos: pedido (metodo, caminho, cabecalhos, corpo e, se o provedor quiser um objeto por texto, item), resposta.vetores (onde estão os vetores, ex.: data[*].embedding), lote_maximo (textos por pedido) e tipos (documento e pergunta, se o provedor diferencia). No corpo: {{modelo}}, {{textos}}, {{tipo}} e {{dimensoes}}; no item: {{texto}}, {{tipo}}, {{modelo}} e {{dimensoes}}. {chave} vai nos cabeçalhos.",
+    documentos: "Como enviar o PDF e onde ler o texto: pedido (metodo, caminho, cabecalhos e corpo) e resposta.texto (um texto só ou uma lista com um texto por página, ex.: pages[*].markdown). No corpo: {{documento}} é o PDF em base64, {{documento_data_url}} é o mesmo como data:application/pdf;base64, {{tipo_mime}} e {{modelo}}. O provedor precisa devolver o texto na própria resposta. {chave} vai nos cabeçalhos.",
 };
 
 // Ponto de partida quando não há molde pronto de embeddings: só a forma, para editar.
@@ -88,6 +112,23 @@ const EMBEDDINGS_SKELETON: ProviderTemplate = {
     },
     resposta: { vetores: "data[*].embedding", erro_mensagem: "error.message" },
     lote_maximo: 100,
+};
+
+// Ponto de partida de documentos: só a forma, para editar.
+const DOCUMENTS_SKELETON: ProviderTemplate = {
+    pedido: {
+        metodo: "POST",
+        caminho: "/ocr",
+        cabecalhos: { Authorization: "Bearer {chave}" },
+        corpo: { model: "{{modelo}}", document: { type: "document_url", document_url: "{{documento_data_url}}" } },
+    },
+    resposta: { texto: "pages[*].markdown", erro_mensagem: "error.message" },
+};
+
+const SKELETONS: Record<ProviderPurpose, ProviderTemplate | undefined> = {
+    conversa: undefined,
+    embeddings: EMBEDDINGS_SKELETON,
+    documentos: DOCUMENTS_SKELETON,
 };
 
 // Um modelo por linha; sem linhas vazias e sem repetir.
@@ -200,7 +241,7 @@ function ProviderDialog({
     const templateError = parsed.error;
     const incomplete = !name.trim() || !model.trim() || !baseUrl.trim() || Boolean(urlError) || !parsed.template
         || !keyInUrlConfirmed || keyChoiceIncomplete(keyChoice, credentials)
-        || (showModelOptions && Boolean(modelOptionsError));
+        || (showModelOptions && purpose !== "documentos" && Boolean(modelOptionsError));
 
     // Trocar o uso troca o molde (o de conversa não serve para vetores e vice-versa).
     const changePurpose = (next: ProviderPurpose) => {
@@ -208,9 +249,9 @@ function ProviderDialog({
         setPurpose(next);
         const starter = presets.find((preset) => (preset.purpose ?? "conversa") === next);
         const sameAsSaved = current && (current.purpose ?? "conversa") === next;
-        setTemplateText(formatTemplate(sameAsSaved ? current.template : starter?.template ?? (next === "embeddings" ? EMBEDDINGS_SKELETON : undefined)));
+        setTemplateText(formatTemplate(sameAsSaved ? current.template : starter?.template ?? SKELETONS[next]));
         setTemplateCaret(null);
-        if (next === "embeddings") {
+        if (next !== "conversa") {
             setActs(false);
             if (model === DEFAULT_MODEL) setModel("");
         }
@@ -252,7 +293,7 @@ function ProviderDialog({
                 acts: purpose === "conversa" ? acts : false,
                 purpose,
                 // Chave das telas desligada: não manda a lista, o Lion mantém a salva.
-                ...(showModelOptions ? { model_options: modelOptions } : {}),
+                ...(showModelOptions && purpose !== "documentos" ? { model_options: modelOptions } : {}),
             })}
         >
             <FeedbackBanner
@@ -271,11 +312,10 @@ function ProviderDialog({
                 >
                     <option value="conversa">{PURPOSE_LABELS.conversa}</option>
                     <option value="embeddings">{PURPOSE_LABELS.embeddings}</option>
+                    <option value="documentos">{PURPOSE_LABELS.documentos}</option>
                 </PremiumSelect>
                 <p className="ui-field__description">
-                    {purpose === "embeddings"
-                        ? "Transforma os trechos dos documentos e as perguntas em vetores. Aparece só na configuração das bases de conhecimento, não nos agentes."
-                        : "Escreve as respostas dos agentes. Aparece na escolha do provedor do agente."}
+                    {PURPOSE_HELP[purpose]}
                 </p>
             </div>
             <TextField
@@ -306,9 +346,7 @@ function ProviderDialog({
             <TextField
                 id="assistant-provider-model"
                 label="Modelo"
-                description={purpose === "embeddings"
-                    ? "Nome do modelo de embeddings no provedor, como está na documentação dele."
-                    : "Nome do modelo no provedor. Ex.: claude-opus-5-5, gpt-5, llama3.1"}
+                description={MODEL_HELP[purpose]}
                 maxLength={80}
                 required
                 spellCheck={false}
@@ -322,7 +360,7 @@ function ProviderDialog({
                 variables={variables}
                 onInsert={(text) => setModel((value) => insertAt(value, text, modelCaret))}
             />
-            {showModelOptions && (
+            {showModelOptions && purpose !== "documentos" && (
                 <div className="assistant-model-options">
                     <TextAreaField
                         id="assistant-provider-model-options"
@@ -471,7 +509,7 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
     const [editing, setEditing] = useState<ProviderItem | "new" | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
-    const [tab, setTab] = useState<"all" | "conversa" | "embeddings">("all");
+    const [tab, setTab] = useState<"all" | ProviderPurpose>("all");
     const [query, setQuery] = useState("");
     const presets = useMcpResource(baboonAssistantsApi.providerTemplates, {
         enabled: true,
@@ -527,11 +565,12 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
         }
     };
 
-    const purposeOf = (item: ProviderItem): ProviderPurpose => (item.purpose === "embeddings" ? "embeddings" : "conversa");
+    const purposeOf = (item: ProviderItem): ProviderPurpose => item.purpose ?? "conversa";
     const tabs = [
         { id: "all" as const, label: "Todos", count: list.length },
         { id: "conversa" as const, label: "Respostas", count: list.filter((item) => purposeOf(item) === "conversa").length },
         { id: "embeddings" as const, label: "Embeddings", count: list.filter((item) => purposeOf(item) === "embeddings").length },
+        { id: "documentos" as const, label: "Documentos", count: list.filter((item) => purposeOf(item) === "documentos").length },
     ];
     const term = query.trim().toLocaleLowerCase("pt-BR");
     const visible = list.filter((item) => {
@@ -605,7 +644,7 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                                 key={item.id}
                                 className="provider-card"
                                 busy={testingId === item.id}
-                                icon={purposeOf(item) === "embeddings" ? <Layers size={22} strokeWidth={1.8} /> : <PlugZap size={22} strokeWidth={1.8} />}
+                                icon={PURPOSE_ICONS[purposeOf(item)]}
                                 title={item.name}
                                 description={item.base_url || `Atualizado em ${formatAssistantDate(item.updated_at)}`}
                                 extra={item.config_error ? <p className="assistant-provider-problem">{item.config_error}</p> : undefined}
@@ -629,6 +668,7 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
                                         </AgentChip>
                                         <AgentChip icon={<KeyRound size={13} aria-hidden="true" />} title={keyLabel(item)}>{keyLabel(item)}</AgentChip>
                                         {purposeOf(item) === "embeddings" && <AgentChip icon={<Layers size={13} aria-hidden="true" />}>Embeddings</AgentChip>}
+                                        {purposeOf(item) === "documentos" && <AgentChip icon={<FileText size={13} aria-hidden="true" />}>Documentos</AgentChip>}
                                     </div>
                                 )}
                                 primary={(

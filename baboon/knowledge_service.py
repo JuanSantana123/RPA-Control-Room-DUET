@@ -249,7 +249,7 @@ def _significado_conferido(db: Session, provider_id, modelo, store_id) -> tuple[
     if provedor is None:
         raise AssistantServiceError(422, "Para buscar por significado, escolha o provedor de embeddings.")
     if (provedor.purpose or "conversa") != "embeddings":
-        raise AssistantServiceError(422, "Esse provedor é de conversa: escolha um provedor de embeddings.")
+        raise AssistantServiceError(422, f"Esse provedor é de {provedor.purpose or 'conversa'}: escolha um provedor de embeddings.")
     texto = (modelo or "").strip()
     if not 1 <= len(texto) <= 80 or any(c.isspace() for c in texto):
         raise AssistantServiceError(422, "Modelo de embeddings: use de 1 a 80 caracteres, sem espaços.")

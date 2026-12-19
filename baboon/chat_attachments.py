@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from baboon import assistants_service as service
 from baboon import knowledge_extract
+from baboon import pdf_reading
 from baboon import sources
 from baboon.assistants_service import AssistantServiceError
 from models import BaboonChatAttachment, User
@@ -130,7 +131,10 @@ def anexar(
         )
 
     try:
-        texto = _texto_extraido(knowledge_extract.extrair(tipo, conteudo)) or None
+        texto = _texto_extraido(pdf_reading.extrair(db, tipo, conteudo)) or None
+    except pdf_reading.LeitorIndisponivel as erro:
+        # O leitor falhou, não o arquivo: dizer "sem texto" enganaria.
+        raise AssistantServiceError(502, str(erro)) from erro
     except knowledge_extract.ExtracaoFalhou:
         texto = None
 

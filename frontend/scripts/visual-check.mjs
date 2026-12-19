@@ -15,20 +15,20 @@ const allCases = [
   { name: "dashboard-390-reduced-motion", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, reducedMotion: "reduce" },
   { name: "shell-rbac-390-dark", route: "/", width: 390, height: 844, colorScheme: "dark", authenticated: true, limitedPermissions: ["Dashboard:view", "Vault:view"] },
   { name: "shell-long-labels-320-light", route: "/", width: 320, height: 720, colorScheme: "light", authenticated: true, longLabels: true },
-  { name: "agents-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true },
-  { name: "agents-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
-  { name: "agents-maintenance-390-light", route: "/agents", width: 390, height: 844, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-maintenance" },
-  { name: "agents-maintenance-1440-dark", route: "/agents", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-maintenance" },
-  { name: "agents-maintenance-editor-768-dark", route: "/agents", width: 768, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-maintenance-editor" },
-  { name: "agents-health-attention-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-health-attention" },
-  { name: "agents-readonly-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, readOnlyDomain: "Agents", interaction: "capability-readonly" },
-  { name: "agents-create-error-persistent-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, interaction: "agent-create-error" },
-  { name: "agents-provisioning-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
-  { name: "agents-provisioning-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
-  { name: "agents-display-editor-390-dark", route: "/agents", width: 390, height: 844, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-display-editor" },
-  { name: "agents-ai-settings-320-dark", route: "/agents", width: 320, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-ai-settings" },
-  { name: "agents-ai-settings-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-ai-settings" },
-  { name: "agents-display-editor-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-display-editor" },
+  { name: "agents-390-dark", route: "/devices", width: 390, height: 844, colorScheme: "dark", authenticated: true },
+  { name: "agents-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true },
+  { name: "agents-maintenance-390-light", route: "/devices", width: 390, height: 844, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-maintenance" },
+  { name: "agents-maintenance-1440-dark", route: "/devices", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-maintenance" },
+  { name: "agents-maintenance-editor-768-dark", route: "/devices", width: 768, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-maintenance-editor" },
+  { name: "agents-health-attention-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-health-attention" },
+  { name: "agents-readonly-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, readOnlyDomain: "Agents", interaction: "capability-readonly" },
+  { name: "agents-create-error-persistent-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, interaction: "agent-create-error" },
+  { name: "agents-provisioning-390-dark", route: "/devices", width: 390, height: 844, colorScheme: "dark", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
+  { name: "agents-provisioning-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, provisioningData: true, interaction: "agent-provisioning" },
+  { name: "agents-display-editor-390-dark", route: "/devices", width: 390, height: 844, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-display-editor" },
+  { name: "agents-ai-settings-320-dark", route: "/devices", width: 320, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-ai-settings" },
+  { name: "agents-ai-settings-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-ai-settings" },
+  { name: "agents-display-editor-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-display-editor" },
   { name: "automations-overview-390-light", route: "/automations/overview", width: 390, height: 844, colorScheme: "light", authenticated: true, automationData: true },
   { name: "automations-overview-1440-dark", route: "/automations/overview", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, automationData: true },
   { name: "robots-390-light", route: "/automations/catalog/robots", width: 390, height: 844, colorScheme: "light", authenticated: true },
@@ -57,6 +57,8 @@ const allCases = [
   { name: "executions-details-1440-light", route: "/executions", width: 1440, height: 1000, colorScheme: "light", authenticated: true, interaction: "execution-details" },
   { name: "executions-queue-details-1440-dark", route: "/executions", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, queueData: true, interaction: "execution-queue-details" },
   { name: "executions-queue-details-390-light", route: "/executions", width: 390, height: 844, colorScheme: "light", authenticated: true, queueData: true, interaction: "execution-queue-details" },
+  { name: "executions-release-1440-light", route: "/executions", width: 1440, height: 1000, colorScheme: "light", authenticated: true, queueData: true, interaction: "execution-release" },
+  { name: "executions-release-320-dark", route: "/executions", width: 320, height: 844, colorScheme: "dark", authenticated: true, queueData: true, interaction: "execution-release" },
   { name: "executions-empty-1440-light", route: "/executions", width: 1440, height: 900, colorScheme: "light", authenticated: true, forceEmpty: true },
   { name: "executions-readonly-1440-light", route: "/executions", width: 1440, height: 1000, colorScheme: "light", authenticated: true, queueData: true, readOnlyDomain: "Executions", interaction: "capability-readonly" },
   { name: "history-1440-dark", route: "/history", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, historyData: true, interaction: "history-filter" },
@@ -107,6 +109,10 @@ const allCases = [
   { name: "assistants-acting-chat-1440-dark", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
   { name: "assistants-acting-chat-320-light", route: "/agentes/conversas", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-pending-action" },
   { name: "assistants-releases-320-dark", route: "/agentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-releases" },
+  { name: "assistants-publish-320-light", route: "/agentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-publish" },
+  { name: "assistants-publish-1440-dark", route: "/agentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-publish" },
+  { name: "assistants-devices-320-light", route: "/agentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-devices" },
+  { name: "assistants-devices-1440-dark", route: "/agentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-devices" },
   { name: "assistants-can-act-1440-light", route: "/agentes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-can-act" },
   { name: "assistants-sources-1440-light", route: "/agentes/ferramentas?aba=fontes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
   { name: "assistants-sources-320-dark", route: "/agentes/ferramentas?aba=fontes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-source-detail" },
@@ -121,6 +127,8 @@ const allCases = [
   { name: "assistants-rename-320-dark", route: "/agentes/conversas", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-rename-conversation" },
   { name: "assistants-rename-saved-1024-light", route: "/agentes/conversas", width: 1024, height: 768, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-rename-saved" },
   // Endereço antigo: tem que cair em /agentes com a mesma aba.
+  // Endereço antigo da página de Dispositivos: leva ao novo e mantém a busca.
+  { name: "agents-legacy-redirect-390-light", route: "/agents?origem=favorito", width: 390, height: 844, colorScheme: "light", authenticated: true, agentData: true, interaction: "agents-legacy-redirect" },
   { name: "assistants-legacy-redirect-390-light", route: "/baboon/assistentes?aba=audit", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-legacy-redirect" },
   // Páginas dos Agentes no menu da esquerda: 8 itens, grupo que abre e fecha, endereço antigo de outra página.
   { name: "assistants-nav-1440-dark", route: "/agentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-nav" },
@@ -145,6 +153,8 @@ const allCases = [
   { name: "assistants-editor-guardrails-1440-dark", route: "/agentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-editor-guardrails" },
   { name: "assistants-editor-320-dark", route: "/agentes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-editor" },
   { name: "assistants-editor-zoom200-light", route: "/agentes", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-editor-output" },
+  { name: "assistants-editor-fallback-320-light", route: "/agentes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-editor-fallback" },
+  { name: "assistants-editor-fallback-1440-dark", route: "/agentes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-editor-fallback" },
   { name: "assistants-editor-slow-1024-dark", route: "/agentes", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, slowCapabilities: true, interaction: "assistant-editor-fast-click" },
   { name: "assistants-providers-models-1440-light", route: "/agentes/provedores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-provider-edit-models" },
   { name: "assistants-audit-duration-1440-dark", route: "/agentes/auditoria", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true },
@@ -181,8 +191,8 @@ const allCases = [
   { name: "assistants-runs-cancel-390-light", route: "/agentes/execucoes", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-cancel" },
   { name: "assistants-chat-cancel-320-dark", route: "/agentes/conversas", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-cancel" },
   { name: "assistants-chat-cancel-1440-light", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-cancel" },
-  { name: "agents-ai-occupancy-320-dark", route: "/agents", width: 320, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-ai-occupancy" },
-  { name: "agents-ai-occupancy-1440-light", route: "/agents", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-ai-occupancy" },
+  { name: "agents-ai-occupancy-320-dark", route: "/devices", width: 320, height: 900, colorScheme: "dark", authenticated: true, agentData: true, interaction: "agent-ai-occupancy" },
+  { name: "agents-ai-occupancy-1440-light", route: "/devices", width: 1440, height: 1000, colorScheme: "light", authenticated: true, agentData: true, interaction: "agent-ai-occupancy" },
 ];
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
@@ -191,7 +201,7 @@ const cases = requestedCase
 
 function expectedProductForRoute(route) {
   if (route === "/login" || /\/development\/\d+\/studio/.test(route)) return null;
-  if (route.startsWith("/agents")) return "cheetah";
+  if (route.startsWith("/devices") || route.startsWith("/agents")) return "cheetah";
   if (route.startsWith("/executions") || route.startsWith("/history") || route.startsWith("/logs")) return "meerkat";
   if (route.startsWith("/vault")) return "rhino";
   if (route.startsWith("/automations/catalog/libraries") || route.startsWith("/templates")) return "elephant";
@@ -398,7 +408,7 @@ try {
             : pathname === "/auth/users"
               ? testCase.userData ? [{ id: 12, username: "ana.operacao", name: "Ana Operação", is_active: 1, roles: [{ id: 7, name: "Operação assistida" }] }] : []
             : pathname === "/executions"
-              ? { status: "success", total: testCase.forceEmpty ? 0 : 1, queue_warning_seconds: 900, executions: testCase.forceEmpty ? [] : [{ id: 142, source_type: "robot", robot_id: 9, robot_version: 3, project_id: null, robot_name: "Conciliação financeira", filename: "conciliacao.zip", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_id: "runner-03", agent_name: "Financeiro 03", schedule_id: null, schedule_run_id: null, pid: testCase.queueData ? null : 4872, status: testCase.queueData ? "queued" : "running", priority: testCase.queueData ? "urgent" : "normal", queued_at: testCase.queueData ? "2026-09-26T10:00:00Z" : null, queue_position: testCase.queueData ? 1 : null, started_at: testCase.queueData ? null : "2026-09-26T14:45:00Z", finished_at: null, error_message: null }] }
+              ? { status: "success", total: testCase.forceEmpty ? 0 : 1, queue_warning_seconds: 900, executions: testCase.forceEmpty ? [] : [{ id: 142, source_type: "robot", robot_id: 9, robot_version: 3, project_id: null, robot_name: "Conciliação financeira", filename: "conciliacao.zip", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_id: "runner-03", agent_name: "Financeiro 03", schedule_id: null, schedule_run_id: null, pid: testCase.queueData ? null : 4872, status: testCase.queueData ? "queued" : "running", priority: testCase.queueData ? "urgent" : "normal", queued_at: testCase.queueData ? "2026-09-26T10:00:00Z" : null, queue_position: testCase.queueData ? 1 : null, queue_wait: testCase.queueData ? { reason: "agent_busy", execution_id: 139, execution_active: false } : null, started_at: testCase.queueData ? null : "2026-09-26T14:45:00Z", finished_at: null, error_message: null }] }
               : pathname === "/executions/history"
                 ? { status: "success", executions: testCase.historyData ? [
                     { id: 381, robot_name: "Conciliação financeira", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_name: "Financeiro 03", started_at: "2026-09-26T17:40:00Z", finished_at: "2026-09-26T17:41:18Z", status: "success", error_message: null },
@@ -466,13 +476,23 @@ try {
                 ? { can_create: true, can_manage: true, can_act: true, default_guardrails: "Use só o que as ferramentas devolverem.\nNo máximo {limite} chamadas de ferramenta.\nNão invente arquivos nem números." }
               : pathname === "/baboon/assistants/admin/assistants"
                 ? [
-                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], ai_device_ids: ["ia-01", "ia-antiga"], live_without_ai_devices: false, max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true, can_act: true, published_version: 2, draft_changed: true, next_version: 3, model: "claude-sonnet-5-5", creativity: 0.4, output_format: "json", output_schema: { type: "object", properties: { prazo_dias: { type: "integer" } }, required: ["prazo_dias"] }, guardrails: null, content_filter: { blocked_terms: ["salário da diretoria"], mask: ["cpf"], topic_terms: ["norma", "procedimento"] }, knowledge_base_ids: [1], icon: "file-text", owner_user_id: 1, owner_name: "operador", starter_prompts: ["Qual o prazo para aprovar uma compra?", "Onde está a norma de férias?"], memory_mode: "turns", memory_turns: 6, fallback_model: "claude-haiku-5-5", chat_files_mode: "request", chat_files_base_id: null, is_favorite: true, stats: { runs_today: 12, success_rate: 0.9167, avg_duration_ms: 8400 } },
-                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], ai_device_ids: [], live_without_ai_devices: false, max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true, can_act: false, published_version: null, draft_changed: false, next_version: 1, model: null, creativity: null, output_format: "text", output_schema: null, guardrails: "Responda só sobre tributos federais.", content_filter: { blocked_terms: [], mask: [], topic_terms: [] }, knowledge_base_ids: [], icon: null, owner_user_id: null, owner_name: null, starter_prompts: [], memory_mode: "none", memory_turns: null, fallback_model: null, chat_files_mode: "request", chat_files_base_id: null, is_favorite: false, stats: { runs_today: 0, success_rate: null, avg_duration_ms: null } },
+                    { id: 1, name: "Assistente de Normas Internas", description: "Normas e procedimentos da Qualidade.", instructions: "Responda em português e cite os arquivos.", provider_id: 1, folder_id: 2, mode: "tools", published: true, role_ids: [1, 2], source_ids: [1], ai_device_ids: ["ia-01", "ia-antiga"], live_without_ai_devices: false, max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 1, updated_at: "2026-12-12T10:00:00", can_edit: true, can_act: true, published_version: 2, pending_version: testCase.interaction === "assistant-devices" ? 3 : null, pending_mode: testCase.interaction === "assistant-devices" ? "all" : null, draft_changed: testCase.interaction !== "assistant-devices", next_version: 3, model: "claude-sonnet-5-5", creativity: 0.4, output_format: "json", output_schema: { type: "object", properties: { prazo_dias: { type: "integer" } }, required: ["prazo_dias"] }, guardrails: null, content_filter: { blocked_terms: ["salário da diretoria"], mask: ["cpf"], topic_terms: ["norma", "procedimento"] }, knowledge_base_ids: [1], icon: "file-text", owner_user_id: 1, owner_name: "operador", starter_prompts: ["Qual o prazo para aprovar uma compra?", "Onde está a norma de férias?"], memory_mode: "turns", memory_turns: 6, fallback_model: "claude-haiku-5-5", fallback_providers: [{ provider_id: 6, model: null }, { provider_id: 2, model: "llama3.1" }], chat_files_mode: "request", chat_files_base_id: null, is_favorite: true, stats: { runs_today: 12, success_rate: 0.9167, avg_duration_ms: 8400 } },
+                    { id: 2, name: "Assistente Fiscal (rascunho)", description: null, instructions: "", provider_id: null, folder_id: null, mode: "tools", published: false, role_ids: [], source_ids: [], ai_device_ids: [], live_without_ai_devices: false, max_tool_calls: null, answer_deadline_seconds: null, effective_max_tool_calls: 5, effective_answer_deadline_seconds: 150, created_by_user_id: 2, updated_at: "2026-12-11T10:00:00", can_edit: true, can_act: false, published_version: null, pending_version: null, pending_mode: null, draft_changed: false, next_version: 1, model: null, creativity: null, output_format: "text", output_schema: null, guardrails: "Responda só sobre tributos federais.", content_filter: { blocked_terms: [], mask: [], topic_terms: [] }, knowledge_base_ids: [], icon: null, owner_user_id: null, owner_name: null, starter_prompts: [], memory_mode: "none", memory_turns: null, fallback_model: null, fallback_providers: [], chat_files_mode: "request", chat_files_base_id: null, is_favorite: false, stats: { runs_today: 0, success_rate: null, avg_duration_ms: null } },
                   ]
+              : pathname === "/baboon/assistants/admin/assistants/1/devices"
+                ? {
+                    live_version: 2, pending_version: 3, pending_mode: "all",
+                    devices: [
+                      { agent_id: "ia-01", name: "VM IA 01", status: "pronta", error: null, available: true, is_ai: true },
+                      { agent_id: "ia-03", name: "VM IA 03", status: "instalando", error: null, available: true, is_ai: true },
+                      { agent_id: "ia-04", name: "VM IA 04", status: "pendente", error: null, available: false, is_ai: true },
+                      { agent_id: "ia-05", name: "VM RPA e IA 05 com nome de máquina bem longo", status: "falhou", error: "A instalação dos pacotes falhou na máquina de IA. Confira o requirements.txt e o índice de pacotes.", available: true, is_ai: true },
+                    ],
+                  }
               : pathname === "/baboon/assistants/admin/assistants/1/releases"
                 ? [
-                    { id: 12, version_number: 2, published_at: "2026-12-14T10:00:00", published_by_username: "operador", live: true, provider_name: "Claude", model: "claude-opus-5-5", instructions: "Responda em português e cite os arquivos." },
-                    { id: 11, version_number: 1, published_at: "2026-12-10T10:00:00", published_by_username: "operador", live: false, provider_name: "Servidor de IA interno com nome bem longo", model: "llama3.1", instructions: "Responda em português." },
+                    { id: 12, version_number: 2, published_at: "2026-12-14T10:00:00", published_by_username: "operador", live: true, pending: false, provider_name: "Claude", model: "claude-opus-5-5", instructions: "Responda em português e cite os arquivos." },
+                    { id: 11, version_number: 1, published_at: "2026-12-10T10:00:00", published_by_username: "operador", live: false, pending: false, provider_name: "Servidor de IA interno com nome bem longo", model: "llama3.1", instructions: "Responda em português." },
                   ]
               : pathname === "/baboon/assistants/admin/folders"
                 ? [
@@ -491,7 +511,8 @@ try {
                 ? [
                     { id: 1, name: "Claude", kind: "anthropic", model: "claude-opus-5-5", base_url: "{{global:ENDERECO_IA}}", template: { pedido: { caminho: "/messages" }, modelos: { caminho: "/models", lista: "data", id: "id" } }, model_options: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"], has_api_key: true, vault_credential_id: 4, vault_credential_name: "Conta de leitura da rede", vault_field_name: "api_key", config_error: "O endereço deste provedor vem de uma variável global que agora aponta para outro servidor. Se estiver certo, abra o provedor e salve de novo para confirmar.", key_in_url: false, acts: false, runs_in_cloud: true, updated_at: "2026-12-12T09:00:00" },
                     { id: 3, name: "ChatGPT Agents", kind: "template", model: "computer-use-preview", base_url: "https://api.openai.com", has_api_key: true, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: false, acts: true, runs_in_cloud: true, updated_at: "2026-12-16T09:00:00" },
-                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: true, acts: false, runs_in_cloud: false, updated_at: null },
+                    { id: 2, name: "Servidor de IA interno", kind: "openai_compatible", model: "llama3.1", base_url: "http://servidor-ia:11434/v1", has_api_key: false, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: true, acts: false, runs_in_cloud: false, updated_at: null, template: { pedido: { caminho: "/chat/completions" } }, model_options: [], purpose: "conversa" },
+                    { id: 6, name: "OpenAI da empresa", kind: "openai", model: "gpt-5", base_url: "https://api.openai.com/v1", has_api_key: true, vault_credential_id: null, vault_credential_name: null, vault_field_name: null, config_error: null, key_in_url: false, acts: false, runs_in_cloud: true, updated_at: null, template: { pedido: { caminho: "/chat/completions" } }, model_options: ["gpt-5"], purpose: "conversa" },
                   ]
               : pathname === "/baboon/assistants/admin/source-options" || pathname === "/baboon/assistants/admin/sources"
                 ? [
@@ -582,10 +603,15 @@ try {
                   ] }
               : pathname === "/baboon/assistants/runs/40"
                 ? { id: 40, assistant_id: 6, assistant_name: "Dúvidas gerais", user_id: 1, user_name: "operador", conversation_id: 7, is_draft: false, status: "concluida", error_code: null, error_message: null, cancel_requested: false, queue_devices: [], started_at: "2026-12-17T09:10:00", finished_at: "2026-12-17T09:10:06", duration_ms: 6120, can_cancel: false, steps: [
-                    { id: 1, position: 1, kind: "conhecimento", name: "Normas da Qualidade", agent_id: null, device_name: null, attempt: null, status: "ok", error_code: null, started_at: "2026-12-17T09:10:00", finished_at: "2026-12-17T09:10:00", duration_ms: 40 },
-                    { id: 2, position: 2, kind: "ia", name: null, agent_id: "ia-01", device_name: "VM IA 01", attempt: 1, status: "falhou", error_code: "device_indisponivel", started_at: "2026-12-17T09:10:00", finished_at: "2026-12-17T09:10:02", duration_ms: 2000 },
-                    { id: 3, position: 3, kind: "ia", name: null, agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 2, status: "ok", error_code: null, started_at: "2026-12-17T09:10:02", finished_at: "2026-12-17T09:10:06", duration_ms: 4000 },
-                    { id: 4, position: 4, kind: "fonte", name: "buscar_pedido", agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 1, status: "ok", error_code: null, started_at: "2026-12-17T09:10:03", finished_at: "2026-12-17T09:10:04", duration_ms: 900 },
+                    { id: 1, position: 1, kind: "conhecimento", name: "Normas da Qualidade", agent_id: null, device_name: null, attempt: null, status: "ok", error_code: null, started_at: "2026-12-17T09:10:00", finished_at: "2026-12-17T09:10:00", duration_ms: 40, has_error_detail: false },
+                    { id: 2, position: 2, kind: "ia", name: null, agent_id: "ia-01", device_name: "VM IA 01", attempt: 1, status: "falhou", error_code: "device_indisponivel", started_at: "2026-12-17T09:10:00", finished_at: "2026-12-17T09:10:02", duration_ms: 2000, has_error_detail: false },
+                    { id: 3, position: 3, kind: "ia", name: null, agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 2, status: "ok", error_code: null, started_at: "2026-12-17T09:10:02", finished_at: "2026-12-17T09:10:06", duration_ms: 4000, has_error_detail: false },
+                    { id: 4, position: 4, kind: "fonte", name: "buscar_pedido", agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 1, status: "ok", error_code: null, started_at: "2026-12-17T09:10:03", finished_at: "2026-12-17T09:10:04", duration_ms: 900, has_error_detail: false },
+                    { id: 5, position: 5, kind: "fonte", name: "consultar_estoque", agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 1, status: "falhou", error_code: "fonte_falhou", started_at: "2026-12-17T09:10:04", finished_at: "2026-12-17T09:10:05", duration_ms: 700, has_error_detail: true },
+                  ] }
+              : pathname === "/baboon/assistants/admin/run-steps/5/error"
+                ? { step_id: 5, device_name: "VM RPA e IA 02 com nome de máquina bem longo", items: [
+                    { when: "2026-12-17T09:10:05", operation: "ferramenta", result: "erro", text: "Traceback (most recent call last):\n  File \"fonte.py\", line 42, in consultar_estoque\n    resposta.raise_for_status()\nErroDeExemplo: 500 <b>erro interno</b> em https://estoque.exemplo.invalid/api/v1/um/caminho/muito/longo/para/quebrar/a/linha" },
                   ] }
               : pathname === "/baboon/assistants/devices/occupancy"
                 ? (testCase.agentData ? [
@@ -673,6 +699,12 @@ try {
       }
       await page.waitForTimeout(180);
     }
+    if (testCase.interaction === "agents-legacy-redirect") {
+      const current = new URL(page.url());
+      if (current.pathname !== "/devices" || current.search !== "?origem=favorito") {
+        throw new Error(`Endereço antigo não levou a /devices: ${current.pathname}${current.search}`);
+      }
+    }
     if (testCase.interaction === "assistant-legacy-redirect") {
       const current = new URL(page.url());
       if (current.pathname !== "/agentes/auditoria" || current.search !== "") {
@@ -742,6 +774,12 @@ try {
       await row.getByRole("button", { name: "Ver etapas" }).click();
       await page.getByRole("list", { name: "Etapas da execução #40" }).waitFor();
       await page.getByText("buscar_pedido").waitFor();
+      const verErro = page.getByRole("button", { name: "Ver detalhes do erro" });
+      if (await verErro.count() !== 1) throw new Error("Só a etapa da Fonte que falhou deve oferecer os detalhes do erro.");
+      await verErro.click();
+      // O texto da Fonte aparece como texto: a marcação não vira HTML.
+      await page.getByText("<b>erro interno</b>").waitFor();
+      await page.locator(".source-error").scrollIntoViewIfNeeded();
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-runs-cancel") {
@@ -826,7 +864,7 @@ try {
       await page.getByText("Nenhum agente com esses filtros").waitFor();
       await page.waitForTimeout(180);
     }
-    if (["assistant-editor", "assistant-editor-guardrails", "assistant-editor-output"].includes(testCase.interaction)) {
+    if (["assistant-editor", "assistant-editor-guardrails", "assistant-editor-output", "assistant-editor-fallback"].includes(testCase.interaction)) {
       await page.locator(".assistant-card").first().getByRole("button", { name: "Editar" }).click();
       const dialog = page.getByRole("dialog", { name: "Assistente de Normas Internas" });
       await dialog.getByRole("navigation", { name: "Seções do agente" }).waitFor();
@@ -835,6 +873,12 @@ try {
       }
       if (testCase.interaction === "assistant-editor-output") {
         await dialog.getByRole("button", { name: "3. Modelo e saída" }).click();
+      }
+      if (testCase.interaction === "assistant-editor-fallback") {
+        // Sobe a segunda reserva e confere que a ordem mudou.
+        await dialog.getByRole("button", { name: "Subir reserva 2" }).click();
+        await dialog.getByLabel("Modelo (opcional)").first().and(dialog.locator("[value='llama3.1']")).waitFor();
+        await dialog.getByRole("button", { name: "Adicionar provedor reserva" }).scrollIntoViewIfNeeded();
       }
       await page.waitForTimeout(400);
     }
@@ -887,6 +931,14 @@ try {
       await page.locator(".assistant-picker__assistant", { hasText: "Dúvidas gerais" }).first().click();
       await page.locator(".assistant-conversation__open").first().click();
       await page.locator(".assistant-pending").first().waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-publish" || testCase.interaction === "assistant-devices") {
+      await page.locator(".assistant-card").first().getByRole("button", { name: /^Mais ações de / }).click();
+      const publishing = testCase.interaction === "assistant-publish";
+      await page.getByRole("menuitem", { name: publishing ? "Publicar v3 do rascunho" : "Máquinas" }).click();
+      const dialog = page.getByRole("dialog");
+      await (publishing ? dialog.getByText("Liberar nas prontas") : dialog.getByRole("button", { name: /^Tentar de novo: VM RPA/ })).waitFor();
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-releases") {
@@ -1117,6 +1169,17 @@ try {
       await page.waitForTimeout(180);
     }
     let executionQueueDetailsWorks = null;
+    if (testCase.interaction === "execution-release") {
+      await page.getByRole("button", { name: "Ver detalhes da execução 142" }).click();
+      await page.getByRole("dialog", { name: "Execução #142" }).getByRole("button", { name: "Liberar máquina" }).click();
+      const confirmation = page.getByRole("alertdialog");
+      await confirmation.waitFor();
+      const confirmButton = confirmation.getByRole("button", { name: "Liberar máquina" });
+      const blockedBefore = await confirmButton.isDisabled();
+      await confirmation.getByRole("textbox").fill("LIBERAR");
+      executionQueueDetailsWorks = blockedBefore && await confirmButton.isEnabled();
+      await page.waitForTimeout(180);
+    }
     if (testCase.interaction === "execution-queue-details") {
       await page.getByRole("button", { name: "Ver detalhes da execução 142" }).click();
       const dialog = page.getByRole("dialog", { name: "Execução #142" });
@@ -1124,6 +1187,8 @@ try {
       executionQueueDetailsWorks = await dialog.getByText("Gestão da fila").isVisible()
         && await dialog.getByText("1ª posição neste dispositivo").isVisible()
         && await dialog.getByText("Requer atenção").isVisible()
+        && await dialog.getByText("A máquina ainda segura a execução #139, já encerrada aqui.").isVisible()
+        && await dialog.getByRole("button", { name: "Liberar máquina" }).isVisible()
         && await dialog.getByRole("combobox", { name: "Prioridade operacional" }).isVisible();
       if (testCase.width <= 600) await dialog.locator(".execution-queue-panel").scrollIntoViewIfNeeded();
       await page.waitForTimeout(180);

@@ -119,7 +119,7 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
             case "connections": return <AssistantMcpConnectionsPanel />;
             case "providers": return <AssistantProvidersPanel showModelOptions={screens.newScreens} />;
             case "settings": return <AssistantSettingsPanel newScreens={screens.newScreens} onNewScreensChange={screens.save} />;
-            case "runs": return <AssistantRunsPanel canAudit={canAudit} canEdit={canCreate || canManage} canUse={canUse} />;
+            case "runs": return <AssistantRunsPanel canAudit={canAudit} canEdit={canCreate || canManage} canManage={canManage} canUse={canUse} />;
             case "audit": return <AssistantAuditPanel showDuration={screens.newScreens} />;
         }
     };

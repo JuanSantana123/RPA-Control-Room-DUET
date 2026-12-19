@@ -15,7 +15,7 @@ export const PRODUCTS: Record<ProductId, ProductDefinition> = {
     role: "Executar com velocidade",
     description: "Mantém runners, capacidade e disponibilidade operacional prontos para execução.",
     accent: "amber",
-    routes: ["/agents"],
+    routes: ["/devices"],
   },
   weaver: {
     id: "weaver",

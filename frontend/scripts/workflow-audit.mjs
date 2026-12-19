@@ -88,7 +88,7 @@ try {
   consoleErrors.length = 0;
   requestFailures.length = 0;
 
-  await page.goto(`${baseUrl}/agents`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/devices`, { waitUntil: "networkidle" });
   await page.route("**/dashboard/stats", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1_200));
     await route.continue();
@@ -106,7 +106,7 @@ try {
   await page.getByRole("button", { name: "Usar tema escuro" }).click();
   await checkpoint("theme-controls");
 
-  await page.goto(`${baseUrl}/agents`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/devices`, { waitUntil: "networkidle" });
   const environmentSelect = page.locator("#agent-environment").locator("..").getByRole("combobox");
   await environmentSelect.click();
   await page.getByRole("listbox").waitFor();

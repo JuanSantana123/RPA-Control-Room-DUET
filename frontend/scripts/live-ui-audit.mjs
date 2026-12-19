@@ -9,7 +9,7 @@ const username = process.env.SAVANNAZ_TEST_ADMIN_USERNAME ?? "admin";
 const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "frontend-live");
-const routes = ["/", "/agents", "/development", "/robots", "/executions", "/history", "/schedules", "/logs", "/vault", "/roles", "/users"];
+const routes = ["/", "/devices", "/development", "/robots", "/executions", "/history", "/schedules", "/logs", "/vault", "/roles", "/users"];
 const viewports = [
   { name: "desktop-light", width: 1440, height: 1000, colorScheme: "light" },
   { name: "desktop-dark", width: 1440, height: 1000, colorScheme: "dark" },

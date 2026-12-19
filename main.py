@@ -70,6 +70,10 @@ from baboon.knowledge_worker import (
     iniciar_worker_conhecimento,
     parar_worker_conhecimento,
 )
+from baboon.release_devices_worker import (
+    iniciar_worker as iniciar_worker_maquinas_ia,
+    parar_worker as parar_worker_maquinas_ia,
+)
 # Importa o router responsável exclusivamente
 # pelo heartbeat enviado pelos Agents das VMs.
 from api.agent_heartbeat import router as agent_heartbeat_router
@@ -626,6 +630,7 @@ def startup_scheduler():
         iniciar_monitor_agents()
         iniciar_monitor_aprovacoes()
         iniciar_worker_conhecimento()
+        iniciar_worker_maquinas_ia()
 
         logger.info(
             "Monitoramento de Agents inicializado",
@@ -668,6 +673,7 @@ def shutdown_background_workers():
     parar_monitor_agents()
     parar_monitor_aprovacoes()
     parar_worker_conhecimento()
+    parar_worker_maquinas_ia()
     parar_worker_fila()
     parar_scheduler()
 

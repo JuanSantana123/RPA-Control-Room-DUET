@@ -36,14 +36,15 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, text
+from sqlalchemy import and_, func, or_, text
 from sqlalchemy.orm import Session, object_session
 
 from agents.workload import AI_ROLES
 from auth.permissions import usuario_tem_permissao
 from baboon import (
-    ai_provider, ai_remote, assistant_runs, embedding_provider, embedding_template, provider_session,
-    provider_template, provider_values, source_remote, sources,
+    ai_provider, ai_remote, assistant_runs, document_provider, document_template, embedding_provider,
+    embedding_template, knowledge_extract, pdf_reading, provider_session, provider_template, provider_values,
+    release_devices, source_errors, source_remote, sources,
 )
 # "filtros": o nome content_filter é o campo do agente e o argumento de salvar_assistente.
 from baboon import content_filter as filtros
@@ -186,8 +187,19 @@ CAMPOS_DOS_ARQUIVOS = (
 # Filtro de conteúdo da empresa. Cliente antigo que não manda o campo
 # mantém o filtro salvo.
 CAMPOS_DO_FILTRO = ("content_filter",)
-TODOS_OS_CAMPOS = CAMPOS_DA_CONFIGURACAO + CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_FILTRO
-CAMPOS_QUE_MANTEM = CAMPOS_DOS_TEMPOS_DAS_FONTES + CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_FILTRO
+# Leitura de PDF: onde e qual leitor. Cliente antigo que não manda
+# estes campos mantém os valores salvos.
+CAMPOS_DO_LEITOR_PDF = ("pdf_reader_location", "pdf_reader", "pdf_reader_provider_id")
+TODOS_OS_CAMPOS = CAMPOS_DA_CONFIGURACAO + CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_FILTRO + CAMPOS_DO_LEITOR_PDF
+CAMPOS_QUE_MANTEM = CAMPOS_DOS_TEMPOS_DAS_FONTES + CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_FILTRO + CAMPOS_DO_LEITOR_PDF
+
+# "lion": o próprio servidor lê. "cheetah": uma máquina de IA lê.
+LUGARES_DO_LEITOR_PDF = ("lion", "cheetah")
+# Os leitores locais vêm de knowledge_extract; "externo" chama um
+# provedor de documentos (molde livre).
+LEITOR_PDF_EXTERNO = "externo"
+LEITORES_PDF = knowledge_extract.LEITORES_PDF + (LEITOR_PDF_EXTERNO,)
+USO_DOCUMENTOS = "documentos"
 
 # Texto único de recusa: o mesmo da IA que recusa e do filtro, para a
 # pessoa não descobrir qual regra disparou.
@@ -237,6 +249,9 @@ def _configuracao_padrao() -> dict:
         "attachment_expiry_days": 7,
         "attachment_text_max_chars": 100000,
         "content_filter": filtros.normalizar_empresa(None),
+        "pdf_reader_location": "lion",
+        "pdf_reader": knowledge_extract.LEITOR_PDF_PADRAO,
+        "pdf_reader_provider_id": None,
     }
 
 
@@ -252,11 +267,17 @@ def _valores_configurados(db: Session) -> dict:
     valores = {}
     for campo in TODOS_OS_CAMPOS:
         valor = getattr(linha, campo, None)
-        valores[campo] = padrao[campo] if valor is None and campo in CAMPOS_DOS_ARQUIVOS else valor
+        sem_valor = valor is None and campo in CAMPOS_DOS_ARQUIVOS + CAMPOS_DO_LEITOR_PDF
+        valores[campo] = padrao[campo] if sem_valor else valor
     tipos = valores["attachment_types"]
     valores["attachment_types"] = _tipos_em_ordem(tipos) if isinstance(tipos, list) else padrao["attachment_types"]
     valores["content_filter"] = filtros.seguro(valores["content_filter"], filtros.normalizar_empresa)
     return valores
+
+
+def regras_da_empresa(db: Session) -> filtros.Regras:
+    """Filtro de conteúdo da empresa, sem as regras de um agente."""
+    return filtros.juntar(_valores_configurados(db)["content_filter"], None)
 
 
 def obter_configuracoes(db: Session) -> dict:
@@ -312,6 +333,24 @@ def _conferir_configuracao(dados: dict) -> None:
         dados["content_filter"] = filtros.normalizar_empresa(dados["content_filter"])
     except ValueError as erro:
         raise AssistantServiceError(422, str(erro)) from erro
+    if dados["pdf_reader_location"] not in LUGARES_DO_LEITOR_PDF:
+        raise AssistantServiceError(422, "Onde ler o PDF: escolha No Lion ou Na máquina de IA.")
+    if dados["pdf_reader"] not in LEITORES_PDF:
+        raise AssistantServiceError(422, "Leitor de PDF: escolha " + ", ".join(LEITORES_PDF) + ".")
+    provedor = dados["pdf_reader_provider_id"]
+    if provedor is not None and (isinstance(provedor, bool) or not isinstance(provedor, int)):
+        raise AssistantServiceError(422, "Provedor do leitor de PDF: informe um número inteiro.")
+    if dados["pdf_reader"] != LEITOR_PDF_EXTERNO:
+        # Leitor local: o provedor não vale nada e não fica guardado.
+        dados["pdf_reader_provider_id"] = None
+
+
+def _conferir_leitor_externo(db: Session, dados: dict) -> None:
+    if dados["pdf_reader"] != LEITOR_PDF_EXTERNO:
+        return
+    provedor = db.get(BaboonAiProvider, dados["pdf_reader_provider_id"]) if dados["pdf_reader_provider_id"] else None
+    if provedor is None or provedor.purpose != USO_DOCUMENTOS:
+        raise AssistantServiceError(422, "Leitor externo: escolha um provedor de IA com a finalidade documentos.")
 
 
 def _resumo_do_filtro(filtro: dict | None) -> str:
@@ -338,6 +377,7 @@ def salvar_configuracoes(db: Session, actor: User, *, confirmation: str | None =
         for campo in TODOS_OS_CAMPOS
     }
     _conferir_configuracao(novos)
+    _conferir_leitor_externo(db, novos)
     novos["attachment_types"] = _tipos_em_ordem(novos["attachment_types"])
     tetos_mudaram = any(novos[c] != atuais[c] for c in CAMPOS_DOS_TETOS)
     if tetos_mudaram and (confirmation or "").strip() != CONFIRMACAO_TETOS:
@@ -567,6 +607,7 @@ SOURCE_ERROR_MESSAGES = {
         "com Função IA ou RPA e IA, online e liberada."
     ),
     "device_indisponivel": "A máquina de IA não respondeu. Tente de novo em instantes.",
+    "preparo_falhou": "Não foi possível preparar a máquina de IA. Veja os logs do Lion e tente de novo.",
     "device_recusou": "A máquina de IA recusou a conexão do Lion. Confira o cadastro do Device.",
     "device_sem_conta": "A máquina de IA não tem conta de execução Windows configurada.",
     "device_sem_funcao_ia": "O Device não está com a Função IA ou RPA e IA.",
@@ -617,7 +658,9 @@ PROVIDER_ERROR_MESSAGES = {
     "chave_invalida": "A chave de API foi recusada pelo provedor.",
     "sem_permissao": "A chave de API não tem permissão para este modelo.",
     "modelo_inexistente": "O modelo informado não existe ou não está disponível para esta chave.",
-    "limite_provedor": "O provedor de IA está limitando as chamadas. Tente de novo em instantes.",
+    "limite_provedor": (
+        "O provedor de IA está limitando as chamadas ou a conta está sem crédito. Tente de novo em instantes."
+    ),
     "pedido_recusado": "O provedor recusou o pedido. Confira o modelo e os campos do corpo no molde.",
     "provedor_indisponivel": "O provedor de IA está indisponível no momento.",
     "sem_conexao": "Não foi possível conectar ao provedor de IA a partir deste servidor.",
@@ -644,6 +687,15 @@ PROVIDER_ERROR_MESSAGES = {
     "molde_sem_vetores": (
         "O provedor de embeddings respondeu, mas os vetores não vieram certos em {detalhe}. "
         "Confira resposta.vetores no molde."
+    ),
+    "documento_sem_texto": (
+        "O provedor de documentos respondeu, mas não veio texto em {detalhe}. "
+        "Confira resposta.texto no molde."
+    ),
+    "documento_grande_ia": (
+        "O PDF é grande demais para ser lido pela máquina de IA com um leitor externo. "
+        "Use um PDF menor, atualize o Cheetah da máquina para a versão 1.0.14 ou mais nova, "
+        "ou mude a leitura para o Lion em Configurações."
     ),
     "molde_sem_aprovacao": (
         "O provedor avisou que quer agir, mas o pedido não foi encontrado em {detalhe}. Confira buscar e lista no molde."
@@ -1149,6 +1201,8 @@ def _molde_conferido(template, *, chave_no_endereco: bool, uso: str = USO_CONVER
     try:
         if uso == USO_EMBEDDINGS:
             embedding_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
+        elif uso == USO_DOCUMENTOS:
+            document_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
         else:
             provider_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
     except (provider_template.MoldeInvalido, embedding_template.MoldeInvalido) as erro:
@@ -1246,7 +1300,7 @@ def salvar_provedor(
     endereco_com_variavel = provider_values.usa_variavel(texto_endereco)
     provedor = _obter_provedor(db, provider_id) if provider_id else None
     if purpose is not None and purpose not in AI_PROVIDER_PURPOSES:
-        raise AssistantServiceError(422, "Uso do provedor inválido: use conversa ou embeddings.")
+        raise AssistantServiceError(422, "Uso do provedor inválido: use conversa, embeddings ou documentos.")
     uso = purpose or (provedor.purpose if provedor is not None else None) or USO_CONVERSA
     if provedor is not None and uso != (provedor.purpose or USO_CONVERSA):
         quem_usa = _quem_usa_o_provedor(db, provedor.id)
@@ -1277,8 +1331,8 @@ def salvar_provedor(
     if _nome_duplicado(db, BaboonAiProvider, nome, provider_id):
         raise AssistantServiceError(409, "Já existe um provedor com esse nome.")
     age = bool(provedor.acts) if acts is None and provedor is not None else bool(acts)
-    if uso == USO_EMBEDDINGS:
-        # Embeddings só transforma texto em números: nunca age.
+    if uso != USO_CONVERSA:
+        # Só transforma texto em números ou PDF em texto: nunca age.
         age = False
     if age and provedor is not None and not provedor.acts:
         sem_pode_agir = _assistentes_sem_pode_agir_com(db, provedor.id)
@@ -1288,6 +1342,15 @@ def salvar_provedor(
                 "Estes agentes usam o provedor e estão sem \"Pode agir\": "
                 + ", ".join(f'"{n}"' for n in sem_pode_agir)
                 + ". Ligue \"Pode agir\" neles (e publique) ou troque o provedor antes de marcar que ele age.",
+            )
+    if provedor is not None and (age or provider_template.e_sessao(template)):
+        com_a_reserva = _agentes_com_a_reserva(db, provedor.id)
+        if com_a_reserva:
+            raise AssistantServiceError(
+                409,
+                "Estes agentes têm o provedor como reserva: "
+                + ", ".join(f'"{n}"' for n in sorted(com_a_reserva))
+                + ". Reserva não pode agir em sistemas nem trabalhar em sessão. Tire a reserva deles antes.",
             )
 
     agora = _utcnow()
@@ -1367,6 +1430,29 @@ def _bases_que_usam_o_provedor(db: Session, provider_id: int) -> list[str]:
     return [linha[0] for linha in linhas]
 
 
+def _usa_como_reserva(itens, provider_id: int) -> bool:
+    """Serve para a lista do rascunho e para a da versão publicada."""
+
+    return any(
+        (i.get("provider") or {}).get("id", i.get("provider_id")) == provider_id
+        for i in itens or [] if isinstance(i, dict)
+    )
+
+
+def _agentes_com_a_reserva(db: Session, provider_id: int) -> set[str]:
+    """Agentes (rascunho ou versão no ar) que têm o provedor como reserva."""
+
+    nomes = {
+        a.name
+        for a in db.query(BaboonAssistant).filter(BaboonAssistant.fallback_providers.isnot(None)).all()
+        if _usa_como_reserva(a.fallback_providers, provider_id)
+    }
+    nomes |= {
+        a.name for a, copia in _versoes_no_ar(db) if _usa_como_reserva(copia.get("fallback_providers"), provider_id)
+    }
+    return nomes
+
+
 def _quem_usa_o_provedor(db: Session, provider_id: int) -> list[str]:
     """Agentes (rascunho ou versão no ar) e bases de conhecimento, pelo nome."""
 
@@ -1376,9 +1462,14 @@ def _quem_usa_o_provedor(db: Session, provider_id: int) -> list[str]:
     for assistente, copia in _versoes_no_ar(db):
         if (copia.get("provider") or {}).get("id") == provider_id:
             agentes.add(assistente.name)
+    agentes |= _agentes_com_a_reserva(db, provider_id)
     return [f'agente "{n}"' for n in sorted(agentes)] + [
         f'base "{n}"' for n in _bases_que_usam_o_provedor(db, provider_id)
-    ]
+    ] + (["leitor de PDF (Configurações)"] if _e_o_leitor_de_pdf(db, provider_id) else [])
+
+
+def _e_o_leitor_de_pdf(db: Session, provider_id: int) -> bool:
+    return _valores_configurados(db)["pdf_reader_provider_id"] == provider_id
 
 
 def excluir_provedor(db: Session, actor: User, provider_id: int) -> None:
@@ -1391,6 +1482,11 @@ def excluir_provedor(db: Session, actor: User, provider_id: int) -> None:
             + ", ".join(f'"{n}"' for n in bases)
             + ". Troque o provedor nelas antes de excluir.",
         )
+    if _e_o_leitor_de_pdf(db, provedor.id):
+        raise AssistantServiceError(
+            409,
+            "O provedor é o leitor de PDF escolhido em Configurações. Troque o leitor antes de excluir.",
+        )
     for assistente, snapshot in _versoes_no_ar(db):
         if (snapshot.get("provider") or {}).get("id") == provedor.id:
             raise AssistantServiceError(
@@ -1398,6 +1494,18 @@ def excluir_provedor(db: Session, actor: User, provider_id: int) -> None:
                 f'O provedor está em uso na versão publicada do agente "{assistente.name}". '
                 "Publique o agente com outro provedor ou despublique antes de excluir.",
             )
+        if _usa_como_reserva(snapshot.get("fallback_providers"), provedor.id):
+            raise AssistantServiceError(
+                409,
+                f'O provedor é reserva na versão publicada do agente "{assistente.name}". '
+                "Tire a reserva e publique, ou despublique, antes de excluir.",
+            )
+    # Rascunho que o tinha como reserva fica sem ela.
+    for assistente in db.query(BaboonAssistant).filter(BaboonAssistant.fallback_providers.isnot(None)).all():
+        if _usa_como_reserva(assistente.fallback_providers, provedor.id):
+            assistente.fallback_providers = [
+                i for i in assistente.fallback_providers if i.get("provider_id") != provedor.id
+            ]
     registrar_auditoria(
         db,
         event="provider.delete",
@@ -1490,7 +1598,8 @@ def _assistentes_sem_pode_agir_com(db: Session, provider_id: int) -> list[str]:
 
 
 def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
-    """Uma volta real pelo molde. Embeddings devolve {"dimensions": n}."""
+    """Uma volta real pelo molde. Embeddings devolve {"dimensions": n} e
+    documentos devolve {"pages": n}."""
 
     provedor = _obter_provedor(db, provider_id)
     usado = _provedor_com_chave(db, provedor)
@@ -1502,6 +1611,13 @@ def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
             resultado = {"dimensions": embedding_provider.testar_conexao(template, api_key, model, base_url, **extras)}
 
         extras = {"transport": ai_remote.criar_transporte(db)}
+    elif provedor.purpose == USO_DOCUMENTOS:
+        # Lê um PDF pequeno, saindo do lugar escolhido em Configurações.
+        def testar(template, api_key, model, base_url, **extras):
+            nonlocal resultado
+            resultado = {"pages": document_provider.testar_conexao(template, api_key, model, base_url, **extras)}
+
+        extras = {"transport": pdf_reading.transporte(db)}
     # Molde de sessão: o teste nega todo pedido de agir e fecha a sessão.
     elif provider_template.e_sessao(usado.template):
         # Sessão (ChatGPT Agents): roda no provedor, a chamada sai do Lion.
@@ -1523,7 +1639,7 @@ def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
         raise AssistantServiceError(502, mensagem_do_provedor(erro, para_quem_configura=True)) from erro
     registrar_auditoria(
         db, event="provider.test", outcome="allowed", message="Teste de provedor concluído.",
-        actor=actor, detail=provedor.name + (f": {resultado['dimensions']} dimensões" if resultado else ""),
+        actor=actor, detail=provedor.name + (f": {resultado['dimensions']} dimensões" if resultado and "dimensions" in resultado else ""),
     )
     db.commit()
     return resultado
@@ -1905,6 +2021,51 @@ def _mensagem_fonte(codigo: str) -> str:
     return SOURCE_ERROR_MESSAGES.get(codigo, "falha na fonte.")
 
 
+def _passo_com_detalhe(db: Session, executor) -> int | None:
+    """Etapa da última tentativa, se a máquina pode ter o texto do erro."""
+
+    passo_id = getattr(executor, "ultimo_passo", None)
+    etapa = db.get(BaboonAssistantRunStep, passo_id, populate_existing=True) if passo_id else None
+    return etapa.id if etapa is not None and source_errors.tem_detalhe(etapa) else None
+
+
+_FALHAS_AO_VER_ERRO = {
+    "cheetah_antigo": (409, f"Atualize o Cheetah desta máquina para {source_errors.CHEETAH_MINIMO} "
+                            "ou mais novo para ver os detalhes do erro."),
+    "indisponivel": (502, "A máquina não respondeu. Confira se ela está ligada e conectada e tente de novo."),
+    "resposta_invalida": (502, "A máquina devolveu uma resposta que o Control Room não reconhece."),
+}
+
+
+def ver_erro_da_fonte(db: Session, actor: User, step_id: int) -> dict:
+    """Busca na máquina o texto do erro de uma etapa. O conteúdo não é guardado."""
+
+    etapa = db.get(BaboonAssistantRunStep, step_id)
+    if etapa is None:
+        raise AssistantServiceError(404, "Etapa não encontrada.")
+    if not source_errors.tem_detalhe(etapa):
+        raise AssistantServiceError(409, "Esta etapa não tem detalhes do erro para mostrar.")
+    maquina = db.query(Agent).filter(Agent.agent_id == etapa.agent_id).first()
+    if maquina is None or not maquina.is_active:
+        raise AssistantServiceError(409, "Esta máquina foi removida do Control Room.")
+    passo_id, nome, pedido = etapa.id, etapa.device_name or etapa.agent_id, etapa.request_id
+    soltar_banco(db)
+    itens, falha = [], None
+    try:
+        itens = source_errors.buscar(maquina, pedido)
+    except source_errors.FalhaAoBuscar as erro:
+        falha = erro.code
+    registrar_auditoria(
+        db, event="source.error_viewed", outcome="error" if falha else "allowed",
+        message="Detalhes do erro de uma Fonte abertos.", actor=actor,
+        detail=f"etapa {passo_id}: {falha or f'{len(itens)} item(ns)'}",
+    )
+    db.commit()
+    if falha:
+        raise AssistantServiceError(*_FALHAS_AO_VER_ERRO[falha])
+    return {"step_id": passo_id, "device_name": nome, "items": itens}
+
+
 def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao: str | None = None) -> dict:
     """
     Roda uma função da versão atual sem chamar a IA do Lion.
@@ -1925,6 +2086,7 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
 
     erro = pronta.erro
     detalhe = None
+    passo_do_erro = None
     resultados: list[sources.SearchResult] = []
     texto = None
     arquivos: list[str] = []
@@ -1948,6 +2110,8 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
             erro, detalhe = falha.code, falha.detail
         except Exception as falha:  # proteção final
             erro, detalhe = "execucao", type(falha).__name__
+        if erro:
+            passo_do_erro = _passo_com_detalhe(db, pronta.executor)
 
     registrar_auditoria(
         db, event="source.test", outcome="error" if erro else "allowed",
@@ -1960,6 +2124,7 @@ def testar_fonte(db: Session, actor: User, source_id: int, pergunta: str, funcao
         "function": escolhida or None,
         "error": _mensagem_fonte(erro) if erro else None,
         "error_detail": detalhe,
+        "error_step_id": passo_do_erro,
         "results": [{"text": r.texto, "file": r.arquivo} for r in resultados],
         "text": texto,
         "files": arquivos,
@@ -2133,6 +2298,21 @@ def _obter_assistente(db: Session, assistant_id: int) -> BaboonAssistant:
     return assistente
 
 
+def _travar_assistente(db: Session, assistant_id: int) -> BaboonAssistant:
+    """Uma mudança de versão ou de máquina por vez em cada agente."""
+
+    assistente = (
+        db.query(BaboonAssistant)
+        .filter(BaboonAssistant.id == assistant_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
+    if not assistente:
+        raise AssistantServiceError(404, "Agente não encontrado.")
+    return assistente
+
+
 def _ids_ligados(db: Session, modelo, coluna, assistant_id: int) -> list[int]:
     return sorted(linha[0] for linha in db.query(coluna).filter(modelo.assistant_id == assistant_id).all())
 
@@ -2265,8 +2445,12 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
     role_ids = _ids_ligados(db, BaboonAssistantRole, BaboonAssistantRole.role_id, assistente.id)
     source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
     limites = _limites_efetivos(db, assistente)
-    versao = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
-    mudou = bool(versao) and not _mesma_copia(versao.snapshot, _snapshot_do_rascunho(db, assistente))
+    versao = _versao_do_agente(db, assistente, assistente.published_release_id)
+    pendente = _versao_do_agente(db, assistente, assistente.pending_release_id)
+    copia = _snapshot_do_rascunho(db, assistente) if versao or pendente else None
+    # A versão que "Publicar" reaproveita, se o rascunho for igual a ela.
+    igual = next((v for v in (pendente, versao) if v and _mesma_versao(db, v, copia)), None)
+    mudou = bool(pendente or versao) and igual is not (pendente or versao)
     return {
         "id": assistente.id,
         "name": assistente.name,
@@ -2282,7 +2466,7 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         # Versão no ar sem máquina de IA (publicada antes da escolha de
         # máquinas): não responde até alguém escolher e publicar de novo.
         "live_without_ai_devices": bool(assistente.published and versao)
-        and not (versao.snapshot or {}).get("ai_devices"),
+        and not release_devices.lista_da_versao(db, versao),
         "max_tool_calls": assistente.max_tool_calls,
         "answer_deadline_seconds": assistente.answer_deadline_seconds,
         "effective_max_tool_calls": limites.max_tool_calls,
@@ -2291,11 +2475,14 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "updated_at": assistente.updated_at.isoformat() if assistente.updated_at else None,
         "can_act": bool(assistente.can_act),
         "published_version": versao.version_number if versao else None,
+        # Versão esperando as máquinas de IA; a publicada segue respondendo.
+        "pending_version": pendente.version_number if pendente else None,
+        "pending_mode": assistente.pending_mode if pendente else None,
         "draft_changed": mudou,
         # Número que "Publicar" põe no ar: o da versão guardada se o
         # rascunho não mudou (ela é reaproveitada), senão o maior + 1,
         # mesmo depois de "Voltar para esta versão".
-        "next_version": versao.version_number if versao and not mudou else (
+        "next_version": igual.version_number if igual else (
             db.query(func.max(BaboonAssistantRelease.version_number))
             .filter(BaboonAssistantRelease.assistant_id == assistente.id)
             .scalar()
@@ -2316,6 +2503,7 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "memory_mode": assistente.memory_mode or MEMORIA_TURNOS,
         "memory_turns": assistente.memory_turns,
         "fallback_model": assistente.fallback_model,
+        "fallback_providers": _reservas_gravadas(assistente),
         "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
         "chat_files_base_id": assistente.chat_files_base_id,
     }
@@ -2536,6 +2724,57 @@ def _protecoes(valor: str | None) -> str | None:
     return texto
 
 
+MAX_PROVEDORES_RESERVA = 5
+
+
+def _reservas_gravadas(assistente: BaboonAssistant) -> list[dict]:
+    return [
+        {"provider_id": i.get("provider_id"), "model": i.get("model") or None}
+        for i in assistente.fallback_providers or []
+    ]
+
+
+def _provedores_reserva(db: Session, itens, principal: BaboonAiProvider | None) -> list[dict] | None:
+    """Lista conferida, na ordem de uso. Vazia vira None."""
+
+    if not itens:
+        return None
+    if len(itens) > MAX_PROVEDORES_RESERVA:
+        raise AssistantServiceError(422, f"Use no máximo {MAX_PROVEDORES_RESERVA} provedores reserva.")
+    if principal is None:
+        raise AssistantServiceError(422, "Escolha o provedor principal antes dos provedores reserva.")
+    if provider_template.e_sessao(principal.template):
+        raise AssistantServiceError(
+            422,
+            f'O provedor "{principal.name}" trabalha em sessão: a conversa fica nele e não passa para outro. '
+            "Tire os provedores reserva ou escolha outro provedor principal.",
+        )
+    lista, vistos = [], {principal.id}
+    for item in itens:
+        linha = _obter_provedor(db, item.get("provider_id"))
+        if linha.id in vistos:
+            raise AssistantServiceError(
+                422, f'O provedor "{linha.name}" aparece mais de uma vez (principal ou reserva). Deixe só uma.'
+            )
+        vistos.add(linha.id)
+        if not _serve_de_reserva(linha):
+            raise AssistantServiceError(
+                422,
+                f'O provedor "{linha.name}" não serve de reserva: use um provedor de conversa, '
+                "que não aja em sistemas nem trabalhe em sessão.",
+            )
+        lista.append({"provider_id": linha.id, "model": _modelo_do_agente(item.get("model"))})
+    return lista
+
+
+def _serve_de_reserva(linha: BaboonAiProvider) -> bool:
+    return (
+        (linha.purpose or USO_CONVERSA) == USO_CONVERSA
+        and not linha.acts
+        and not provider_template.e_sessao(linha.template)
+    )
+
+
 def salvar_assistente(
     db: Session,
     actor: User,
@@ -2568,6 +2807,7 @@ def salvar_assistente(
     memory_mode=_MANTER,
     memory_turns=_MANTER,
     fallback_model=_MANTER,
+    fallback_providers=_MANTER,
     chat_files_mode=_MANTER,
     chat_files_base_id=_MANTER,
 ) -> BaboonAssistant:
@@ -2582,7 +2822,7 @@ def salvar_assistente(
     O filtro de conteúdo (content_filter) segue a mesma regra.
     knowledge_base_ids que não vier (_MANTER ou None) mantém as bases.
     O mesmo vale para ícone, responsável (novo agente: quem cria),
-    perguntas prontas, memória, modelo reserva e arquivos do chat."""
+    perguntas prontas, memória, modelo e provedores reserva e arquivos do chat."""
 
     nome = _nome(name)
     if _nome_duplicado(db, BaboonAssistant, nome, assistant_id):
@@ -2593,7 +2833,7 @@ def salvar_assistente(
     provedor_escolhido = _obter_provedor(db, provider_id) if provider_id else None
     if provedor_escolhido is not None and (provedor_escolhido.purpose or USO_CONVERSA) != USO_CONVERSA:
         raise AssistantServiceError(
-            422, "Esse provedor é de embeddings: o agente precisa de um provedor de conversa."
+            422, f"Esse provedor é de {provedor_escolhido.purpose}: o agente precisa de um provedor de conversa."
         )
     if folder_id and not db.get(BaboonAssistantFolder, folder_id):
         raise AssistantServiceError(422, "Pasta inexistente.")
@@ -2689,6 +2929,9 @@ def salvar_assistente(
     memoria = _modo_de_memoria(_atual("memory_mode") if memory_mode is _MANTER else memory_mode)
     turnos = _atual("memory_turns") if memory_turns is _MANTER else _turnos_de_memoria(memory_turns)
     reserva = _atual("fallback_model") if fallback_model is _MANTER else _modelo_do_agente(fallback_model)
+    provedores_reserva = _provedores_reserva(
+        db, _atual("fallback_providers") if fallback_providers is _MANTER else fallback_providers, provedor_escolhido,
+    )
     modo_arquivos = _modo_dos_arquivos(_atual("chat_files_mode") if chat_files_mode is _MANTER else chat_files_mode)
     base_arquivos = None
     if modo_arquivos == ARQUIVOS_NA_BASE:
@@ -2730,6 +2973,7 @@ def salvar_assistente(
     assistente.memory_mode = memoria
     assistente.memory_turns = turnos
     assistente.fallback_model = reserva
+    assistente.fallback_providers = provedores_reserva
     assistente.chat_files_mode = modo_arquivos
     assistente.chat_files_base_id = base_arquivos
     assistente.updated_at = agora
@@ -2762,7 +3006,8 @@ def salvar_assistente(
             f"pasta={folder_id or '-'}; consultas={consultas or 'padrão'}; tempo={prazo or 'padrão'}; "
             f"maquinas={maquinas_salvas}; bases={_bases_ligadas(db, assistente.id)}; "
             f"responsavel={responsavel or '-'}; memoria={memoria}/{turnos or 'padrão'}; "
-            f"reserva={'sim' if reserva else 'não'}; arquivos={modo_arquivos}/{base_arquivos or '-'}"
+            f"reserva={'sim' if reserva else 'não'}; "
+            f"provedores_reserva={[i['provider_id'] for i in provedores_reserva or []]}; arquivos={modo_arquivos}/{base_arquivos or '-'}"
         ),
     )
     if pode_agir != ja_age:
@@ -2793,8 +3038,42 @@ def _exigir_pode_ligar_agir(db: Session, usuario: User) -> None:
         raise AssistantServiceError(403, 'Só quem tem a permissão "Agir" dos Agentes liga "Pode agir".')
 
 
-def publicar_assistente(db: Session, actor: User, assistant_id: int, published: bool) -> BaboonAssistant:
-    assistente = _obter_assistente(db, assistant_id)
+def _acordar_preparo() -> None:
+    # Import tardio: o worker importa este módulo.
+    from baboon import release_devices_worker
+
+    release_devices_worker.acordar_worker()
+
+
+def _por_no_ar(assistente: BaboonAssistant, release_id: int) -> None:
+    assistente.published_release_id = release_id
+    assistente.published = True
+    _limpar_pendente(assistente)
+
+
+def _limpar_pendente(assistente: BaboonAssistant) -> None:
+    assistente.pending_release_id = None
+    assistente.pending_mode = None
+
+
+def _definir_maquinas(db: Session, versao: BaboonAssistantRelease, agent_ids: list[str]) -> None:
+    """Grava a lista e devolve à fila quem tinha falhado."""
+
+    release_devices.definir_lista(db, versao, agent_ids)
+    for linha in release_devices.linhas(db, versao.id):
+        if linha.status == release_devices.FALHOU:
+            release_devices.voltar_para_a_fila(linha)
+    db.flush()
+
+
+def publicar_assistente(
+    db: Session, actor: User, assistant_id: int, published: bool, wait_for: str | None = None
+) -> BaboonAssistant:
+    """wait_for: "all" espera todas as máquinas ficarem prontas; "any" espera
+    a primeira. Até lá a versão no ar continua. None põe no ar na hora e
+    cada máquina é preparada por trás (ou na primeira pergunta)."""
+
+    assistente = _travar_assistente(db, assistant_id)
     source_ids = _ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)
     if published:
         # Fonte sem versão não tem código para rodar: o assistente
@@ -2826,21 +3105,228 @@ def publicar_assistente(db: Session, actor: User, assistant_id: int, published: 
                 "Só entram Devices com Função IA ou RPA e IA.",
             )
     detalhe = assistente.name
+    evento, mensagem = "assistant.unpublish", "Publicação de agente alterada."
     if published:
         versao, nova = _congelar_rascunho(db, actor, assistente)
-        assistente.published_release_id = versao.id
+        _definir_maquinas(db, versao, _maquinas_ligadas(db, assistente.id))
         detalhe = f"{assistente.name}; versão {versao.version_number}" + ("" if nova else " (sem mudança)")
-    # Despublicar guarda a versão: publicar de novo sem mudança a reaproveita.
-    assistente.published = bool(published)
+        ja_no_ar = bool(assistente.published) and assistente.published_release_id == versao.id
+        if wait_for is None or ja_no_ar or release_devices.pode_entrar_no_ar(db, versao.id, wait_for):
+            evento = "assistant.publish"
+            _por_no_ar(assistente, versao.id)
+        else:
+            evento, mensagem = "assistant.publish_pending", "Versão esperando as máquinas de IA."
+            assistente.pending_release_id = versao.id
+            assistente.pending_mode = wait_for
+            detalhe += "; espera " + ("todas as máquinas" if wait_for == release_devices.ESPERAR_TODAS else "a primeira máquina")
+    else:
+        # Despublicar guarda a versão: publicar de novo sem mudança a reaproveita.
+        assistente.published = False
+        _limpar_pendente(assistente)
     assistente.updated_at = _utcnow()
     registrar_auditoria(
-        db, event="assistant.publish" if published else "assistant.unpublish", outcome="changed",
-        message="Publicação de agente alterada.", actor=actor, assistant_id=assistente.id,
+        db, event=evento, outcome="changed", message=mensagem, actor=actor, assistant_id=assistente.id,
         detail=detalhe,
+    )
+    db.commit()
+    if published:
+        _acordar_preparo()
+    db.refresh(assistente)
+    return assistente
+
+
+def cancelar_publicacao(db: Session, actor: User, assistant_id: int) -> BaboonAssistant:
+    """Desiste da versão que esperava as máquinas. A que está no ar não muda."""
+
+    if not pode_gerenciar(db, actor):
+        raise AssistantServiceError(403, "Só quem gerencia os agentes publica versões.")
+    assistente = _travar_assistente(db, assistant_id)
+    versao = _versao_do_agente(db, assistente, assistente.pending_release_id)
+    if versao is None:
+        raise AssistantServiceError(409, "Este agente não tem versão esperando as máquinas de IA.")
+    _limpar_pendente(assistente)
+    assistente.updated_at = _utcnow()
+    registrar_auditoria(
+        db, event="assistant.publish_cancel", outcome="changed", message="Publicação em espera cancelada.",
+        actor=actor, assistant_id=assistente.id, detail=f"{assistente.name}; versão {versao.version_number}",
     )
     db.commit()
     db.refresh(assistente)
     return assistente
+
+
+def promover_publicacoes(db: Session, release_id: int | None = None) -> None:
+    """Põe no ar as versões que esperavam e já têm as máquinas prontas."""
+
+    consulta = db.query(BaboonAssistant.id).filter(BaboonAssistant.pending_release_id.isnot(None))
+    if release_id is not None:
+        consulta = consulta.filter(BaboonAssistant.pending_release_id == release_id)
+    ids = [linha[0] for linha in consulta.order_by(BaboonAssistant.id)]
+    db.commit()
+    for assistant_id in ids:
+        assistente = (
+            db.query(BaboonAssistant)
+            .filter(BaboonAssistant.id == assistant_id)
+            .populate_existing()
+            .with_for_update()
+            .first()
+        )
+        # Cancelada, trocada ou já no ar enquanto esperava a trava.
+        versao = _versao_do_agente(db, assistente, assistente.pending_release_id) if assistente else None
+        if versao is not None and release_devices.pode_entrar_no_ar(
+            db, versao.id, assistente.pending_mode or release_devices.ESPERAR_TODAS
+        ):
+            _por_no_ar(assistente, versao.id)
+            assistente.updated_at = _utcnow()
+            registrar_auditoria(
+                db, event="assistant.publish_ready", outcome="changed",
+                message="Máquinas de IA prontas: versão no ar.", actor=None, assistant_id=assistente.id,
+                detail=f"{assistente.name}; versão {versao.version_number}",
+            )
+        db.commit()
+
+
+def auditar_maquina_que_falhou(db: Session, release_id: int, agent_id: str, codigo: str) -> None:
+    """Sem commit."""
+
+    versao = db.get(BaboonAssistantRelease, release_id)
+    if versao is None:
+        return
+    registrar_auditoria(
+        db, event="assistant.device_failed", outcome="error",
+        message="Máquina de IA não ficou pronta.", actor=None, assistant_id=versao.assistant_id,
+        detail=f"versão {versao.version_number}; máquina {agent_id}; {codigo}",
+    )
+
+
+# ------------------------------------------------------------
+# Máquinas da versão publicada (sem publicar de novo)
+# ------------------------------------------------------------
+
+def _versoes_em_uso(db: Session, assistente: BaboonAssistant) -> list[BaboonAssistantRelease]:
+    """A pendente (se houver) e a que está no ar, nesta ordem."""
+
+    no_ar = assistente.published_release_id if assistente.published else None
+    versoes = [_versao_do_agente(db, assistente, i) for i in (assistente.pending_release_id, no_ar)]
+    return [v for v in versoes if v is not None]
+
+
+def maquinas_do_agente(db: Session, usuario: User, assistant_id: int) -> dict:
+    """Estado do preparo em cada máquina. Nunca devolve endereço, certificado ou token."""
+
+    assistente = _assistente_para_testar_rascunho(db, usuario, assistant_id)
+    versoes = _versoes_em_uso(db, assistente)
+    no_ar = _versao_do_agente(db, assistente, assistente.published_release_id) if assistente.published else None
+    pendente = _versao_do_agente(db, assistente, assistente.pending_release_id)
+    itens = []
+    if versoes:
+        linhas = {linha.agent_id: linha for linha in release_devices.linhas(db, versoes[0].id)}
+        agent_ids = release_devices.lista_da_versao(db, versoes[0])
+        agentes = {a.agent_id: a for a in db.query(Agent).filter(Agent.agent_id.in_(agent_ids or [""]))}
+        de_ia = set(_maquinas_de_ia_atuais(db, agent_ids))
+        ligadas = {d.agent_id for d in source_remote.listar_devices_ia(db)}
+        for agent_id in agent_ids:
+            agente, linha = agentes.get(agent_id), linhas.get(agent_id)
+            estado = linha.status if linha else release_devices.PENDENTE
+            if estado == release_devices.PRONTA and not (agente and release_devices.esta_pronta(linha, agente)):
+                estado = release_devices.PENDENTE
+            itens.append(
+                {
+                    "agent_id": agent_id,
+                    "name": (agente.name if agente else None) or agent_id,
+                    "status": estado,
+                    "error": _mensagem_fonte(linha.error_code) if linha and linha.error_code else None,
+                    "available": agent_id in ligadas,
+                    "is_ai": agent_id in de_ia,
+                }
+            )
+    return {
+        "live_version": no_ar.version_number if no_ar else None,
+        "pending_version": pendente.version_number if pendente else None,
+        "pending_mode": assistente.pending_mode if pendente else None,
+        "devices": itens,
+    }
+
+
+def _travar_para_mudar_maquinas(
+    db: Session, actor: User, assistant_id: int
+) -> tuple[BaboonAssistant, list[BaboonAssistantRelease]]:
+    if not pode_gerenciar(db, actor):
+        raise AssistantServiceError(403, "Só quem gerencia os agentes muda as máquinas de um agente publicado.")
+    assistente = _travar_assistente(db, assistant_id)
+    versoes = _versoes_em_uso(db, assistente)
+    if not versoes:
+        raise AssistantServiceError(409, "Este agente não está publicado. Escolha as máquinas ao editar o agente.")
+    return assistente, versoes
+
+
+def _auditar_mudanca_de_maquina(
+    db: Session, actor: User, assistente: BaboonAssistant, evento: str, mensagem: str, agent_id: str
+) -> None:
+    registrar_auditoria(
+        db, event=evento, outcome="changed", message=mensagem, actor=actor, assistant_id=assistente.id,
+        detail=f"{assistente.name}; máquina {agent_id}",
+    )
+
+
+def adicionar_maquina(db: Session, actor: User, assistant_id: int, agent_id: str) -> None:
+    """A máquina entra na versão em uso e atende quando ficar pronta."""
+
+    assistente, versoes = _travar_para_mudar_maquinas(db, actor, assistant_id)
+    agent_id = next(iter(_maquinas_de_ia_validas(db, [agent_id])), None)
+    if agent_id is None:
+        raise AssistantServiceError(422, "Escolha a máquina de IA.")
+    if agent_id not in _maquinas_ligadas(db, assistente.id):
+        db.add(BaboonAssistantDevice(assistant_id=assistente.id, agent_id=agent_id))
+    for versao in versoes:
+        release_devices.definir_lista(db, versao, [*release_devices.lista_da_versao(db, versao), agent_id])
+    _auditar_mudanca_de_maquina(db, actor, assistente, "assistant.device_add", "Máquina de IA adicionada.", agent_id)
+    db.commit()
+    _acordar_preparo()
+
+
+def tirar_maquina(db: Session, actor: User, assistant_id: int, agent_id: str) -> None:
+    assistente, versoes = _travar_para_mudar_maquinas(db, actor, assistant_id)
+    listas = [(versao, release_devices.lista_da_versao(db, versao)) for versao in versoes]
+    if not any(agent_id in lista for _, lista in listas):
+        raise AssistantServiceError(404, "Esta máquina não está na lista do agente.")
+    for versao, lista in listas:
+        restantes = [i for i in lista if i != agent_id]
+        if not _maquinas_de_ia_atuais(db, restantes):
+            raise AssistantServiceError(
+                409, "O agente ficaria sem máquina de IA. Adicione outra antes de tirar esta, ou despublique."
+            )
+        release_devices.definir_lista(db, versao, restantes)
+    db.query(BaboonAssistantDevice).filter(
+        BaboonAssistantDevice.assistant_id == assistente.id, BaboonAssistantDevice.agent_id == agent_id
+    ).delete()
+    _auditar_mudanca_de_maquina(db, actor, assistente, "assistant.device_remove", "Máquina de IA tirada.", agent_id)
+    pendente = assistente.pending_release_id
+    db.commit()
+    if pendente:
+        # A que saiu podia ser a única que faltava.
+        promover_publicacoes(db, pendente)
+
+
+def tentar_maquina_de_novo(db: Session, actor: User, assistant_id: int, agent_id: str) -> None:
+    assistente, versoes = _travar_para_mudar_maquinas(db, actor, assistant_id)
+    achou = False
+    for versao in versoes:
+        # Versão antiga ainda sem linhas: cria a partir da cópia.
+        release_devices.definir_lista(db, versao, release_devices.lista_da_versao(db, versao))
+        for linha in release_devices.linhas(db, versao.id):
+            if linha.agent_id != agent_id:
+                continue
+            achou = True
+            if linha.status in (release_devices.FALHOU, release_devices.PENDENTE):
+                release_devices.voltar_para_a_fila(linha)
+    if not achou:
+        raise AssistantServiceError(404, "Esta máquina não está na lista do agente.")
+    _auditar_mudanca_de_maquina(
+        db, actor, assistente, "assistant.device_retry", "Novo preparo da máquina de IA pedido.", agent_id
+    )
+    db.commit()
+    _acordar_preparo()
 
 
 def excluir_assistente(db: Session, actor: User, assistant_id: int) -> None:
@@ -2874,6 +3360,8 @@ def duplicar_assistente(db: Session, actor: User, assistant_id: int) -> BaboonAs
         # Só as máquinas que ainda são de IA: uma excluída não trava a cópia.
         ai_device_ids=_maquinas_de_ia_atuais(db, _maquinas_ligadas(db, original.id)),
         model=original.model, creativity=original.creativity,
+        fallback_model=original.fallback_model,
+        fallback_providers=_reservas_para_a_copia(db, original) if provider_id else [],
         output_format=original.output_format, output_schema=original.output_schema,
         # Só as bases que quem duplica lê.
         knowledge_base_ids=_bases_que_le(db, actor, _bases_ligadas(db, original.id)),
@@ -2888,6 +3376,18 @@ def duplicar_assistente(db: Session, actor: User, assistant_id: int) -> BaboonAs
     db.commit()
     db.refresh(copia)
     return copia
+
+
+def _reservas_para_a_copia(db: Session, original: BaboonAssistant) -> list[dict]:
+    """Só as que ainda servem: uma que mudou não trava a cópia."""
+
+    principal = db.get(BaboonAiProvider, original.provider_id)
+    if principal is None or provider_template.e_sessao(principal.template):
+        return []
+    return [
+        item for item in _reservas_gravadas(original)
+        if (linha := db.get(BaboonAiProvider, item["provider_id"])) is not None and _serve_de_reserva(linha)
+    ]
 
 
 def _nome_da_copia(db: Session, nome: str) -> str:
@@ -3533,15 +4033,19 @@ def _responder_pela_fonte(
 
 # Falhas em que o modelo reserva é tentado: sem tempo, no limite ou fora do
 # ar. Chave errada, molde ou resposta inválida não mudam com outro modelo.
+# Outro provedor também resolve a falta de conexão com o principal.
 CODIGOS_DA_RESERVA = ("tempo_ia", "limite_provedor", "provedor_indisponivel")
+CODIGOS_DO_PROVEDOR_RESERVA = (*CODIGOS_DA_RESERVA, "sem_conexao", "sem_conexao_maquina")
+# Reserva mal configurada não impede a próxima: o principal já falhou.
+_CODIGOS_PARA_A_PROXIMA = (
+    *CODIGOS_DO_PROVEDOR_RESERVA, "chave_invalida", "sem_permissao", "modelo_inexistente", "pedido_recusado",
+)
 MIN_SEGUNDOS_DA_RESERVA = 5
 
 
-def _limites_da_reserva(erro, provedor: _ProvedorEmUso, limites, transporte):
-    """Limites para tentar o modelo reserva no tempo que sobrou, ou None."""
+def _limites_da_reserva(limites, transporte):
+    """Limites para tentar uma reserva no tempo que sobrou, ou None."""
 
-    if erro.code not in CODIGOS_DA_RESERVA or not provedor.reserva or provedor.reserva == provedor.model:
-        return None
     prazo_final = getattr(transporte, "prazo_final", None)
     restante = limites.answer_deadline_seconds if prazo_final is None else prazo_final - time.monotonic()
     if restante < MIN_SEGUNDOS_DA_RESERVA:
@@ -3553,6 +4057,101 @@ def _limites_da_reserva(erro, provedor: _ProvedorEmUso, limites, transporte):
         answer_deadline_seconds=segundos,
         max_response_bytes=limites.max_response_bytes,
     )
+
+
+@dataclass
+class _Respondido:
+    resposta: object
+    # Provedor reserva que respondeu (None = o principal).
+    reserva: str | None = None
+
+
+def _reserva_pronta(db: Session, item: dict) -> _ProvedorEmUso | None:
+    """Provedor reserva com a chave de hoje, ou None se não dá para usar."""
+
+    copia = item.get("provider") or {}
+    linha = db.get(BaboonAiProvider, copia.get("id"))
+    if linha is None or not _serve_de_reserva(linha):
+        return None
+    try:
+        usado = _provedor_com_chave(db, linha, copia)
+        if item.get("model"):
+            usado.model = item["model"]
+            if provider_values.usa_variavel(usado.model):
+                usado.model = _modelo(_trocar_variaveis(db, usado.model, "Modelo do provedor reserva"), None)
+        return usado
+    except AssistantServiceError:
+        return None
+
+
+def _responder_com_reservas(
+    db: Session, usuario: User, assistente: BaboonAssistant, config: _Config, provedor: _ProvedorEmUso,
+    kit: "_Ferramentas", pedido: dict, falha: ai_provider.ProviderError | None,
+) -> _Respondido:
+    """
+    Principal, modelo reserva dele e provedores reserva, na ordem e no
+    tempo que sobrar. `falha` é a do principal, se ele já falhou nesta
+    pergunta. Se ninguém responde, vale o erro do principal.
+    """
+
+    if falha is None:
+        try:
+            return _Respondido(ai_provider.responder(**pedido))
+        except ai_provider.ProviderError as erro:
+            falha = erro
+    ultima = falha
+
+    def tentar(motivo: str, texto: str, rotulo: str, trocas: dict):
+        limites = _limites_da_reserva(pedido["limites"], pedido["transport"])
+        if limites is None:
+            raise falha
+        registrar_auditoria(
+            db, event="chat.fallback", outcome="allowed", message=texto, actor=usuario,
+            assistant_id=assistente.id, detail=f"motivo={motivo}; {rotulo}"[:2000],
+        )
+        db.commit()
+        soltar_banco(db)
+        kit.nova_tentativa()
+        return ai_provider.responder(**{**pedido, **trocas, "limites": limites})
+
+    if provedor.reserva and provedor.reserva != provedor.model and ultima.code in CODIGOS_DA_RESERVA:
+        rotulo = f"modelo={ai_provider.sem_valores_escondidos(provedor.reserva)}"
+        try:
+            return _Respondido(tentar(ultima.code, "Modelo reserva usado.", rotulo, {"model": provedor.reserva}))
+        except ai_provider.ProviderError as erro:
+            if erro is falha or erro.code not in _CODIGOS_PARA_A_PROXIMA:
+                raise
+            ultima = erro
+    elif ultima.code not in CODIGOS_DO_PROVEDOR_RESERVA:
+        raise falha
+
+    for item in config.fallback_providers:
+        nome = str((item.get("provider") or {}).get("name") or "")
+        usado = _reserva_pronta(db, item)
+        if usado is None:
+            registrar_auditoria(
+                db, event="chat.fallback_skipped", outcome="error",
+                message="Provedor reserva pulado: foi excluído ou a configuração dele precisa de ajuste.",
+                actor=usuario, assistant_id=assistente.id, detail=f"provedor={nome}",
+            )
+            db.commit()
+            continue
+        rotulo = f"provedor={nome}; modelo={ai_provider.sem_valores_escondidos(usado.model or '')}"
+        try:
+            resposta = tentar(
+                ultima.code, "Provedor reserva usado.", rotulo,
+                {
+                    "template": usado.template, "api_key": usado.api_key, "model": usado.model,
+                    "base_url": usado.base_url,
+                },
+            )
+            return _Respondido(resposta, nome)
+        except ai_provider.ProviderError as erro:
+            if erro is falha or erro.code not in _CODIGOS_PARA_A_PROXIMA:
+                raise
+            falha.reservas.append((nome, erro))
+            ultima = erro
+    raise falha
 
 
 def _guardar_arquivos_na_base(db: Session, usuario: User, config: _Config, anexos, avisos: list[str]) -> None:
@@ -3761,6 +4360,7 @@ def _enviar_pergunta(
     soltar_banco(db)
 
     resumo, resumo_ate = memoria.resumo, None
+    falha_do_principal = None
     if memoria.novas:
         try:
             feito = ai_provider.responder(
@@ -3778,6 +4378,9 @@ def _enviar_pergunta(
                 f"Resumo da conversa não foi feito ({falha.code}).", event="chat.memory_summary_failed",
                 category="APPLICATION", component=_COMPONENT, status="error", resource_name=str(assistente.id),
             )
+            if config.fallback_providers and falha.code in CODIGOS_DO_PROVEDOR_RESERVA:
+                # O principal já falhou: o tempo que sobra fica para as reservas.
+                falha_do_principal = falha
     historico, pergunta_para_ia = _com_resumo(memoria.historico, kit.pergunta_para_ia, resumo)
 
     pedido = dict(
@@ -3798,29 +4401,25 @@ def _enviar_pergunta(
         guardrails=config.guardrails,
     )
     try:
-        try:
-            resposta = ai_provider.responder(**pedido)
-        except ai_provider.ProviderError as erro:
-            reserva_limites = _limites_da_reserva(erro, provedor, limites, transporte)
-            if reserva_limites is None:
-                raise
-            registrar_auditoria(
-                db, event="chat.fallback", outcome="allowed", message="Modelo reserva usado.",
-                actor=usuario, assistant_id=assistente.id,
-                detail=f"motivo={erro.code}; modelo={ai_provider.sem_valores_escondidos(provedor.reserva or '')}",
-            )
-            db.commit()
-            soltar_banco(db)
-            kit.imagens.clear()
-            resposta = ai_provider.responder(**{**pedido, "model": provedor.reserva, "limites": reserva_limites})
+        respondido = _responder_com_reservas(
+            db, usuario, assistente, config, provedor, kit, pedido, falha_do_principal,
+        )
+        resposta = respondido.resposta
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
             db, event="chat.ask", outcome="error", message="Pergunta sem resposta do provedor.",
             actor=usuario, assistant_id=assistente.id,
-            detail=f"modo=ferramentas; provedor={erro.code}; fontes={fontes_texto}; chamadas={len(usadas)}",
+            detail=(
+                f"modo=ferramentas; provedor={erro.code}; "
+                + (f"reservas={', '.join(f'{n}: {e.code}' for n, e in erro.reservas)}; " if erro.reservas else "")
+                + f"fontes={fontes_texto}; chamadas={len(usadas)}"
+            )[:2000],
         )
         db.commit()
         mensagem_erro = mensagem_do_provedor(erro, para_quem_configura=draft)
+        if draft:
+            for nome, da_reserva in erro.reservas:
+                mensagem_erro += f' Reserva "{nome}": {mensagem_do_provedor(da_reserva, para_quem_configura=True)}'
         if aviso_aprovacao:
             mensagem_erro += f" {aviso_aprovacao}"
         raise AssistantServiceError(502, mensagem_erro) from erro
@@ -3830,6 +4429,12 @@ def _enviar_pergunta(
         texto = RECUSA_DO_FILTRO
     elif resposta.truncated:
         avisos.append("A resposta foi cortada por ser longa demais.")
+    if respondido.reserva is not None:
+        # O nome do provedor só aparece para quem configura.
+        avisos.append(
+            f'Respondido pelo provedor reserva "{respondido.reserva}": o principal não respondeu.'
+            if draft else "Respondido por um provedor reserva: o principal não respondeu."
+        )
     conversa, mensagem = _salvar_resposta(
         db, usuario, assistente, conversa, pergunta, texto, avisos, is_draft=draft, anexos=kit.anexos,
         imagens=kit.imagens[-MAX_IMAGENS_POR_MENSAGEM:],
@@ -3873,7 +4478,9 @@ def _enviar_pergunta(
         detail=(
             f"modo=ferramentas; fontes={fontes_texto}; chamadas={resposta.tool_calls}"
             f" ({','.join(usadas) or '-'}); trechos={len(resposta.excerpts)}; citados={len(citados)}; "
-            f"modelo={ai_provider.sem_valores_escondidos(resposta.model or '')}{'; recusada' if resposta.refused else ''}"
+            f"modelo={ai_provider.sem_valores_escondidos(resposta.model or '')}"
+            f"{f'; provedor_reserva={respondido.reserva}' if respondido.reserva is not None else ''}"
+            f"{'; recusada' if resposta.refused else ''}"
         )[:2000],
     )
     db.commit()
@@ -4045,6 +4652,9 @@ class _Ferramentas:
     mcp: object | None = None
     # Imagens que as ferramentas MCP mandaram para o chat (já conferidas).
     imagens: list = field(default_factory=list)
+    # Consultas que deram certo: (nome, argumentos) -> [(resultado, imagens)].
+    _feitas: dict = field(default_factory=dict)
+    _reaproveitar: dict = field(default_factory=dict)
 
     @classmethod
     def montar(
@@ -4166,7 +4776,26 @@ class _Ferramentas:
             return ai_provider.ToolOutcome(
                 error="Esta função age em sistemas e só roda com aprovação, num provedor que age."
             )
-        return self.executar(nome, texto)
+        chave = (nome, json.dumps(texto, ensure_ascii=False, sort_keys=True, default=str))
+        if self._reaproveitar.get(chave):
+            saida, imagens = self._reaproveitar[chave].pop(0)
+            self.imagens.extend(i for i in imagens if i not in self.imagens)
+        else:
+            antes = len(self.imagens)
+            saida = self.executar(nome, texto)
+            imagens = self.imagens[antes:]
+        if not saida.error:
+            self._feitas.setdefault(chave, []).append((saida, imagens))
+        return saida
+
+    def nova_tentativa(self) -> None:
+        """Outro modelo vai responder a mesma pergunta: consulta igual usa o
+        resultado que já existe, sem chamar a Fonte ou o servidor de novo."""
+
+        for chave, feitas in self._feitas.items():
+            self._reaproveitar[chave] = feitas + self._reaproveitar.get(chave, [])
+        self._feitas = {}
+        self.imagens.clear()
 
 
 _VINCULO = "vinculo"
@@ -4802,6 +5431,7 @@ def serializar_execucao(
                 "started_at": etapa.started_at,
                 "finished_at": etapa.finished_at,
                 "duration_ms": etapa.duration_ms,
+                "has_error_detail": source_errors.tem_detalhe(etapa),
             }
             for etapa in etapas
         ]
@@ -4937,22 +5567,33 @@ def _normalizar(valor):
     return json.loads(json.dumps(valor, ensure_ascii=False, sort_keys=True))
 
 
+def _copia_do_provedor(linha: BaboonAiProvider) -> dict:
+    """Sem a chave: ela vem sempre do provedor de hoje."""
+
+    return {
+        "id": linha.id,
+        "name": linha.name,
+        "kind": linha.kind,
+        "model": linha.model,
+        "base_url": linha.base_url,
+        "template": copy.deepcopy(linha.template),
+        "key_in_url": bool(linha.key_in_url),
+        "acts": bool(linha.acts),
+    }
+
+
 def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
     """Mesma forma da migração e1a7c3f9b254 (versão 1 dos já publicados)."""
 
     provedor = None
     linha = db.get(BaboonAiProvider, assistente.provider_id) if assistente.provider_id else None
     if linha:
-        provedor = {
-            "id": linha.id,
-            "name": linha.name,
-            "kind": linha.kind,
-            "model": linha.model,
-            "base_url": linha.base_url,
-            "template": copy.deepcopy(linha.template),
-            "key_in_url": bool(linha.key_in_url),
-            "acts": bool(linha.acts),
-        }
+        provedor = _copia_do_provedor(linha)
+    reservas = []
+    for item in _reservas_gravadas(assistente):
+        reserva = db.get(BaboonAiProvider, item["provider_id"])
+        if reserva:
+            reservas.append({"model": item["model"], "provider": _copia_do_provedor(reserva)})
     itens = []
     for source_id in sorted(_ids_ligados(db, BaboonAssistantSource, BaboonAssistantSource.source_id, assistente.id)):
         fonte = db.get(BaboonSource, source_id)
@@ -4986,6 +5627,7 @@ def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
             "memory_mode": assistente.memory_mode or MEMORIA_TURNOS,
             "memory_turns": assistente.memory_turns,
             "fallback_model": assistente.fallback_model,
+            "fallback_providers": reservas,
             "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
             "chat_files_base_id": assistente.chat_files_base_id,
         }
@@ -5017,6 +5659,7 @@ _PADROES_DA_COPIA = {
     "memory_mode": "turns",
     "memory_turns": None,
     "fallback_model": None,
+    "fallback_providers": [],
     "chat_files_mode": "request",
     "chat_files_base_id": None,
 }
@@ -5053,6 +5696,8 @@ class _Config:
     # None = o padrão (MAX_HISTORY_MESSAGES / 2 turnos).
     memory_turns: int | None = None
     fallback_model: str | None = None
+    # Provedores reserva, na ordem: {"model": ..., "provider": cópia}.
+    fallback_providers: list[dict] = field(default_factory=list)
     chat_files_mode: str = "request"
     chat_files_base_id: int | None = None
 
@@ -5079,6 +5724,7 @@ def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Confi
         memory_mode=snapshot.get("memory_mode") if snapshot.get("memory_mode") in MODOS_DE_MEMORIA else "turns",
         memory_turns=snapshot.get("memory_turns"),
         fallback_model=snapshot.get("fallback_model") or None,
+        fallback_providers=[i for i in snapshot.get("fallback_providers") or [] if isinstance(i, dict)],
         chat_files_mode=snapshot.get("chat_files_mode") if snapshot.get("chat_files_mode") in MODOS_DOS_ARQUIVOS else "request",
         chat_files_base_id=snapshot.get("chat_files_base_id"),
     )
@@ -5088,11 +5734,25 @@ def _config_do_rascunho(db: Session, assistente: BaboonAssistant) -> _Config:
     return _config_de(_snapshot_do_rascunho(db, assistente), None)
 
 
+def _versao_do_agente(db: Session, assistente: BaboonAssistant, release_id: int | None) -> BaboonAssistantRelease | None:
+    versao = db.get(BaboonAssistantRelease, release_id) if release_id else None
+    return versao if versao is not None and versao.assistant_id == assistente.id else None
+
+
+def _mesma_versao(db: Session, versao: BaboonAssistantRelease, copia: dict) -> bool:
+    """Compara com as máquinas que a versão tem hoje, não com as da cópia."""
+
+    salva = {**(versao.snapshot or {}), "ai_devices": release_devices.lista_da_versao(db, versao)}
+    return _mesma_copia(salva, copia)
+
+
 def _config_publicada(db: Session, assistente: BaboonAssistant) -> _Config:
-    versao = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
-    if not versao or versao.assistant_id != assistente.id:
+    versao = _versao_do_agente(db, assistente, assistente.published_release_id)
+    if versao is None:
         raise AssistantServiceError(404, "Agente não encontrado.")
-    return _config_de(versao.snapshot or {}, versao)
+    config = _config_de(versao.snapshot or {}, versao)
+    config.ai_devices = release_devices.maquinas_que_atendem(db, versao)
+    return config
 
 
 def _fontes_da_config(db: Session, config: _Config) -> list[tuple[BaboonSource, int | None]]:
@@ -5230,28 +5890,32 @@ def _provedor_da_config(db: Session, config: _Config) -> _ProvedorEmUso | None:
 
 
 def _versoes_no_ar(db: Session) -> list[tuple[BaboonAssistant, dict]]:
-    """Assistentes publicados e a cópia que quem conversa usa agora."""
+    """Agentes e a cópia que quem conversa usa agora ou que está por entrar no ar."""
 
     pares = []
-    publicados = (
+    em_uso = (
         db.query(BaboonAssistant)
-        .filter(BaboonAssistant.published.is_(True), BaboonAssistant.published_release_id.isnot(None))
+        .filter(
+            or_(
+                and_(BaboonAssistant.published.is_(True), BaboonAssistant.published_release_id.isnot(None)),
+                BaboonAssistant.pending_release_id.isnot(None),
+            )
+        )
         .all()
     )
-    for assistente in publicados:
-        versao = db.get(BaboonAssistantRelease, assistente.published_release_id)
-        if versao:
-            pares.append((assistente, versao.snapshot or {}))
+    for assistente in em_uso:
+        pares.extend((assistente, versao.snapshot or {}) for versao in _versoes_em_uso(db, assistente))
     return pares
 
 
 def _congelar_rascunho(db: Session, actor: User, assistente: BaboonAssistant) -> tuple[BaboonAssistantRelease, bool]:
-    """Nova versão numerada; se nada mudou desde a atual, reaproveita a atual."""
+    """Nova versão numerada; se nada mudou desde a pendente ou a atual, reaproveita."""
 
     copia = _snapshot_do_rascunho(db, assistente)
-    atual = db.get(BaboonAssistantRelease, assistente.published_release_id) if assistente.published_release_id else None
-    if atual and atual.assistant_id == assistente.id and _mesma_copia(atual.snapshot, copia):
-        return atual, False
+    for release_id in (assistente.pending_release_id, assistente.published_release_id):
+        salva = _versao_do_agente(db, assistente, release_id)
+        if salva is not None and _mesma_versao(db, salva, copia):
+            return salva, False
     ultimo = (
         db.query(func.max(BaboonAssistantRelease.version_number))
         .filter(BaboonAssistantRelease.assistant_id == assistente.id)
@@ -5303,6 +5967,7 @@ def listar_versoes_do_assistente(db: Session, usuario: User, assistant_id: int) 
                 "published_at": versao.published_at.isoformat() if versao.published_at else None,
                 "published_by_username": nomes.get(versao.published_by_user_id),
                 "live": bool(assistente.published) and assistente.published_release_id == versao.id,
+                "pending": assistente.pending_release_id == versao.id,
                 "provider_name": provedor.get("name"),
                 "model": provedor.get("model"),
                 "instructions": copia.get("instructions") or "",
@@ -5314,13 +5979,14 @@ def listar_versoes_do_assistente(db: Session, usuario: User, assistant_id: int) 
 def voltar_para_versao(db: Session, actor: User, assistant_id: int, release_id: int) -> BaboonAssistant:
     """
     Quem conversa passa a usar uma versão anterior. O rascunho não muda.
+    As máquinas são as de hoje; só sem nenhuma valem as daquela versão.
     Recusa se o provedor, a Fonte ou a versão da Fonte daquela cópia
     já foram excluídos.
     """
 
     if not pode_gerenciar(db, actor):
         raise AssistantServiceError(403, "Só quem gerencia os agentes publica versões.")
-    assistente = _obter_assistente(db, assistant_id)
+    assistente = _travar_assistente(db, assistant_id)
     versao = db.get(BaboonAssistantRelease, release_id)
     if not versao or versao.assistant_id != assistente.id:
         raise AssistantServiceError(404, "Versão não encontrada.")
@@ -5344,14 +6010,17 @@ def voltar_para_versao(db: Session, actor: User, assistant_id: int, release_id: 
             raise AssistantServiceError(
                 409, "Uma fonte (ou a versão dela) usada nesta versão foi excluída. Não dá para voltar para ela."
             )
-    if not _maquinas_de_ia_atuais(db, [str(i) for i in copia.get("ai_devices") or []]):
+    atual = _versao_do_agente(db, assistente, assistente.published_release_id)
+    maquinas = _maquinas_de_ia_atuais(db, release_devices.lista_da_versao(db, atual)) if atual else []
+    maquinas = maquinas or _maquinas_de_ia_atuais(db, release_devices.lista_da_versao(db, versao))
+    if not maquinas:
         raise AssistantServiceError(
             409,
-            "Esta versão não tem máquina de IA que ainda seja de IA. Não dá para voltar para ela: "
+            "Nem o agente nem esta versão têm máquina que ainda seja de IA. Não dá para voltar para ela: "
             "escolha as máquinas no agente e publique.",
         )
-    assistente.published_release_id = versao.id
-    assistente.published = True
+    _definir_maquinas(db, versao, maquinas)
+    _por_no_ar(assistente, versao.id)
     assistente.updated_at = _utcnow()
     registrar_auditoria(
         db, event="assistant.restore", outcome="changed", message="Agente voltou para uma versão anterior.",

@@ -252,7 +252,12 @@ class UsarComVariavelTests(_Base):
 
     def test_nenhum_campo_cru_do_provedor_fora_do_lugar_certo(self):
         """Um campo lido direto mandaria o texto {{global:X}} ao provedor."""
-        permitidas = {"serializar_provedor", "salvar_provedor", "_resolver_provedor", "_snapshot_do_rascunho"}
+        # _copia_do_provedor guarda o texto na versão; _serve_de_reserva só
+        # olha se o molde é de sessão. Nenhuma das duas monta pedido.
+        permitidas = {
+            "serializar_provedor", "salvar_provedor", "_resolver_provedor", "_copia_do_provedor",
+            "_serve_de_reserva",
+        }
         padrao = re.compile(r"\b(?:linha|provedor\.linha|provider)\.(?:base_url|template|model)\b")
         culpadas = []
         for nome, funcao in inspect.getmembers(service, inspect.isfunction):

@@ -23,21 +23,27 @@
 // "Conhecimento e anexos": tamanho dos arquivos das bases, leitura
 // dos sites e anexos do chat (tipos, tamanho, quantidade, prazo).
 //
+// "Leitura de PDF": onde o PDF é lido (Lion ou máquina de IA) e
+// qual leitor (pypdf, pdfminer.six, pypdfium2 ou um provedor de
+// documentos). Qualquer combinação vale; padrão Lion + pypdf. Vale
+// para as bases e para os anexos do chat.
+//
 // Antes de salvar uma mudança de consultas, tempo total ou tetos,
 // a tela pergunta ao servidor quais agentes mudam de limite e
 // mostra a lista para confirmar.
 // ============================================================
 
 import { Lock, LockOpen, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
-import type { AffectedAgent, AssistantSettings, AssistantSettingsSave } from "../../../types/baboonAssistants";
+import type { AffectedAgent, AssistantSettings, AssistantSettingsSave, PdfReader, PdfReaderLocation } from "../../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
 import { Button } from "../../ui/Button";
 import FeedbackBanner from "../../ui/FeedbackBanner";
+import PremiumSelect from "../../ui/PremiumSelect";
 import { Switch } from "../../ui/Switch";
 import { TextField } from "../../ui/TextField";
 import { formatAssistantDate } from "./assistantFormat";
@@ -49,7 +55,22 @@ import { contentFilterDraftError, sameMasks, sameTerms, termsFromText, termsToTe
 const CEILINGS_CONFIRMATION = "ALTERAR LIMITES";
 
 // Os tipos de anexo são uma lista, não um número.
-type NumberKey = Exclude<keyof AssistantSettingsSave, "confirmation" | "attachment_types" | "content_filter">;
+type NumberKey = Exclude<
+    keyof AssistantSettingsSave,
+    "confirmation" | "attachment_types" | "content_filter" | "pdf_reader_location" | "pdf_reader" | "pdf_reader_provider_id"
+>;
+
+const PDF_LOCATIONS: Array<{ id: PdfReaderLocation; name: string; hint: string }> = [
+    { id: "lion", name: "No Lion (servidor)", hint: "Funciona mesmo com as máquinas de IA desligadas." },
+    { id: "cheetah", name: "Na máquina de IA (Cheetah)", hint: "O PDF é lido num Device com Função IA, fora do servidor. Precisa de pelo menos uma máquina ligada. PDF acima de cerca de 1,4 MB exige Cheetah 1.0.14 ou mais novo." },
+];
+
+const PDF_READERS: Array<{ id: PdfReader; name: string; hint: string }> = [
+    { id: "pypdf", name: "pypdf (padrão)", hint: "Leve. Bom para PDF comum." },
+    { id: "pdfminer", name: "pdfminer.six", hint: "Mantém melhor a ordem do texto em colunas e tabelas." },
+    { id: "pypdfium2", name: "pypdfium2", hint: "Rápido. Usa o motor de PDF do Chrome." },
+    { id: "externo", name: "Leitor externo (provedor de documentos)", hint: "Um serviço por API, por exemplo para PDF escaneado. Configure em Provedores de IA, com a finalidade Documentos." },
+];
 
 type NumberField = { key: NumberKey; label: string; description: string; min: number; max?: number };
 
@@ -224,6 +245,17 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
         mask: settings.content_filter.mask,
         topic: "",
     }));
+    const [pdfLocation, setPdfLocation] = useState<PdfReaderLocation>(settings.pdf_reader_location);
+    const [pdfReader, setPdfReader] = useState<PdfReader>(settings.pdf_reader);
+    const [pdfProvider, setPdfProvider] = useState(settings.pdf_reader_provider_id ? String(settings.pdf_reader_provider_id) : "");
+    const providers = useMcpResource(baboonAssistantsApi.listProviders, {
+        enabled: true,
+        errorMessage: "Não foi possível carregar os provedores de documentos.",
+    });
+    const documentProviders = useMemo(
+        () => (providers.data ?? []).filter((item) => item.purpose === "documentos"),
+        [providers.data],
+    );
     const [unlocked, setUnlocked] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
@@ -231,11 +263,16 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
     const errors = Object.fromEntries(ALL_FIELDS.map((field) => [field.key, fieldError(form[field.key], field.min, field.max)])) as Record<NumberKey, string>;
     const typesError = types.length === 0 ? "Escolha pelo menos um tipo." : "";
     const filterError = contentFilterDraftError(filter, false);
-    const hasErrors = ALL_KEYS.some((key) => errors[key]) || Boolean(typesError) || Boolean(filterError);
+    const pdfProviderError = pdfReader === "externo" && !pdfProvider ? "Escolha o provedor de documentos." : "";
+    const hasErrors = ALL_KEYS.some((key) => errors[key]) || Boolean(typesError) || Boolean(filterError) || Boolean(pdfProviderError);
+    const pdfProviderId = pdfReader === "externo" && pdfProvider ? Number(pdfProvider) : null;
+    const pdfChanged = pdfLocation !== settings.pdf_reader_location
+        || pdfReader !== settings.pdf_reader
+        || pdfProviderId !== (settings.pdf_reader === "externo" ? settings.pdf_reader_provider_id : null);
     const typesChanged = !sameTypes(types, settings.attachment_types);
     const filterChanged = !sameTerms(termsFromText(filter.blocked), settings.content_filter.blocked_terms)
         || !sameMasks(filter.mask, settings.content_filter.mask);
-    const changed = typesChanged || filterChanged || ALL_KEYS.some((key) => form[key].trim() !== String(settings[key]));
+    const changed = typesChanged || filterChanged || pdfChanged || ALL_KEYS.some((key) => form[key].trim() !== String(settings[key]));
     const ceilingsChanged = CEILING_FIELDS.some(({ key }) => form[key].trim() !== String(settings[key]));
 
     const set = (key: NumberKey, value: string) => setForm((current) => ({ ...current, [key]: value }));
@@ -267,6 +304,9 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
             ...numbers,
             attachment_types: types,
             content_filter: { blocked_terms: termsFromText(filter.blocked), mask: filter.mask },
+            pdf_reader_location: pdfLocation,
+            pdf_reader: pdfReader,
+            pdf_reader_provider_id: pdfProviderId,
             confirmation: ceilingsChanged ? CEILINGS_CONFIRMATION : null,
         };
         try {
@@ -351,6 +391,59 @@ function SettingsForm({ settings, onSaved }: { settings: AssistantSettings; onSa
                         onChange={(event) => set(field.key, event.target.value)}
                     />
                 ))}
+            </section>
+
+            <section className="assistant-settings__group" aria-labelledby="assistant-settings-pdf">
+                <h3 id="assistant-settings-pdf">Leitura de PDF</h3>
+                <p>Vale para os PDFs das bases de Conhecimento e para os PDFs anexados no chat. Um PDF que já falhou só é lido de novo com Reprocessar.</p>
+                <div className="ui-field">
+                    <label className="ui-field__label" htmlFor="assistant-settings-pdf-location">Onde ler</label>
+                    <PremiumSelect
+                        id="assistant-settings-pdf-location"
+                        aria-label="Onde ler"
+                        value={pdfLocation}
+                        onChange={(change) => setPdfLocation(change.target.value as PdfReaderLocation)}
+                    >
+                        {PDF_LOCATIONS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </PremiumSelect>
+                    <p className="ui-field__description">{PDF_LOCATIONS.find((item) => item.id === pdfLocation)?.hint}</p>
+                </div>
+                <div className="ui-field">
+                    <label className="ui-field__label" htmlFor="assistant-settings-pdf-reader">Leitor</label>
+                    <PremiumSelect
+                        id="assistant-settings-pdf-reader"
+                        aria-label="Leitor"
+                        value={pdfReader}
+                        onChange={(change) => setPdfReader(change.target.value as PdfReader)}
+                    >
+                        {PDF_READERS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </PremiumSelect>
+                    <p className="ui-field__description">{PDF_READERS.find((item) => item.id === pdfReader)?.hint}</p>
+                </div>
+                {pdfReader === "externo" && (
+                    <div className="ui-field">
+                        <label className="ui-field__label" htmlFor="assistant-settings-pdf-provider">Provedor de documentos</label>
+                        <PremiumSelect
+                            id="assistant-settings-pdf-provider"
+                            aria-label="Provedor de documentos"
+                            value={pdfProvider}
+                            onChange={(change) => setPdfProvider(change.target.value)}
+                        >
+                            <option value="">Escolha um provedor</option>
+                            {documentProviders.map((item) => (
+                                <option key={item.id} value={String(item.id)}>{item.name}</option>
+                            ))}
+                        </PremiumSelect>
+                        <p className="ui-field__description">
+                            {providers.error
+                                ? providers.error
+                                : documentProviders.length === 0 && !providers.loading
+                                    ? "Nenhum provedor com a finalidade Documentos. Crie um em Provedores de IA."
+                                    : "A chave fica guardada no provedor e nunca aparece aqui."}
+                        </p>
+                        {pdfProviderError && <span className="ui-field__error" role="alert">{pdfProviderError}</span>}
+                    </div>
+                )}
             </section>
 
             <section className="assistant-settings__group" aria-labelledby="assistant-settings-attachments">

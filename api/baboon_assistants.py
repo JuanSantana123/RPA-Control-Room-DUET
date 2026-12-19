@@ -42,6 +42,8 @@ from schemas.baboon_assistants import (
     AssistantAuditItem,
     AssistantAuditPage,
     AssistantPublicItem,
+    AssistantDeviceAdd,
+    AssistantDevicesStatus,
     AssistantPublish,
     AssistantReleaseItem,
     AssistantRunCancel,
@@ -76,6 +78,7 @@ from schemas.baboon_assistants import (
     ProviderTemplatePreset,
     RoleOption,
     UserOption,
+    SourceErrorDetail,
     SourceItem,
     SourceSave,
     SourceTestRequest,
@@ -161,6 +164,7 @@ def _exigir_algum_acesso(
 _CAMPOS_QUE_MANTEM = (
     "model", "creativity", "output_format", "output_schema", "guardrails", "content_filter", "knowledge_base_ids",
     "icon", "owner_user_id", "starter_prompts", "memory_mode", "memory_turns", "fallback_model",
+    "fallback_providers",
     "chat_files_mode", "chat_files_base_id", "mcp_servers",
 )
 
@@ -897,10 +901,97 @@ def publicar_assistente(
     usuario=Depends(require_permission(RESOURCE, "manage")),
 ):
     try:
-        assistente = service.publicar_assistente(db, usuario, assistant_id, payload.published)
+        assistente = service.publicar_assistente(
+            db, usuario, assistant_id, payload.published, wait_for=payload.wait_for
+        )
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
     return _assistente_admin(db, usuario, assistente)
+
+
+@router.delete(
+    "/admin/assistants/{assistant_id}/publication/pending",
+    response_model=AssistantAdminItem,
+    summary="Cancelar a publicação que espera as máquinas de IA",
+    description="A versão no ar não muda.",
+)
+def cancelar_publicacao(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        assistente = service.cancelar_publicacao(db, usuario, assistant_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return _assistente_admin(db, usuario, assistente)
+
+
+@router.get(
+    "/admin/assistants/{assistant_id}/devices",
+    response_model=AssistantDevicesStatus,
+    summary="Máquinas de IA do agente publicado e o preparo de cada uma",
+)
+def listar_maquinas_do_agente(
+    assistant_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_criar_ou_gerenciar),
+):
+    try:
+        return AssistantDevicesStatus(**service.maquinas_do_agente(db, usuario, assistant_id))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+def _mudar_maquina(mudar, db: Session, usuario: User, assistant_id: int, agent_id: str) -> AssistantDevicesStatus:
+    try:
+        mudar(db, usuario, assistant_id, agent_id)
+        return AssistantDevicesStatus(**service.maquinas_do_agente(db, usuario, assistant_id))
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+
+
+@router.post(
+    "/admin/assistants/{assistant_id}/devices",
+    response_model=AssistantDevicesStatus,
+    summary="Adicionar máquina de IA sem publicar versão nova",
+    description="Instala tudo nela e ela passa a atender quando ficar pronta.",
+)
+def adicionar_maquina(
+    assistant_id: int,
+    payload: AssistantDeviceAdd,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return _mudar_maquina(service.adicionar_maquina, db, usuario, assistant_id, payload.agent_id)
+
+
+@router.delete(
+    "/admin/assistants/{assistant_id}/devices/{agent_id}",
+    response_model=AssistantDevicesStatus,
+    summary="Tirar máquina de IA sem publicar versão nova",
+)
+def tirar_maquina(
+    assistant_id: int,
+    agent_id: str,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return _mudar_maquina(service.tirar_maquina, db, usuario, assistant_id, agent_id)
+
+
+@router.post(
+    "/admin/assistants/{assistant_id}/devices/{agent_id}/retry",
+    response_model=AssistantDevicesStatus,
+    summary="Tentar preparar a máquina de IA de novo",
+)
+def tentar_maquina_de_novo(
+    assistant_id: int,
+    agent_id: str,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    return _mudar_maquina(service.tentar_maquina_de_novo, db, usuario, assistant_id, agent_id)
 
 
 @router.get(
@@ -1716,6 +1807,8 @@ def testar_provedor(
         return ActionResult(
             message=f"Conexão com o provedor confirmada. Cada vetor tem {resultado['dimensions']} dimensões."
         )
+    if resultado and resultado.get("pages"):
+        return ActionResult(message="Conexão com o provedor confirmada. O PDF de teste foi lido.")
     return ActionResult(message="Conexão com o provedor confirmada.")
 
 
@@ -1799,6 +1892,30 @@ def obter_execucao(
     return AssistantRunDetail(**service.serializar_execucao(
         linha, etapas, pode_cancelar=service.pode_cancelar_execucao(db, usuario, linha),
     ))
+
+
+@router.get(
+    "/admin/run-steps/{step_id}/error",
+    response_model=SourceErrorDetail,
+    summary="Ver detalhes do erro de uma Fonte",
+    description=(
+        "Busca na máquina o que a Fonte escreveu ao falhar. O Control Room "
+        "audita quem abriu e não guarda o conteúdo."
+    ),
+)
+@_fora_da_fila_comum
+def ver_erro_da_fonte(
+    step_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    usuario=Depends(require_permission(RESOURCE, "manage")),
+):
+    try:
+        detalhe = service.ver_erro_da_fonte(db, usuario, step_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    response.headers["Cache-Control"] = "no-store"
+    return SourceErrorDetail(**detalhe)
 
 
 @router.post(

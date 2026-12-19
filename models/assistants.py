@@ -60,7 +60,7 @@ KNOWLEDGE_LEVELS = ("ler", "contribuir", "promover")
 KNOWLEDGE_DOCUMENT_STATES = ("pendente", "processando", "pronta", "falha", "revogada")
 
 # Uso de um provedor de IA: responder nos agentes ou preparar vetores.
-AI_PROVIDER_PURPOSES = ("conversa", "embeddings")
+AI_PROVIDER_PURPOSES = ("conversa", "embeddings", "documentos")
 
 # Onde ficam os vetores de uma base: o banco padrão do Lion (pgvector),
 # outro PostgreSQL com pgvector ou um serviço por HTTP (molde livre).
@@ -84,7 +84,7 @@ class BaboonAiProvider(Base):
             name="ck_baboon_ai_providers_kind",
         ),
         CheckConstraint(
-            "purpose IN ('conversa', 'embeddings')",
+            "purpose IN ('conversa', 'embeddings', 'documentos')",
             name="ck_baboon_ai_providers_purpose",
         ),
     )
@@ -257,6 +257,14 @@ class BaboonAssistantSettings(Base):
 
     __table_args__ = (
         CheckConstraint("id = 1", name="ck_baboon_assistant_settings_single_row"),
+        CheckConstraint(
+            "pdf_reader_location IN ('lion', 'cheetah')",
+            name="ck_baboon_assistant_settings_pdf_reader_location",
+        ),
+        CheckConstraint(
+            "pdf_reader IN ('pypdf', 'pdfminer', 'pypdfium2', 'externo')",
+            name="ck_baboon_assistant_settings_pdf_reader",
+        ),
     )
 
     id = Column(Integer, primary_key=True)
@@ -300,6 +308,17 @@ class BaboonAssistantSettings(Base):
     # e resposta de todos os agentes: {"blocked_terms": [...], "mask":
     # ["cpf", "email", "cartao"]}. Vazio = sem filtro.
     content_filter = Column(JSONB, nullable=True)
+
+    # Leitura de PDF (bases e anexos): onde ("lion" ou "cheetah", a
+    # máquina de IA) e qual leitor. "externo" usa um provedor de
+    # documentos (molde livre), guardado em pdf_reader_provider_id.
+    pdf_reader_location = Column(String(10), nullable=False, default="lion", server_default="lion")
+    pdf_reader = Column(String(12), nullable=False, default="pypdf", server_default="pypdf")
+    pdf_reader_provider_id = Column(
+        Integer,
+        ForeignKey("baboon_ai_providers.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
 
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
@@ -472,6 +491,18 @@ class BaboonAssistant(Base):
         nullable=True,
     )
 
+    # Versão esperando as máquinas de IA ficarem prontas. Enquanto isso,
+    # a publicada continua respondendo.
+    pending_release_id = Column(
+        Integer,
+        ForeignKey("baboon_assistant_releases.id", ondelete="SET NULL", use_alter=True,
+                   name="fk_baboon_assistants_pending_release"),
+        nullable=True,
+    )
+
+    # "all" = espera todas as máquinas; "any" = basta uma pronta.
+    pending_mode = Column(String(10), nullable=True)
+
     # "Pode agir": liberado com confirmação digitada. Sem ele, o
     # assistente não usa provedor que age nem funções que agem.
     can_act = Column(Boolean, nullable=False, default=False, server_default="false")
@@ -518,6 +549,9 @@ class BaboonAssistant(Base):
     # Modelo reserva: usado só quando o provedor falha (tempo, 5xx,
     # 429). NULL = desligado.
     fallback_model = Column(String(80), nullable=True)
+    # Provedores reserva, na ordem de uso, tentados depois do modelo
+    # reserva: [{"provider_id": 2, "model": null}]. NULL = nenhum.
+    fallback_providers = Column(JSONB(none_as_null=True), nullable=True)
 
     # Arquivos recebidos no chat: "request" (ficam só no pedido) ou
     # "base" (também entram na base escolhida).
@@ -662,6 +696,50 @@ class BaboonAssistantDevice(Base):
         primary_key=True,
         index=True,
     )
+
+
+class BaboonAssistantReleaseDevice(Base):
+    """Máquina de IA de uma versão e o estado do preparo nela.
+
+    A versão é imutável; esta lista não. Dá para pôr e tirar máquina
+    sem publicar de novo.
+    """
+
+    __tablename__ = "baboon_assistant_release_devices"
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pendente', 'instalando', 'pronta', 'falhou')",
+            name="ck_baboon_release_device_status",
+        ),
+    )
+
+    release_id = Column(
+        Integer,
+        ForeignKey("baboon_assistant_releases.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    agent_id = Column(
+        String,
+        ForeignKey("agents.agent_id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+
+    status = Column(String(20), nullable=False, default="pendente")
+
+    # Modo de execução em que a máquina foi preparada. Trocou, prepara de novo.
+    run_mode = Column(String(20), nullable=True)
+
+    # Só código seguro; nunca a resposta da máquina.
+    error_code = Column(String(60), nullable=True)
+
+    attempts = Column(Integer, nullable=False, default=0)
+
+    next_attempt_at = Column(DateTime, nullable=True)
+
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 # ============================================================
@@ -1147,7 +1225,7 @@ class BaboonAssistantAuditEvent(Base):
 ASSISTANT_RUN_STATUSES = (
     "na_fila", "rodando", "aguardando_aprovacao", "concluida", "falhou", "cancelada", "interrompida",
 )
-ASSISTANT_RUN_STEP_KINDS = ("ia", "fonte", "conhecimento", "aprovacao", "mcp")
+ASSISTANT_RUN_STEP_KINDS = ("ia", "fonte", "conhecimento", "aprovacao", "mcp", "leitor_pdf")
 ASSISTANT_RUN_STEP_STATUSES = (
     "rodando", "ok", "falhou", "cancelada", "aguardando", "aprovada", "negada", "interrompida",
 )
@@ -1233,6 +1311,8 @@ class BaboonAssistantRunStep(Base):
 
     agent_id = Column(String(100), nullable=True, index=True)
     device_name = Column(String(200), nullable=True)
+    # Id enviado à máquina nesta chamada: acha lá o texto do erro.
+    request_id = Column(String(64), nullable=True)
     attempt = Column(Integer, nullable=True)
 
     status = Column(String(20), nullable=False, index=True)

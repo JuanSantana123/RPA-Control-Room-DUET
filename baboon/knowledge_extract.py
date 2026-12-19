@@ -302,34 +302,115 @@ def _xlsx(conteudo: bytes) -> Extraido:
     return Extraido(None, unidades)
 
 
-def _pdf(conteudo: bytes) -> Extraido:
+# Leitores de PDF que a empresa pode escolher (Configurações > Conhecimento).
+# Todos devolvem uma Unidade("página", n, texto) por página com texto, para
+# os trechos e as citações não mudarem com o leitor. PyMuPDF fica de fora
+# (AGPL). Um leitor que falha não troca sozinho para outro.
+LEITORES_PDF = ("pypdf", "pdfminer", "pypdfium2")
+LEITOR_PDF_PADRAO = "pypdf"
+
+_PDF_INDISPONIVEL = "Leitura de PDF indisponível neste servidor."
+_PDF_COM_SENHA = "PDF protegido por senha."
+_PDF_CORROMPIDO = "PDF corrompido ou não suportado."
+
+
+def _paginas(textos) -> Extraido:
+    unidades = []
+    for numero, texto in enumerate(textos, start=1):
+        # Sem \x00: alguns PDFs trazem, e o PostgreSQL não grava.
+        texto = (texto or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n").strip()
+        if texto:
+            unidades.append(Unidade("página", numero, texto))
+    return Extraido(None, unidades)
+
+
+def _pdf_pypdf(conteudo: bytes) -> Extraido:
     try:
         from pypdf import PdfReader
         from pypdf.errors import PdfReadError
     except ImportError as erro:
-        raise ExtracaoFalhou("Leitura de PDF indisponível neste servidor.") from erro
+        raise ExtracaoFalhou(_PDF_INDISPONIVEL) from erro
     try:
         leitor = PdfReader(io.BytesIO(conteudo))
         if leitor.is_encrypted:
-            raise ExtracaoFalhou("PDF protegido por senha.")
-        unidades = []
-        for numero, pagina in enumerate(leitor.pages, start=1):
-            texto = (pagina.extract_text() or "").strip()
-            if texto:
-                unidades.append(Unidade("página", numero, texto))
+            raise ExtracaoFalhou(_PDF_COM_SENHA)
+        return _paginas(pagina.extract_text() for pagina in leitor.pages)
     except ExtracaoFalhou:
         raise
     except (PdfReadError, ValueError, KeyError, TypeError, OSError) as erro:
-        raise ExtracaoFalhou("PDF corrompido ou não suportado.") from erro
-    return Extraido(None, unidades)
+        raise ExtracaoFalhou(_PDF_CORROMPIDO) from erro
 
 
-def extrair(tipo: str, conteudo: bytes) -> Extraido:
-    """Lê o documento já com tipo conhecido. Lança ExtracaoFalhou."""
+def _pdf_pdfminer(conteudo: bytes) -> Extraido:
+    try:
+        from pdfminer.high_level import extract_pages
+        from pdfminer.layout import LTTextContainer
+        from pdfminer.pdfdocument import PDFEncryptionError
+        from pdfminer.psexceptions import PSException
+    except ImportError as erro:
+        raise ExtracaoFalhou(_PDF_INDISPONIVEL) from erro
+    try:
+        textos = []
+        for pagina in extract_pages(io.BytesIO(conteudo)):
+            textos.append("".join(e.get_text() for e in pagina if isinstance(e, LTTextContainer)))
+        return _paginas(textos)
+    except PDFEncryptionError as erro:
+        raise ExtracaoFalhou(_PDF_COM_SENHA) from erro
+    except (PSException, ValueError, KeyError, TypeError, OSError, AssertionError) as erro:
+        raise ExtracaoFalhou(_PDF_CORROMPIDO) from erro
+
+
+_PDFIUM_ERRO_DE_SENHA = 4  # FPDF_ERR_PASSWORD
+
+
+def _pdf_pypdfium2(conteudo: bytes) -> Extraido:
+    try:
+        import pypdfium2 as pdfium
+    except ImportError as erro:
+        raise ExtracaoFalhou(_PDF_INDISPONIVEL) from erro
+    try:
+        documento = pdfium.PdfDocument(conteudo)
+    except pdfium.PdfiumError as erro:
+        if getattr(erro, "err_code", None) == _PDFIUM_ERRO_DE_SENHA:
+            raise ExtracaoFalhou(_PDF_COM_SENHA) from erro
+        raise ExtracaoFalhou(_PDF_CORROMPIDO) from erro
+    try:
+        textos = []
+        for pagina in documento:
+            try:
+                camada = pagina.get_textpage()
+                try:
+                    textos.append(camada.get_text_bounded())
+                finally:
+                    camada.close()
+            finally:
+                pagina.close()
+        return _paginas(textos)
+    except (pdfium.PdfiumError, ValueError, OSError) as erro:
+        raise ExtracaoFalhou(_PDF_CORROMPIDO) from erro
+    finally:
+        documento.close()
+
+
+_LEITORES = {"pypdf": _pdf_pypdf, "pdfminer": _pdf_pdfminer, "pypdfium2": _pdf_pypdfium2}
+
+
+def _pdf(conteudo: bytes, leitor: str = LEITOR_PDF_PADRAO) -> Extraido:
+    ler = _LEITORES.get(leitor)
+    if ler is None:
+        raise ExtracaoFalhou("Leitor de PDF desconhecido.")
+    return ler(conteudo)
+
+
+def extrair(tipo: str, conteudo: bytes, *, leitor_pdf: str = LEITOR_PDF_PADRAO) -> Extraido:
+    """Lê o documento já com tipo conhecido. Lança ExtracaoFalhou.
+
+    leitor_pdf só vale para PDF; os outros tipos têm um leitor só.
+    """
 
     try:
         if tipo == "pdf":
-            return _pdf(conteudo)
+            return _pdf(conteudo, leitor_pdf)
         if tipo == "docx":
             return _docx(conteudo)
         if tipo == "xlsx":

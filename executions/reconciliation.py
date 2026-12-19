@@ -6,6 +6,9 @@ executions.service continua reexportando estas funções.
 """
 
 from datetime import datetime
+import threading
+import time
+
 import requests
 from core.agent_transport import agent_get
 from database import SessionLocal
@@ -14,13 +17,76 @@ from models import (
     Execution,
 )
 from agents.token_security import descriptografar_agent_token
+from executions.dispatch_tracking import despacho_em_andamento
 from executions.reconciliation_observability import (
     registrar_reconciliacao_unknown,
     registrar_reconciliacao_estado_agent,
 )
 
 
+# Tempo contínuo em que a máquina precisa afirmar que não conhece a
+# execução antes de o Lion desistir dela sozinho.
+LIBERACAO_AUTOMATICA_SEGUNDOS = 120
+
+_sem_rastreio_desde: dict[int, float] = {}
+_sem_rastreio_lock = threading.Lock()
+
+
+def agora_monotonico() -> float:
+    return time.monotonic()
+
+
+def _sem_rastreio_por_tempo_suficiente(execution_id: int) -> bool:
+    agora = agora_monotonico()
+    with _sem_rastreio_lock:
+        desde = _sem_rastreio_desde.setdefault(execution_id, agora)
+    return agora - desde >= LIBERACAO_AUTOMATICA_SEGUNDOS
+
+
 def reconciliar_execucao_running(
+    execution_id: int,
+):
+    """
+    Reconcilia e libera sozinha a execução que o Device não conhece.
+
+    Só conta o tempo em que o Device respondeu, de forma contínua, que
+    não está com a execução. Qualquer outra resposta zera a contagem.
+    """
+    resultado = _reconciliar_execucao_running(execution_id)
+
+    if not resultado.pop("device_livre_desta_execucao", False):
+        with _sem_rastreio_lock:
+            _sem_rastreio_desde.pop(execution_id, None)
+        return resultado
+
+    if not _sem_rastreio_por_tempo_suficiente(execution_id):
+        return resultado
+
+    with _sem_rastreio_lock:
+        _sem_rastreio_desde.pop(execution_id, None)
+    return _finalizar_sem_rastreio(execution_id)
+
+
+def _registrar_pid_recuperado(execution_id: int, pid) -> None:
+    """Guarda o PID de um Robot que demorou a iniciar."""
+    if not isinstance(pid, int) or pid <= 0:
+        return
+    db = SessionLocal()
+    try:
+        db.query(Execution).filter(
+            Execution.id == execution_id,
+            Execution.status == "running",
+            Execution.pid.is_(None),
+        ).update({Execution.pid: pid}, synchronize_session=False)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def _reconciliar_execucao_running(
     execution_id: int,
 ):
     """
@@ -203,6 +269,18 @@ def reconciliar_execucao_running(
         "status"
     )
 
+    # Cheetah 1.0.14+ informa a execução ativa mesmo na preparação.
+    active_execution_id = estado_agent.get("active_execution_id")
+    if (
+        active_execution_id is not None
+        and str(active_execution_id) == str(execution_id)
+        and str(agent_execution_id) != str(execution_id)
+    ):
+        return {
+            "status": "running",
+            "reason": "agent_confirms_running",
+        }
+
     # O resultado precisa pertencer EXATAMENTE à Execution
     # que estamos reconciliando.
     #
@@ -242,9 +320,22 @@ def reconciliar_execucao_running(
             #
             # Portanto, preservamos o comportamento seguro:
             # a execução continua aguardando reconciliação.
+            if despacho_em_andamento(execution_id):
+                return {
+                    "status": "waiting",
+                    "reason": "dispatch_in_progress",
+                }
+
+            # Cheetah antigo ocupado pode estar preparando justamente
+            # esta execução: só o estado livre, ou outra execução ativa
+            # declarada, prova que ela não está na máquina.
             return {
                 "status": "waiting",
                 "reason": "different_agent_execution_without_pid",
+                "device_livre_desta_execucao": (
+                    estado_agent.get("execution_status") == "idle"
+                    or active_execution_id is not None
+                ),
             }
 
         try:
@@ -428,6 +519,8 @@ def reconciliar_execucao_running(
 
     # Ainda está realmente rodando.
     if agent_execution_status == "running":
+        if execution_pid is None:
+            _registrar_pid_recuperado(execution_id, last_execution.get("pid"))
 
         return {
             "status": "running",
@@ -562,6 +655,12 @@ def encerrar_execucao_nao_rastreada(
     if resultado.get("reason") != "different_agent_execution_without_pid":
 
         return resultado
+
+    return _finalizar_sem_rastreio(execution_id)
+
+
+def _finalizar_sem_rastreio(execution_id: int):
+    """Marca "unknown" a execução que o Device não conhece e sem PID."""
 
     db = SessionLocal()
 

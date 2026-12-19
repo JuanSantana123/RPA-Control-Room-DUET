@@ -38,6 +38,7 @@ import {
     runStatusTone,
 } from "./assistantFormat";
 import { AgentHeaderActions } from "./agentUi";
+import SourceErrorDetails from "./SourceErrorDetails";
 
 const PAGE_SIZE = 50;
 const POLL_MS = 3000;
@@ -77,10 +78,11 @@ function toFilters(draft: RunDraft): AssistantRunFilters {
 interface Props {
     canAudit: boolean;
     canEdit: boolean;
+    canManage: boolean;
     canUse: boolean;
 }
 
-export default function AssistantRunsPanel({ canAudit, canEdit, canUse }: Props) {
+export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUse }: Props) {
     const { confirm, notify } = useInteraction();
     const [draft, setDraft] = useState<RunDraft>(EMPTY_DRAFT);
     const [applied, setApplied] = useState<RunDraft>(EMPTY_DRAFT);
@@ -367,6 +369,7 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canUse }: Props)
                                                             <div><dt>Duração</dt><dd>{formatDuration(step.duration_ms)}</dd></div>
                                                             {step.error_code && <div><dt>Código</dt><dd><code>{step.error_code}</code></dd></div>}
                                                         </dl>
+                                                        {canManage && step.has_error_detail && <SourceErrorDetails stepId={step.id} />}
                                                     </li>
                                                 ))}
                                             </ol>

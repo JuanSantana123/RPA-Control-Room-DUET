@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 
 from auth.origin_security import obter_origins_permitidos
 from baboon import service
+from baboon.mcp_diagnostic_tools import MCP_DIAGNOSTIC_TOOLS
 from baboon.mcp_execute_tools import MCP_EXECUTE_TOOLS
 from baboon.mcp_read_tools import MCP_READ_TOOLS, McpToolInputError
 from baboon.mcp_tools import obter_ferramenta
@@ -63,7 +64,7 @@ _BEARER = "bearer "
 
 # Ferramentas que o /mcp atende. Uma ferramenta do catálogo sem
 # implementação aqui não aparece nem pode ser chamada.
-MCP_TOOLS = {**MCP_READ_TOOLS, **MCP_EXECUTE_TOOLS}
+MCP_TOOLS = {**MCP_READ_TOOLS, **MCP_DIAGNOSTIC_TOOLS, **MCP_EXECUTE_TOOLS}
 
 # Intervalo mínimo entre dois avisos no log sobre o mesmo IP que
 # passou do teto de recusas gravadas na auditoria.

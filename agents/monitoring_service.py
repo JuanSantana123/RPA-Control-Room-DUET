@@ -6,7 +6,7 @@
 #
 # - detectar ausência de heartbeat;
 # - marcar Agent como offline;
-# - encerrar execuções running associadas ao Agent.
+# - registrar as execuções running que ficaram sem confirmação.
 #
 # Este módulo não possui endpoints HTTP.
 # ============================================================
@@ -48,7 +48,11 @@ def verificar_agents_offline():
 
     Ao detectar um Agent offline:
     - altera seu status;
-    - encerra execuções running com erro.
+    - mantém as execuções running como estão.
+
+    Ausência de heartbeat não prova que o Robot parou: pode ser queda de
+    rede ou reinício do Lion. Quem decide é a reconciliação, quando o
+    Cheetah responder, ou o operador, em "Liberar máquina".
     """
 
     db = SessionLocal()
@@ -89,20 +93,14 @@ def verificar_agents_offline():
 
                     for execucao in execucoes:
 
-                        execucao.status = "error"
-                        execucao.finished_at = agora
-                        execucao.error_message = (
-                            "Agent ficou offline durante a execução"
-                        )
-
                         logger.warning(
                             (
-                                "Execução interrompida porque "
-                                "o Agent ficou offline"
+                                "Device ficou offline com execução em "
+                                "andamento; aguardando ele voltar"
                             ),
                             extra={
                                 "event": (
-                                    "execution_interrupted_agent_offline"
+                                    "execution_waiting_agent_offline"
                                 ),
                                 "execution_id": execucao.id,
                                 "agent_id": agent.agent_id,

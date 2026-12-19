@@ -112,6 +112,8 @@ export function AssistantReleasesDialog({
                             <div className="mcp-tool-row__actions">
                                 {release.live ? (
                                     <span className="mcp-status mcp-status--active">Em uso</span>
+                                ) : release.pending ? (
+                                    <span className="mcp-status mcp-status--warning">Preparando máquinas</span>
                                 ) : canManage && confirmingId === release.id ? (
                                     <>
                                         <Button variant="ghost" size="sm" disabled={restoringId !== null} onClick={() => setConfirmingId(null)}>

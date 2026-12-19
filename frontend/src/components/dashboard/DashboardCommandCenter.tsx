@@ -10,7 +10,7 @@ interface DashboardCommandCenterProps {
 
 const shortcuts = [
   { to: "/automations/build?action=new", label: "Criar automação", description: "Abrir construção e publicação", permission: "Development:create", icon: Code2 },
-  { to: "/agents", label: "Gerenciar dispositivos", description: "Revisar capacidade de execução", permission: "Agents:view", icon: MonitorCheck },
+  { to: "/devices", label: "Gerenciar dispositivos", description: "Revisar capacidade de execução", permission: "Agents:view", icon: MonitorCheck },
   { to: "/schedules", label: "Planejar execuções", description: "Acessar agendamentos", permission: "Schedules:view", icon: CalendarClock },
 ];
 

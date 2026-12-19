@@ -69,6 +69,13 @@ interface ExecutionsTableProps {
         agentId: string
     ) => void | Promise<void>;
 
+    // Solta a máquina presa por uma execução.
+    releasingExecutionId: number | null;
+    onReleaseMachine: (
+        executionId: number,
+        agentId: string
+    ) => void | Promise<void>;
+
     onCancelExecution: (
         executionId: number
     ) => void | Promise<void>;
@@ -89,6 +96,8 @@ function ExecutionsTable({
     canCancel,
     onViewDetails,
     onStopExecution,
+    releasingExecutionId,
+    onReleaseMachine,
     onCancelExecution,
 }: ExecutionsTableProps) {
 
@@ -198,6 +207,8 @@ function ExecutionsTable({
                                         }
                                         queueWarningSeconds={queueWarningSeconds}
                                         canStop={canStop}
+                                        releasingExecutionId={releasingExecutionId}
+                                        onReleaseMachine={onReleaseMachine}
                                         canCancel={canCancel}
                                         onViewDetails={
                                             onViewDetails

@@ -27,6 +27,7 @@ from models import (
     BaboonAssistantAuditEvent,
     BaboonAssistantDevice,
     BaboonAssistantRelease,
+    BaboonAssistantReleaseDevice,
     BaboonConversation,
     BaboonMessage,
     BaboonMessageReference,
@@ -83,6 +84,7 @@ class AssistantDevicesTests(unittest.TestCase):
         """Como fica um assistente publicado antes desta mudança."""
 
         self.db.query(BaboonAssistantDevice).delete()
+        self.db.query(BaboonAssistantReleaseDevice).delete()
         self.db.commit()
         versao = self.db.get(BaboonAssistantRelease, self.assistente.published_release_id)
         copia = dict(versao.snapshot)
@@ -182,14 +184,24 @@ class AssistantDevicesTests(unittest.TestCase):
         novo = self._salvar(assistant_id=None, name="Novo")
         self.assertFalse(self._admin(novo)["live_without_ai_devices"])
 
-    def test_voltar_para_versao_sem_maquinas_e_recusado(self):
+    def test_voltar_para_versao_sem_maquinas_usa_as_de_hoje(self):
         self._versao_antiga_sem_maquinas()
         antiga = self.assistente.published_release_id
         self._salvar(ai_device_ids=["ia-2"], instructions="Nova.")
         self._publicar()
+        service.voltar_para_versao(self.db, self.admin, self.assistente.id, antiga)
+        self.assertEqual(service._config_publicada(self.db, self.assistente).ai_devices, ["ia-2"])
+
+    def test_voltar_sem_nenhuma_maquina_de_ia_e_recusado(self):
+        self._versao_antiga_sem_maquinas()
+        antiga = self.assistente.published_release_id
+        self._salvar(ai_device_ids=["ia-2"], instructions="Nova.")
+        self._publicar()
+        self.db.get(Agent, "ia-2").workload_role = "rpa"
+        self.db.commit()
         erro = self._erro(lambda: service.voltar_para_versao(self.db, self.admin, self.assistente.id, antiga))
         self.assertEqual(erro.status_code, 409)
-        self.assertIn("máquina de IA", erro.message)
+        self.assertIn("máquina que ainda seja de IA", erro.message)
 
     # ------------------------------------------------------------ perguntar
 

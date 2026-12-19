@@ -28,7 +28,7 @@ AnsweredBy = Literal["lion_ai", "source_code"]
 # Provedores
 # ------------------------------------------------------------
 
-ProviderPurpose = Literal["conversa", "embeddings"]
+ProviderPurpose = Literal["conversa", "embeddings", "documentos"]
 
 
 class ProviderSave(BaseModel):
@@ -172,6 +172,8 @@ class SourceTestResult(BaseModel):
     error: str | None
     # Tipo do erro e linha dentro da Fonte; nunca a mensagem.
     error_detail: str | None
+    # Etapa para "Ver detalhes do erro"; None quando não há o que buscar.
+    error_step_id: int | None = None
     results: list[SourceTestExcerpt]
     # Texto livre devolvido pela função (ou a resposta, no modo responder).
     text: str | None = None
@@ -222,6 +224,13 @@ class ContentFilterAgent(ContentFilterCompany):
     topic_terms: list[str] = Field(default_factory=list, max_length=200)
 
 
+class FallbackProvider(BaseModel):
+    """Provedor reserva. Sem modelo, vale o do provedor."""
+
+    provider_id: int
+    model: str | None = Field(default=None, max_length=200)
+
+
 class AssistantSave(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
@@ -269,6 +278,8 @@ class AssistantSave(BaseModel):
     memory_mode: str | None = Field(default=None, max_length=20)
     memory_turns: int | None = None
     fallback_model: str | None = Field(default=None, max_length=200)
+    # Provedores reserva na ordem. Não vir mantém; [] (ou null) tira todos.
+    fallback_providers: list[FallbackProvider] | None = Field(default=None, max_length=20)
     chat_files_mode: str | None = Field(default=None, max_length=20)
     chat_files_base_id: int | None = None
 
@@ -286,6 +297,33 @@ class AssistantStats(BaseModel):
 
 class AssistantPublish(BaseModel):
     published: bool
+    # "all": no ar quando todas as máquinas estiverem prontas; "any": com a
+    # primeira pronta. Sem o campo, entra na hora (como antes dele existir).
+    wait_for: Literal["all", "any"] | None = None
+
+
+class AssistantDeviceAdd(BaseModel):
+    agent_id: str = Field(min_length=1, max_length=255)
+
+
+class AssistantDeviceStatus(BaseModel):
+    agent_id: str
+    name: str
+    status: Literal["pendente", "instalando", "pronta", "falhou"]
+    error: str | None = None
+    # Online e aceitando trabalho agora.
+    available: bool
+    # False: deixou de ter Função IA ou foi excluída.
+    is_ai: bool
+
+
+class AssistantDevicesStatus(BaseModel):
+    """Máquinas da versão que está entrando no ar; sem ela, da publicada."""
+
+    live_version: int | None
+    pending_version: int | None
+    pending_mode: Literal["all", "any"] | None
+    devices: list[AssistantDeviceStatus]
 
 
 class AssistantAdminItem(BaseModel):
@@ -315,6 +353,9 @@ class AssistantAdminItem(BaseModel):
     can_act: bool = False
     # Número da versão que quem conversa usa (None = nunca publicado).
     published_version: int | None = None
+    # Versão esperando as máquinas de IA ficarem prontas.
+    pending_version: int | None = None
+    pending_mode: Literal["all", "any"] | None = None
     # O rascunho tem mudanças que ainda não foram publicadas.
     draft_changed: bool = False
     # Número que a próxima publicação recebe.
@@ -336,6 +377,7 @@ class AssistantAdminItem(BaseModel):
     memory_mode: Literal["none", "turns", "summary"] = "turns"
     memory_turns: int | None = None
     fallback_model: str | None = None
+    fallback_providers: list[FallbackProvider] = Field(default_factory=list)
     chat_files_mode: Literal["request", "base"] = "request"
     chat_files_base_id: int | None = None
     # Favorito de quem pediu a lista.
@@ -352,6 +394,8 @@ class AssistantReleaseItem(BaseModel):
     published_by_username: str | None
     # É a versão que quem conversa usa agora.
     live: bool
+    # Esperando as máquinas de IA para entrar no ar.
+    pending: bool = False
     provider_name: str | None
     model: str | None
     instructions: str
@@ -384,6 +428,10 @@ class AssistantSettings(BaseModel):
     attachment_expiry_days: int
     attachment_text_max_chars: int
     content_filter: ContentFilterCompany = Field(default_factory=ContentFilterCompany)
+    # Leitura de PDF: onde e qual leitor ("externo" usa o provedor).
+    pdf_reader_location: Literal["lion", "cheetah"] = "lion"
+    pdf_reader: Literal["pypdf", "pdfminer", "pypdfium2", "externo"] = "pypdf"
+    pdf_reader_provider_id: int | None = None
     updated_at: datetime | None
 
 
@@ -411,6 +459,10 @@ class AssistantSettingsSave(BaseModel):
     attachment_text_max_chars: int | None = None
     # Filtro de conteúdo da empresa. Não vir (cliente antigo) mantém o salvo.
     content_filter: ContentFilterCompany | None = None
+    # Leitura de PDF. Não vir (cliente antigo) mantém o salvo.
+    pdf_reader_location: str | None = Field(default=None, max_length=20)
+    pdf_reader: str | None = Field(default=None, max_length=20)
+    pdf_reader_provider_id: int | None = None
     # Obrigatória ("ALTERAR LIMITES") só quando um teto muda.
     confirmation: str | None = Field(default=None, max_length=40)
 
@@ -922,7 +974,7 @@ class AssistantAuditPage(BaseModel):
 AssistantRunStatus = Literal[
     "na_fila", "rodando", "aguardando_aprovacao", "concluida", "falhou", "cancelada", "interrompida",
 ]
-AssistantRunStepKind = Literal["ia", "fonte", "conhecimento", "aprovacao", "mcp"]
+AssistantRunStepKind = Literal["ia", "fonte", "conhecimento", "aprovacao", "mcp", "leitor_pdf"]
 AssistantRunStepStatus = Literal[
     "rodando", "ok", "falhou", "cancelada", "aguardando", "aprovada", "negada", "interrompida",
 ]
@@ -964,6 +1016,24 @@ class AssistantRunStep(BaseModel):
     started_at: datetime
     finished_at: datetime | None
     duration_ms: int | None
+    # A máquina pode ter o texto do erro. Só quem gerencia consegue abrir.
+    has_error_detail: bool
+
+
+class SourceErrorItem(BaseModel):
+    when: str | None
+    operation: str | None
+    result: str | None
+    # Escrito pela Fonte: conteúdo não confiável, mostrar só como texto.
+    text: str
+
+
+class SourceErrorDetail(BaseModel):
+    """Erros da Fonte neste pedido e nesta máquina."""
+
+    step_id: int
+    device_name: str | None
+    items: list[SourceErrorItem]
 
 
 class AssistantRunDetail(AssistantRunItem):

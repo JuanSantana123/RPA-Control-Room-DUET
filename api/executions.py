@@ -16,6 +16,7 @@
 # Assim, a migração não altera o contrato atual da API.
 # ============================================================
 from pathlib import Path
+from typing import get_args
 
 import requests
 
@@ -68,12 +69,16 @@ from schemas.executions import (
     ExecutionListResponse,
     ExecutionPriorityUpdateRequest,
     ExecutionPriorityUpdateResponse,
+    ExecutionQueueWait,
+    ExecutionReleaseResponse,
 )
 
 from core.queue_policy import get_queue_warning_seconds, queue_sort_key
 
 
 from executions.cancellation import cancelar_execucao_na_fila
+from executions.queue import obter_espera_fila
+from executions.release import liberar_maquina
 from executions.service import (
     _executar_robot,
     encerrar_execucao_nao_rastreada,
@@ -87,6 +92,7 @@ from executions.agent_control_observability import (
     registrar_erro_http_stop_agent,
     registrar_resposta_invalida_stop_agent,
     registrar_stop_recusado_agent,
+    registrar_liberacao_maquina,
 )
 
 from executions.queue_management_observability import (
@@ -821,6 +827,36 @@ def stop_agent_execution(
 # ============================================================
 
 @router.post(
+    "/agents/{agent_id}/execution/release",
+    response_model=ExecutionReleaseResponse,
+    summary="Liberar máquina",
+    description=(
+        "Libera o Device preso por uma execução. A execução em andamento "
+        "termina com o resultado informado pelo Device ou como desconhecida. "
+        "Execuções na fila são preservadas."
+    ),
+)
+def release_agent_execution(
+    agent_id: str,
+    execution_id: int,
+    usuario: User = Depends(
+        require_permission("Executions", "stop")
+    ),
+):
+    resultado = liberar_maquina(agent_id, execution_id)
+
+    registrar_liberacao_maquina(
+        execution_id=execution_id,
+        agent_id=agent_id,
+        user_id=usuario.id,
+        status=resultado["status"],
+        release_status=resultado["release_status"],
+        execution_status=resultado["execution_status"],
+    )
+    return resultado
+
+
+@router.post(
     "/executions/{execution_id}/cancel",
     summary="Cancelar execução da fila",
     description=(
@@ -1016,6 +1052,35 @@ def update_execution_priority(
 #
 # A validação acontece antes da função ser executada.
 # ============================================================
+MOTIVOS_ESPERA_CONHECIDOS = frozenset(
+    get_args(ExecutionQueueWait.model_fields["reason"].annotation)
+)
+
+
+def _montar_espera_fila(
+    execution_id: int,
+    running_execution_id: int | None,
+) -> dict | None:
+    """Motivo da espera, com a execução que ocupa a máquina."""
+    espera = obter_espera_fila(execution_id)
+    if espera is None:
+        return None
+
+    reason, blocking_id = espera
+    if reason not in MOTIVOS_ESPERA_CONHECIDOS:
+        reason = "unknown"
+    if blocking_id is None and reason in {"agent_busy", "agent_reserved"}:
+        blocking_id = running_execution_id
+
+    return {
+        "reason": reason,
+        "execution_id": blocking_id,
+        "execution_active": (
+            blocking_id is not None and blocking_id == running_execution_id
+        ),
+    }
+
+
 @router.get(
     "/executions",
     response_model=ExecutionListResponse,
@@ -1115,6 +1180,12 @@ def list_executions(
             next_position = positions_by_agent.get(queued_execution.agent_id, 0) + 1
             positions_by_agent[queued_execution.agent_id] = next_position
             queue_positions[queued_execution.id] = next_position
+
+        running_by_agent = {
+            execution.agent_id: execution.id
+            for execution, _robot, _agent, _user in executions
+            if execution.status == "running"
+        }
 
         resultado = []
 
@@ -1231,6 +1302,15 @@ def list_executions(
                 ),
 
                 "queue_position": queue_positions.get(execution.id),
+
+                "queue_wait": (
+                    _montar_espera_fila(
+                        execution.id,
+                        running_by_agent.get(execution.agent_id),
+                    )
+                    if execution.status == "queued"
+                    else None
+                ),
 
                 "started_at": (
                     execution.started_at.isoformat()

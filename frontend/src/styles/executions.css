@@ -445,6 +445,16 @@
     line-height: 1.25;
 }
 
+.execution-queue-reason {
+    flex-basis: 100%;
+    max-width: 260px;
+    color: var(--color-text-secondary);
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .execution-queue-context--warning {
     color: var(--color-warning);
 }
@@ -961,9 +971,18 @@
     }
 
     .execution-modal-actions > .ui-button,
-    .execution-modal-actions > div,
-    .execution-modal-actions > div > .ui-button {
+    .execution-modal-actions > div {
         width: 100%;
+    }
+
+    /* Três ações não cabem lado a lado em 320 px: a linha quebra, o texto não. */
+    .execution-modal-actions > div {
+        flex-wrap: wrap;
+    }
+
+    .execution-modal-actions > div > .ui-button {
+        flex: 1 1 auto;
+        min-width: max-content;
     }
 
     .execution-summary-grid {

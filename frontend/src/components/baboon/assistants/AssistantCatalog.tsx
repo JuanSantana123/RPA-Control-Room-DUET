@@ -141,7 +141,8 @@ export interface AssistantCatalogProps {
     onFavorite: (item: AssistantAdminItem) => void;
     onPublish: (item: AssistantAdminItem) => void;
     onUnpublish: (item: AssistantAdminItem) => void;
-    onPublishDraft: (item: AssistantAdminItem) => void;
+    onCancelPublication: (item: AssistantAdminItem) => void;
+    onDevices: (item: AssistantAdminItem) => void;
     onRemove: (item: AssistantAdminItem) => void;
 }
 
@@ -165,7 +166,8 @@ export default function AssistantCatalog({
     onFavorite,
     onPublish,
     onUnpublish,
-    onPublishDraft,
+    onCancelPublication,
+    onDevices,
     onRemove,
 }: AssistantCatalogProps) {
     const filtersId = useId();
@@ -218,19 +220,31 @@ export default function AssistantCatalog({
         const entries: AgentMenuItem[] = [];
         if (item.can_edit) {
             entries.push({ label: "Versões", icon: <History size={15} aria-hidden="true" />, onSelect: () => onReleases(item) });
+            if (item.published || item.pending_version) {
+                entries.push({ label: "Máquinas", icon: <Server size={15} aria-hidden="true" />, onSelect: () => onDevices(item) });
+            }
         }
         entries.push({ label: "Duplicar", icon: <Copy size={15} aria-hidden="true" />, onSelect: () => onDuplicate(item) });
         if (canManage) {
-            if (item.published && item.draft_changed) {
+            if ((item.published || item.pending_version) && item.draft_changed) {
                 entries.push({
                     label: `Publicar v${item.next_version} do rascunho`,
                     icon: <Send size={15} aria-hidden="true" />,
-                    onSelect: () => onPublishDraft(item),
+                    onSelect: () => onPublish(item),
                 });
             }
-            entries.push(item.published
-                ? { label: "Retirar publicação", icon: <Undo2 size={15} aria-hidden="true" />, onSelect: () => onUnpublish(item) }
-                : { label: `Publicar v${item.next_version}`, icon: <Send size={15} aria-hidden="true" />, onSelect: () => onPublish(item) });
+            if (item.pending_version) {
+                entries.push({
+                    label: `Cancelar publicação da v${item.pending_version}`,
+                    icon: <Undo2 size={15} aria-hidden="true" />,
+                    onSelect: () => onCancelPublication(item),
+                });
+            }
+            if (item.published) {
+                entries.push({ label: "Retirar publicação", icon: <Undo2 size={15} aria-hidden="true" />, onSelect: () => onUnpublish(item) });
+            } else if (!item.pending_version) {
+                entries.push({ label: `Publicar v${item.next_version}`, icon: <Send size={15} aria-hidden="true" />, onSelect: () => onPublish(item) });
+            }
             entries.push({ label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => onRemove(item) });
         }
         return entries;
@@ -242,7 +256,8 @@ export default function AssistantCatalog({
 
     const flagsOf = (item: AssistantAdminItem): AgentBadge[] => {
         const flags: AgentBadge[] = [];
-        if (item.published && item.draft_changed) flags.push({ label: "Rascunho com mudanças", tone: "warning" });
+        if (item.pending_version) flags.push({ label: `Preparando v${item.pending_version}`, tone: "warning" });
+        if ((item.published || item.pending_version) && item.draft_changed) flags.push({ label: "Rascunho com mudanças", tone: "warning" });
         if (item.live_without_ai_devices) flags.push({ label: "Publicado sem máquina de IA", tone: "danger" });
         if (item.can_act) flags.push({ label: "Pode agir", tone: "warning" });
         return flags;

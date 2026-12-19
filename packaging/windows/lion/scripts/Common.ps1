@@ -641,6 +641,29 @@ function Reset-SavannazInstalledRuntime {
     }
 }
 
+function Remove-SavannazUnusedSourceFolders {
+    # Versões antigas do Lion executavam as Fontes e deixavam cópias extraídas em
+    # extracted e work. Hoje elas rodam no Cheetah e nada lê essas pastas.
+    # packages guarda os ZIPs publicados e nunca é tocada.
+    param([Parameter(Mandatory = $true)][string]$Root)
+    $sources = Join-Path ([IO.Path]::GetFullPath($Root)) 'app\storage\baboon_sources'
+    $removed = 0
+    foreach ($name in @('extracted', 'work')) {
+        $folder = Join-Path $sources $name
+        if (-not (Test-Path -LiteralPath $folder -PathType Container)) { continue }
+        # Um atalho de pasta levaria a limpeza para fora da instalação.
+        if ((Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        try {
+            Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction Stop
+            $removed++
+        } catch {
+            # São sobras: não conseguir apagar não invalida a instalação.
+            Write-Verbose "Pasta antiga de Fontes mantida: $name"
+        }
+    }
+    return $removed
+}
+
 # ============================================================
 # DIAGNÓSTICO DE FALHA DO INSTALADOR
 # ============================================================

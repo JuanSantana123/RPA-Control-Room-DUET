@@ -40,6 +40,8 @@ REFERENCIA = "ia"
 
 # O Cheetah aceita até 2 MB no corpo do /run: folga para o envelope.
 MAX_PEDIDO_BYTES = 1_900_000
+# Um PDF para o leitor externo: o Cheetah 1.0.14 aceita 96 MB no /run.
+MAX_PEDIDO_DOCUMENTO_BYTES = 90_000_000
 
 # A fonte desiste um pouco antes do corte do Cheetah, para devolver
 # "tempo" em vez de ser encerrada.
@@ -160,10 +162,11 @@ def pacote_da_ia() -> tuple[str, bytes]:
     return hashlib.sha256(conteudo).hexdigest(), conteudo
 
 
-def garantir_pacote() -> str:
-    """Grava o pacote onde os pacotes das Fontes ficam, se faltar."""
+def garantir_pacote(pacote: tuple[str, bytes] | None = None) -> str:
+    """Grava o pacote interno (por padrão o da IA) junto dos pacotes das
+    Fontes, se faltar."""
 
-    sha256, conteudo = pacote_da_ia()
+    sha256, conteudo = pacote or pacote_da_ia()
     destino = caminho_pacote(sha256)
     try:
         if hashlib.sha256(destino.read_bytes()).hexdigest() == sha256:
@@ -194,6 +197,7 @@ class TransporteNaMaquina(httpx2.BaseTransport):
         *,
         prazo_final: float,
         limite_resposta: int,
+        limite_pedido: int = MAX_PEDIDO_BYTES,
         relogio=time.monotonic,
         dormir=time.sleep,
         aleatorio=random.random,
@@ -201,6 +205,7 @@ class TransporteNaMaquina(httpx2.BaseTransport):
         self.executor = executor
         self.prazo_final = prazo_final
         self.limite_resposta = limite_resposta
+        self.limite_pedido = limite_pedido
         self._relogio = relogio
         self._dormir = dormir
         self._aleatorio = aleatorio
@@ -218,7 +223,7 @@ class TransporteNaMaquina(httpx2.BaseTransport):
             if nome.lower() not in _CABECALHOS_DO_ENVIO
         }
         tamanho = len(conteudo) + len(url) + sum(len(k) + len(v) for k, v in cabecalhos.items())
-        if tamanho > MAX_PEDIDO_BYTES:
+        if tamanho > self.limite_pedido:
             raise ProviderError("pedido_grande_ia")
         try:
             corpo = json.loads(conteudo) if conteudo else None
@@ -327,6 +332,8 @@ def criar_transporte(
     db: Session,
     limites: ai_provider.Limites | None = None,
     permitidos: list[str] | None = None,
+    *,
+    limite_pedido: int = MAX_PEDIDO_BYTES,
 ) -> TransporteNaMaquina:
     """Transporte de uma pergunta. Os Devices de IA são lidos na primeira
     chamada e o banco é solto logo depois (ExecutorRemoto).
@@ -339,12 +346,14 @@ def criar_transporte(
         executor,
         prazo_final=time.monotonic() + limites.answer_deadline_seconds,
         limite_resposta=limites.max_response_bytes,
+        limite_pedido=limite_pedido,
     )
 
 
 __all__ = [
     "FONTE_IA",
     "MAX_PEDIDO_BYTES",
+    "MAX_PEDIDO_DOCUMENTO_BYTES",
     "TransporteNaMaquina",
     "criar_transporte",
     "garantir_pacote",

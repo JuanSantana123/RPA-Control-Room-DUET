@@ -34,6 +34,7 @@ import type {
     AssistantAdminItem,
     AssistantSave,
     ChatFilesMode,
+    FallbackProvider,
     FolderItem,
     KnowledgeBaseItem,
     McpServerOption,
@@ -50,10 +51,12 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import PremiumSelect from "../../ui/PremiumSelect";
 import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
+import AssistantFallbackProviders from "./AssistantFallbackProviders";
 import ContentFilterFields from "./ContentFilterFields";
 import { contentFilterDraftError, termsFromText, termsToText, type ContentFilterDraft } from "./contentFilter";
 import { TextField } from "../../ui/TextField";
 import { AGENT_ICONS } from "./agentIconCatalog";
+import { fallbackProvidersError, isSessionProvider } from "./fallbackProviders";
 import { folderOptions, folderPath, formatFolderPath } from "./assistantFolders";
 import {
     AI_ROLE_LABELS,
@@ -111,10 +114,6 @@ function EditorSection({ sectionKey, number, hint, children }: { sectionKey: Sec
             {children}
         </section>
     );
-}
-
-function isSessionProvider(provider: ProviderItem | null): boolean {
-    return Boolean(provider && provider.template && typeof provider.template === "object" && "sessao" in provider.template);
 }
 
 function usesCreativity(provider: ProviderItem | null): boolean {
@@ -181,6 +180,7 @@ export default function AssistantEditorDialog({
     const initialProvider = providers.find((item) => item.id === (current?.provider_id ?? providers[0]?.id)) ?? null;
     const [modelChoice, setModelChoice] = useState(() => initialModelChoice(current?.model ?? "", initialProvider));
     const [fallbackChoice, setFallbackChoice] = useState(() => initialModelChoice(current?.fallback_model ?? "", initialProvider));
+    const [fallbackProviders, setFallbackProviders] = useState<FallbackProvider[]>(current?.fallback_providers ?? []);
     const [icon, setIcon] = useState(current?.icon ?? "");
     const initialOwnerId = current ? current.owner_user_id : null;
     const [ownerId, setOwnerId] = useState<number | null>(initialOwnerId);
@@ -239,6 +239,9 @@ export default function AssistantEditorDialog({
     const effectiveFallback = fallbackChoice.select === ""
         ? null
         : fallbackChoice.select === OTHER_MODEL ? fallbackChoice.other.trim() || null : fallbackChoice.select;
+    // Em sessão, a conversa fica no provedor principal: não há reserva.
+    const effectiveFallbackProviders = responderSource || sessionProvider ? [] : fallbackProviders;
+    const fallbackListError = fallbackProvidersError(effectiveFallbackProviders, providers, providerId);
     const promptsError = starterPromptsError(starterPrompts);
     const memoryTurnsError = memoryMode === "none" ? "" : optionalNumberError(memoryTurns, 1, MEMORY_TURNS_MAX);
     const basesById = new Map(knowledgeBases.map((base) => [base.id, base]));
@@ -260,7 +263,7 @@ export default function AssistantEditorDialog({
 
     const blocked = Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed
         || (!responderSource && (Boolean(creativityParsed.error) || Boolean(schemaParsed.error) || jsonBlocked
-            || Boolean(modelOtherError) || Boolean(fallbackOtherError) || Boolean(memoryTurnsError)))
+            || Boolean(modelOtherError) || Boolean(fallbackOtherError) || Boolean(fallbackListError) || Boolean(memoryTurnsError)))
         || (guardrailsEditable && Boolean(guardrailsError))
         || (canManage && Boolean(contentFilterDraftError(filter, true)))
         || Boolean(promptsError) || Boolean(chatFilesError) || (!responderSource && mcpMissing);
@@ -306,6 +309,7 @@ export default function AssistantEditorDialog({
             memory_mode: memoryMode,
             memory_turns: memoryMode === "none" ? null : optionalNumber(memoryTurns),
             fallback_model: responderSource ? null : effectiveFallback,
+            fallback_providers: effectiveFallbackProviders.map((item) => ({ ...item, model: item.model?.trim() || null })),
             knowledge_base_ids: knowledgeIds,
             chat_files_mode: chatFilesMode,
             chat_files_base_id: chatFilesMode === "base" ? chatFilesBaseId : null,
@@ -623,6 +627,18 @@ export default function AssistantEditorDialog({
                                     value={fallbackChoice.other}
                                     error={fallbackOtherError}
                                     onChange={(event) => setFallbackChoice({ select: OTHER_MODEL, other: event.target.value })}
+                                />
+                            )}
+                            {sessionProvider ? (
+                                <p className="assistant-step__hint">
+                                    Este provedor trabalha em sessão: a conversa fica nele, então não há provedores reserva.
+                                </p>
+                            ) : (
+                                <AssistantFallbackProviders
+                                    value={fallbackProviders}
+                                    providers={providers}
+                                    mainProviderId={providerId}
+                                    onChange={setFallbackProviders}
                                 />
                             )}
                             <fieldset className="assistant-editor__choice">

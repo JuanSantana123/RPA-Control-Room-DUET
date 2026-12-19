@@ -1,4 +1,4 @@
-import { AlertTriangle, CircleStop, Copy, ListOrdered, X } from "lucide-react";
+import { AlertTriangle, CircleStop, Copy, ListOrdered, Unlock, X } from "lucide-react";
 import { createPortal } from "react-dom";
 
 import { useInteraction } from "../../context/useInteraction";
@@ -9,6 +9,7 @@ import { Button, IconButton } from "../ui/Button";
 import PremiumSelect from "../ui/PremiumSelect";
 import ExecutionStatusBadge from "./ExecutionStatusBadge";
 import ExecutionTimeline from "./ExecutionTimeline";
+import { descreverEspera, execucaoPresa } from "./queueWait";
 
 interface ExecutionDetailsModalProps {
   execution: Execution;
@@ -21,6 +22,8 @@ interface ExecutionDetailsModalProps {
   canUpdatePriority: boolean;
   onClose: () => void;
   onStopExecution: (executionId: number, agentId: string) => void | Promise<void>;
+  releasing: boolean;
+  onReleaseMachine: (executionId: number, agentId: string) => void | Promise<void>;
   onCancelExecution: (executionId: number) => void | Promise<void>;
   onUpdatePriority: (executionId: number, priority: Execution["priority"]) => void | Promise<void>;
 }
@@ -45,11 +48,14 @@ export default function ExecutionDetailsModal({
   canUpdatePriority,
   onClose,
   onStopExecution,
+  releasing,
+  onReleaseMachine,
   onCancelExecution,
   onUpdatePriority,
 }: ExecutionDetailsModalProps) {
   const { notify } = useInteraction();
-  const busy = stopping || cancelling || updatingPriority;
+  const busy = stopping || cancelling || updatingPriority || releasing;
+  const paraLiberar = execution.status === "running" ? execution.id : execucaoPresa(execution);
   const dialogRef = useDialogFocus<HTMLDivElement>({ open: true, onClose, closeOnEscape: !busy });
   const queueWait = calcularTempoDeFila(execution.queued_at);
   const queueDelayed = execution.status === "queued" && queueWait.seconds > queueWarningSeconds;
@@ -118,6 +124,9 @@ export default function ExecutionDetailsModal({
                     <ListOrdered size={16} aria-hidden="true" />
                     {execution.queue_position ? `${execution.queue_position}ª posição neste dispositivo` : "Posição sendo calculada"}
                   </strong>
+                  {execution.queue_wait && (
+                    <p className="execution-queue-reason">{descreverEspera(execution.queue_wait)}</p>
+                  )}
                   <p>{queueWait.label}. A prioridade pode ser ajustada até o início da execução.</p>
                 </div>
                 {queueDelayed && (
@@ -174,6 +183,12 @@ export default function ExecutionDetailsModal({
           </Button>
           <div>
             <Button variant="secondary" onClick={onClose} disabled={busy}>Fechar</Button>
+            {canStop && paraLiberar !== null && (
+              <Button variant="secondary" busy={releasing} loadingLabel="Liberando máquina"
+                onClick={() => void onReleaseMachine(paraLiberar, execution.agent_id)}>
+                <Unlock size={15} aria-hidden="true" /> Liberar máquina
+              </Button>
+            )}
             {canCancel && execution.status === "queued" && (
               <Button variant="danger" busy={cancelling} loadingLabel="Cancelando execução"
                 onClick={() => void onCancelExecution(execution.id)}>Cancelar da fila</Button>

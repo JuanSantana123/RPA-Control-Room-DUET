@@ -51,6 +51,8 @@ if ([string]::IsNullOrWhiteSpace($env:CONTROL_ROOM_ALLOWED_ORIGINS)) {
 }
 $env:SAVANNAZ_FRONTEND_DIST = Join-Path $root 'web'
 $env:CONTROL_ROOM_ENABLE_BACKGROUND_WORKERS = 'true'
+# Identifica nos logs que este é o Lion instalado, não o de desenvolvimento.
+$env:APP_ENVIRONMENT = 'production'
 Set-Location -LiteralPath (Join-Path $root 'app')
 # Ao parar o serviço, o WinSW manda Ctrl+C e espera 15 s antes de matar.
 # Sem limite, o uvicorn espera as conexões abertas dos navegadores e o

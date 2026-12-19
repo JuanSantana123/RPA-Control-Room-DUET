@@ -341,6 +341,7 @@ def abrir_passo(
     agent_id: str | None = None,
     device_name: str | None = None,
     tentativa: int | None = None,
+    request_id: str | None = None,
 ) -> int | None:
     """
     Abre uma etapa. Dentro de uma pergunta, confere antes se ela foi
@@ -364,7 +365,7 @@ def abrir_passo(
                 run_id=run_id, position=posicao, kind=tipo,
                 name=(str(nome)[:200] if nome else None),
                 agent_id=agent_id, device_name=(device_name or None) and device_name[:200],
-                attempt=tentativa, status="rodando", started_at=_agora(),
+                attempt=tentativa, request_id=request_id, status="rodando", started_at=_agora(),
             ))
     except Exception as falha:
         _registrar_falha("abrir_passo", falha)

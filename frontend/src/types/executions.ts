@@ -100,6 +100,9 @@ export interface Execution {
     queued_at: string | null;
     queue_position: number | null;
 
+    // Por que ainda espera. Nulo até a fila avaliar a execução.
+    queue_wait?: ExecutionQueueWait | null;
+
 
     // ========================================================
     // DATAS
@@ -118,4 +121,42 @@ export interface Execution {
 
     // Mensagem registrada quando ocorre erro.
     error_message: string | null;
+}
+
+
+// ============================================================
+// MOTIVO DA ESPERA NA FILA
+// ============================================================
+
+export interface ExecutionQueueWait {
+    reason:
+        | "agent_offline"
+        | "agent_maintenance"
+        | "agent_workload_role"
+        | "agent_unreachable"
+        | "agent_status_http_error"
+        | "agent_invalid_json"
+        | "agent_busy"
+        | "agent_reserved"
+        | "unknown";
+
+    // Execução que ocupa a máquina, quando conhecida.
+    execution_id: number | null;
+
+    // Falso quando a máquina segura uma execução já encerrada aqui.
+    execution_active: boolean;
+}
+
+
+// ============================================================
+// LIBERAR MÁQUINA
+// ============================================================
+
+export interface ExecutionReleaseResponse {
+    status: "success" | "error";
+    message: string;
+    agent_id: string;
+    execution_id: number;
+    release_status: "released" | "stopping" | "database_only" | null;
+    execution_status: string | null;
 }

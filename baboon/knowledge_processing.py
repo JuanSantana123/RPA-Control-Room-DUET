@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from baboon import knowledge_extract as extracao
+from baboon import pdf_reading
 from baboon.assistants_service import _utcnow
 from models import (
     BaboonAssistantSettings,
@@ -247,7 +248,7 @@ def processar_documento(db: Session, documento: BaboonKnowledgeDocument, abridor
     try:
         conteudo, origem = _conteudo(db, documento, abridor)
         tipo = extracao.detectar_tipo(origem or "", conteudo)
-        lido = extracao.extrair(tipo, conteudo)
+        lido = pdf_reading.extrair(db, tipo, conteudo)
         trechos = extracao.quebrar(lido.unidades, base.chunk_size, base.chunk_overlap)
     except (extracao.ExtracaoFalhou, extracao.TipoRecusado, SiteFalhou) as erro:
         db.rollback()
