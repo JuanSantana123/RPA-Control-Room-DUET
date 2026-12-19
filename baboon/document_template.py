@@ -23,7 +23,21 @@ Variáveis de pedido.corpo:
 resposta.texto aponta um texto único ou uma lista com um texto por página.
 A {chave} só vai nos cabeçalhos ou depois do ? no caminho.
 
-O serviço precisa devolver o texto na própria resposta.
+Sem a seção "espera", o serviço precisa devolver o texto na própria
+resposta. Com ela, o Lion (ou a máquina de IA) envia, espera e busca o
+resultado (baboon.document_wait); resposta.texto vale para a resposta final:
+
+    "espera": {
+      "cabecalho": "Operation-Location",   # onde veio o endereço de acompanhamento
+                                           # ou "campo": "urls.get" (no JSON)
+                                           # ou "caminho": "/jobs/{id}" com "id": "job.id"
+      "resultado": "/jobs/{id}/result",    # opcional, só com "caminho"
+      "status": "status",
+      "pronto": ["succeeded"],
+      "falhou": ["failed"],
+      "intervalo_segundos": 3,             # opcional
+      "tempo_maximo_segundos": 600         # opcional
+    }
 """
 
 from __future__ import annotations
@@ -31,16 +45,25 @@ from __future__ import annotations
 import base64
 import json
 
+from baboon import document_wait
 from baboon import provider_template as pt
 from baboon.provider_template import MoldeInvalido
 
 TIPO_MIME = "application/pdf"
 
 _CHAVES = {
-    "": {"pedido", "resposta", "modelos"},
+    "": {"pedido", "resposta", "modelos", "espera"},
     "pedido": {"metodo", "caminho", "cabecalhos", "corpo"},
     "resposta": {"texto", "erro_mensagem"},
+    "espera": {
+        "cabecalho", "campo", "caminho", "id", "resultado", "status", "pronto", "falhou",
+        "intervalo_segundos", "tempo_maximo_segundos",
+    },
 }
+# Uma destas formas diz onde acompanhar.
+_FORMAS_DE_ACOMPANHAR = ("cabecalho", "campo", "caminho")
+FAIXA_INTERVALO = (1, 300)
+FAIXA_TEMPO_MAXIMO = (10, 1800)
 _DO_DOCUMENTO = {"documento", "documento_data_url"}
 _VARIAVEIS = {"modelo", "tipo_mime"} | _DO_DOCUMENTO
 
@@ -50,6 +73,67 @@ def _chaves(objeto: dict, lugar: str) -> None:
         if chave not in _CHAVES[lugar]:
             onde = f"{lugar}.{chave}" if lugar else chave
             raise MoldeInvalido(f"O campo {onde} não existe no molde de documentos.")
+
+
+def _passos(caminho, lugar: str) -> list[tuple]:
+    """Caminho simples (campos e posições): aponta um valor só."""
+
+    try:
+        passos = pt.analisar_caminho(caminho)
+    except ValueError:
+        passos = []
+    if not passos or any(p[0] not in ("campo", "indice") for p in passos):
+        raise MoldeInvalido(f"{lugar} tem um caminho inválido. Use campos, como job.status.")
+    return passos
+
+
+def _conferir_caminho_com_id(caminho, lugar: str, chave_no_endereco: bool) -> None:
+    try:
+        if not isinstance(caminho, str) or "{id}" not in caminho:
+            raise MoldeInvalido("sem id")
+        pt._conferir_caminho_do_pedido(caminho.replace("{id}", "id"), chave_no_endereco)
+    except MoldeInvalido:
+        raise MoldeInvalido(
+            f"{lugar} precisa começar com /, ter {{id}} e, fora isso, seguir as regras de pedido.caminho."
+        ) from None
+
+
+def _conferir_espera(espera, chave_no_endereco: bool) -> None:
+    if not isinstance(espera, dict):
+        raise MoldeInvalido("espera precisa ser um objeto.")
+    _chaves(espera, "espera")
+    formas = [f for f in _FORMAS_DE_ACOMPANHAR if f in espera]
+    if len(formas) != 1:
+        raise MoldeInvalido("espera precisa de um destes campos, e só um: cabecalho, campo ou caminho.")
+    forma = formas[0]
+    if forma == "cabecalho":
+        nome = espera["cabecalho"]
+        if not isinstance(nome, str) or not pt._CABECALHO_NOME.match(nome):
+            raise MoldeInvalido("espera.cabecalho precisa ser o nome de um cabeçalho da resposta.")
+    elif forma == "campo":
+        _passos(espera["campo"], "espera.campo")
+    else:
+        _conferir_caminho_com_id(espera["caminho"], "espera.caminho", chave_no_endereco)
+        _passos(espera.get("id"), "espera.id")
+    for campo in ("id", "resultado"):
+        if campo in espera and forma != "caminho":
+            raise MoldeInvalido(f"espera.{campo} só vale junto com espera.caminho.")
+    if "resultado" in espera:
+        _conferir_caminho_com_id(espera["resultado"], "espera.resultado", chave_no_endereco)
+    _passos(espera.get("status"), "espera.status")
+    for campo in ("pronto", "falhou"):
+        valores = espera.get(campo)
+        if (not isinstance(valores, list) or not 1 <= len(valores) <= 20
+                or not all(isinstance(v, str) and v.strip() and len(v) <= 100 for v in valores)):
+            raise MoldeInvalido(f"espera.{campo} precisa ser uma lista de textos, como no status do provedor.")
+    if {v.lower() for v in espera["pronto"]} & {v.lower() for v in espera["falhou"]}:
+        raise MoldeInvalido("espera.falhou repete um valor de espera.pronto.")
+    for campo, (menor, maior) in (
+        ("intervalo_segundos", FAIXA_INTERVALO), ("tempo_maximo_segundos", FAIXA_TEMPO_MAXIMO),
+    ):
+        valor = espera.get(campo, menor)
+        if isinstance(valor, bool) or not isinstance(valor, int) or not menor <= valor <= maior:
+            raise MoldeInvalido(f"espera.{campo} precisa ser um número inteiro de {menor} a {maior}.")
 
 
 def validar_molde(molde, *, chave_no_endereco: bool = False) -> dict:
@@ -98,7 +182,9 @@ def validar_molde(molde, *, chave_no_endereco: bool = False) -> dict:
             pt.analisar_caminho(resposta[campo])
         except ValueError:
             raise MoldeInvalido(f"resposta.{campo} tem um caminho inválido.") from None
-    for lugar in ("resposta", "modelos"):
+    if "espera" in molde:
+        _conferir_espera(molde["espera"], chave_no_endereco)
+    for lugar in ("resposta", "modelos", "espera"):
         if any("{{" in t for t in pt._textos(molde.get(lugar))):
             raise MoldeInvalido(f"{lugar} não aceita variáveis.")
     if "modelos" in molde:
@@ -114,6 +200,27 @@ def montar_corpo(molde: dict, *, modelo: str, conteudo: bytes) -> dict:
         "documento_data_url": f"data:{TIPO_MIME};base64,{em_base64}",
         "tipo_mime": TIPO_MIME,
     }) or {}
+
+
+def plano_da_espera(molde: dict) -> dict | None:
+    """A seção "espera" pronta para document_wait, ou None."""
+
+    espera = molde.get("espera")
+    if not espera:
+        return None
+    plano = {
+        "status": pt.analisar_caminho(espera["status"]),
+        "pronto": [v.strip().lower() for v in espera["pronto"]],
+        "falhou": [v.strip().lower() for v in espera["falhou"]],
+        "intervalo": espera.get("intervalo_segundos", document_wait.INTERVALO_PADRAO_SEGUNDOS),
+        "tempo_maximo": espera.get("tempo_maximo_segundos", document_wait.TEMPO_MAXIMO_PADRAO_SEGUNDOS),
+    }
+    if "cabecalho" in espera:
+        plano["cabecalho"] = espera["cabecalho"]
+    for campo in ("campo", "id"):
+        if campo in espera:
+            plano[campo] = pt.analisar_caminho(espera[campo])
+    return plano
 
 
 def ler_textos(molde: dict, resposta) -> list[str]:

@@ -408,3 +408,14 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - **Ajuste de backend:** migração `c5e8a1d4f962`, rotas `/baboon/assistants/admin/pdf-readers` e campos `pdf_reader_package_id` e `pdf_reader_timeout_seconds`, opcionais ao salvar.
 - **Evidência:** `tests/test_baboon_pdf_custom_reader.py`, `tests/test_database_migrations.py`, contrato em `tests/test_baboon_assistants_frontend_contract.py` e casos visuais `assistants-settings-own-reader-*`.
 - **Falta validar:** ZIP real com OCR em Cheetah 1.0.14 numa VM e leitor de tela.
+
+## Agentes: leitor externo que responde depois (2026-12-19)
+
+- **O que é:** no provedor de uso "Documentos", o molde aceita a seção `espera`: enviar o PDF, acompanhar até ficar pronto e buscar o resultado. Serve para serviços que não devolvem o texto na hora. Nenhum serviço é fixo no código; sem a seção, nada muda.
+- **Na tela:** "Novo provedor", uso Documentos, traz dois exemplos para editar (responde na hora e responde depois), e a ajuda do molde explica cada campo.
+- **Onde roda:** no lugar escolhido em "Onde ler". Na máquina de IA é uma execução só, que ocupa uma vaga dela durante toda a espera (`baboon/document_wait.py`, pacote próprio, preparado na publicação).
+- **Segurança:** a chave só vai ao mesmo esquema, host e porta do endereço base e nenhum redirecionamento é seguido. Serviço que manda acompanhar em outro host é recusado com explicação.
+- **Tempo:** `tempo_maximo_segundos` do molde (10 a 1800, padrão 600), separado do "Tempo para ler um PDF". A base não trata essa espera como travada; enquanto isso, os outros documentos da fila esperam.
+- **Ajuste de backend:** sem migração e sem mudança de contrato; o molde já era JSON livre validado no servidor.
+- **Evidência:** `tests/test_baboon_document_wait.py` (Lion e máquina de IA), `test_baboon_release_devices.py`, `test_baboon_document_remote.py` e casos visuais `assistants-provider-wait-*`.
+- **Falta validar:** serviço real e Cheetah 1.0.14 real em VM, e leitor de tela.

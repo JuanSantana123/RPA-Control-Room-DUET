@@ -172,7 +172,7 @@ const KNOWLEDGE_FIELDS: NumberField[] = [
 const PDF_TIMEOUT_FIELD: NumberField = {
     key: "pdf_reader_timeout_seconds",
     label: "Tempo para ler um PDF (segundos)",
-    description: "Quanto a máquina de IA pode levar em cada PDF. OCR costuma precisar de mais. Enquanto um PDF da base é lido, os outros esperam. Não vale para leitura no Lion nem para o leitor externo.",
+    description: "Quanto a máquina de IA pode levar em cada PDF. OCR costuma precisar de mais. Enquanto um PDF da base é lido, os outros esperam. Não vale para leitura no Lion nem para o leitor externo: se ele responde depois, o tempo fica no molde do provedor, em espera.",
     min: 30,
     max: 1200,
 };

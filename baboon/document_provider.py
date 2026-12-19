@@ -9,13 +9,96 @@ from __future__ import annotations
 
 import json
 
-from baboon import ai_provider, knowledge_extract
+import httpx2
+
+from baboon import ai_provider, document_wait, knowledge_extract
 from baboon import document_template as molde_doc
 from baboon.ai_provider import ProviderError
 
 # Um serviço de leitura pode levar bem mais que uma pergunta curta.
 TIMEOUT_SECONDS = 180
 TEXTO_DE_TESTE = "Teste de leitura do SAVANNAZ."
+
+
+_DETALHES_DA_ESPERA = {"espera_sem_status": "espera.status"}
+
+
+def _pelo_lion(transport):
+    """Envio de document_wait saindo deste servidor."""
+
+    def enviar(metodo, url, cabecalhos, corpo, tempo, limite):
+        try:
+            with httpx2.Client(
+                timeout=httpx2.Timeout(tempo, connect=10.0), follow_redirects=False, transport=transport,
+            ) as cliente, cliente.stream(metodo, url, headers=cabecalhos, content=corpo) as resposta:
+                dados = bytearray()
+                for parte in resposta.iter_bytes():
+                    dados += parte
+                    if len(dados) > limite:
+                        raise document_wait.Falha("grande")
+                return resposta.status_code, {k.lower(): v for k, v in resposta.headers.items()}, bytes(dados)
+        except httpx2.TimeoutException:
+            raise document_wait.Falha("tempo") from None
+        except (httpx2.HTTPError, httpx2.InvalidURL):
+            raise document_wait.Falha("rede") from None
+
+    return enviar
+
+
+def _erro_da_espera(template: dict, api_key: str | None, falha: str, corpo: bytes) -> ProviderError:
+    if falha in ("rede", "tempo", "grande"):
+        return ProviderError({"rede": "sem_conexao", "tempo": "tempo_ia", "grande": "resposta_grande"}[falha])
+    detalhe = _DETALHES_DA_ESPERA.get(falha)
+    if falha == "espera_sem_endereco":
+        espera = template["espera"]
+        detalhe = "espera." + next(c for c in ("cabecalho", "campo", "id") if c in espera)
+    erro = ProviderError(falha, detalhe)
+    if corpo:
+        erro.mensagem = _motivo(template, api_key, 200, corpo)
+    return erro
+
+
+def _motivo(template: dict, api_key: str | None, status: int, corpo: bytes) -> str:
+    return ai_provider._registrar_erro(
+        template, status, httpx2.Response(status, content=corpo), ai_provider._segredos_da_chave(api_key))
+
+
+def _enviar_e_esperar(template, base_url, api_key, corpo, espera, transport) -> dict:
+    """Envia, acompanha e devolve a resposta final do serviço."""
+
+    secao = template["espera"]
+    pedido = {
+        "url": ai_provider._url(template, base_url, api_key),
+        "cabecalhos": ai_provider._cabecalhos(template, api_key),
+    }
+    for campo, nome in (("caminho", "url_status"), ("resultado", "url_resultado")):
+        if campo in secao:
+            pedido[nome] = ai_provider._url(template, base_url, api_key, caminho=secao[campo])
+    na_maquina = getattr(transport, "enviar_e_esperar", None)
+    try:
+        if na_maquina is not None:
+            cabecalho, conteudo = na_maquina(pedido, corpo, espera)
+        else:
+            cabecalho, conteudo = document_wait.executar(
+                _pelo_lion(transport), pedido, json.dumps(corpo).encode("utf-8"), espera,
+                document_wait.MAX_RESULTADO_BYTES)
+    except document_wait.Falha as falha:
+        raise _erro_da_espera(template, api_key, falha.tipo, falha.corpo) from None
+    status = cabecalho["status"]
+    if not 200 <= status < 300:
+        mensagem = _motivo(template, api_key, status, conteudo)
+        erro = ai_provider._erro_http(status, mensagem)
+        if cabecalho.get("consulta") and status not in (401, 402, 403, 429) and status < 500:
+            erro = ProviderError("espera_recusada")
+        erro.mensagem = mensagem
+        raise erro
+    try:
+        dados = json.loads(conteudo)
+    except ValueError:
+        dados = None
+    if not isinstance(dados, dict):
+        raise ProviderError("provedor_indisponivel")
+    return dados
 
 
 def ler_pdf(
@@ -37,7 +120,11 @@ def ler_pdf(
     corpo = molde_doc.montar_corpo(template, modelo=model, conteudo=conteudo)
     if limite_bytes is not None and len(json.dumps(corpo)) > limite_bytes:
         raise ProviderError("documento_grande_ia")
-    dados = ai_provider._enviar(template, base_url, api_key, corpo, timeout, transport, [])
+    espera = molde_doc.plano_da_espera(template)
+    if espera:
+        dados = _enviar_e_esperar(template, base_url, api_key, corpo, espera, transport)
+    else:
+        dados = ai_provider._enviar(template, base_url, api_key, corpo, timeout, transport, [])
     try:
         textos = molde_doc.ler_textos(template, dados)
     except ValueError:

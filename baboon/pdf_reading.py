@@ -20,6 +20,8 @@ from baboon import (
     ai_remote,
     document_provider,
     document_remote,
+    document_template,
+    document_wait,
     knowledge_extract,
     pdf_custom,
     pdf_remote,
@@ -60,6 +62,21 @@ def tetos() -> list[dict]:
 
 def na_maquina_de_ia(db: Session) -> bool:
     return configuracao(db)["pdf_reader_location"] == "cheetah"
+
+
+def tempo_de_leitura(db: Session) -> float:
+    """O maior tempo que a leitura de um PDF pode levar, sem contar a fila."""
+
+    from models import BaboonAiProvider
+
+    config = configuracao(db)
+    tempo = config["pdf_reader_timeout_seconds"]
+    if config["pdf_reader"] == "externo" and config["pdf_reader_provider_id"]:
+        linha = db.get(BaboonAiProvider, config["pdf_reader_provider_id"])
+        espera = document_template.plano_da_espera(linha.template or {}) if linha is not None else None
+        if espera:
+            tempo = max(tempo, document_wait.tempo_da_execucao(espera))
+    return tempo
 
 
 def _transporte_do_lion():

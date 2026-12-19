@@ -478,7 +478,7 @@ export const baboonAssistantsApi = {
         (await api.delete<ActionResult>(`${BASE}/admin/providers/${providerId}`)).data,
 
     testProvider: async (providerId: number) =>
-        (await api.post<ActionResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, { timeout: 60_000 })).data,
+        (await api.post<ActionResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, { timeout: PDF_READING_TIMEOUT_MS })).data,
 
     // Pela máquina de IA, com várias páginas: mesma folga do teste de Fonte.
     fetchProviderModels: async (providerId: number) =>

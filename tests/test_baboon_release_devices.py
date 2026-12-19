@@ -26,9 +26,10 @@ from api import baboon_assistants as api
 from baboon import assistants_service as service
 from baboon import release_devices as preparo
 from baboon import release_devices_worker as worker
-from baboon import document_remote, pdf_remote, source_remote
+from baboon import document_remote, document_wait, pdf_remote, source_remote
 from models import (
     Agent,
+    BaboonAiProvider,
     BaboonAssistant,
     BaboonAssistantAuditEvent,
     BaboonAssistantFavorite,
@@ -395,8 +396,10 @@ class PackagesTests(unittest.TestCase):
     _user = base.AssistantsServiceTests._user
 
     def _pacotes(self, copia, **config):
-        valores = {"pdf_reader_location": "lion", "pdf_reader": "pypdf", **config}
-        nomes = {pdf_remote.pacote("pypdf")[0]: "pdf", document_remote.pacote()[0]: "documentos"}
+        valores = {
+            "pdf_reader_location": "lion", "pdf_reader": "pypdf", "pdf_reader_provider_id": None, **config}
+        nomes = {pdf_remote.pacote("pypdf")[0]: "pdf", document_remote.pacote()[0]: "documentos",
+                 document_wait.pacote()[0]: "espera"}
         with mock.patch.object(service, "_valores_configurados", lambda _db: valores), \
                 mock.patch("baboon.ai_remote.garantir_pacote", lambda p=None: nomes[p[0]] if p else "ia"), \
                 mock.patch("baboon.mcp_bridge.sha256_da_ponte", lambda: "ponte"):
@@ -409,6 +412,19 @@ class PackagesTests(unittest.TestCase):
         self.assertEqual(self._pacotes(copia)[0], ["ia", base.SHA, "ponte"])
         self.assertEqual(self._pacotes(copia, pdf_reader_location="cheetah")[1], ["documentos", "pdf"])
         self.assertEqual(self._pacotes(copia, pdf_reader_location="cheetah", pdf_reader="externo")[1], ["documentos"])
+
+    def test_leitor_externo_que_espera_prepara_o_pacote_da_espera(self):
+        espera = {"cabecalho": "Operation-Location", "status": "status", "pronto": ["ok"], "falhou": ["erro"]}
+        for molde, esperado in (({}, ["documentos"]), ({"espera": espera}, ["documentos", "espera"])):
+            with self.subTest(molde=molde):
+                provedor = BaboonAiProvider(
+                    name=f"Leitor {len(molde)}", kind="openai_compatible", model="m",
+                    base_url="https://docs.exemplo.test", template=molde)
+                self.db.add(provedor)
+                self.db.flush()
+                self.assertEqual(self._pacotes(
+                    {}, pdf_reader_location="cheetah", pdf_reader="externo",
+                    pdf_reader_provider_id=provedor.id)[1], esperado)
 
 
 class PrepararMaquinaTests(unittest.TestCase):

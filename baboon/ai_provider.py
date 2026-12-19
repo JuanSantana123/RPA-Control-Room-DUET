@@ -452,11 +452,11 @@ def _registrar_erro(molde: dict, status: int, resposta, segredos: list[str]) -> 
     return f"HTTP {status}: {mensagem}" if mensagem else f"HTTP {status}"
 
 
-def _url(molde: dict, base_url: str, api_key: str | None) -> str:
-    """Endereço base + caminho do molde. A {chave} (só depois do ?) vai
+def _url(molde: dict, base_url: str, api_key: str | None, *, caminho: str | None = None) -> str:
+    """Endereço base + caminho do molde (ou o recebido). A {chave} (só depois do ?) vai
     codificada; sem chave, o parâmetro dela não vai."""
 
-    trecho, _, consulta = molde["pedido"]["caminho"].partition("?")
+    trecho, _, consulta = (caminho or molde["pedido"]["caminho"]).partition("?")
     partes = []
     for parte in consulta.split("&") if consulta else []:
         if "{chave}" in parte:
@@ -466,6 +466,10 @@ def _url(molde: dict, base_url: str, api_key: str | None) -> str:
         partes.append(parte)
     url = f"{base_url.rstrip('/')}{trecho}"
     return f"{url}?{'&'.join(partes)}" if partes else url
+
+
+def _segredos_da_chave(api_key: str | None) -> list[str]:
+    return [api_key, quote(api_key, safe=""), quote_plus(api_key)] if api_key else []
 
 
 def _enviar(
@@ -491,8 +495,7 @@ def _enviar(
 
     url = url or _url(molde, base_url, api_key)
     cabecalhos = _cabecalhos(molde, api_key)
-    if api_key:
-        segredos = [api_key, quote(api_key, safe=""), quote_plus(api_key), *segredos]
+    segredos = [*_segredos_da_chave(api_key), *segredos]
     tentativas = MAX_RETRIES + 1
     for tentativa in range(tentativas):
         try:

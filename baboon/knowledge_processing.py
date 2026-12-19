@@ -61,7 +61,7 @@ def _limites_do_site(db: Session) -> dict:
 def _travado_apos(db: Session) -> timedelta:
     """Uma leitura longa de PDF (OCR) ainda viva não conta como travada."""
 
-    leitura = pdf_reading.configuracao(db)["pdf_reader_timeout_seconds"]
+    leitura = pdf_reading.tempo_de_leitura(db)
     return max(TRAVADO_APOS, timedelta(seconds=leitura + FOLGA_DA_LEITURA_SEGUNDOS))
 
 

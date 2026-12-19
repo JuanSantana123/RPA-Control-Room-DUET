@@ -745,6 +745,27 @@ PROVIDER_ERROR_MESSAGES = {
         "O provedor de documentos respondeu, mas não veio texto em {detalhe}. "
         "Confira resposta.texto no molde."
     ),
+    "espera_sem_endereco": (
+        "O provedor de documentos aceitou o PDF, mas não disse onde acompanhar em {detalhe}. "
+        "Confira a seção espera no molde."
+    ),
+    "espera_outro_endereco": (
+        "O provedor de documentos mandou acompanhar a leitura em outro endereço. Por segurança, a chave "
+        "só vai ao endereço base do provedor. Confira o endereço base."
+    ),
+    "espera_sem_status": (
+        "O provedor de documentos respondeu ao acompanhamento, mas não veio o status em {detalhe}. "
+        "Confira a seção espera no molde."
+    ),
+    "espera_falhou": "O provedor de documentos aceitou o PDF, mas não conseguiu ler.",
+    "espera_tempo": (
+        "O provedor de documentos não terminou a leitura no tempo máximo. Aumente "
+        "espera.tempo_maximo_segundos no molde ou use um PDF menor."
+    ),
+    "espera_recusada": (
+        "O provedor de documentos aceitou o PDF, mas recusou o acompanhamento da leitura. "
+        "Confira a seção espera no molde."
+    ),
     "documento_grande_ia": (
         "O PDF é grande demais para ser lido pela máquina de IA com um leitor externo. "
         "Use um PDF menor, atualize o Cheetah da máquina para a versão 1.0.14 ou mais nova, "

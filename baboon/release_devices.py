@@ -139,8 +139,16 @@ def pacotes_da_versao(db: Session, copia: dict) -> tuple[list[str], list[str]]:
     biblioteca não instala, o agente ainda conversa.
     """
 
-    from baboon import ai_remote, assistants_service, document_remote, mcp_bridge, mcp_service, pdf_remote
-    from models import BaboonPdfReaderPackage, BaboonSourceVersion
+    from baboon import (
+        ai_remote,
+        assistants_service,
+        document_remote,
+        document_wait,
+        mcp_bridge,
+        mcp_service,
+        pdf_remote,
+    )
+    from models import BaboonAiProvider, BaboonPdfReaderPackage, BaboonSourceVersion
 
     obrigatorios = []
     if copia.get("provider"):
@@ -161,6 +169,10 @@ def pacotes_da_versao(db: Session, copia: dict) -> tuple[list[str], list[str]]:
             proprio = db.get(BaboonPdfReaderPackage, config["pdf_reader_package_id"] or 0)
             if proprio is not None:
                 opcionais.append(proprio.sha256)
-        elif leitor != assistants_service.LEITOR_PDF_EXTERNO:
+        elif leitor == assistants_service.LEITOR_PDF_EXTERNO:
+            externo = db.get(BaboonAiProvider, config["pdf_reader_provider_id"] or 0)
+            if externo is not None and (externo.template or {}).get("espera"):
+                opcionais.append(ai_remote.garantir_pacote(document_wait.pacote()))
+        else:
             opcionais.append(ai_remote.garantir_pacote(pdf_remote.pacote(leitor)))
     return list(dict.fromkeys(obrigatorios)), opcionais

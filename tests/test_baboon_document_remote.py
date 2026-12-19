@@ -28,6 +28,7 @@ from baboon import (
     ai_provider,
     ai_remote,
     document_remote,
+    document_wait,
     knowledge_extract as extracao,
     knowledge_processing as processamento,
     knowledge_service as conhecimento,
@@ -179,6 +180,7 @@ class PacoteTests(unittest.TestCase):
     def test_os_pacotes_que_ja_estao_nas_maquinas_nao_mudam(self):
         # Mudar um destes faria toda máquina publicada se preparar de novo.
         self.assertEqual(ai_remote.pacote_da_ia()[0][:16], "a1952bc2f9fe5766")
+        self.assertEqual(document_wait.pacote()[0][:16], "a3f0a08ffdf307dd")
         self.assertEqual({leitor: pdf_remote.pacote(leitor)[0][:16] for leitor in extracao.LEITORES_PDF}, {
             "pypdf": "85e5b14515e77731", "pdfminer": "53168811fefdced2", "pypdfium2": "2bc87880f15411b2"})
 

@@ -31,7 +31,7 @@ import zipfile
 import httpx2
 from sqlalchemy.orm import Session
 
-from baboon import ai_provider, assistant_runs, source_remote, sources
+from baboon import ai_provider, assistant_runs, document_wait, source_remote, sources
 from baboon.ai_provider import ProviderError
 from baboon.sources import SourceError, caminho_pacote
 
@@ -230,9 +230,33 @@ class TransporteNaMaquina(httpx2.BaseTransport):
         except ValueError:
             raise ProviderError("maquina_ia_falhou") from None
         tempo_do_pedido = (request.extensions.get("timeout") or {}).get("read")
-        credencial = {"url": url, "cabecalhos": cabecalhos}
-        sha256 = garantir_pacote()
+        config = {"corpo": corpo, "limite": self.limite_resposta}
+        if request.method != "POST":
+            config["metodo"] = request.method
+        cabecalho, corpo_resposta = self._na_maquina(
+            garantir_pacote(), config, {"url": url, "cabecalhos": cabecalhos}, tempo_do_pedido)
+        tipo = cabecalho.get("tipo")
+        headers = {"content-type": tipo} if isinstance(tipo, str) and tipo else {}
+        return httpx2.Response(cabecalho["status"], headers=headers, content=corpo_resposta, request=request)
 
+    def enviar_e_esperar(self, pedido: dict, corpo: dict, espera: dict) -> tuple[dict, bytes]:
+        """Envio com espera (document_wait) numa execução só. O prazo da
+        pergunta limita só a fila: a espera tem o próprio tempo máximo."""
+
+        config = {"corpo": corpo, "espera": espera, "limite": document_wait.MAX_RESULTADO_BYTES}
+        if len(json.dumps([config, pedido])) > self.limite_pedido:
+            raise ProviderError("pedido_grande_ia")
+        return self._na_maquina(
+            garantir_pacote(document_wait.pacote()), config, pedido, None,
+            execucao=document_wait.tempo_da_execucao(espera))
+
+    def _na_maquina(
+        self, sha256: str, config: dict, credencial: dict, tempo_do_pedido, *, execucao: float | None = None,
+    ) -> tuple[dict, bytes]:
+        """Roda o pacote quando houver vaga. Devolve o cabeçalho (status) e
+        o corpo, ou lança ProviderError (Falha, no envio com espera)."""
+
+        limite = config["limite"]
         esperou_na_fila = False
         falhas_de_rede = 0
         while True:
@@ -246,19 +270,13 @@ class TransporteNaMaquina(httpx2.BaseTransport):
                 self._esperar(restante)
                 continue
             self._marcar_na_fila(False)
-            tempo = min(float(tempo_do_pedido), restante) if tempo_do_pedido else restante
-            config = {
-                "corpo": corpo,
-                "tempo": max(1.0, tempo - FOLGA_DA_FONTE_SEGUNDOS),
-                "limite": self.limite_resposta,
-            }
-            if request.method != "POST":
-                config["metodo"] = request.method
+            tempo = execucao or (min(float(tempo_do_pedido), restante) if tempo_do_pedido else restante)
+            config["tempo"] = max(1.0, tempo - FOLGA_DA_FONTE_SEGUNDOS)
             try:
                 _, saida = sources.baixar(
                     sha256, REFERENCIA, config, credencial,
                     timeout=tempo,
-                    limite_bytes=self.limite_resposta + FOLGA_DO_CABECALHO_BYTES,
+                    limite_bytes=limite + FOLGA_DO_CABECALHO_BYTES,
                     executor=self.executor,
                 )
             except SourceError as erro:
@@ -273,7 +291,8 @@ class TransporteNaMaquina(httpx2.BaseTransport):
             falha = cabecalho.get("falha")
             if falha == "rede":
                 falhas_de_rede += 1
-                if falhas_de_rede < 2:
+                # Com espera não repete: o serviço pode ter aceitado o PDF.
+                if falhas_de_rede < 2 and execucao is None:
                     continue
                 raise ProviderError("sem_conexao_maquina")
             if falha == "tempo":
@@ -282,12 +301,12 @@ class TransporteNaMaquina(httpx2.BaseTransport):
                 raise ProviderError("certificado_maquina")
             if falha == "grande":
                 raise ProviderError("resposta_grande")
+            if execucao is not None and falha in document_wait.FALHAS_DA_ESPERA:
+                raise document_wait.Falha(falha, corpo_resposta)
             status = cabecalho.get("status")
             if falha is not None or not isinstance(status, int) or not 100 <= status <= 599:
                 raise ProviderError("maquina_ia_falhou")
-            tipo = cabecalho.get("tipo")
-            headers = {"content-type": tipo} if isinstance(tipo, str) and tipo else {}
-            return httpx2.Response(status, headers=headers, content=corpo_resposta, request=request)
+            return cabecalho, corpo_resposta
 
     def _marcar_na_fila(self, na_fila: bool) -> None:
         """A execução mostra que espera vaga (e em quais máquinas)."""

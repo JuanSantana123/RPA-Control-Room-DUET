@@ -119,6 +119,9 @@ const allCases = [
   { name: "assistants-providers-390-dark", route: "/agentes/provedores", width: 390, height: 844, colorScheme: "dark", authenticated: true, assistantData: true },
   { name: "assistants-provider-edit-1440-light", route: "/agentes/provedores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
   { name: "assistants-provider-edit-320-dark", route: "/agentes/provedores", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-provider-edit" },
+  // Leitor externo que responde depois: o exemplo com espera entra no molde.
+  { name: "assistants-provider-wait-1440-light", route: "/agentes/provedores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-provider-wait" },
+  { name: "assistants-provider-wait-320-dark", route: "/agentes/provedores", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-provider-wait" },
   { name: "assistants-settings-320-light", route: "/agentes/configuracoes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true },
   { name: "assistants-settings-1440-dark", route: "/agentes/configuracoes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true },
   { name: "assistants-audit-1440-light", route: "/agentes/auditoria", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true },
@@ -952,6 +955,20 @@ try {
       const model = await dialog.locator("#assistant-provider-model").inputValue();
       if (model !== "modelo-{{global:ENDERECO_IA}}") throw new Error(`Variável não inserida no Modelo: ${model}`);
       await dialog.getByRole("combobox", { name: "Campo da credencial com a chave" }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-provider-wait") {
+      await page.getByRole("button", { name: "Novo provedor" }).first().click();
+      const dialog = page.getByRole("dialog", { name: "Cadastrar provedor de IA" });
+      await dialog.waitFor();
+      await dialog.getByRole("combobox", { name: "Uso" }).click();
+      await page.getByRole("option", { name: "Documentos" }).click();
+      const template = dialog.locator("#assistant-provider-template");
+      if ((await template.inputValue()).includes('"espera"')) throw new Error("O ponto de partida não deveria esperar");
+      await dialog.getByRole("button", { name: "Usar exemplo: responde depois" }).click();
+      const waiting = JSON.parse(await template.inputValue());
+      if (waiting.espera?.tempo_maximo_segundos !== 600) throw new Error("Exemplo com espera não entrou no molde");
+      await dialog.getByRole("button", { name: "Usar exemplo: responde depois" }).scrollIntoViewIfNeeded();
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-pending-action") {

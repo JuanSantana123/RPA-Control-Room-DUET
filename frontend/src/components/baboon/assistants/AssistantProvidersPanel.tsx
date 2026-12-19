@@ -99,7 +99,7 @@ const PURPOSE_ICONS: Record<ProviderPurpose, ReactNode> = {
 const TEMPLATE_HELP: Record<ProviderPurpose, string> = {
     conversa: "Como montar o pedido (pedido, mensagens, ferramenta) e onde ler a resposta (resposta). Variáveis como {{modelo}} e {{mensagens}} são preenchidas pelo Lion; {{global:NOME}} usa uma Variável global e pode ficar no meio de um texto. {chave} vai nos cabeçalhos; depois do ? em pedido.caminho só com a opção abaixo ligada. Valores fixos depois do ? são aceitos, ex.: /chat/completions?api-version=2024-10-21. Em sessao, os passos são livres: crie quantos quiser, com o nome, o método e o caminho que o provedor pedir, e diga em momentos quais rodam ao abrir, perguntar, ouvir, aprovar, negar e encerrar.",
     embeddings: "Como pedir os vetores de uma lista de textos: pedido (metodo, caminho, cabecalhos, corpo e, se o provedor quiser um objeto por texto, item), resposta.vetores (onde estão os vetores, ex.: data[*].embedding), lote_maximo (textos por pedido) e tipos (documento e pergunta, se o provedor diferencia). No corpo: {{modelo}}, {{textos}}, {{tipo}} e {{dimensoes}}; no item: {{texto}}, {{tipo}}, {{modelo}} e {{dimensoes}}. {chave} vai nos cabeçalhos.",
-    documentos: "Como enviar o PDF e onde ler o texto: pedido (metodo, caminho, cabecalhos e corpo) e resposta.texto (um texto só ou uma lista com um texto por página, ex.: pages[*].markdown). No corpo: {{documento}} é o PDF em base64, {{documento_data_url}} é o mesmo como data:application/pdf;base64, {{tipo_mime}} e {{modelo}}. O provedor precisa devolver o texto na própria resposta. {chave} vai nos cabeçalhos.",
+    documentos: "Como enviar o PDF e onde ler o texto: pedido (metodo, caminho, cabecalhos e corpo) e resposta.texto (um texto só ou uma lista com um texto por página, ex.: pages[*].markdown). No corpo: {{documento}} é o PDF em base64, {{documento_data_url}} é o mesmo como data:application/pdf;base64, {{tipo_mime}} e {{modelo}}. {chave} vai nos cabeçalhos. Se o provedor aceita o PDF e só entrega o texto depois, inclua a seção espera: onde vem o endereço para acompanhar (cabecalho da resposta, campo do JSON, ou caminho com {id} mais o campo id), status (campo do andamento), pronto e falhou (valores que encerram), resultado (caminho com {id}, só se o texto vier em outro endereço), intervalo_segundos e tempo_maximo_segundos (até 1800). Com espera, resposta.texto vale para a resposta final. O acompanhamento precisa ficar no mesmo endereço base.",
 };
 
 // Ponto de partida quando não há molde pronto de embeddings: só a forma, para editar.
@@ -124,6 +124,31 @@ const DOCUMENTS_SKELETON: ProviderTemplate = {
     },
     resposta: { texto: "pages[*].markdown", erro_mensagem: "error.message" },
 };
+
+// Para o provedor que aceita o PDF e entrega o texto depois.
+const DOCUMENTS_WAIT_SKELETON: ProviderTemplate = {
+    pedido: {
+        metodo: "POST",
+        caminho: "/jobs",
+        cabecalhos: { Authorization: "Bearer {chave}" },
+        corpo: { model: "{{modelo}}", document: "{{documento}}" },
+    },
+    espera: {
+        caminho: "/jobs/{id}",
+        id: "id",
+        status: "status",
+        pronto: ["succeeded"],
+        falhou: ["failed"],
+        intervalo_segundos: 3,
+        tempo_maximo_segundos: 600,
+    },
+    resposta: { texto: "pages[*].text", erro_mensagem: "error.message" },
+};
+
+const DOCUMENT_EXAMPLES = [
+    { label: "Usar exemplo: responde na hora", template: DOCUMENTS_SKELETON },
+    { label: "Usar exemplo: responde depois", template: DOCUMENTS_WAIT_SKELETON },
+];
 
 const SKELETONS: Record<ProviderPurpose, ProviderTemplate | undefined> = {
     conversa: undefined,
@@ -417,6 +442,19 @@ function ProviderDialog({
                 </p>
                 {presetsError ? (
                     <p className="ui-field__description">{presetsError}</p>
+                ) : purposePresets.length === 0 && purpose === "documentos" ? (
+                    <>
+                        <p className="ui-field__description">
+                            Os exemplos são só a forma. Troque caminhos, campos e valores conforme a documentação do provedor.
+                        </p>
+                        <div role="group" aria-labelledby="assistant-provider-presets-label" className="assistant-provider-presets">
+                            {DOCUMENT_EXAMPLES.map((example) => (
+                                <Button key={example.label} variant="secondary" size="sm" onClick={() => setTemplateText(formatTemplate(example.template))}>
+                                    {example.label}
+                                </Button>
+                            ))}
+                        </div>
+                    </>
                 ) : purposePresets.length === 0 ? (
                     <p className="ui-field__description">
                         Ainda não há molde pronto para este uso. Escreva o molde abaixo conforme a documentação do provedor.
