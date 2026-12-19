@@ -1135,7 +1135,13 @@ try {
     }
     if (testCase.interaction === "mcp-server-tools") {
       await page.getByText("Power BI (consultas)").first().waitFor();
-      await page.getByRole("button", { name: "Ferramentas" }).first().click();
+      const resumo = await page.getByRole("region", { name: "Resumo dos servidores MCP" }).innerText();
+      if (!/2\s+Servidores[\s\S]*1\s+Testados[\s\S]*2\s+Ferramentas ativas/.test(resumo)) throw new Error(`Resumo das ferramentas: ${resumo}`);
+      const card = page.locator(".agent-entity").filter({ hasText: "Power BI (consultas)" });
+      const barra = card.getByRole("meter", { name: "Ferramentas ativas de Power BI (consultas)" });
+      if (await barra.getAttribute("aria-valuenow") !== "2" || await barra.getAttribute("aria-valuemax") !== "3") throw new Error("Barra de ferramentas ativas diferente do servidor");
+      await card.getByRole("button", { name: "Testar conexão de Power BI (consultas)" }).waitFor();
+      await card.getByRole("button", { name: "Gerenciar Power BI (consultas)" }).click();
       await page.getByRole("dialog", { name: "Power BI (consultas)" }).getByText("executar_consulta_dax", { exact: true }).waitFor();
       await page.waitForTimeout(180);
     }
@@ -1195,13 +1201,13 @@ try {
     if (testCase.interaction === "ai-view-only-tools" || testCase.interaction === "ai-view-only-connections") {
       // Só ver: nenhum botão de mexer e nenhum pedido que o servidor recusaria.
       const semBotoes = async (onde) => {
-        const botoes = await page.getByRole("main").getByRole("button", { name: /^(?:Nov[oa] |Editar|Testar|Excluir|Enviar|Mais ações|Ações)/ }).allInnerTexts();
+        const botoes = await page.getByRole("main").getByRole("button", { name: /^(?:Nov[oa] |Editar|Gerenciar|Testar|Excluir|Enviar|Mais ações|Ações)/ }).allInnerTexts();
         if (botoes.length) throw new Error(`Só visualização com botões em ${onde}: ${botoes.join("|")}`);
       };
       if (testCase.interaction === "ai-view-only-tools") {
         await page.getByText("Power BI (consultas)").first().waitFor();
         await semBotoes("Servidores MCP");
-        await page.getByRole("button", { name: /^Ferramentas/ }).first().click();
+        await page.getByRole("button", { name: "Ver ferramentas de Power BI (consultas)" }).click();
         const dialog = page.getByRole("dialog");
         await dialog.getByText("Executar consulta DAX").first().waitFor();
         if (await dialog.getByRole("combobox").count() || await dialog.getByRole("button", { name: "Salvar ferramentas" }).count()) throw new Error("Só visualização muda ferramenta");

@@ -8,6 +8,7 @@
 // - AgentHeaderSlot / AgentHeaderActions: os botões principais de
 //   cada página ficam no cabeçalho, ao lado do título;
 // - AgentMetrics: faixa de números (só números que o Lion calcula);
+// - AgentSummary e AgentMeter: resumo da página e barra "N de M";
 // - AgentCatalogBar: abas com contagem, busca, filtros e grade/lista;
 // - AgentCard: cartão enxuto (topo, título, linha de detalhes e
 //   rodapé de ações);
@@ -57,6 +58,46 @@ export interface AgentMetric {
     value: ReactNode;
     hint?: string;
     icon?: ReactNode;
+}
+
+/** Resumo curto de uma página: ícone, número e nome. Só números que o Lion já tem. */
+export function AgentSummary({ label, metrics }: { label: string; metrics: AgentMetric[] }) {
+    return (
+        <section className="agent-summary" aria-label={label}>
+            {metrics.map((metric) => (
+                <div key={metric.label} className="agent-summary__item">
+                    <span className="agent-summary__icon" aria-hidden="true">{metric.icon}</span>
+                    <div className="agent-summary__text">
+                        <strong>{metric.value}</strong>
+                        <span>{metric.label}</span>
+                    </div>
+                </div>
+            ))}
+        </section>
+    );
+}
+
+/** Barra "N de M" de um cartão. */
+export function AgentMeter({ label, name, value, total }: { label: string; name: string; value: number; total: number }) {
+    return (
+        <div className="agent-meter">
+            <div className="agent-meter__head">
+                <span>{label}</span>
+                <span>{`${value} de ${total}`}</span>
+            </div>
+            <div
+                className="agent-meter__track"
+                role="meter"
+                aria-label={`${label} de ${name}`}
+                aria-valuemin={0}
+                aria-valuenow={value}
+                aria-valuemax={total}
+                aria-valuetext={`${value} de ${total}`}
+            >
+                <span style={{ width: `${total > 0 ? (value / total) * 100 : 0}%` }} />
+            </div>
+        </div>
+    );
 }
 
 export function AgentMetrics({ label, metrics }: { label: string; metrics: AgentMetric[] }) {

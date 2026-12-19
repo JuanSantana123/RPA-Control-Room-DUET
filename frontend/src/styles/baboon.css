@@ -1165,6 +1165,39 @@
 }
 .agent-metric__hint { color: var(--color-text-muted); font-size: 0.765rem; overflow-wrap: anywhere; }
 
+/* Resumo da página: três números com ícone */
+.agent-summary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--space-5) 0;
+  border: 1px solid var(--color-border); border-radius: var(--radius-xl);
+  background: var(--color-surface-raised);
+}
+.agent-summary__item { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: 0 var(--space-6); }
+.agent-summary__item + .agent-summary__item { border-left: 1px solid var(--color-border-light); }
+.agent-summary__icon {
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: var(--radius-lg);
+  color: var(--color-primary); background: var(--color-primary-soft);
+}
+.agent-summary__text { display: grid; gap: 2px; min-width: 0; }
+.agent-summary__text strong {
+  color: var(--color-text-primary); font-size: 1.625rem; font-weight: var(--weight-bold); line-height: 1.1;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+.agent-summary__text span { color: var(--color-text-secondary); font-size: 0.875rem; overflow-wrap: anywhere; }
+
+/* Barra "N de M" do cartão */
+.agent-meter { display: grid; gap: var(--space-2); }
+.agent-meter__head {
+  display: flex; justify-content: space-between; gap: var(--space-3);
+  color: var(--color-text-primary); font-size: 0.84rem; font-weight: var(--weight-semibold);
+}
+.agent-meter__head span:last-child { color: var(--color-text-secondary); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.agent-meter__track { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-primary) 16%, transparent); }
+.agent-meter__track span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); transition: width var(--transition-fast); }
+.agent-entity__note { margin: 0; color: var(--color-text-muted); font-size: 0.84rem; }
+.agent-meter + .agent-entity__facts, .agent-entity__note + .agent-entity__facts { margin-top: var(--space-4); }
+
 /* Barra do catálogo: abas à esquerda, busca e exibição à direita */
 .agent-catalogbar {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
@@ -1332,6 +1365,13 @@
   .agent-catalogbar__search { flex: 1 1 160px; width: auto; }
   .agent-catalogbar__tabs { gap: 0 var(--space-4); }
 }
+@media (max-width: 560px) {
+  .agent-summary { padding: var(--space-4) 0; }
+  .agent-summary__item { flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: 0 10px; }
+  .agent-summary__icon { width: 36px; height: 36px; }
+  .agent-summary__text strong { font-size: 1.4rem; }
+  .agent-summary__text span { font-size: 0.75rem; }
+}
 @media (max-width: 420px) {
   .agent-metric { padding: 0 var(--space-3); }
   .agent-metric__value { font-size: 1.4rem; }
@@ -1339,7 +1379,7 @@
   .agent-entity { padding: var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent-entity, .agent-catalogbar__tab { transition: none; }
+  .agent-entity, .agent-catalogbar__tab, .agent-meter__track span { transition: none; }
 }
 
 .agent-page-lead {

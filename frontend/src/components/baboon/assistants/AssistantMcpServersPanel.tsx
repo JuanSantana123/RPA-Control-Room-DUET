@@ -21,7 +21,7 @@
 // Excluir: só servidor sem agentes, com confirmação digitada.
 // ============================================================
 
-import { Globe, KeyRound, Pencil, Plug, Plus, RefreshCw, Server, Terminal, Trash2, Unplug, Wrench } from "lucide-react";
+import { ArrowRight, CircleCheck, Globe, KeyRound, Pencil, Plug, Plus, RefreshCw, Server, Terminal, Trash2, Unplug, Wrench } from "lucide-react";
 import { useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -37,13 +37,13 @@ import type {
     VaultCredentialOption,
 } from "../../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
-import { Button, IconButton } from "../../ui/Button";
+import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PremiumSelect from "../../ui/PremiumSelect";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
-import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions, type AgentViewMode } from "./agentUi";
+import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions, AgentMeter, AgentSummary, type AgentViewMode } from "./agentUi";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { CheckList } from "./AssistantFormParts";
 import { formatAssistantDate } from "./assistantFormat";
@@ -751,6 +751,7 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
         remote: list.filter((item) => item.transport !== "stdio").length,
         untested: list.filter((item) => !item.tools_updated_at).length,
     };
+    const activeTools = list.reduce((sum, item) => sum + item.tools.filter((tool) => tool.policy !== "off").length, 0);
     const needle = query.trim().toLocaleLowerCase("pt-BR");
     const visible = list.filter((item) => {
         if (tab === "local" && item.transport !== "stdio") return false;
@@ -784,6 +785,17 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                 />
             )}
             {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
+
+            {list.length > 0 && (
+                <AgentSummary
+                    label="Resumo dos servidores MCP"
+                    metrics={[
+                        { label: counts.all === 1 ? "Servidor" : "Servidores", value: counts.all, icon: <Server size={22} strokeWidth={1.8} /> },
+                        { label: "Testados", value: counts.all - counts.untested, icon: <CircleCheck size={22} strokeWidth={1.8} /> },
+                        { label: "Ferramentas ativas", value: activeTools, icon: <Wrench size={22} strokeWidth={1.8} /> },
+                    ]}
+                />
+            )}
 
             {list.length > 0 && (
                 <AgentCatalogBar<McpTab>
@@ -842,6 +854,7 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                                     <AgentActionMenu
                                         label={`Mais ações de ${item.name}`}
                                         items={[
+                                            { label: "Editar servidor", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => openDialog(item) },
                                             { label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) },
                                         ]}
                                     />
@@ -853,46 +866,54 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                                             {machines === 1 ? "1 máquina" : `${machines} máquinas`}
                                         </AgentChip>
                                         <AgentChip icon={<KeyRound size={13} aria-hidden="true" />}>{AUTH_LABELS[item.auth_mode]}</AgentChip>
-                                        {item.tools_updated_at && (
-                                            <AgentChip icon={<Wrench size={13} aria-hidden="true" />}>
-                                                {`${enabled} de ${item.tools.length} ligadas`}
-                                            </AgentChip>
-                                        )}
                                         {item.protocol_version && <AgentChip>{`MCP ${item.protocol_version}`}</AgentChip>}
                                     </div>
                                 )}
-                                extra={view === "list" ? (
-                                    <dl className="agent-entity__facts">
-                                        <div><dt>{item.transport === "stdio" ? "Comando" : "Endereço"}</dt><dd><code>{item.transport === "stdio" ? [item.command, ...item.args].join(" ") : item.url}</code></dd></div>
-                                        {item.vault_credential_name && <div><dt>Credencial</dt><dd>{item.vault_credential_name}</dd></div>}
-                                        <div><dt>Ferramentas</dt><dd>{item.tools_updated_at ? `Lidas em ${formatAssistantDate(item.tools_updated_at)}` : "Teste para ler as ferramentas"}</dd></div>
-                                        <div><dt>Usado por</dt><dd>{usedBy.length > 0 ? usedBy.map((agent) => agent.name).join(", ") : "Nenhum agente"}</dd></div>
-                                    </dl>
-                                ) : null}
-                                primary={(
-                                    <Button variant="secondary" size="sm" disabled={item.tools.length === 0} onClick={() => setToolsOf(item)}>
-                                        <Wrench size={15} aria-hidden="true" />Ferramentas
-                                    </Button>
-                                )}
-                                actions={item.can_edit ? (
+                                extra={(
                                     <>
-                                        <IconButton
-                                            size="sm"
-                                            label={`Testar ${item.name}`}
-                                            tooltip="Testar"
-                                            busy={testingId === item.id}
-                                            loadingLabel="Testando"
-                                            icon={<Plug size={15} aria-hidden="true" />}
-                                            onClick={() => void test(item)}
-                                        />
-                                        <IconButton
-                                            size="sm"
-                                            label={`Editar ${item.name}`}
-                                            tooltip="Editar"
-                                            icon={<Pencil size={15} aria-hidden="true" />}
-                                            onClick={() => openDialog(item)}
-                                        />
+                                        {item.tools_updated_at
+                                            ? <AgentMeter label="Ferramentas ativas" name={item.name} value={enabled} total={item.tools.length} />
+                                            : <p className="agent-entity__note">Teste a conexão para ler as ferramentas.</p>}
+                                        {view === "list" && (
+                                            <dl className="agent-entity__facts">
+                                                <div><dt>{item.transport === "stdio" ? "Comando" : "Endereço"}</dt><dd><code>{item.transport === "stdio" ? [item.command, ...item.args].join(" ") : item.url}</code></dd></div>
+                                                {item.vault_credential_name && <div><dt>Credencial</dt><dd>{item.vault_credential_name}</dd></div>}
+                                                <div><dt>Ferramentas</dt><dd>{item.tools_updated_at ? `Lidas em ${formatAssistantDate(item.tools_updated_at)}` : "Teste para ler as ferramentas"}</dd></div>
+                                                <div><dt>Usado por</dt><dd>{usedBy.length > 0 ? usedBy.map((agent) => agent.name).join(", ") : "Nenhum agente"}</dd></div>
+                                            </dl>
+                                        )}
                                     </>
+                                )}
+                                primary={item.can_edit ? (
+                                    <Button
+                                        variant="primary"
+                                        size="sm"
+                                        aria-label={`Testar conexão de ${item.name}`}
+                                        busy={testingId === item.id}
+                                        loadingLabel="Testando"
+                                        onClick={() => void test(item)}
+                                    >
+                                        <Plug size={15} aria-hidden="true" />Testar conexão
+                                    </Button>
+                                ) : undefined}
+                                actions={item.can_edit ? (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        aria-label={`Gerenciar ${item.name}`}
+                                        onClick={() => item.tools.length > 0 ? setToolsOf(item) : openDialog(item)}
+                                    >
+                                        Gerenciar<ArrowRight size={15} aria-hidden="true" />
+                                    </Button>
+                                ) : item.tools.length > 0 ? (
+                                    <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        aria-label={`Ver ferramentas de ${item.name}`}
+                                        onClick={() => setToolsOf(item)}
+                                    >
+                                        Ver ferramentas<ArrowRight size={15} aria-hidden="true" />
+                                    </Button>
                                 ) : undefined}
                             />
                         );

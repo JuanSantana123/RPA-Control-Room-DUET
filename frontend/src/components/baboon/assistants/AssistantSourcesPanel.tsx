@@ -21,7 +21,7 @@
 // - "Testar" roda a função escolhida de verdade e mostra o retorno.
 // ============================================================
 
-import { Bot, FileArchive, FileCode2, FlaskConical, History, KeyRound, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import { Bot, CircleCheck, FileArchive, FileCode2, FlaskConical, History, KeyRound, Pencil, Plus, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -44,7 +44,7 @@ import PremiumSelect from "../../ui/PremiumSelect";
 import { Switch } from "../../ui/Switch";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
-import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions } from "./agentUi";
+import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions, AgentSummary, type AgentViewMode } from "./agentUi";
 import AssistantFormDialog from "./AssistantFormDialog";
 import SourceErrorDetails from "./SourceErrorDetails";
 import { SOURCE_MODE_LABELS, formatAssistantDate, formatBytes } from "./assistantFormat";
@@ -459,6 +459,7 @@ export default function AssistantSourcesPanel({ canCreate }: { canCreate: boolea
     const [expanded, setExpanded] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
     const [tab, setTab] = useState<SourceTab>("all");
+    const [view, setView] = useState<AgentViewMode>("grid");
     const [query, setQuery] = useState("");
     const list = sources.data ?? [];
     // As credenciais só servem para cadastrar: quem só vê não pede a lista.
@@ -541,6 +542,17 @@ export default function AssistantSourcesPanel({ canCreate }: { canCreate: boolea
             {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
 
             {list.length > 0 && (
+                <AgentSummary
+                    label="Resumo das fontes Python"
+                    metrics={[
+                        { label: counts.all === 1 ? "Fonte" : "Fontes", value: counts.all, icon: <FileCode2 size={22} strokeWidth={1.8} /> },
+                        { label: "Publicadas", value: counts.published, icon: <CircleCheck size={22} strokeWidth={1.8} /> },
+                        { label: "Usadas por agentes", value: list.filter((item) => item.assistant_count > 0).length, icon: <Bot size={22} strokeWidth={1.8} /> },
+                    ]}
+                />
+            )}
+
+            {list.length > 0 && (
                 <AgentCatalogBar<SourceTab>
                     tabsLabel="Filtrar fontes"
                     tabs={[
@@ -554,6 +566,8 @@ export default function AssistantSourcesPanel({ canCreate }: { canCreate: boolea
                     searchPlaceholder="Pesquisar fontes..."
                     query={query}
                     onQueryChange={setQuery}
+                    view={view}
+                    onViewChange={setView}
                 />
             )}
 
@@ -568,7 +582,7 @@ export default function AssistantSourcesPanel({ canCreate }: { canCreate: boolea
                     action={<Button variant="secondary" size="sm" onClick={() => { setTab("all"); setQuery(""); }}>Limpar filtros</Button>}
                 />
             ) : (
-                <ul className="agent-grid agent-grid--grid" aria-busy={sources.loading} aria-label="Fontes Python">
+                <ul className={`agent-grid agent-grid--${view}`} aria-busy={sources.loading} aria-label="Fontes Python">
                     {visible.map((item) => {
                         const open = expanded === item.id;
                         return (

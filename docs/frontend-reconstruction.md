@@ -509,3 +509,9 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 **Limites.** As permissões da interface são lidas ao abrir a página; uma permissão retirada durante o uso só muda os botões no próximo carregamento, mas o servidor recusa a ação e a leitura. Faltam validar com servidor real, leitor de tela e máquina virtual.
 
 **Leitura do gráfico, da fila e dos alertas.** As "Últimas 24 horas" vão do minuto atual de ontem até agora. Por isso a primeira e a última coluna são horas parciais e podem ter o mesmo rótulo. O eixo mostra a data de cada dia, uma linha marca a meia-noite e o detalhe da coluna informa o intervalo real, como "25/09, 15:30 às 16:00". A espera na fila informa o motivo e a regra: a execução pertence ao dispositivo escolhido. O painel de alertas conta críticos e de atenção, e o crítico tem faixa lateral, fundo e selo cheio. A classificação de severidade não mudou.
+
+### Ferramentas: resumo, barra de ferramentas ativas e ações com nome
+
+**Tela.** Servidores MCP e Fontes Python abrem com três números que o Lion já tem (`AgentSummary`): servidores, testados e ferramentas ativas; fontes, publicadas e usadas por agentes. Cada servidor mostra "N de M" ferramentas ativas (`AgentMeter`, `role="meter"`). "Testar conexão" e "Gerenciar" são botões com texto. Editar e excluir ficam no menu do cartão. "Gerenciar" abre as ferramentas; antes do primeiro teste, abre o cadastro. Quem só visualiza recebe "Ver ferramentas". Fontes Python ganhou a troca entre cartões e lista.
+
+**Evidências.** Casos visuais `assistants-mcp-*`, `assistants-sources-*`, `assistants-view-only-tools-*` e `assistants-dev-tools-*`. Nenhum endpoint mudou.
