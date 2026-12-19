@@ -17,15 +17,30 @@
 #
 # ============================================================
 
-from fastapi import APIRouter, Depends
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 from auth.dependencies import get_usuario_atual
 # Dependência responsável pela autorização RBAC.
 # A autenticação identifica o usuário; esta dependência valida
 # se ele possui acesso à visão funcional do Dashboard.
-from auth.permissions import require_permission
+from auth.permissions import get_db, require_permission, usuario_tem_permissao
+from dashboard.overview import load_overview
 from dashboard.service import (
     consultar_dashboard_stats_service,
+)
+from schemas.dashboard import DashboardOverviewResponse, DashboardPeriod
+
+logger = logging.getLogger(__name__)
+
+# Cada bloco da Visão geral exige a permissão da página de onde ele vem.
+OVERVIEW_PERMISSIONS = (
+    ("Agents", "view"),
+    ("Executions", "view"),
+    ("History", "view"),
+    ("Schedules", "view"),
 )
 
 
@@ -123,3 +138,33 @@ def dashboard_stats(
     """
 
     return consultar_dashboard_stats_service()
+
+
+@router.get(
+    "/dashboard/overview",
+    summary="Consultar a Visão geral",
+    description=(
+        "Reúne em uma leitura a capacidade dos Devices, os resultados do "
+        "período, os próximos agendamentos e os alertas operacionais. "
+        "Blocos sem permissão voltam nulos."
+    ),
+    response_model=DashboardOverviewResponse,
+)
+def dashboard_overview(
+    period: DashboardPeriod = "today",
+    usuario=Depends(require_permission("Dashboard", "view")),
+    db: Session = Depends(get_db),
+):
+    try:
+        permissions = frozenset(
+            f"{resource}:{action}"
+            for resource, action in OVERVIEW_PERMISSIONS
+            if usuario_tem_permissao(usuario=usuario, db=db, resource=resource, action=action)
+        )
+        return load_overview(db, period=period, permissions=permissions)
+    except Exception as error:
+        logger.exception("Falha ao montar a Visão geral")
+        raise HTTPException(
+            status_code=503,
+            detail="Não foi possível carregar a Visão geral.",
+        ) from error

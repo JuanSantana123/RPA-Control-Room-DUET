@@ -22,8 +22,12 @@
 #
 # ============================================================
 
+import logging
+
 from database import SessionLocal
 from models import Agent, Robot
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -134,7 +138,8 @@ def consultar_dashboard_stats_service():
         }
 
 
-    except Exception as error:
+    except Exception:
+        logger.exception("Falha ao consultar as estatísticas do Dashboard")
 
         # ====================================================
         # TRATAMENTO DE ERRO
@@ -152,7 +157,6 @@ def consultar_dashboard_stats_service():
                 "Não foi possível carregar as estatísticas "
                 "do Dashboard"
             ),
-            "error": str(error),
         }
 
 
