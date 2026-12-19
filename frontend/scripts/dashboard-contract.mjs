@@ -4,6 +4,7 @@ import {
   activeExecutionsLabel, axisTop, axisTicks, bucketLabel, capacity, describeAlert, failureTrend,
   formatElapsed, formatRemaining, labelStep, successRate,
 } from "../src/utils/dashboardOverview.ts";
+import { DASHBOARD_NOW, QUEUE_WARNING_SECONDS, dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
 
 // Plural correto.
 assert.equal(activeExecutionsLabel(0), "Nenhuma execução ativa");
@@ -64,5 +65,34 @@ assert.equal(describeAlert({ kind: "device_offline", severity: "warning", count:
 assert.equal(describeAlert({ kind: "device_offline", severity: "warning", count: 5, names: ["A", "B", "C"], occurred_at: null }).detail, "A, B, C e mais 2");
 // Cinco falhas do mesmo robô: um nome só, sem inventar "mais 4".
 assert.equal(describeAlert({ kind: "executions_failed", severity: "warning", count: 5, names: ["A"], occurred_at: null }).detail, "A");
+
+// Cenários do teste visual: um relógio e uma operação só, com as regras do servidor.
+const ALL = ["Agents:view", "Executions:view", "History:view", "Schedules:view"];
+const clock = new Date(DASHBOARD_NOW);
+for (const name of ["default", "empty", "offline", "busy", "idle", "many", "failures"]) {
+  const executions = dashboardExecutions(name);
+  const day = dashboardOverview(name, "24h", ALL);
+  const running = executions.filter((item) => item.status === "running");
+  const alertCount = (kind) => day.alerts.find((item) => item.kind === kind)?.count ?? 0;
+
+  assert.equal(day.devices.states.busy, new Set(running.map((item) => item.agent_id)).size, `${name}: ocupados diferentes das execuções`);
+  assert.equal(running.length, new Set(running.map((item) => item.agent_id)).size, `${name}: dois robôs no mesmo dispositivo`);
+  assert.equal(alertCount("executions_failed"), day.history.totals.error, `${name}: falhas em 24 h diferentes do alerta`);
+  assert.equal(alertCount("device_offline") + alertCount("device_offline_with_work"), day.devices.states.offline, `${name}: desconectados sem alerta`);
+  for (const item of executions) {
+    assert.ok(new Date(item.queued_at) <= clock, `${name}: fila no futuro`);
+    if (item.started_at) assert.ok(new Date(item.queued_at) <= new Date(item.started_at) && new Date(item.started_at) <= clock, `${name}: início incoerente`);
+    if (item.queue_wait?.reason === "agent_busy") {
+      const holder = running.find((other) => other.id === item.queue_wait.execution_id);
+      assert.equal(holder?.agent_id, item.agent_id, `${name}: fila em dispositivo que não está ocupado`);
+    }
+  }
+  const late = executions.filter((item) => item.status === "queued" && clock - new Date(item.queued_at) > QUEUE_WARNING_SECONDS * 1000).length;
+  assert.equal(alertCount("queue_delayed"), late, `${name}: alerta de fila`);
+  for (const item of day.schedules.upcoming) assert.ok(new Date(item.next_run_at) >= clock, `${name}: agendamento no passado`);
+
+  const errors = ["today", "24h", "7d", "30d"].map((period) => dashboardOverview(name, period, ALL).history.totals.error);
+  assert.ok(errors[0] <= errors[1] && errors[1] <= errors[2] && errors[2] <= errors[3], `${name}: período maior com menos falhas`);
+}
 
 console.log("dashboard contract: ok");

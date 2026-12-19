@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
-import { dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
+import { DASHBOARD_NOW, QUEUE_WARNING_SECONDS, dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
 
 const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
@@ -267,6 +267,11 @@ try {
       locale: "pt-BR",
     });
     const page = await context.newPage();
+    // Servidor e navegador partem do mesmo horário e os dois andam.
+    const dashboardStart = new Date(DASHBOARD_NOW).getTime();
+    const dashboardOpenedAt = Date.now();
+    const dashboardNow = () => new Date(dashboardStart + Date.now() - dashboardOpenedAt);
+    if (testCase.dashboard) await page.clock.install({ time: new Date(dashboardStart + (testCase.browserAheadMinutes ?? 0) * 60_000) });
     const consoleErrors = [];
     const pageErrors = [];
     const unavailableApiRequests = [];
@@ -342,9 +347,9 @@ try {
             ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions } }
             : { status: "unauthenticated" }
           : pathname === "/dashboard/overview"
-            ? dashboardOverview(testCase.dashboard, new URL(route.request().url()).searchParams.get("period") ?? "24h", permissions)
+            ? dashboardOverview(testCase.dashboard, new URL(route.request().url()).searchParams.get("period") ?? "24h", permissions, dashboardNow())
           : pathname === "/executions" && testCase.dashboard
-            ? { status: "success", total: dashboardExecutions(testCase.dashboard).length, queue_warning_seconds: 900, executions: dashboardExecutions(testCase.dashboard) }
+            ? { status: "success", total: dashboardExecutions(testCase.dashboard).length, queue_warning_seconds: QUEUE_WARNING_SECONDS, executions: dashboardExecutions(testCase.dashboard) }
           : pathname === "/agents" && method === "POST" && testCase.interaction === "agent-create-error"
             ? { status: "error", error_code: "agent_token_key_unavailable", message: "O dispositivo não pôde ser criado porque a chave de proteção dos tokens dos Agents não está configurada no Control Room." }
           : pathname === "/agents/provisioning"
