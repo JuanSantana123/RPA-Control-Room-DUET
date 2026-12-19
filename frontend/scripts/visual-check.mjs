@@ -916,11 +916,20 @@ try {
     if (testCase.interaction === "dashboard-period") {
       const available = page.locator(".dash-kpi--available .dash-kpi__value");
       const before = await available.innerText();
+      // O cartão de falhas segue o período; o alerta é sempre das últimas 24 horas.
+      const failures = page.locator(".dash-kpi").filter({ hasText: "Falhas" });
+      const failureAlert = page.locator(".dash-alert").filter({ hasText: "com falha nas últimas 24 horas" });
+      const failuresBefore = await failures.locator(".dash-kpi__value").innerText();
+      const alertBefore = await failureAlert.innerText();
+      if (!alertBefore.startsWith(`${failuresBefore} `)) throw new Error(`Em 24 horas, cartão (${failuresBefore}) e alerta (${alertBefore}) divergem.`);
       await page.getByRole("combobox", { name: /Período/ }).click();
       await page.getByRole("option", { name: "Últimos 30 dias" }).click();
       await page.waitForFunction(() => document.querySelectorAll(".dash-column").length === 30);
       if (!page.url().includes("periodo=30d")) throw new Error("O período não ficou no endereço da página.");
       if (await available.innerText() !== before) throw new Error("O período alterou o estado atual.");
+      if (!(await failures.innerText()).includes("Últimos 30 dias")) throw new Error("O cartão de falhas não informa o novo período.");
+      if (await failures.locator(".dash-kpi__value").innerText() === failuresBefore) throw new Error("O cartão de falhas não seguiu o período.");
+      if (await failureAlert.innerText() !== alertBefore) throw new Error("O alerta de 24 horas mudou com o período.");
       const series = page.getByRole("button", { name: /Sucesso/ });
       await series.click();
       if (await page.locator(".dash-bar.dash-series--success").count()) throw new Error("A legenda não ocultou a série.");
