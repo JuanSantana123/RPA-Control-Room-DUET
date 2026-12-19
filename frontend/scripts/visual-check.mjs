@@ -303,6 +303,7 @@ try {
     let dashboardFails = /^dashboard-(?:down|reconnect)$/.test(testCase.interaction ?? "");
     let executionsFail = testCase.interaction === "dashboard-partial-first";
     let dashboardStatus = 503;
+    let sessionReplaced = false;
     // Conta conectada no servidor simulado: 0 é sem sessão.
     let viewer = 1;
     const mockApi = async (route) => {
@@ -732,6 +733,11 @@ try {
           return;
         }
         if (pathname === "/auth/logout") viewer = 0;
+        if (sessionReplaced) {
+          // Mesma resposta do servidor quando a conta entra em outro computador.
+          await route.fulfill({ status: 401, contentType: "application/json", headers: { "Access-Control-Allow-Origin": new URL(baseUrl).origin, "Access-Control-Allow-Credentials": "true", "Access-Control-Expose-Headers": "X-Savannaz-Session-Ended", "X-Savannaz-Session-Ended": "replaced" }, body: JSON.stringify({ detail: "Sessão encerrada." }) });
+          return;
+        }
         if (pathname === "/auth/login") {
           await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "success" }) });
           return;
@@ -847,8 +853,14 @@ try {
     }
     if (testCase.interaction === "dashboard-user" || testCase.interaction === "dashboard-session") {
       const robot = await page.locator(".dash-executions .dash-name").first().innerText();
-      await page.locator(".sidebar-user > button, .sidebar-user button").last().click();
-      await page.getByRole("menuitem", { name: "Sair" }).click();
+      if (testCase.interaction === "dashboard-session") {
+        // Sem nenhum clique: a próxima leitura automática descobre que a sessão acabou.
+        sessionReplaced = true;
+        await page.getByText("Sua sessão foi encerrada porque você entrou em outro computador.").waitFor({ timeout: 15000 });
+      } else {
+        await page.locator(".sidebar-user > button, .sidebar-user button").last().click();
+        await page.getByRole("menuitem", { name: "Sair" }).click();
+      }
       await page.locator("#access-title").waitFor();
       if (await page.locator(".dash-kpi").count() || await page.getByText(robot).count()) throw new Error("Dados da sessão encerrada continuaram na tela.");
       if (testCase.interaction === "dashboard-user") {

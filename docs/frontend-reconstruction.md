@@ -493,3 +493,17 @@ horários com fuso e, se o fim for posterior ao momento atual ou anterior ao in�
 Sem isso, um dispositivo adiantado fazia a falha sumir dos resultados até o relógio alcançar o valor gravado.
 Nenhum endpoint, campo ou estado mudou. Registros antigos não são reescritos. Um relógio de dispositivo levemente
 atrasado, com fim ainda posterior ao início, não é detectável e continua aceito.
+
+**Tela.** A direção visual aprovada não mudou.
+
+- *Relógio:* atualização, duração, tempo de fila e prazos da agenda usam o horário do servidor (`generated_at` mais o tempo decorrido). Um computador com a hora errada não altera nenhum deles.
+- *Explicações:* cada indicador, a taxa de sucesso e a capacidade têm um botão de ajuda (`InfoTip`) com cálculo, período e referência, acessível por teclado. A variação de falhas é absoluta: "−3 falhas" em verde para queda e "+3 falhas" em vermelho para alta, sempre com sinal, seta e texto.
+- *Servidor fora do ar com dados na tela:* os últimos valores ficam, marcados como "Desatualizado", com a última atualização bem-sucedida, "Tentar novamente" e a próxima tentativa. O intervalo cresce de 5 até 60 segundos e volta ao normal após a primeira resposta.
+- *Só a lista de execuções falha:* os demais painéis seguem atuais. As durações congelam e parar, cancelar, liberar e mudar prioridade ficam suspensos, com o motivo na tabela e nos detalhes.
+- *Sem dados anteriores:* mensagem central com a próxima tentativa, sem indicadores zerados.
+- *Acesso:* um 403 apaga os dados da tela. Sair ou perder a sessão desmonta a página, e a conta seguinte começa vazia.
+- *Legibilidade:* texto secundário e cor de aviso do tema claro foram escurecidos, nenhum texto da página tem menos de 12 px e os grupos do menu lateral têm divisória. Também foi corrigido o carregamento, cujos blocos vazavam para fora dos cartões.
+
+**Evidências.** `test:dashboard` verifica coerência dos cenários, cálculos, intervalo das tentativas, contraste mínimo de 4,5 e tamanho mínimo de texto. Os casos `dashboard-stale-*`, `dashboard-partial-*`, `dashboard-reconnect-*`, `dashboard-forbidden-*`, `dashboard-user-*`, `dashboard-session-*`, `dashboard-tips-*` e `dashboard-clock-*` de `visual-check.mjs` provam cada comportamento acima com servidor simulado.
+
+**Limites.** As permissões da interface são lidas ao abrir a página; uma permissão retirada durante o uso só muda os botões no próximo carregamento, mas o servidor recusa a ação e a leitura. Faltam validar com servidor real, leitor de tela e máquina virtual.
