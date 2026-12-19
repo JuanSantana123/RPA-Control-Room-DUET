@@ -574,7 +574,7 @@ export default function AssistantProvidersPanel({ showModelOptions = false }: { 
         setTestingId(item.id);
         setActionError("");
         try {
-            const result = await baboonAssistantsApi.testProvider(item.id);
+            const result = await baboonAssistantsApi.testProvider(item.id, item.purpose);
             notify({ title: "Conexão funcionando", message: result.message, tone: "success" });
         } catch (err) {
             setActionError(getApiErrorMessage(err, "Não foi possível testar a conexão."));

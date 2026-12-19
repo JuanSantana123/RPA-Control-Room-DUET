@@ -111,6 +111,7 @@ class _Servico:
                 dono.recebidos.append({
                     "metodo": self.command, "caminho": self.path, "corpo": self.rfile.read(tamanho),
                     "chave": self.headers.get("Authorization"),
+                    "tipo": self.headers.get("Content-Type"),
                 })
                 fila = dono.rotas.get(self.path) or [(404, {}, {})]
                 status, cabecalhos, corpo = fila.pop(0) if len(fila) > 1 else fila[0]
@@ -193,6 +194,7 @@ class _Esperas:
         self.assertEqual(self._caminhos(), [("POST", "/ocr")] + [("GET", "/op/1?v=1")] * 3)
         self.assertEqual({r["chave"] for r in self.servico.recebidos}, {f"Bearer {CHAVE}"})
         self.assertEqual(json.loads(self.servico.recebidos[0]["corpo"])["model"], "ocr-1")
+        self.assertEqual(self.servico.recebidos[0]["tipo"], "application/json")
 
     def test_endereco_num_campo_da_resposta_e_relativo(self):
         self._aceitar(200, {}, {"urls": {"get": "/op/7"}})

@@ -46,6 +46,7 @@ import type {
     ProviderModelOption,
     PdfReaderPackageItem,
     PdfReaderPackageTest,
+    ProviderPurpose,
     ProviderSave,
     ProviderTemplatePreset,
     RoleOption,
@@ -477,8 +478,11 @@ export const baboonAssistantsApi = {
     deleteProvider: async (providerId: number) =>
         (await api.delete<ActionResult>(`${BASE}/admin/providers/${providerId}`)).data,
 
-    testProvider: async (providerId: number) =>
-        (await api.post<ActionResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, { timeout: PDF_READING_TIMEOUT_MS })).data,
+    // O provedor de documentos pode responder só depois da espera do molde.
+    testProvider: async (providerId: number, purpose: ProviderPurpose) =>
+        (await api.post<ActionResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, {
+            timeout: purpose === "documentos" ? PDF_READING_TIMEOUT_MS : 60_000,
+        })).data,
 
     // Pela máquina de IA, com várias páginas: mesma folga do teste de Fonte.
     fetchProviderModels: async (providerId: number) =>
