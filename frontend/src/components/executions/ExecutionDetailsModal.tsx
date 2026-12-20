@@ -11,6 +11,7 @@ import ExecutionStatusBadge from "./ExecutionStatusBadge";
 import ExecutionTimeline from "./ExecutionTimeline";
 import { execucaoPresa, explicarEspera } from "./queueWait";
 import { t } from "../../i18n/index.ts";
+import { recordedText } from "../../i18n/server.ts";
 
 interface ExecutionDetailsModalProps {
   execution: Execution;
@@ -180,7 +181,7 @@ export default function ExecutionDetailsModal({
           {execution.error_message && (
             <section className="execution-detail-section execution-detail-section--error">
               <span className="execution-detail-label">{t("Falha registrada")}</span>
-              <div className="execution-error-box">{execution.error_message}</div>
+              <div className="execution-error-box">{recordedText(execution.error_message)}</div>
             </section>
           )}
         </div>

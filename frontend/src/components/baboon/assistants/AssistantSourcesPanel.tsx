@@ -49,6 +49,7 @@ import AssistantFormDialog from "./AssistantFormDialog";
 import SourceErrorDetails from "./SourceErrorDetails";
 import { SOURCE_MODE_LABELS, formatAssistantDate, formatBytes } from "./assistantFormat";
 import { intlLocale, t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 
@@ -386,7 +387,7 @@ function SourceDetail({ source, onPublished }: { source: SourceItem; onPublished
                         <FeedbackBanner
                             tone="error"
                             title={t("A função {function} falhou", { function: testResult.function ?? "" })}
-                            message={testResult.error ?? t("Erro na fonte.")}
+                            message={serverText(testResult.error) ?? t("Erro na fonte.")}
                             hint={testResult.error_detail ?? undefined}
                         />
                     )}

@@ -28,6 +28,7 @@ import { TextField } from "../../ui/TextField";
 import { AgentHeaderActions } from "./agentUi";
 import { formatAssistantDate, formatBytes } from "./assistantFormat";
 import { t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_PDF_BYTES = 64 * 1024 * 1024;
@@ -40,7 +41,7 @@ function testMessage(result: PdfReaderPackageTest): string {
             ? t("O leitor rodou, mas não achou texto neste PDF.")
             : (result.pages === 1 ? t("1 página com texto. Começo do texto abaixo.") : t("{pages} páginas com texto. Começo do texto abaixo.", { pages: result.pages }));
     }
-    return [result.error, result.error_detail].filter(Boolean).join(` ${t("Detalhe:")} `);
+    return [serverText(result.error), result.error_detail].filter(Boolean).join(` ${t("Detalhe:")} `);
 }
 
 function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDeleted: () => Promise<void> }) {

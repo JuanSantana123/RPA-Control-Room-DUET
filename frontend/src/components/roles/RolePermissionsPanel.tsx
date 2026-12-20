@@ -35,6 +35,7 @@ import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import { Switch } from "../ui/Switch";
 import { t } from "../../i18n/index.ts";
+import { permissionActionLabel, permissionResourceLabel } from "../../utils/permissionLabels.ts";
 
 
 // ============================================================
@@ -205,7 +206,7 @@ function RolePermissionsPanel({
                                 <div className="permission-resource-header">
 
                                     <h3>
-                                        {resource}
+                                        {permissionResourceLabel(resource)}
                                     </h3>
 
                                     <span className="permission-resource-count">
@@ -233,7 +234,7 @@ function RolePermissionsPanel({
 
                                                 <Switch
                                                     compact
-                                                    label={permission.action}
+                                                    label={permissionActionLabel(permission.action)}
                                                     checked={selectedPermissions.includes(permission.id)}
                                                     disabled={!canEdit}
                                                     onChange={() => onTogglePermission(permission.id)}

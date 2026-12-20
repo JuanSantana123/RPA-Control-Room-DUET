@@ -25,6 +25,7 @@ import {
 } from "../../utils/historyFormatters";
 import ExecutionStatusBadge from "../executions/ExecutionStatusBadge";
 import { t } from "../../i18n/index.ts";
+import { recordedText } from "../../i18n/server.ts";
 
 
 // ============================================================
@@ -122,7 +123,7 @@ function HistoryRow({
 
             {/* ERRO */}
             <td>
-                {execution.error_message || "-"}
+                {recordedText(execution.error_message) || "-"}
             </td>
 
         </tr>

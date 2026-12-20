@@ -32,6 +32,7 @@ import {
 } from "./assistantFormat";
 import { AgentHeaderActions } from "./agentUi";
 import { t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const PAGE_SIZE = 50;
 
@@ -251,7 +252,7 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                                 {item.source_id !== null && (
                                     <div><dt>{t("Fonte")}</dt><dd>{item.source_name ?? t("#{source_id} (excluída)", { source_id: item.source_id })}</dd></div>
                                 )}
-                                {item.detail && <div><dt>{t("Detalhe")}</dt><dd>{item.detail}</dd></div>}
+                                {item.detail && <div><dt>{t("Detalhe")}</dt><dd>{serverText(item.detail)}</dd></div>}
                                 {item.client_ip && <div><dt>{t("IP")}</dt><dd>{item.client_ip}</dd></div>}
                                 {showDuration && item.event === "chat.ask" && (
                                     <div><dt>{t("Duração")}</dt><dd>{formatDuration(item.duration_ms)}</dd></div>

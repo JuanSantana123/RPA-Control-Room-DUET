@@ -31,6 +31,7 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import PremiumSelect from "../../ui/PremiumSelect";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const POLL_MS = 4000;
 
@@ -235,7 +236,7 @@ export function AssistantDevicesDialog({
                                     {!device.is_ai
                                         ? <p>{t("Não é mais máquina de IA. Tire da lista ou devolva a Função IA.")}</p>
                                         : !device.available && <p>{t("Desligada ou sem aceitar trabalho agora.")}</p>}
-                                    {device.error && <p>{device.error}</p>}
+                                    {device.error && <p>{serverText(device.error)}</p>}
                                 </div>
                                 <div className="mcp-tool-row__meta">
                                     <span className={`mcp-status mcp-status--${state.tone}`}>{state.label}</span>

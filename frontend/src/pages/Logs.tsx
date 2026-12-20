@@ -56,6 +56,7 @@ import LogsToolbar, {
     type LogLevelFilter,
 } from "../components/logs/LogsToolbar";
 import { t } from "../i18n/index.ts";
+import { recordedText } from "../i18n/server.ts";
 
 
 // ============================================================
@@ -164,6 +165,7 @@ function Logs() {
 
             return [
                 log.message,
+                recordedText(log.message),
                 log.event,
                 log.category,
                 log.component,
@@ -178,6 +180,7 @@ function Logs() {
                 log.level,
                 log.error_type,
                 log.error_message,
+                recordedText(log.error_message),
             ]
                 .filter(
                     (value): value is string =>

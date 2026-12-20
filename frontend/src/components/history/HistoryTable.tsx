@@ -39,6 +39,7 @@ import type {
     HistoryExecution,
 } from "../../types/history";
 import { t } from "../../i18n/index.ts";
+import { recordedText } from "../../i18n/server.ts";
 
 
 // ============================================================
@@ -79,6 +80,7 @@ function HistoryTable({
                 execution.username ?? "",
                 execution.agent_name ?? "",
                 execution.error_message ?? "",
+                recordedText(execution.error_message) ?? "",
             ].some((value) => value.toLocaleLowerCase("pt-BR").includes(term));
 
             return matchesStatus && matchesSearch;

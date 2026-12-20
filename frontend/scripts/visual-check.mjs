@@ -293,7 +293,7 @@ const allCases = [
 // Os mesmos casos, trocando para inglês com a tela já aberta: nada pode ficar em português.
 // As linhas do output do Studio já escritas são histórico e ficam como saíram.
 // Nomes de pastas e campos dos dados de exemplo: o que as pessoas escreveram não é traduzido.
-const WRITTEN_BY_PEOPLE = ["Integrações", "Produção", "Senha", "Projeto de validação visual"];
+const WRITTEN_BY_PEOPLE = ["Operação assistida", "Consulta execuções e dispositivos sem alterar configurações.", "Integrações", "Produção", "Senha", "Projeto de validação visual"];
 const ENGLISH_CASES = [
   "dashboard-full-1440-light", "dashboard-full-390-dark", "dashboard-full-320-light", "dashboard-failures-1440-dark", "dashboard-empty-390-light", "dashboard-down-1440-dark", "dashboard-many-1440-light",
   "executions-1440-light", "executions-queue-details-1440-dark", "executions-queue-details-390-light", "executions-empty-1440-light",
@@ -303,7 +303,7 @@ const ENGLISH_CASES = [
   "schedules-390-light", "schedules-1440-light", "schedules-policy-1440-dark", "schedules-modal-390-dark", "schedules-modal-768-light",
   "libraries-hierarchy-390-dark", "libraries-hierarchy-1440-light", "templates-390-dark", "templates-1440-light", "templates-create-768-dark",
   "vault-390-dark", "vault-automation-data-390-light", "vault-automation-data-1440-dark", "variables-320-light", "variables-1440-dark", "variables-hidden-1440-light",
-  "roles-390-light", "roles-1440-dark", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark",
+  "roles-390-light", "roles-1440-dark", "roles-readonly-1440-light", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark",
   "development-390-dark", "development-1440-light", "development-kanban-390-dark", "development-kanban-1440-light", "development-activity-1440-light", "studio-390-dark", "studio-1440-light", "development-create-390-dark", "development-create-1440-dark",
   "assistants-acting-chat-1440-dark", "assistants-admin-390-light", "assistants-admin-1440-dark", "assistants-audit-1440-light", "assistants-can-act-1440-light", "assistants-catalog-1440-dark", "assistants-catalog-320-light", "assistants-catalog-empty-390-dark",
   "assistants-chat-1440-light", "assistants-chat-320-dark", "assistants-chat-new-1440-light", "assistants-chat-details-1440-light", "assistants-devices-1440-dark", "assistants-devices-320-light", "assistants-edit-1440-dark", "assistants-edit-320-light", "assistants-editor-fallback-1440-dark", "assistants-editor-guardrails-1440-dark",

@@ -51,6 +51,7 @@ import AssistantFormDialog from "./AssistantFormDialog";
 import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions } from "./agentUi";
 import { formatAssistantDate, formatBytes } from "./assistantFormat";
 import { intlLocale, t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 // Mesmas faixas do servidor (baboon/knowledge_service.py).
 const CHUNK_RANGE = [200, 20000] as const;
@@ -577,9 +578,9 @@ function BaseDetail({
                                     {doc.kind === "site" ? t("Site · {url}", { url: doc.url ?? "" }) : t("Arquivo · {size_bytes}", { size_bytes: formatBytes(doc.size_bytes) })}
                                     {doc.status === "pronta" ? ` · ${doc.chunk_count === 1 ? t("{n} trecho", { n: doc.chunk_count }) : t("{n} trechos", { n: doc.chunk_count })}` : ""}
                                 </p>
-                                {doc.status_detail && <p className="knowledge-doc-row__detail">{doc.status_detail}</p>}
+                                {doc.status_detail && <p className="knowledge-doc-row__detail">{serverText(doc.status_detail)}</p>}
                                 {doc.vector_status !== "desligada" && doc.vector_detail && (
-                                    <p className="knowledge-doc-row__detail">{t("Significado: {vector_detail}", { vector_detail: doc.vector_detail })}</p>
+                                    <p className="knowledge-doc-row__detail">{t("Significado: {vector_detail}", { vector_detail: serverText(doc.vector_detail) })}</p>
                                 )}
                                 <p>{doc.processed_at ? t("Enviado {created_at} · Lido {processed_at}", { created_at: formatAssistantDate(doc.created_at), processed_at: formatAssistantDate(doc.processed_at) }) : t("Enviado {created_at}", { created_at: formatAssistantDate(doc.created_at) })}</p>
                             </div>
@@ -880,7 +881,7 @@ function BaseDialog({
                                         </PremiumSelect>
                                         {store && !store.available && (
                                             <p id="knowledge-base-vector-store-reason" className="ui-field__error">
-                                                {t("Indisponível: {unavailable_reason}", { unavailable_reason: store.unavailable_reason ?? t("sem detalhe.") })}
+                                                {t("Indisponível: {unavailable_reason}", { unavailable_reason: serverText(store.unavailable_reason) ?? t("sem detalhe.") })}
                                             </p>
                                         )}
                                     </div>

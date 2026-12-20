@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:brand": "node scripts/brand-contract.mjs",
-    "test:i18n": "node scripts/i18n-contract.mjs",
+    "test:i18n": "node scripts/i18n-contract.mjs && node --no-warnings --experimental-strip-types scripts/server-text-contract.mjs",
     "test:login": "node --no-warnings --experimental-strip-types scripts/login-contract.mjs",
     "test:login-visual": "node scripts/login-visual-contract.mjs",
     "test:runtime-api": "node scripts/runtime-api-contract.mjs",

@@ -10,6 +10,7 @@
 
 import type { SystemLog } from "../../types/logs";
 import { t } from "../../i18n/index.ts";
+import { recordedText } from "../../i18n/server.ts";
 
 const COLUMNS: Array<{ key: keyof SystemLog; header: string }> = [
   { key: "timestamp", get header() { return t("Horário (UTC)"); } },
@@ -52,10 +53,14 @@ export function escapeCsvCell(value: unknown): string {
   return text;
 }
 
+function cellValue(log: SystemLog, key: keyof SystemLog): unknown {
+  return key === "message" || key === "error_message" ? recordedText(log[key]) : log[key];
+}
+
 export function buildLogsCsv(logs: SystemLog[]): string {
   const lines = [
     COLUMNS.map((column) => escapeCsvCell(column.header)).join(DELIMITER),
-    ...logs.map((log) => COLUMNS.map((column) => escapeCsvCell(log[column.key])).join(DELIMITER)),
+    ...logs.map((log) => COLUMNS.map((column) => escapeCsvCell(cellValue(log, column.key))).join(DELIMITER)),
   ];
   // BOM para o Excel reconhecer UTF-8 e manter a acentuação.
   return `﻿${lines.join("\r\n")}\r\n`;

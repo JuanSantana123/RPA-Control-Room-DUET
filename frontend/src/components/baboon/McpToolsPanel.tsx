@@ -27,6 +27,8 @@ import { TextField } from "../ui/TextField";
 import McpChangeDialog from "./McpChangeDialog";
 import { formatMcpDate, RISK_LABELS } from "./mcpFormat";
 import { t } from "../../i18n/index.ts";
+import { serverText } from "../../i18n/server.ts";
+import { permissionLabel } from "../../utils/permissionLabels.ts";
 
 function SettingsDialog({
     current,
@@ -123,8 +125,8 @@ function ToolDialog({
         <McpChangeDialog
             idPrefix="mcp-tool"
             eyebrow={t("Ferramenta · {RISK_LABELS}", { RISK_LABELS: RISK_LABELS[tool.risk] })}
-            title={tool.title}
-            description={tool.description}
+            title={serverText(tool.title)}
+            description={serverText(tool.description)}
             submitLabel={t("Salvar ferramenta")}
             onClose={onClose}
             onSubmit={(reason) => onSave(enabled, roleIds, reason)}
@@ -138,7 +140,7 @@ function ToolDialog({
             <fieldset className="mcp-role-picker">
                 <legend>{t("Perfis que podem usar")}</legend>
                 <p className="mcp-role-picker__hint">
-                    {t("A pessoa também precisa de: {required_permissions}.", { required_permissions: tool.required_permissions.join(", ") })}
+                    {t("A pessoa também precisa de: {required_permissions}.", { required_permissions: tool.required_permissions.map(permissionLabel).join(", ") })}
                 </p>
                 {roles.length === 0 ? (
                     <p className="mcp-role-picker__hint">{t("Nenhum perfil de acesso cadastrado.")}</p>
@@ -244,9 +246,9 @@ export default function McpToolsPanel() {
                         {toolList.map((tool) => (
                             <li key={tool.name} className="mcp-tool-row">
                                 <div className="mcp-tool-row__identity">
-                                    <strong>{tool.title}</strong>
+                                    <strong>{serverText(tool.title)}</strong>
                                     <code>{tool.name}</code>
-                                    <p>{tool.description}</p>
+                                    <p>{serverText(tool.description)}</p>
                                 </div>
                                 <div className="mcp-tool-row__meta">
                                     <span className={`mcp-risk mcp-risk--${tool.risk}`}>{RISK_LABELS[tool.risk]}</span>

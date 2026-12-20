@@ -69,6 +69,7 @@ import { ProviderKeyFields, VariableInsert } from "./ProviderFieldSources";
 import { initialKeyChoice, keyChoiceIncomplete } from "./providerKeyChoice";
 import { formatTemplate, KEY_IN_URL_CONFIRMATION, keyInUrlWord, parseTemplate } from "./templateJson";
 import { intlLocale, t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const DEFAULT_MODEL = "claude-opus-5-5";
 const GLOBAL_VARIABLE = /\{\{\s*global\s*:[^{}]*\}\}/i;
@@ -687,7 +688,7 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
                                 icon={PURPOSE_ICONS[purposeOf(item)]}
                                 title={item.name}
                                 description={item.base_url || t("Atualizado em {updated_at}", { updated_at: formatAssistantDate(item.updated_at) })}
-                                extra={item.config_error ? <p className="assistant-provider-problem">{item.config_error}</p> : undefined}
+                                extra={item.config_error ? <p className="assistant-provider-problem">{serverText(item.config_error)}</p> : undefined}
                                 status={item.config_error
                                     ? { label: t("Precisa de ajuste"), tone: "warning" }
                                     : item.has_api_key || item.vault_field_name

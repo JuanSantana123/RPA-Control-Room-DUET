@@ -17,6 +17,7 @@
 
 import type { SystemLog } from "../../types/logs";
 import { t } from "../../i18n/index.ts";
+import { recordedText } from "../../i18n/server.ts";
 
 export interface LogPresentation {
     headline: string;
@@ -164,7 +165,7 @@ export function getLogPresentation(log: SystemLog): LogPresentation {
     const resource = log.resource_name;
 
     const basePresentation: LogPresentation = {
-        headline: log.message,
+        headline: recordedText(log.message),
         actorLabel: t("executado por"),
         resourceLabel: getResourceLabel(log.resource_type),
         statusLabel: getStatusLabel(log.status),

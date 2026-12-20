@@ -17,6 +17,7 @@ export const LOCALE_NAMES: Record<Locale, string> = { "pt-BR": "Português", en:
 
 let locale: Locale = DEFAULT_LOCALE;
 let english: Record<string, string> | null = null;
+let server: Record<string, string> | null = null;
 let request = 0;
 const listeners = new Set<() => void>();
 
@@ -49,6 +50,9 @@ export function translateKnown(text: string): string | undefined {
   return locale === "en" && english && Object.hasOwn(english, text) ? english[text] : undefined;
 }
 
+/** Inglês das mensagens do servidor; quem traduz é ./server.ts. */
+export const serverEnglish = (): Record<string, string> | null => locale === "en" ? server : null;
+
 function remember(next: Locale, source: LocaleSource): void {
   try {
     localStorage.setItem(LOCALE_KEY, next);
@@ -70,8 +74,9 @@ export async function setLocale(next: Locale, source: LocaleSource): Promise<voi
   if (!isLocale(next)) return;
   const mine = ++request;
   if (next === "en" && !english) {
-    const loaded = (await import("./en/index.ts")).default;
-    english = loaded;
+    const [screens, messages] = await Promise.all([import("./en/index.ts"), import("./en/server.ts")]);
+    english = screens.default;
+    server = messages.default;
   }
   if (mine !== request) return;
   remember(next, source);

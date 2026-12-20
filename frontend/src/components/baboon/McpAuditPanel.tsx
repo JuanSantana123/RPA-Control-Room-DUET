@@ -17,6 +17,7 @@ import PanelHeader from "../ui/PanelHeader";
 import PremiumSelect from "../ui/PremiumSelect";
 import { AUDIT_EVENT_LABELS, formatMcpDate } from "./mcpFormat";
 import { t } from "../../i18n/index.ts";
+import { serverText } from "../../i18n/server.ts";
 
 const OUTCOME_LABELS: Record<string, string> = {
     get allowed() { return t("Permitido"); },
@@ -107,7 +108,7 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
                                 <div><dt>{t("Quem")}</dt><dd>{item.actor_username ?? "—"}</dd></div>
                                 {item.tool_name && <div><dt>{t("Ferramenta")}</dt><dd><code>{item.tool_name}</code></dd></div>}
                                 {item.token_prefix && <div><dt>{t("Token")}</dt><dd><code>{`${item.token_prefix}…`}</code></dd></div>}
-                                {item.detail && <div><dt>{t("Detalhe")}</dt><dd>{item.detail}</dd></div>}
+                                {item.detail && <div><dt>{t("Detalhe")}</dt><dd>{serverText(item.detail)}</dd></div>}
                                 {item.reason && <div><dt>{t("Motivo")}</dt><dd>{item.reason}</dd></div>}
                                 {item.client_ip && <div><dt>{t("IP")}</dt><dd>{item.client_ip}</dd></div>}
                             </dl>

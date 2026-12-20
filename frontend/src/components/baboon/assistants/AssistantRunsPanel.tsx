@@ -40,6 +40,7 @@ import {
 import { AgentHeaderActions } from "./agentUi";
 import SourceErrorDetails from "./SourceErrorDetails";
 import { t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const PAGE_SIZE = 50;
 const POLL_MS = 3000;
@@ -311,7 +312,7 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                                     {item.status === "na_fila" && item.queue_devices.length > 0 && (
                                         <div><dt>{t("Esperando")}</dt><dd>{item.queue_devices.join(", ")}</dd></div>
                                     )}
-                                    {item.error_message && <div><dt>{t("Motivo")}</dt><dd>{item.error_message}</dd></div>}
+                                    {item.error_message && <div><dt>{t("Motivo")}</dt><dd>{serverText(item.error_message)}</dd></div>}
                                 </dl>
                                 <div className="assistant-run-row__actions">
                                     <Button

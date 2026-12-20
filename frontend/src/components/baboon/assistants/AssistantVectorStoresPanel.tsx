@@ -48,6 +48,7 @@ import { ProviderKeyFields } from "./ProviderFieldSources";
 import { initialKeyChoice, keyChoiceIncomplete } from "./providerKeyChoice";
 import { formatTemplate, KEY_IN_URL_CONFIRMATION, keyInUrlWord, parseTemplate, type TemplateObject } from "./templateJson";
 import { intlLocale, t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const KIND_LABELS: Record<VectorStoreKind, string> = {
     get lion() { return t("Banco do Lion (pgvector)"); },
@@ -490,7 +491,7 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
                             icon={item.kind === "http" ? <Globe size={22} strokeWidth={1.8} /> : <Database size={22} strokeWidth={1.8} />}
                             title={item.name}
                             description={!item.available && item.unavailable_reason
-                                ? item.unavailable_reason
+                                ? serverText(item.unavailable_reason)
                                 : item.base_url || t("Instalado com o Lion. Não precisa de endereço nem senha.")}
                             status={item.available
                                 ? { label: t("Disponível"), tone: "success" }

@@ -1,5 +1,6 @@
 import axios, { isAxiosError } from "axios";
 import { runtimeConfig } from "../config/runtime";
+import { translateServerMessages } from "../i18n/server.ts";
 import { emitSessionEnded, SESSION_ENDED_HEADER } from "./sessionEvents";
 
 /**
@@ -56,9 +57,17 @@ api.interceptors.request.use((config) => {
 // inatividade ou tempo total) ou o 401 de /auth/me. Outros 401, como
 // um desafio de MFA vencido, não derrubam quem está logado.
 // O erro continua sendo entregue a quem fez a chamada.
+// O servidor escreve em português: com a tela em inglês, só os campos de
+// mensagem (detail, message, warnings, notices) trocam de idioma aqui.
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        response.data = translateServerMessages(response.data);
+        return response;
+    },
     (error) => {
+        if (isAxiosError(error) && error.response) {
+            error.response.data = translateServerMessages(error.response.data);
+        }
         if (isAxiosError(error) && error.response?.status === 401) {
             const reason = error.response.headers?.[SESSION_ENDED_HEADER];
             const url = error.config?.url ?? "";

@@ -25,6 +25,7 @@ import type {
 import { UserRound } from "lucide-react";
 import { Button } from "../ui/Button";
 import { t } from "../../i18n/index.ts";
+import { serverText } from "../../i18n/server.ts";
 
 
 // ============================================================
@@ -84,7 +85,7 @@ function RoleCard({
                 </h3>
 
                 <p className="role-card-description">
-                    {role.description ||
+                    {serverText(role.description) ||
                         t("Sem descrição cadastrada")}
                 </p>
 

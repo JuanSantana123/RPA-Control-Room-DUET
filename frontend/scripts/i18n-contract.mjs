@@ -39,7 +39,7 @@ try {
   for (const name of readdirSync("src/i18n/en").filter((item) => item !== "index.ts")) {
     const area = (await server.ssrLoadModule(`/src/i18n/en/${name}`)).default;
     for (const [key, value] of Object.entries(area)) {
-      if (seen.has(key)) problems.push(`en/${name}: chave repetida de ${seen.get(key)}: ${key}`);
+      if (name !== "server.ts" && seen.has(key)) problems.push(`en/${name}: chave repetida de ${seen.get(key)}: ${key}`);
       seen.set(key, name);
       const params = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join();
       if (params(key) !== params(value)) problems.push(`en/${name}: parâmetros diferentes: ${key}`);
