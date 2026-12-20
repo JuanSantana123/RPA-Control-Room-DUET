@@ -1,6 +1,7 @@
 """Grava cada chamada à IA em baboon_ai_usage.
 
-Só números: tokens, origem, modelo, provedor e ligação com a execução.
+Só números: tokens, origem, modelo, provedor, custo e ligação com a
+execução. O custo usa o preço vigente na hora e nunca é recalculado.
 Nunca o texto da conversa. A gravação usa uma sessão própria para não
 depender do commit da pergunta, e nunca derruba a pergunta (quem chama
 é usage.anotar, que engole a falha e registra no log).
@@ -12,7 +13,7 @@ from typing import Callable
 
 from sqlalchemy.orm import Session
 
-from baboon import assistant_runs, usage
+from baboon import assistant_runs, pricing, usage
 from models import BaboonAiUsage
 
 
@@ -33,6 +34,10 @@ def gravador(
     def gravar(medida: usage.Medida) -> None:
         atual = assistant_runs.atual()
         uso = medida.uso
+        preco = None
+        if medida.origem != "desconhecido":
+            preco = pricing.preco_vigente(db, provider_id, medida.modelo_usado or medida.modelo_pedido)
+        valor = pricing.custo(uso, preco) if preco is not None else None
         _inserir(db, BaboonAiUsage(
             run_id=atual.id if atual is not None else None,
             assistant_id=assistente_id, release_id=release_id,
@@ -43,6 +48,8 @@ def gravador(
             cache_read_tokens=uso.cache_lido, cache_write_tokens=uso.cache_gravado,
             output_tokens=uso.saida, reasoning_tokens=uso.raciocinio,
             origin=medida.origem,
+            price_id=getattr(preco, "id", None), cost=valor,
+            currency=preco.currency if valor is not None else None,
         ))
 
     return gravar

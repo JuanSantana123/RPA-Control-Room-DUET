@@ -2029,6 +2029,13 @@ const serverCatalog: Record<string, string> = {
   // Descrição dos perfis que o Lion cria sozinho
   "Administrador do Control Room com acesso a todas as permissões.": "Control Room administrator with access to every permission.",
   "Superadministradores do SAVANNAZ Lion com acesso ao catálogo completo de permissões.": "SAVANNAZ Lion super administrators with access to the full permission catalog.",
+  "{0}: informe um número.": "{0}: enter a number.",
+  "{0}: use um valor entre 0 e 1000000.": "{0}: use a value between 0 and 1000000.",
+  "Provedor não encontrado.": "Provider not found.",
+  "Informe o modelo (até 80 caracteres).": "Enter the model (up to 80 characters).",
+  "Moeda: use o código de 3 letras, como BRL ou USD.": "Currency: use the 3-letter code, such as BRL or USD.",
+  "Informe ao menos um preço.": "Enter at least one price.",
+  "Preço de modelo de IA criado.": "AI model price created.",
 };
 
 export default serverCatalog;
