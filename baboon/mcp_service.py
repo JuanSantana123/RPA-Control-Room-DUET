@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from baboon import ai_access, ai_provider, mcp_bridge, source_remote, sources
 from baboon import assistants_service as service
+from baboon.provider_session import imagem_segura
 from core.event_logger import log_event
 from models import (
     BaboonAssistant,
@@ -64,6 +65,7 @@ POLITICA_PADRAO = "act"
 _ORDEM_DAS_POLITICAS = {"off": 0, "act": 1, "read": 2}
 # Margem para a máquina subir a ponte e responder além do tempo do servidor.
 MARGEM_SEGUNDOS = 15
+MAX_ICONE_BYTES = 128 * 1024  # igual ao da ponte (mcp_bridge_fonte.MAX_ICONE_BYTES)
 VALIDADE_DO_LOGIN = timedelta(minutes=10)
 _NOME_SEGURO = re.compile(r"[^A-Za-z0-9_-]")
 _NOME_DE_VARIAVEL = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
@@ -318,6 +320,8 @@ def salvar_servidor(
     else:
         servidor = anterior
         evento = "mcp.update"
+        if (servidor.url, servidor.command, servidor.args or []) != (endereco, comando, argumentos or []):
+            servidor.icon = None  # outro servidor: o ícone volta no próximo teste
     servidor.name = nome
     servidor.description = service._texto_opcional(description, 500)  # noqa: SLF001
     servidor.transport = transport
@@ -402,6 +406,7 @@ def serializar_servidor(db: Session, servidor: BaboonMcpServer, usuario: User | 
         "secret_env": dict(servidor.secret_env or {}),
         "timeout_seconds": servidor.timeout_seconds,
         "protocol_version": servidor.protocol_version,
+        "icon": servidor.icon,
         "device_ids": maquinas_do_servidor(db, servidor.id),
         "tools": ferramentas,
         "tools_updated_at": servidor.tools_updated_at,
@@ -611,6 +616,7 @@ def testar_servidor(db: Session, actor: User, server_id: int, agent_id: str | No
     if resposta.get("ok"):
         ferramentas = _ferramentas_lidas(resposta.get("tools"))
         servidor.tools = ferramentas
+        servidor.icon = _icone_valido(resposta.get("icon"))
         servidor.protocol_version = str(resposta.get("protocol_version") or "")[:20] or servidor.protocol_version
         servidor.tools_updated_at = service._utcnow()  # noqa: SLF001
         if modo == "oauth_user" and resposta.get("tokens_novos"):
@@ -632,6 +638,14 @@ def testar_servidor(db: Session, actor: User, server_id: int, agent_id: str | No
     db.commit()
     return {"ok": False, "machine": maquina, "message": mensagem, "tools_count": len(servidor.tools or []),
             "protocol_version": servidor.protocol_version}
+
+
+def _icone_valido(valor) -> str | None:
+    """Confere de novo no Lion: só imagem embutida pequena (png, jpeg, webp); senão a tela usa o ícone genérico."""
+
+    if not isinstance(valor, str) or len(valor) > (MAX_ICONE_BYTES * 4) // 3 + 32:
+        return None
+    return imagem_segura(valor)
 
 
 def _ferramentas_lidas(lista) -> list[dict]:

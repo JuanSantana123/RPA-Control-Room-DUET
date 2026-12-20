@@ -515,3 +515,11 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 **Tela.** Servidores MCP e Fontes Python abrem com três números que o Lion já tem (`AgentSummary`): servidores, testados e ferramentas ativas; fontes, publicadas e usadas por agentes. Cada servidor mostra "N de M" ferramentas ativas (`AgentMeter`, `role="meter"`). "Testar conexão" e "Gerenciar" são botões com texto. Editar e excluir ficam no menu do cartão. "Gerenciar" abre as ferramentas; antes do primeiro teste, abre o cadastro. Quem só visualiza recebe "Ver ferramentas". Fontes Python ganhou a troca entre cartões e lista.
 
 **Evidências.** Casos visuais `assistants-mcp-*`, `assistants-sources-*`, `assistants-view-only-tools-*` e `assistants-dev-tools-*`. Nenhum endpoint mudou.
+
+### Ícone do servidor MCP
+
+**Tela.** O cartão mostra o ícone que o próprio servidor envia (`serverInfo.icons`). Sem ícone, ou com ícone recusado, todos usam o mesmo genérico.
+
+**Ajuste de backend.** "Testar conexão" lê o ícone na máquina de IA: imagem embutida ou endereço `https` do mesmo host, sem login, até 128 KB, só PNG, JPEG e WebP (SVG não). O Lion confere de novo e guarda a cópia em `baboon_mcp_servers.icon` (migração `b7d3f1a6e294`, coluna opcional). A tela nunca busca imagem em endereço externo. Trocar o endereço ou o comando limpa o ícone até o próximo teste. O campo `icon` da resposta é opcional.
+
+**Limites.** Servidores já cadastrados precisam de um novo teste de conexão para trazer o ícone.

@@ -284,6 +284,7 @@ class _Http(BaseHTTPRequestHandler):
     pedidos: list = []
     modo = "json"
     estruturado = None
+    icones = None
     downloads: list = []
 
     def log_message(self, *args):  # silêncio
@@ -335,7 +336,7 @@ class _Http(BaseHTTPRequestHandler):
             return
         metodo = corpo["method"]
         if metodo == "initialize":
-            resultado = {"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "h"}}
+            resultado = {"protocolVersion": "2025-06-18", "capabilities": {}, "serverInfo": {"name": "h", "icons": _Http.icones}}
         elif metodo == "tools/list":
             resultado = {"tools": [{"name": "ler", "inputSchema": {"$schema": "x", "properties": {}}}]}
         else:
@@ -366,6 +367,7 @@ class HttpTests(unittest.TestCase):
         _Http.pedidos = []
         _Http.modo = "json"
         _Http.estruturado = None
+        _Http.icones = None
         _Http.downloads = []
         self.servidor = ThreadingHTTPServer(("127.0.0.1", 0), _Http)
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
@@ -386,6 +388,53 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(ultimo["mcp-session-id"], "sessao-1")
         self.assertEqual(ultimo["mcp-protocol-version"], "2025-06-18")
         self.assertIn("text/event-stream", ultimo["accept"])
+
+    def _icone_lido(self, icones, **extra):
+        _Http.icones = icones
+        with self._com_http_liberado():
+            resultado = _rodar(self._config(headers={"Authorization": "Bearer falso-123"}, **extra))
+        self.assertTrue(resultado["ok"], resultado)
+        self.assertEqual(len(resultado["tools"]), 1)
+        return resultado.get("icon")
+
+    def _endereco(self, caminho, host="127.0.0.1"):
+        return f"http://{host}:{self.servidor.server_address[1]}{caminho}"
+
+    def test_icone_embutido_do_servidor_vem_com_a_lista(self):
+        dados = "data:image/png;base64," + PNG_B64
+        self.assertEqual(self._icone_lido([{"src": dados, "mimeType": "image/png"}]), dados)
+        self.assertEqual(_Http.downloads, [])
+
+    def test_icone_do_mesmo_host_e_baixado_sem_login(self):
+        self.assertEqual(self._icone_lido([{"src": self._endereco("/img.png")}]), "data:image/png;base64," + PNG_B64)
+        self.assertEqual(len(_Http.downloads), 1)
+        self.assertNotIn("authorization", _Http.downloads[0]["headers"])
+
+    def test_icone_de_outro_host_nao_e_baixado(self):
+        self.assertIsNone(self._icone_lido([{"src": self._endereco("/img.png", host="localhost")}]))
+        self.assertEqual(_Http.downloads, [])
+
+    def test_icone_ruim_e_pulado_e_o_seguinte_vale(self):
+        bom = "data:image/png;base64," + PNG_B64
+        svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg xmlns='x'/>").decode()
+        falso = "data:image/png;base64," + base64.b64encode(b"<script>").decode()
+        self.assertEqual(self._icone_lido([7, {"src": 3}, {"src": svg}, {"src": falso}, {"src": bom}]), bom)
+
+    def test_icone_grande_ou_lista_estranha_nao_derruba_o_teste(self):
+        grande = base64.b64encode(base64.b64decode(PNG_B64) + b"0" * PONTE["MAX_ICONE_BYTES"]).decode()
+        self.assertIsNone(self._icone_lido([{"src": "data:image/png;base64," + grande}]))
+        self.assertIsNone(self._icone_lido("x"))
+        self.assertIsNone(self._icone_lido([{"src": self._endereco("/img.svg")}]))
+
+    def test_icone_da_versao_nova_vem_no_meta_do_resultado(self):
+        dados = "data:image/png;base64," + PNG_B64
+        sessao = PONTE["_Sessao"](None, {"protocol_version": "2026-07-28"})
+        sessao.iniciar()
+        resultado = {"tools": [], "_meta": {"io.modelcontextprotocol/serverInfo": {"name": "n", "icons": [{"src": dados}]}}}
+        with unittest.mock.patch.object(sessao, "pedir", return_value=resultado):
+            sessao.listar()
+        self.assertEqual(sessao.info["name"], "n")
+        self.assertEqual(sessao.icone(), dados)
 
     def _imagem_em(self, caminho, host="127.0.0.1", **estruturado):
         porta = self.servidor.server_address[1]

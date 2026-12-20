@@ -1470,6 +1470,9 @@ class BaboonMcpServer(Base):
     # Versão do MCP que o servidor aceitou no último teste.
     protocol_version = Column(String(20), nullable=True)
 
+    # Ícone que o próprio servidor mandou (data:image conferida); NULL = genérico.
+    icon = Column(Text, nullable=True)
+
     # Ferramentas lidas do servidor (nome, título, descrição, campos, dicas).
     tools = Column(JSONB, nullable=True)
     # {"nome da ferramenta": "off" | "read" | "act"}; sem entrada = "act".

@@ -981,6 +981,8 @@ export interface McpServerItem {
     secret_env: Record<string, string>;
     timeout_seconds: number;
     protocol_version: string | null;
+    /** data:image que o próprio servidor mandou no último teste; null usa o ícone genérico. */
+    icon?: string | null;
     device_ids: string[];
     tools: McpToolItem[];
     tools_updated_at: string | null;

@@ -4,6 +4,7 @@ Cobre tabelas, regras de banco e o serviço que cadastra servidores,
 liga ferramentas aos agentes e guarda o login de cada pessoa.
 """
 
+import base64
 import hashlib
 import json
 import unittest
@@ -288,6 +289,36 @@ class CadastroDeServidorTests(_ComPonte):
 
 
 class TestarServidorTests(_ComPonte):
+    def _testar_com_icone(self, servidor, icone):
+        self.respostas_ponte["listar"] = {
+            "ok": True, "protocol_version": "2025-06-18", "tools": FERRAMENTAS, "server_info": {}, "icon": icone,
+        }
+        self.assertTrue(mcp_service.testar_servidor(self.db, self.admin, servidor.id)["ok"])
+        return mcp_service.serializar_servidor(self.db, servidor, self.admin)["icon"]
+
+    def test_testar_guarda_o_icone_e_so_aceita_imagem_de_verdade(self):
+        png = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 20).decode()
+        servidor = self._salvar(device_ids=[base.MAQUINA])
+        self.assertIsNone(mcp_service.serializar_servidor(self.db, servidor, self.admin)["icon"])
+        self.assertEqual(self._testar_com_icone(servidor, png), png)
+        ruins = [
+            None, 5, "https://exemplo.test/a.png", "data:image/svg+xml;base64,PHN2Zy8+",
+            "data:image/png;base64,PHNjcmlwdD4=", png.replace("image/png", "image/jpeg"), png + '" onerror="x',
+            "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * mcp_service.MAX_ICONE_BYTES).decode(),
+        ]
+        for ruim in ruins:
+            self._testar_com_icone(servidor, png)
+            self.assertIsNone(self._testar_com_icone(servidor, ruim))
+
+    def test_icone_fica_ao_editar_o_nome_e_sai_ao_trocar_o_endereco(self):
+        png = "data:image/png;base64," + PNG_B64
+        servidor = self._salvar(device_ids=[base.MAQUINA])
+        self._testar_com_icone(servidor, png)
+        servidor = self._salvar(server_id=servidor.id, description="Outra descrição")
+        self.assertEqual(servidor.icon, png)
+        servidor = self._salvar(server_id=servidor.id, url="https://outro.exemplo.test/mcp")
+        self.assertIsNone(servidor.icon)
+
     def test_testar_grava_ferramentas_e_usa_o_cofre(self):
         cofre = self._cofre(campos={"token": "tk-falso"})
         servidor = self._salvar(

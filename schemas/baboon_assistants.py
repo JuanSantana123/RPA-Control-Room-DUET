@@ -808,6 +808,8 @@ class McpServerItem(BaseModel):
     secret_env: dict[str, str] = Field(default_factory=dict)
     timeout_seconds: int
     protocol_version: str | None = None
+    # Ícone que o próprio servidor mandou no último teste (data:image), já conferido.
+    icon: str | None = None
     device_ids: list[str] = Field(default_factory=list)
     tools: list[McpToolItem] = Field(default_factory=list)
     tools_updated_at: datetime | None = None

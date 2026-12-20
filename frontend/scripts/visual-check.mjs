@@ -650,7 +650,7 @@ try {
                 ? []
               : pathname === "/baboon/assistants/admin/mcp-servers"
                 ? [
-                    { id: 1, can_edit: canEditTool(false), name: "Power BI (consultas)", description: "Servidor remoto da Microsoft para perguntar sobre os relatórios.", transport: "http", command: null, args: [], env: {}, url: "https://api.fabric.microsoft.com/v1/mcp/powerbi", headers: {}, auth_mode: "oauth_user", auth: { authorization_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize", token_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/token", client_id: "00000000-0000-0000-0000-000000000000", scopes: ["https://analysis.windows.net/powerbi/api/.default"] }, vault_credential_id: null, vault_credential_name: null, secret_env: {}, timeout_seconds: 60, protocol_version: "2025-11-25", device_ids: ["ia-01"], tools: [
+                    { id: 1, icon: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAN0lEQVR42mNgGAWjYBSMglEw1MGnE4L/8eFRB4w6YNQBow4YdcCoAwa/Ayg1YNQBow4YdQCl+gGTHXDfPQ7bgwAAAABJRU5ErkJggg==", can_edit: canEditTool(false), name: "Power BI (consultas)", description: "Servidor remoto da Microsoft para perguntar sobre os relatórios.", transport: "http", command: null, args: [], env: {}, url: "https://api.fabric.microsoft.com/v1/mcp/powerbi", headers: {}, auth_mode: "oauth_user", auth: { authorization_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize", token_endpoint: "https://login.microsoftonline.com/organizations/oauth2/v2.0/token", client_id: "00000000-0000-0000-0000-000000000000", scopes: ["https://analysis.windows.net/powerbi/api/.default"] }, vault_credential_id: null, vault_credential_name: null, secret_env: {}, timeout_seconds: 60, protocol_version: "2025-11-25", device_ids: ["ia-01"], tools: [
                       { name: "executar_consulta_dax", title: "Executar consulta DAX", description: "Roda uma consulta DAX num modelo semântico e devolve as linhas.", input_schema: { type: "object" }, annotations: { readOnlyHint: true }, policy: "read" },
                       { name: "listar_workspaces", title: null, description: "Lista os workspaces que a conta enxerga.", input_schema: { type: "object" }, annotations: {}, policy: "act" },
                       { name: "atualizar_conjunto_de_dados_com_nome_de_ferramenta_bem_longo", title: null, description: "Dispara a atualização de um conjunto de dados.", input_schema: { type: "object" }, annotations: { destructiveHint: true }, policy: "off" },
@@ -1135,6 +1135,11 @@ try {
     }
     if (testCase.interaction === "mcp-server-tools") {
       await page.getByText("Power BI (consultas)").first().waitFor();
+      const icones = await page.locator(".mcp-server-card .agent-entity__icon").evaluateAll((nodes) => nodes.map((node) => {
+        const img = node.querySelector("img");
+        return img ? `img:${img.complete && img.naturalWidth > 0}` : node.querySelector("svg") ? "generico" : "vazio";
+      }));
+      if (icones[0] !== "img:true" || icones.slice(1).some((item) => item !== "generico")) failures.push(`${name}: ícones dos servidores: ${icones.join(", ")}`);
       const resumo = await page.getByRole("region", { name: "Resumo dos servidores MCP" }).innerText();
       if (!/2\s+Servidores[\s\S]*1\s+Testados[\s\S]*2\s+Ferramentas ativas/.test(resumo)) throw new Error(`Resumo das ferramentas: ${resumo}`);
       const card = page.locator(".agent-entity").filter({ hasText: "Power BI (consultas)" });

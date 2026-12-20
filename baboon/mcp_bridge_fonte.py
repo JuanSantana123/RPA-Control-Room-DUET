@@ -54,6 +54,10 @@ LIMITE_RESPOSTA = 10 * 1024 * 1024  # o Lion aceita um pouco mais (mcp_bridge.LI
 MAX_IMAGEM_BYTES = 2 * 1024 * 1024
 ESQUEMAS_DE_IMAGEM = ("https",)
 PRAZO_IMAGEM = 15
+# Ícone que o próprio servidor manda (serverInfo.icons): só enfeite, pequeno e rápido.
+MAX_ICONE_BYTES = 128 * 1024
+MAX_ICONES = 5
+PRAZO_ICONE = 5
 AVISO_IMAGEM = "[imagem enviada ao chat]"
 AVISO_SEM_IMAGEM = "[imagem não suportada]"
 AVISO_SVG = "[imagem SVG não aparece no chat; gere em PNG para mostrar]"
@@ -175,6 +179,7 @@ def _executar(config, credencial):
                 "protocol_version": sessao.versao,
                 "tools": sessao.listar(),
                 "server_info": sessao.info,
+                "icon": sessao.icone(),
             }
         else:
             resultado = sessao.chamar(config.get("tool"), config.get("arguments"), bool(config.get("acts")))
@@ -214,6 +219,7 @@ class _Sessao:
         self.config = config
         self.versao = None
         self.info = {}
+        self.icones = []
         self.proximo_id = 0
         self.agindo = False
 
@@ -275,6 +281,30 @@ class _Sessao:
                 "name": str(info.get("name") or "")[:200],
                 "version": str(info.get("version") or "")[:80],
             }
+            icones = info.get("icons")
+            if isinstance(icones, list):
+                self.icones = [i["src"] for i in icones if isinstance(i, dict) and isinstance(i.get("src"), str)]
+
+    def icone(self):
+        """data: URI do primeiro ícone png/jpeg/webp que servir. Endereço, só do mesmo host. Nunca derruba o teste."""
+
+        for src in self.icones[:MAX_ICONES]:
+            try:
+                if src[:5].lower() == "data:":
+                    cabecalho, _, dados = src.partition(",")
+                    mime, _, codificacao = cabecalho[5:].lower().partition(";")
+                    if codificacao != "base64" or len(dados) > (MAX_ICONE_BYTES * 4) // 3 + 4:
+                        continue
+                    imagem = _imagem_embutida({"mimeType": mime, "data": dados}, ())
+                elif isinstance(self.transporte, _Http) and _imagem_permitida(self.transporte.url, src):
+                    imagem = _baixar_imagem(self.transporte.url, src, self.config, MAX_ICONE_BYTES, PRAZO_ICONE)
+                else:
+                    continue
+            except Exception:  # noqa: BLE001 - sem ícone, a tela usa o genérico
+                continue
+            if imagem and imagem != "svg":
+                return imagem
+        return None
 
     def listar(self):
         ferramentas = []
@@ -282,6 +312,9 @@ class _Sessao:
         for _ in range(MAX_PAGINAS):
             params = {"cursor": cursor} if cursor else {}
             resultado = self._rpc("tools/list", params)
+            meta = resultado.get("_meta")
+            if not self.info and isinstance(meta, dict):
+                self._guardar_info(meta.get("io.modelcontextprotocol/serverInfo"))
             for item in resultado.get("tools") or []:
                 normal = _ferramenta(item)
                 if normal and len(ferramentas) < MAX_FERRAMENTAS:
@@ -762,14 +795,14 @@ class _RedirecionarSoNoMesmoHost(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def _baixar_imagem(url_mcp, endereco, config):
+def _baixar_imagem(url_mcp, endereco, config, limite=MAX_IMAGEM_BYTES, prazo=None):
     """Baixa a imagem sem os cabeçalhos do servidor (nem login). Devolve data: URI, "svg" ou None."""
 
     abridor = _abridor(config, _RedirecionarSoNoMesmoHost(url_mcp))
     pedido = urllib.request.Request(endereco, headers={"Accept": "image/png, image/jpeg, image/webp"})
-    with abridor.open(pedido, timeout=PRAZO_IMAGEM) as resposta:
-        bruto = resposta.read(MAX_IMAGEM_BYTES + 1)
-    if not bruto or len(bruto) > MAX_IMAGEM_BYTES:
+    with abridor.open(pedido, timeout=prazo or PRAZO_IMAGEM) as resposta:
+        bruto = resposta.read(limite + 1)
+    if not bruto or len(bruto) > limite:
         return None
     tipo = _tipo_da_imagem(bruto)
     if tipo == "svg":

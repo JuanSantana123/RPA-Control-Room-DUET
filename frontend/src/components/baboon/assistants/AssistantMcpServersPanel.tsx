@@ -21,7 +21,7 @@
 // Excluir: só servidor sem agentes, com confirmação digitada.
 // ============================================================
 
-import { ArrowRight, CircleCheck, Globe, KeyRound, Pencil, Plug, Plus, RefreshCw, Server, Terminal, Trash2, Unplug, Wrench } from "lucide-react";
+import { ArrowRight, CircleCheck, KeyRound, Pencil, Plug, Plus, RefreshCw, Server, Trash2, Unplug, Wrench } from "lucide-react";
 import { useState } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -663,6 +663,15 @@ function McpToolsDialog({ current, onSave, onClose }: {
 
 type McpTab = "all" | "local" | "remote" | "untested";
 
+const ICON_DATA = /^data:image\/(png|jpeg|webp);base64,/;
+
+/** Ícone que o próprio servidor mandou; sem ele (ou se não abrir), o mesmo genérico para todos. */
+function McpServerIcon({ src }: { src?: string | null }) {
+    const [failed, setFailed] = useState(false);
+    if (!src || failed || !ICON_DATA.test(src)) return <Plug size={22} strokeWidth={1.8} />;
+    return <img className="mcp-server-icon" src={src} alt="" width={28} height={28} onError={() => setFailed(true)} />;
+}
+
 export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boolean }) {
     const { confirm, notify } = useInteraction();
     const [editing, setEditing] = useState<McpServerItem | "new" | null>(null);
@@ -844,7 +853,7 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                                 key={item.id}
                                 className="mcp-server-card"
                                 busy={testingId === item.id}
-                                icon={item.transport === "stdio" ? <Terminal size={22} strokeWidth={1.8} /> : <Globe size={22} strokeWidth={1.8} />}
+                                icon={<McpServerIcon key={item.icon ?? ""} src={item.icon} />}
                                 title={item.name}
                                 description={item.description}
                                 status={item.tools_updated_at
