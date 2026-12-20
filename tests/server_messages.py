@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import ast
 import re
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,13 +104,38 @@ class _Leitor:
             self.anda(filho, destino and isinstance(no, (ast.IfExp, ast.BoolOp)) and filho is not getattr(no, "test", None))
 
 
+def arquivos_do_servidor() -> list[str]:
+    """O código que main.py alcança pelos imports, inclusive os feitos dentro de função.
+
+    Seguir os imports dispensa o git e nunca abre pastas de dados ou de robôs.
+    """
+    vistos: set[str] = set()
+    fila = ["main.py", "baboon/mcp_bridge_fonte.py"]  # a ponte MCP é enviada como texto, não importada
+    while fila:
+        arquivo = fila.pop()
+        if arquivo in vistos:
+            continue
+        vistos.add(arquivo)
+        pacote = arquivo.split("/")[:-1]
+        for no in ast.walk(ast.parse((ROOT / arquivo).read_text(encoding="utf-8-sig"))):
+            if isinstance(no, ast.Import):
+                modulos = [nome.name for nome in no.names]
+            elif isinstance(no, ast.ImportFrom):
+                base = pacote[: len(pacote) - no.level + 1] if no.level else []
+                base = ".".join([*base, *([no.module] if no.module else [])])
+                modulos = [base, *(f"{base}.{nome.name}" for nome in no.names)]
+            else:
+                continue
+            for modulo in modulos:
+                caminho = modulo.replace(".", "/")
+                fila += [c for c in (f"{caminho}.py", f"{caminho}/__init__.py") if caminho and (ROOT / c).is_file()]
+    return sorted(vistos)
+
+
 def textos_do_servidor() -> dict[str, str]:
     """{texto: "arquivo:linha"} de tudo que o servidor pode mandar à tela."""
-    saida = subprocess.run(
-        ["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
-    ).stdout.split()
     achados: dict[str, str] = {}
-    for arquivo in saida:
+    for arquivo in arquivos_do_servidor():
         if FORA.search(arquivo):
             continue
         leitor = _Leitor(arquivo)

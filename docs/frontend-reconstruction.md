@@ -562,5 +562,12 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 - **Escolha:** Administração › Configurações › Idioma define o padrão da empresa (`Settings:manage`); cada pessoa troca só o dela no menu com o nome. A troca vale na hora, sem recarregar e sem perder o que foi digitado. As outras pessoas veem um padrão novo ao recarregar.
 - **Como funciona:** o texto em português é a chave de `t()`; o inglês mora em `frontend/src/i18n/en`, um arquivo por área, e só é baixado por quem usa inglês.
 - **Login:** usa a última escolha pessoal feita no navegador ou o padrão da empresa (`GET /auth/locale`).
+- **Mensagens do servidor:** o servidor continua em português e o contrato da API não mudou. O navegador troca `detail`, `message`, `warnings` e `notices` pelo inglês de `en/server.ts`. Texto guardado que pode vir de um robô (erro de execução, registros) só é trocado quando é inteiro uma mensagem do servidor.
+- **Permissões:** a tela de Perfis mostra nomes legíveis também em português ("Robôs" / "Ver"), no lugar dos códigos.
+- **E-mails:** o código de acesso e o e-mail de teste saem no idioma da pessoa. É a única mudança no servidor além da escolha do idioma, porque o e-mail não passa pelo navegador.
 - **Não muda:** nomes e descrições escritos pelas pessoas e logs dos robôs.
+- **Limite conhecido:** linhas já escritas na saída do Studio e mensagens do servidor já carregadas ficam no idioma em que chegaram até atualizar.
 - **Verificação:** `npm run test:i18n` acusa texto fora de `t()`, sem inglês ou sem uso; os casos visuais `locale-*` acusam português que sobrou na tela em inglês.
+- **Mensagens novas do servidor:** `tests/test_server_messages_i18n.py` segue os imports de `main.py` e acusa mensagem sem inglês.
+- **Casos sem versão em inglês:** `baboon-access-only-390-light` (o teste procura "Meus tokens" em português) e `assistants-settings-files-1440-light` (a confirmação já está aberta quando o teste troca o idioma). As mesmas telas são vistas em inglês por outros casos.
+- **Falta validar:** envio real do e-mail em inglês, leitor de tela em inglês e revisão dos textos por quem tem inglês como língua materna.
