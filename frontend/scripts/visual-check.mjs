@@ -293,7 +293,7 @@ const allCases = [
 // Os mesmos casos, trocando para inglês com a tela já aberta: nada pode ficar em português.
 // As linhas do output do Studio já escritas são histórico e ficam como saíram.
 // Nomes de pastas e campos dos dados de exemplo: o que as pessoas escreveram não é traduzido.
-const WRITTEN_BY_PEOPLE = ["Operação assistida", "Consulta execuções e dispositivos sem alterar configurações.", "Integrações", "Produção", "Senha", "Projeto de validação visual"];
+const WRITTEN_BY_PEOPLE = ["Financeiro", "Documentos", "Login", "Operação assistida", "Consulta execuções e dispositivos sem alterar configurações.", "Integrações", "Produção", "Senha", "Projeto de validação visual"];
 const ENGLISH_CASES = [
   "dashboard-full-1440-light", "dashboard-full-390-dark", "dashboard-full-320-light", "dashboard-failures-1440-dark", "dashboard-empty-390-light", "dashboard-down-1440-dark", "dashboard-many-1440-light",
   "executions-1440-light", "executions-queue-details-1440-dark", "executions-queue-details-390-light", "executions-empty-1440-light",
