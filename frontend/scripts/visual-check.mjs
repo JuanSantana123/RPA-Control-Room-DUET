@@ -295,6 +295,9 @@ const ENGLISH_CASES = [
   "dashboard-full-1440-light", "dashboard-full-390-dark", "dashboard-full-320-light", "dashboard-failures-1440-dark", "dashboard-empty-390-light", "dashboard-down-1440-dark", "dashboard-many-1440-light",
   "executions-1440-light", "executions-queue-details-1440-dark", "executions-queue-details-390-light", "executions-empty-1440-light",
   "history-1440-dark", "logs-390-light", "logs-explorer-1440-dark",
+  "agents-1440-light", "agents-390-dark", "agents-health-attention-320-dark", "agents-maintenance-editor-768-dark", "agents-display-editor-390-dark", "agents-ai-settings-320-dark", "agents-ai-settings-1440-light", "agents-provisioning-390-dark", "agents-create-error-persistent-1440-light",
+  "automations-overview-390-light", "automations-overview-1440-dark", "robots-390-light", "robots-1440-dark", "robots-folder-create-768-light", "robots-versions-390-dark", "robots-versions-1440-light",
+  "schedules-390-light", "schedules-1440-light", "schedules-policy-1440-dark", "schedules-modal-390-dark", "schedules-modal-768-light",
 ];
 for (const name of ENGLISH_CASES) {
   const base = allCases.find((item) => item.name === name);
@@ -2369,7 +2372,7 @@ try {
         const known = new Set(portuguese), valid = new Set(english), found = new Set(), templates = patterns.map((pattern) => new RegExp(pattern, "u"));
         const check = (text) => { const clean = text?.trim(); if (clean && !valid.has(clean) && (known.has(clean) || templates.some((template) => template.test(clean)))) found.add(clean); };
         const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-notification, .notification")) check(texts.currentNode.data);
+        while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-toast")) check(texts.currentNode.data);
         for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]")) for (const name of ["aria-label", "title", "placeholder"]) check(element.getAttribute(name));
         return [...found];
       }, { portuguese: PORTUGUESE_TEXTS, patterns: PORTUGUESE_PATTERNS, english: [...ENGLISH_TEXTS] });

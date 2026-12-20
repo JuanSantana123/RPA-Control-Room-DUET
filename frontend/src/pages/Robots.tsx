@@ -63,6 +63,7 @@ import { useRobotVersions } from "../hooks/robots/useRobotVersions";
 import { useRobotExport } from "../hooks/robots/useRobotExport";
 import { useRobotImport } from "../hooks/robots/useRobotImport";
 import { getRobotFolderPath } from "../utils/robotFolders";
+import { t } from "../i18n/index.ts";
 
 // ============================================================
 
@@ -279,10 +280,10 @@ function Robots({ embedded = false }: RobotsProps) {
         [folders, selectedFolder],
     );
     const selectedLocation = rootSelected
-        ? "Raiz de Robôs"
+        ? t("Raiz de Robôs")
         : selectedFolderPath.length > 0
-            ? ["Raiz de Robôs", ...selectedFolderPath.map((folder) => folder.name)].join(" / ")
-            : "Nenhuma pasta selecionada";
+            ? [t("Raiz de Robôs"), ...selectedFolderPath.map((folder) => folder.name)].join(" / ")
+            : t("Nenhuma pasta selecionada");
     // ========================================================
     // INTERFACE
     // ========================================================
@@ -352,9 +353,9 @@ function Robots({ embedded = false }: RobotsProps) {
             {error && (
                 <FeedbackBanner
                     tone="error"
-                    title="A operação em Robôs não foi concluída"
+                    title={t("A operação em Robôs não foi concluída")}
                     message={error}
-                    hint="Revise a pasta, o pacote e suas permissões. Se persistir, consulte os logs do sistema."
+                    hint={t("Revise a pasta, o pacote e suas permissões. Se persistir, consulte os logs do sistema.")}
                     onDismiss={() => setError("")}
                 />
             )}
@@ -370,7 +371,7 @@ function Robots({ embedded = false }: RobotsProps) {
             {success && (
                 <FeedbackBanner
                     tone="success"
-                    title="Solicitação aceita"
+                    title={t("Solicitação aceita")}
                     message={success}
                     onDismiss={() => setSuccess("")}
                 />
@@ -399,19 +400,19 @@ function Robots({ embedded = false }: RobotsProps) {
                 <PanelHeader
                     className="robots-folder-panel-header"
                     icon={<Folder />}
-                    title="Pastas de robôs"
-                    description="Selecione uma pasta para visualizar seus robôs."
+                    title={t("Pastas de robôs")}
+                    description={t("Selecione uma pasta para visualizar seus robôs.")}
                     actions={(
                         <div className="robots-folder-header-actions">
                             {!canCreateRobots && !canDeleteRobots && <AccessModeBadge />}
-                            <span className="panel-count-group" aria-label={`${folders.length} pastas cadastradas`}>
+                            <span className="panel-count-group" aria-label={t("{total} pastas cadastradas", { total: folders.length })}>
                                 <span className="panel-count">{folders.length}</span>
-                                <span className="panel-count-label">pastas</span>
+                                <span className="panel-count-label">{t("pastas")}</span>
                             </span>
                             {canCreateRobots && (
                                 <Button size="sm" variant="secondary" onClick={abrirCriacaoPastaRaiz}>
                                     <Plus size={15} strokeWidth={1.9} />
-                                    Nova pasta
+                                    {t("Nova pasta")}
                                 </Button>
                             )}
                         </div>
@@ -481,24 +482,24 @@ function Robots({ embedded = false }: RobotsProps) {
                 <section className="content-panel selected-robots-panel">
                     <PanelHeader
                         icon={<Package />}
-                        title={rootSelected ? "Raiz de Robôs" : selectedFolder?.name}
-                        description={rootSelected ? "Robôs publicados diretamente na raiz." : "Robôs disponíveis nesta pasta."}
+                        title={rootSelected ? t("Raiz de Robôs") : selectedFolder?.name}
+                        description={rootSelected ? t("Robôs publicados diretamente na raiz.") : t("Robôs disponíveis nesta pasta.")}
                         actions={(
                             <div className="panel-header-meta">
                                 <span className="panel-count">{robots.length}</span>
-                                <span className="panel-count-label">robôs</span>
+                                <span className="panel-count-label">{t("robôs")}</span>
                             </div>
                         )}
                     />
 
-                    <nav className="robot-location-path" aria-label="Caminho da pasta atual">
+                    <nav className="robot-location-path" aria-label={t("Caminho da pasta atual")}>
                         <button
                             type="button"
                             aria-current={rootSelected ? "location" : undefined}
                             onClick={() => void carregarRobosRaiz()}
                         >
                             <Folder size={14} aria-hidden="true" />
-                            <span>Raiz de Robôs</span>
+                            <span>{t("Raiz de Robôs")}</span>
                         </button>
                         {selectedFolderPath.map((folder, index) => {
                             const current = index === selectedFolderPath.length - 1;
@@ -528,7 +529,7 @@ function Robots({ embedded = false }: RobotsProps) {
                         totalCount={robots.length}
                         canImport={canCreateRobots}
                         canExport={canViewRobots}
-                        importLocation={rootSelected ? "Raiz de Robôs" : selectedFolder?.name || "pasta atual"}
+                        importLocation={rootSelected ? t("Raiz de Robôs") : selectedFolder?.name || t("pasta atual")}
                         exportDisabled={robots.length === 0}
                         onQueryChange={setRobotQuery}
                         onSortChange={setRobotSort}
@@ -636,12 +637,12 @@ function Robots({ embedded = false }: RobotsProps) {
                 <section className="content-panel robots-selection-state">
                     <EmptyState
                         icon={<MousePointer2 />}
-                        title="Selecione uma localização"
-                        description="Escolha a raiz ou uma pasta para pesquisar, organizar, baixar e executar suas automações."
+                        title={t("Selecione uma localização")}
+                        description={t("Escolha a raiz ou uma pasta para pesquisar, organizar, baixar e executar suas automações.")}
                         action={(
                             <Button onClick={carregarRobosRaiz}>
                                 <Package size={15} aria-hidden="true" />
-                                Abrir Raiz de Robôs
+                                {t("Abrir Raiz de Robôs")}
                             </Button>
                         )}
                     />

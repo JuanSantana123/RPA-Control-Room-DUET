@@ -13,14 +13,15 @@ import PageHeader from "../components/ui/PageHeader";
 import { useAuth } from "../context/useAuth";
 import Development from "./Development";
 import Robots from "./Robots";
+import { t } from "../i18n/index.ts";
 
 type AutomationArea = "overview" | "build" | "robots" | "libraries";
 
 const navigation = [
-  { area: "overview" as const, to: "/automations/overview", label: "Visão geral", description: "Prioridades e capacidade", icon: LayoutDashboard },
-  { area: "build" as const, to: "/automations/build", label: "Construção", description: "Projetos e workflow", icon: Code2 },
-  { area: "robots" as const, to: "/automations/catalog/robots", label: "Publicados", description: "Pacotes e versões", icon: Boxes },
-  { area: "libraries" as const, to: "/automations/catalog/libraries", label: "Bibliotecas", description: "Dependências reutilizáveis", icon: Library },
+  { area: "overview" as const, to: "/automations/overview", get label() { return t("Visão geral"); }, get description() { return t("Prioridades e capacidade"); }, icon: LayoutDashboard },
+  { area: "build" as const, to: "/automations/build", get label() { return t("Construção"); }, get description() { return t("Projetos e workflow"); }, icon: Code2 },
+  { area: "robots" as const, to: "/automations/catalog/robots", get label() { return t("Publicados"); }, get description() { return t("Pacotes e versões"); }, icon: Boxes },
+  { area: "libraries" as const, to: "/automations/catalog/libraries", get label() { return t("Bibliotecas"); }, get description() { return t("Dependências reutilizáveis"); }, icon: Library },
 ];
 
 function areaFromPath(pathname: string): AutomationArea {
@@ -38,9 +39,9 @@ function AutomationLibraries() {
           <Blocks size={18} strokeWidth={1.8} />
         </span>
         <div>
-          <span>Catálogo compartilhado</span>
-          <h2 id="automation-library-title">Bibliotecas</h2>
-          <p>Gerencie dependências reutilizáveis e versões aprovadas sem misturá-las aos pacotes de robôs.</p>
+          <span>{t("Catálogo compartilhado")}</span>
+          <h2 id="automation-library-title">{t("Bibliotecas")}</h2>
+          <p>{t("Gerencie dependências reutilizáveis e versões aprovadas sem misturá-las aos pacotes de robôs.")}</p>
         </div>
       </div>
       <LibrariesPanel />
@@ -72,9 +73,9 @@ export default function Automations() {
 
   return (
     <div className="page-container automation-hub">
-      <PageHeader eyebrow="CENTRAL DE AUTOMAÇÕES" title="Automações" description="Crie, publique e governe automações em uma jornada única." />
+      <PageHeader eyebrow={t("CENTRAL DE AUTOMAÇÕES")} title={t("Automações")} description={t("Crie, publique e governe automações em uma jornada única.")} />
 
-      <nav className="automation-hub__navigation" aria-label="Áreas de Automações">
+      <nav className="automation-hub__navigation" aria-label={t("Áreas de Automações")}>
         {visibleNavigation.map(({ to, label, description, icon: Icon }) => (
           <NavLink key={to} to={to} className={({ isActive }) => `automation-hub__nav-item${isActive ? " is-active" : ""}`}>
             <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
@@ -86,9 +87,9 @@ export default function Automations() {
       {noModuleAccess ? (
         <FeedbackBanner
           tone="error"
-          title="Acesso ao módulo de automações restrito"
-          message="Seu perfil não possui acesso à construção, aos robôs publicados ou às bibliotecas."
-          hint="Solicite as permissões necessárias ao administrador do Control Room."
+          title={t("Acesso ao módulo de automações restrito")}
+          message={t("Seu perfil não possui acesso à construção, aos robôs publicados ou às bibliotecas.")}
+          hint={t("Solicite as permissões necessárias ao administrador do Control Room.")}
         />
       ) : (
         <main className="automation-hub__workspace">

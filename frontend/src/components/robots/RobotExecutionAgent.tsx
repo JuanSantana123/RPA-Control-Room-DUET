@@ -30,6 +30,7 @@ import type {
     ExecutionAgent,
 } from "../../types/robots";
 import PremiumSelect from "../ui/PremiumSelect";
+import { t } from "../../i18n/index.ts";
 
 
 interface RobotExecutionAgentProps {
@@ -54,7 +55,7 @@ function RobotExecutionAgent({
 
             <div className="form-field">
                 <label htmlFor="execution-agent">
-                    Dispositivo para execução
+                    {t("Dispositivo para execução")}
                 </label>
 
                 <PremiumSelect
@@ -67,7 +68,7 @@ function RobotExecutionAgent({
                     }
                 >
                     <option value="">
-                        Selecione um dispositivo
+                        {t("Selecione um dispositivo")}
                     </option>
 
                     {executionAgents.map((agent) => (
@@ -89,7 +90,7 @@ function RobotExecutionAgent({
                 />
 
                 <span>
-                    O robô será executado no dispositivo selecionado.
+                    {t("O robô será executado no dispositivo selecionado.")}
                 </span>
             </div>
         </div>

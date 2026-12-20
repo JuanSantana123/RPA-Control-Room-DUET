@@ -34,6 +34,7 @@ import RobotCard from "./RobotCard";
 import { CardGridSkeleton } from "../ui/Skeletons";
 import { Button } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
+import { t } from "../../i18n/index.ts";
 
 
 interface RobotsGridProps {
@@ -128,14 +129,14 @@ function RobotsGrid({
             ) : robots.length === 0 ? (
                 <EmptyState
                     icon={<Package />}
-                    title={hasActiveFilter && totalRobotCount > 0 ? "Nenhum resultado encontrado" : "Nenhum robô nesta pasta"}
+                    title={hasActiveFilter && totalRobotCount > 0 ? t("Nenhum resultado encontrado") : t("Nenhum robô nesta pasta")}
                     description={hasActiveFilter && totalRobotCount > 0
-                        ? "Ajuste o termo de pesquisa ou a ordenação para localizar outra automação."
+                        ? t("Ajuste o termo de pesquisa ou a ordenação para localizar outra automação.")
                         : canCreate
-                            ? "Envie um pacote para disponibilizar uma automação nesta localização."
-                            : "Nenhuma automação está disponível para consulta nesta localização."}
+                            ? t("Envie um pacote para disponibilizar uma automação nesta localização.")
+                            : t("Nenhuma automação está disponível para consulta nesta localização.")}
                     action={hasActiveFilter && totalRobotCount > 0 ? (
-                        <Button size="sm" onClick={onClearFilter}>Limpar pesquisa</Button>
+                        <Button size="sm" onClick={onClearFilter}>{t("Limpar pesquisa")}</Button>
                     ) : undefined}
                 />
             ) : (

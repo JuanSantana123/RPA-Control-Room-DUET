@@ -59,6 +59,7 @@ import {
 import { deliverInstallerDownload } from "../../utils/installerDownload";
 import { listarDeviceCredentials } from "../../services/deviceCredentialsApi";
 import type { DeviceCredential } from "../../types/deviceCredentials";
+import { t } from "../../i18n/index.ts";
 
 /**
  * Opção segura para associar uma Credencial de Dispositivo ao Device.
@@ -200,7 +201,7 @@ export function useAgentsData({
         try {
             const data = await listarDeviceCredentials();
             if (data.status !== "success" || !Array.isArray(data.credentials)) {
-                throw new Error(data.message || "Não foi possível carregar as Credenciais de Dispositivo.");
+                throw new Error(data.message || t("Não foi possível carregar as Credenciais de Dispositivo."));
             }
             setExecutionCredentials(
                 data.credentials
@@ -212,7 +213,7 @@ export function useAgentsData({
             // Mantém a última lista válida e expõe o erro para nova tentativa.
             setExecutionCredentialsError(getApiErrorMessage(
                 err,
-                "Não foi possível carregar as Credenciais de Dispositivo.",
+                t("Não foi possível carregar as Credenciais de Dispositivo."),
             ));
         } finally {
             setExecutionCredentialsLoading(false);
@@ -275,8 +276,8 @@ export function useAgentsData({
             setCatalogError(getApiErrorMessage(
                 err,
                 agents.length > 0
-                    ? "Não foi possível atualizar a saúde dos Devices. Os últimos dados válidos foram preservados."
-                    : "Não foi possível carregar os Devices.",
+                    ? t("Não foi possível atualizar a saúde dos Devices. Os últimos dados válidos foram preservados.")
+                    : t("Não foi possível carregar os Devices."),
             ));
             return null;
         } finally {
@@ -398,7 +399,7 @@ export function useAgentsData({
                 const rejection = err instanceof ProvisioningRejectedError ? err : undefined;
                 const details = getApiErrorDetails(
                         err,
-                        "O dispositivo não pôde ser cadastrado. Verifique a configuração do Control Room e tente novamente.",
+                        t("O dispositivo não pôde ser cadastrado. Verifique a configuração do Control Room e tente novamente."),
                     );
                 const message = rejection?.message ?? details.message;
                 reportOperationError(message, "create");
@@ -445,7 +446,7 @@ export function useAgentsData({
         } catch (err) {
             const details = getApiErrorDetails(
                 err,
-                "Não foi possível gerar novamente o instalador deste dispositivo.",
+                t("Não foi possível gerar novamente o instalador deste dispositivo."),
             );
             setCreateState({
                 status: "failed",
@@ -477,16 +478,16 @@ export function useAgentsData({
 
     const cancelProvisioning = async (agentId: string) => {
         const confirmed = await confirm({
-            title: "Cancelar este provisionamento?",
-            description: "O instalador já baixado deixará de ser válido e a identidade pendente será removida.",
-            confirmLabel: "Cancelar provisionamento",
+            title: t("Cancelar este provisionamento?"),
+            description: t("O instalador já baixado deixará de ser válido e a identidade pendente será removida."),
+            confirmLabel: t("Cancelar provisionamento"),
             tone: "danger",
         });
         if (!confirmed) return false;
         try {
             const response = await api.delete(`/agents/${agentId}/provisioning`);
             if (response.data.status !== "success") {
-                throw new Error(response.data.message || "Não foi possível cancelar o provisionamento.");
+                throw new Error(response.data.message || t("Não foi possível cancelar o provisionamento."));
             }
             setProvisionings((current) => current.filter((item) => item.agent_id !== agentId));
             if (trackedProvisioningId.current === agentId) {
@@ -498,7 +499,7 @@ export function useAgentsData({
         } catch (err) {
             reportOperationError(getApiErrorMessage(
                 err,
-                "Não foi possível cancelar o provisionamento.",
+                t("Não foi possível cancelar o provisionamento."),
             ));
             return false;
         }
@@ -547,7 +548,7 @@ export function useAgentsData({
 
                     reportOperationError(
                         response.data.message ||
-                        "Não foi possível alterar o ambiente do Device."
+                        t("Não foi possível alterar o ambiente do Device.")
                     );
 
                     return;
@@ -578,7 +579,7 @@ export function useAgentsData({
 
                 reportOperationError(getApiErrorMessage(
                     err,
-                    "Não foi possível alterar o ambiente do dispositivo."
+                    t("Não foi possível alterar o ambiente do dispositivo.")
                 ));
             }
         };
@@ -630,7 +631,7 @@ export function useAgentsData({
 
                     reportOperationError(
                         response.data.message ||
-                        "Não foi possível alterar o display do Device."
+                        t("Não foi possível alterar o display do Device.")
                     );
 
                     return;
@@ -667,7 +668,7 @@ export function useAgentsData({
 
                 reportOperationError(getApiErrorMessage(
                     err,
-                    "Não foi possível alterar a configuração de display do dispositivo."
+                    t("Não foi possível alterar a configuração de display do dispositivo.")
                 ));
             }
         };
@@ -687,7 +688,7 @@ export function useAgentsData({
             });
 
             if (response.data.status !== "success") {
-                reportOperationError(response.data.message || "Não foi possível alterar a Função do Device.");
+                reportOperationError(response.data.message || t("Não foi possível alterar a Função do Device."));
                 return false;
             }
 
@@ -705,14 +706,14 @@ export function useAgentsData({
             )));
             notify({
                 tone: "success",
-                title: "Função alterada",
+                title: t("Função alterada"),
                 message: response.data.message,
             });
             return true;
         } catch (err) {
             reportOperationError(getApiErrorMessage(
                 err,
-                "Não foi possível alterar a Função do Device.",
+                t("Não foi possível alterar a Função do Device."),
             ));
             return false;
         } finally {
@@ -737,7 +738,7 @@ export function useAgentsData({
             });
 
             if (response.data.status !== "success") {
-                reportOperationError(response.data.message || "Não foi possível alterar a IA do Device.");
+                reportOperationError(response.data.message || t("Não foi possível alterar a IA do Device."));
                 return false;
             }
 
@@ -755,14 +756,14 @@ export function useAgentsData({
             )));
             notify({
                 tone: "success",
-                title: "IA do Device alterada",
+                title: t("IA do Device alterada"),
                 message: response.data.message,
             });
             return true;
         } catch (err) {
             reportOperationError(getApiErrorMessage(
                 err,
-                "Não foi possível alterar a IA do Device.",
+                t("Não foi possível alterar a IA do Device."),
             ));
             return false;
         } finally {
@@ -784,7 +785,7 @@ export function useAgentsData({
             });
 
             if (response.data.status !== "success") {
-                reportOperationError(response.data.message || "Não foi possível alterar a disponibilidade do Device.");
+                reportOperationError(response.data.message || t("Não foi possível alterar a disponibilidade do Device."));
                 return false;
             }
 
@@ -805,14 +806,14 @@ export function useAgentsData({
             )));
             notify({
                 tone: "success",
-                title: acceptingWork ? "Device liberado" : "Manutenção ativada",
+                title: acceptingWork ? t("Device liberado") : t("Manutenção ativada"),
                 message: response.data.message,
             });
             return true;
         } catch (err) {
             reportOperationError(getApiErrorMessage(
                 err,
-                "Não foi possível alterar a disponibilidade do Device.",
+                t("Não foi possível alterar a disponibilidade do Device."),
             ));
             return false;
         } finally {
@@ -842,7 +843,7 @@ export function useAgentsData({
 
             if (response.data?.status !== "success") {
                 reportOperationError(
-                    response.data?.message || "Não foi possível associar a credencial Windows ao Device.",
+                    response.data?.message || t("Não foi possível associar a credencial Windows ao Device."),
                 );
                 return false;
             }
@@ -857,14 +858,14 @@ export function useAgentsData({
             )));
             notify({
                 tone: "success",
-                title: "Credencial associada",
+                title: t("Credencial associada"),
                 message: response.data.message,
             });
             return true;
         } catch (err) {
             reportOperationError(getApiErrorMessage(
                 err,
-                "Não foi possível associar a credencial Windows ao Device.",
+                t("Não foi possível associar a credencial Windows ao Device."),
             ));
             return false;
         } finally {
@@ -884,10 +885,10 @@ export function useAgentsData({
 
             // Mantém exatamente a confirmação existente.
             const confirmar = await confirm({
-                title: `Excluir o Device “${agentName}”?`,
-                description: "O Device deixará de receber novas automações e será removido do gerenciamento do Control Room.",
-                detail: "Confirme que não existem execuções em andamento nem agendamentos dependentes deste Device.",
-                confirmLabel: "Excluir Device",
+                title: t("Excluir o Device “{agentName}”?", { agentName }),
+                description: t("O Device deixará de receber novas automações e será removido do gerenciamento do Control Room."),
+                detail: t("Confirme que não existem execuções em andamento nem agendamentos dependentes deste Device."),
+                confirmLabel: t("Excluir Device"),
                 tone: "danger",
             });
 
@@ -925,7 +926,7 @@ export function useAgentsData({
 
                     reportOperationError(
                         response.data.message ||
-                        "Não foi possível excluir o dispositivo."
+                        t("Não foi possível excluir o dispositivo.")
                     );
                 }
 
@@ -939,7 +940,7 @@ export function useAgentsData({
 
                 reportOperationError(getApiErrorMessage(
                     err,
-                    "Não foi possível excluir o dispositivo."
+                    t("Não foi possível excluir o dispositivo.")
                 ));
             }
         };
@@ -975,7 +976,7 @@ export function useAgentsData({
 
                 reportOperationError(getApiErrorMessage(
                     err,
-                    "Não foi possível gerar o instalador deste dispositivo."
+                    t("Não foi possível gerar o instalador deste dispositivo.")
                 ));
             }
         };

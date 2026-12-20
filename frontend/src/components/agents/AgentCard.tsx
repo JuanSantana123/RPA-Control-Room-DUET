@@ -67,6 +67,7 @@ import { Switch } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import type { ExecutionCredentialOption } from "../../hooks/agents/useAgentsData";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -137,16 +138,16 @@ interface AgentCardProps {
 }
 
 const workloadRoleHints: Record<AgentWorkloadRole, string> = {
-    rpa: "Executa robôs.",
-    ai: "Roda só as fontes dos Agentes. Não executa robôs.",
-    rpa_ai: "Executa robôs e as fontes dos Agentes.",
+    get rpa() { return t("Executa robôs."); },
+    get ai() { return t("Roda só as fontes dos Agentes. Não executa robôs."); },
+    get rpa_ai() { return t("Executa robôs e as fontes dos Agentes."); },
 };
 
 const workloadRoleOrder: AgentWorkloadRole[] = ["rpa", "ai", "rpa_ai"];
 
 const aiRunModeHints: Record<AgentAiRunMode, string> = {
-    sem_tela: "Entra com a conta de execução sem abrir a área de trabalho, a cada pergunta.",
-    sessao_aberta: "Usa a sessão Windows da conta de execução, que precisa ficar aberta.",
+    get sem_tela() { return t("Entra com a conta de execução sem abrir a área de trabalho, a cada pergunta."); },
+    get sessao_aberta() { return t("Usa a sessão Windows da conta de execução, que precisa ficar aberta."); },
 };
 
 const aiRunModeOrder: AgentAiRunMode[] = ["sem_tela", "sessao_aberta"];
@@ -160,18 +161,18 @@ function parseAiMaxConcurrent(value: string): number | null {
 }
 
 const healthLabels: Record<Agent["health_state"], string> = {
-    healthy: "Saudável",
-    stale: "Heartbeat atrasado",
-    offline: "Offline",
-    never_seen: "Aguardando heartbeat",
+    get healthy() { return t("Saudável"); },
+    get stale() { return t("Heartbeat atrasado"); },
+    get offline() { return t("Offline"); },
+    get never_seen() { return t("Aguardando heartbeat"); },
 };
 
 function formatHeartbeatAge(ageSeconds: number | null) {
-    if (ageSeconds === null) return "Nunca recebido";
-    if (ageSeconds < 10) return "Agora";
-    if (ageSeconds < 60) return `Há ${ageSeconds} s`;
-    if (ageSeconds < 3600) return `Há ${Math.floor(ageSeconds / 60)} min`;
-    return `Há ${Math.floor(ageSeconds / 3600)} h`;
+    if (ageSeconds === null) return t("Nunca recebido");
+    if (ageSeconds < 10) return t("Agora");
+    if (ageSeconds < 60) return t("Há {value} s", { value: ageSeconds });
+    if (ageSeconds < 3600) return t("Há {value} min", { value: Math.floor(ageSeconds / 60) });
+    return t("Há {value} h", { value: Math.floor(ageSeconds / 3600) });
 }
 
 
@@ -242,19 +243,19 @@ function AgentCard({
         : executionCredentials.find((credential) => credential.id === associatedCredentialId);
     const credentialConfigured = associatedCredentialId !== null;
     const credentialLabel = !credentialConfigured
-        ? "Não configurada"
+        ? t("Não configurada")
         : associatedCredential
             ? associatedCredential.name
             : canViewCredentials && !executionCredentialsLoading && !executionCredentialsError
-                ? "Credencial associada não encontrada"
-                : "Configurada";
+                ? t("Credencial associada não encontrada")
+                : t("Configurada");
     const credentialHint = !credentialConfigured
-        ? "Associe uma Credencial de Dispositivo Windows para executar robôs neste Device."
+        ? t("Associe uma Credencial de Dispositivo Windows para executar robôs neste Device.")
         : associatedCredential
             ? associatedCredential.identity
             : canViewCredentials && !executionCredentialsLoading && !executionCredentialsError
-                ? "A credencial pode ter sido excluída. Associe outra credencial."
-                : "Usada para abrir a sessão Windows das execuções.";
+                ? t("A credencial pode ter sido excluída. Associe outra credencial.")
+                : t("Usada para abrir a sessão Windows das execuções.");
 
     const openCredentialEditor = () => {
         setSelectedCredentialId(
@@ -267,8 +268,8 @@ function AgentCard({
     // Nome amigável apresentado ao usuário.
     const environmentLabel =
         agent.environment === "production"
-            ? "Produção"
-            : "Desenvolvimento / Homologação";
+            ? t("Produção")
+            : t("Desenvolvimento / Homologação");
 
     // ========================================================
     // CONFIGURAÇÃO LOCAL DO DISPLAY
@@ -309,7 +310,7 @@ function AgentCard({
                 `${agent.display_current.width}x` +
                 `${agent.display_current.height}`
             )
-            : "Não informada";
+            : t("Não informada");
 
 
     // Configuração desejada atualmente persistida.
@@ -318,7 +319,7 @@ function AgentCard({
 
     const heartbeatLabel = agent.last_heartbeat
         ? new Date(agent.last_heartbeat).toLocaleString(intlLocale())
-        : "Ainda não recebido";
+        : t("Ainda não recebido");
     const heartbeatAgeLabel = formatHeartbeatAge(agent.heartbeat_age_seconds);
     const healthLabel = healthLabels[agent.health_state];
 
@@ -371,8 +372,8 @@ function AgentCard({
                 <div
                     className={`agent-status agent-status-${agent.health_state}`}
                     title={agent.health_state === "healthy"
-                        ? "Heartbeat dentro da janela operacional"
-                        : "Verifique a conexão e o serviço do Agent"}
+                        ? t("Heartbeat dentro da janela operacional")
+                        : t("Verifique a conexão e o serviço do Agent")}
                 >
 
                     <span className="status-dot"></span>
@@ -389,12 +390,12 @@ function AgentCard({
                     compact
                     checked={agent.accepting_work}
                     disabled={availabilityBusy}
-                    label={agent.accepting_work ? "Novas reservas habilitadas" : "Device em manutenção"}
+                    label={agent.accepting_work ? t("Novas reservas habilitadas") : t("Device em manutenção")}
                     description={agent.accepting_work
                         ? agent.health_state === "healthy"
-                            ? "O Device está apto para receber trabalho."
-                            : "A fila aceita trabalho, mas o despacho aguarda a conexão normalizar."
-                        : agent.maintenance_reason || "Novas reservas estão pausadas."}
+                            ? t("O Device está apto para receber trabalho.")
+                            : t("A fila aceita trabalho, mas o despacho aguarda a conexão normalizar.")
+                        : agent.maintenance_reason || t("Novas reservas estão pausadas.")}
                     onChange={async (event) => {
                         if (!event.target.checked) {
                             setMaintenanceReason("");
@@ -403,45 +404,45 @@ function AgentCard({
                         }
 
                         const confirmed = await confirm({
-                            title: "Liberar Device para novas execuções?",
-                            description: `O Device "${agent.name}" voltará a aparecer nos seletores e poderá receber trabalho da fila.`,
-                            confirmLabel: "Liberar Device",
+                            title: t("Liberar Device para novas execuções?"),
+                            description: t("O Device \"{name}\" voltará a aparecer nos seletores e poderá receber trabalho da fila.", { name: agent.name }),
+                            confirmLabel: t("Liberar Device"),
                         });
                         if (confirmed) await onAvailabilityChange(agent.agent_id, true, null);
                     }}
                 />
                 ) : (
                     <div className="agent-availability-readonly">
-                        <strong>{agent.accepting_work ? "Novas reservas habilitadas" : "Device em manutenção"}</strong>
+                        <strong>{agent.accepting_work ? t("Novas reservas habilitadas") : t("Device em manutenção")}</strong>
                         <span>{agent.accepting_work
                             ? agent.health_state === "healthy"
-                                ? "Apto para receber trabalho."
-                                : "Aguardando a conexão normalizar."
-                            : agent.maintenance_reason || "Novas reservas pausadas."}</span>
+                                ? t("Apto para receber trabalho.")
+                                : t("Aguardando a conexão normalizar.")
+                            : agent.maintenance_reason || t("Novas reservas pausadas.")}</span>
                     </div>
                 )}
                 {!agent.accepting_work && (
-                    <span className="agent-maintenance-badge"><Wrench size={14} aria-hidden="true" /> Manutenção</span>
+                    <span className="agent-maintenance-badge"><Wrench size={14} aria-hidden="true" /> {t("Manutenção")}</span>
                 )}
             </div>
 
             {canEdit && editingAvailability && agent.accepting_work && (
                 <div className="agent-maintenance-editor">
                     <TextField
-                        label="Motivo da manutenção"
+                        label={t("Motivo da manutenção")}
                         value={maintenanceReason}
                         maxLength={240}
-                        placeholder="Ex.: atualização do Windows ou validação do ambiente"
-                        description="O motivo ficará visível para quem administra e agenda automações."
+                        placeholder={t("Ex.: atualização do Windows ou validação do ambiente")}
+                        description={t("O motivo ficará visível para quem administra e agenda automações.")}
                         onChange={(event) => setMaintenanceReason(event.target.value)}
                     />
                     <div className="agent-maintenance-editor__actions">
-                        <Button size="sm" variant="ghost" onClick={() => setEditingAvailability(false)}>Cancelar</Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingAvailability(false)}>{t("Cancelar")}</Button>
                         <Button
                             size="sm"
                             variant="primary"
                             busy={availabilityBusy}
-                            loadingLabel="Pausando Device"
+                            loadingLabel={t("Pausando Device")}
                             disabled={!maintenanceReason.trim()}
                             onClick={async () => {
                                 const updated = await onAvailabilityChange(
@@ -452,7 +453,7 @@ function AgentCard({
                                 if (updated) setEditingAvailability(false);
                             }}
                         >
-                            <Wrench size={14} aria-hidden="true" /> Pausar novas execuções
+                            <Wrench size={14} aria-hidden="true" /> {t("Pausar novas execuções")}
                         </Button>
                     </div>
                 </div>
@@ -466,7 +467,7 @@ function AgentCard({
             <div className="agent-credential">
                 <Cpu size={15} strokeWidth={1.8} aria-hidden="true" />
                 <div className="agent-credential__text">
-                    <span>Função</span>
+                    <span>{t("Função")}</span>
                     <strong>{AGENT_WORKLOAD_ROLE_LABELS[workloadRole]}</strong>
                     <small>{workloadRoleHints[workloadRole]}</small>
                 </div>
@@ -478,7 +479,7 @@ function AgentCard({
                             setEditingWorkloadRole(true);
                         }}
                     >
-                        Alterar
+                        {t("Alterar")}
                     </Button>
                 )}
             </div>
@@ -487,7 +488,7 @@ function AgentCard({
                 <div className="agent-credential-editor">
                     <div className="agent-display-field">
                         <label htmlFor={`agent-workload-role-${agent.agent_id}`}>
-                            Função do Device
+                            {t("Função do Device")}
                         </label>
                         <PremiumSelect
                             id={`agent-workload-role-${agent.agent_id}`}
@@ -506,15 +507,15 @@ function AgentCard({
                     {selectedWorkloadRole === "rpa_ai" && (
                         <FeedbackBanner
                             tone="warning"
-                            title="Robô e chat na mesma máquina"
-                            message="Um robô pesado pode deixar as respostas do chat lentas."
+                            title={t("Robô e chat na mesma máquina")}
+                            message={t("Um robô pesado pode deixar as respostas do chat lentas.")}
                         />
                     )}
                     {selectedWorkloadRole === "ai" && workloadRole !== "ai" && (
                         <FeedbackBanner
                             tone="info"
-                            title="Este Device deixa de executar robôs"
-                            message="Antes de salvar, ele não pode ter robô na fila, em execução ou agendamento ativo."
+                            title={t("Este Device deixa de executar robôs")}
+                            message={t("Antes de salvar, ele não pode ter robô na fila, em execução ou agendamento ativo.")}
                         />
                     )}
 
@@ -524,13 +525,13 @@ function AgentCard({
                             variant="ghost"
                             onClick={() => setEditingWorkloadRole(false)}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
                         <Button
                             size="sm"
                             variant="primary"
                             busy={workloadRoleBusy}
-                            loadingLabel="Salvando Função"
+                            loadingLabel={t("Salvando Função")}
                             disabled={selectedWorkloadRole === workloadRole}
                             onClick={async () => {
                                 const updated = await onWorkloadRoleChange(
@@ -540,7 +541,7 @@ function AgentCard({
                                 if (updated) setEditingWorkloadRole(false);
                             }}
                         >
-                            Salvar Função
+                            {t("Salvar Função")}
                         </Button>
                     </div>
                 </div>
@@ -554,24 +555,25 @@ function AgentCard({
                 <div className="agent-credential">
                     <BrainCircuit size={15} strokeWidth={1.8} aria-hidden="true" />
                     <div className="agent-credential__text">
-                        <span>Fontes de IA</span>
+                        <span>{t("Fontes de IA")}</span>
                         <strong>
-                            {AGENT_AI_RUN_MODE_LABELS[aiRunMode]} · {aiMaxConcurrent}{" "}
-                            {aiMaxConcurrent === 1 ? "pergunta" : "perguntas"} ao mesmo tempo
+                            {aiMaxConcurrent === 1
+                                ? t("{mode} · {n} pergunta ao mesmo tempo", { mode: AGENT_AI_RUN_MODE_LABELS[aiRunMode], n: aiMaxConcurrent })
+                                : t("{mode} · {n} perguntas ao mesmo tempo", { mode: AGENT_AI_RUN_MODE_LABELS[aiRunMode], n: aiMaxConcurrent })}
                         </strong>
                         <small>{aiRunModeHints[aiRunMode]}</small>
                     </div>
                     {canEdit && !editingAiSettings && (
                         <Button
                             size="sm"
-                            aria-label="Alterar IA do Device"
+                            aria-label={t("Alterar IA do Device")}
                             onClick={() => {
                                 setSelectedAiRunMode(aiRunMode);
                                 setAiMaxConcurrentText(String(aiMaxConcurrent));
                                 setEditingAiSettings(true);
                             }}
                         >
-                            Alterar
+                            {t("Alterar")}
                         </Button>
                     )}
                 </div>
@@ -581,18 +583,18 @@ function AgentCard({
                 <div className="agent-credential agent-occupancy">
                     <Activity size={15} strokeWidth={1.8} aria-hidden="true" />
                     <div className="agent-credential__text">
-                        <span>Ocupação de IA</span>
+                        <span>{t("Ocupação de IA")}</span>
                         <strong>
                             {occupancy.running}/{occupancy.limit}{" "}
-                            {occupancy.limit === 1 ? "pergunta rodando" : "perguntas rodando"}
-                            {occupancy.waiting > 0 && ` · ${occupancy.waiting} esperando a vez`}
+                            {occupancy.limit === 1 ? t("pergunta rodando") : t("perguntas rodando")}
+                            {occupancy.waiting > 0 && ` · ${t("{waiting} esperando a vez", { waiting: occupancy.waiting })}`}
                         </strong>
                         <small>
                             {!occupancy.accepting_work
-                                ? "Em manutenção: não recebe perguntas novas."
+                                ? t("Em manutenção: não recebe perguntas novas.")
                                 : occupancy.robot_name
-                                    ? `Robô rodando agora: ${occupancy.robot_name}`
-                                    : "Nenhum robô rodando agora."}
+                                    ? t("Robô rodando agora: {robot_name}", { robot_name: occupancy.robot_name })
+                                    : t("Nenhum robô rodando agora.")}
                         </small>
                     </div>
                 </div>
@@ -602,7 +604,7 @@ function AgentCard({
                 <div className="agent-credential-editor">
                     <div className="agent-display-field">
                         <label htmlFor={`agent-ai-run-mode-${agent.agent_id}`}>
-                            Como rodar as fontes
+                            {t("Como rodar as fontes")}
                         </label>
                         <PremiumSelect
                             id={`agent-ai-run-mode-${agent.agent_id}`}
@@ -621,25 +623,25 @@ function AgentCard({
                     {selectedAiRunMode === "sessao_aberta" && (
                         <FeedbackBanner
                             tone="warning"
-                            title="A sessão Windows precisa ficar aberta"
+                            title={t("A sessão Windows precisa ficar aberta")}
                             message={
-                                "A conta de execução fica conectada nesta máquina o tempo todo. "
-                                + "Quem tiver acesso físico ou remoto a ela usa essa sessão. "
-                                + "Bloqueie a tela e restrinja o acesso à máquina."
+                                `${t("A conta de execução fica conectada nesta máquina o tempo todo.")} `
+                                + `${t("Quem tiver acesso físico ou remoto a ela usa essa sessão.")} `
+                                + t("Bloqueie a tela e restrinja o acesso à máquina.")
                             }
                         />
                     )}
 
                     <TextField
-                        label="Perguntas ao mesmo tempo"
+                        label={t("Perguntas ao mesmo tempo")}
                         inputMode="numeric"
                         value={aiMaxConcurrentText}
                         maxLength={2}
                         disabled={aiSettingsBusy}
-                        description={`De ${AGENT_AI_MAX_CONCURRENT_MIN} a ${AGENT_AI_MAX_CONCURRENT_MAX}. Cada pergunta usa memória da máquina; aumente aos poucos.`}
+                        description={t("De {min} a {max}. Cada pergunta usa memória da máquina; aumente aos poucos.", { min: AGENT_AI_MAX_CONCURRENT_MIN, max: AGENT_AI_MAX_CONCURRENT_MAX })}
                         error={
                             parsedAiMaxConcurrent === null
-                                ? `Informe um número de ${AGENT_AI_MAX_CONCURRENT_MIN} a ${AGENT_AI_MAX_CONCURRENT_MAX}.`
+                                ? t("Informe um número de {min} a {max}.", { min: AGENT_AI_MAX_CONCURRENT_MIN, max: AGENT_AI_MAX_CONCURRENT_MAX })
                                 : undefined
                         }
                         onChange={(event) => setAiMaxConcurrentText(event.target.value)}
@@ -651,13 +653,13 @@ function AgentCard({
                             variant="ghost"
                             onClick={() => setEditingAiSettings(false)}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
                         <Button
                             size="sm"
                             variant="primary"
                             busy={aiSettingsBusy}
-                            loadingLabel="Salvando IA do Device"
+                            loadingLabel={t("Salvando IA do Device")}
                             disabled={
                                 parsedAiMaxConcurrent === null
                                 || (selectedAiRunMode === aiRunMode && parsedAiMaxConcurrent === aiMaxConcurrent)
@@ -672,7 +674,7 @@ function AgentCard({
                                 if (updated) setEditingAiSettings(false);
                             }}
                         >
-                            Salvar IA
+                            {t("Salvar IA")}
                         </Button>
                     </div>
                 </div>
@@ -687,13 +689,13 @@ function AgentCard({
             >
                 <KeyRound size={15} strokeWidth={1.8} aria-hidden="true" />
                 <div className="agent-credential__text">
-                    <span>Credencial Windows de execução</span>
+                    <span>{t("Credencial Windows de execução")}</span>
                     <strong>{credentialLabel}</strong>
                     <small>{credentialHint}</small>
                 </div>
                 {canAssignCredential && !editingCredential && (
                     <Button size="sm" onClick={openCredentialEditor}>
-                        {credentialConfigured ? "Alterar" : "Associar"}
+                        {credentialConfigured ? t("Alterar") : t("Associar")}
                     </Button>
                 )}
             </div>
@@ -707,29 +709,27 @@ function AgentCard({
                                 size="sm"
                                 variant="ghost"
                                 busy={executionCredentialsLoading}
-                                loadingLabel="Carregando"
+                                loadingLabel={t("Carregando")}
                                 onClick={() => { void onReloadExecutionCredentials(); }}
                             >
-                                Tentar novamente
+                                {t("Tentar novamente")}
                             </Button>
                         </div>
                     )}
 
                     {!executionCredentialsLoading && !executionCredentialsError && executionCredentials.length === 0 ? (
                         <p className="agent-credential-editor__empty">
-                            Nenhuma Credencial de Dispositivo cadastrada. Cadastre uma em
-                            {" "}<strong>Credenciais &gt; Credenciais de Dispositivo</strong>{" "}
-                            com o usuário e a senha do Windows deste Device.
+                            {t("Nenhuma Credencial de Dispositivo cadastrada. Cadastre uma em")}{" "}<strong>{t("Credenciais > Credenciais de Dispositivo")}</strong>{" "}{t("com o usuário e a senha do Windows deste Device.")}
                         </p>
                     ) : (
                         <div className="agent-display-field">
                             <label htmlFor={`agent-credential-${agent.agent_id}`}>
-                                Credencial de Dispositivo
+                                {t("Credencial de Dispositivo")}
                             </label>
                             <PremiumSelect
                                 id={`agent-credential-${agent.agent_id}`}
                                 value={selectedCredentialId}
-                                placeholder={executionCredentialsLoading ? "Carregando credenciais" : "Selecione a credencial"}
+                                placeholder={executionCredentialsLoading ? t("Carregando credenciais") : t("Selecione a credencial")}
                                 disabled={executionCredentialsLoading || credentialBusy}
                                 onChange={(event) => setSelectedCredentialId(event.target.value)}
                             >
@@ -748,13 +748,13 @@ function AgentCard({
                             variant="ghost"
                             onClick={() => setEditingCredential(false)}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
                         <Button
                             size="sm"
                             variant="primary"
                             busy={credentialBusy}
-                            loadingLabel="Associando credencial"
+                            loadingLabel={t("Associando credencial")}
                             disabled={
                                 !selectedCredentialId
                                 || selectedCredentialId === String(associatedCredentialId ?? "")
@@ -770,7 +770,7 @@ function AgentCard({
                                 if (updated) setEditingCredential(false);
                             }}
                         >
-                            Salvar credencial
+                            {t("Salvar credencial")}
                         </Button>
                     </div>
                 </div>
@@ -793,7 +793,7 @@ function AgentCard({
                     <div>
 
                         <span>
-                            Host
+                            {t("Host")}
                         </span>
 
                         <strong>
@@ -807,7 +807,7 @@ function AgentCard({
                 <div className="agent-detail">
                     <Clock3 size={15} strokeWidth={1.8} />
                     <div>
-                        <span>Último heartbeat</span>
+                        <span>{t("Último heartbeat")}</span>
                         <strong title={heartbeatLabel}>{heartbeatAgeLabel}</strong>
                         <small>{heartbeatLabel}</small>
                     </div>
@@ -824,7 +824,7 @@ function AgentCard({
                     <div>
 
                         <span>
-                            Porta
+                            {t("Porta")}
                         </span>
 
                         <strong>
@@ -846,7 +846,7 @@ function AgentCard({
                     <div>
 
                         <span>
-                            Usuário da sessão
+                            {t("Usuário da sessão")}
                         </span>
 
                         <strong>
@@ -868,7 +868,7 @@ function AgentCard({
                     <div>
 
                         <span>
-                            Diretório dos robôs
+                            {t("Diretório dos robôs")}
                         </span>
 
                         <strong>
@@ -894,7 +894,7 @@ function AgentCard({
                     <div>
 
                         <span>
-                            Resolução atual
+                            {t("Resolução atual")}
                         </span>
 
                         <strong>
@@ -916,7 +916,7 @@ function AgentCard({
                     <div>
 
                         <span>
-                            Display configurado
+                            {t("Display configurado")}
                         </span>
 
                         <strong>
@@ -944,7 +944,7 @@ function AgentCard({
                     <div className="agent-display-field">
 
                         <label htmlFor={`agent-resolution-${agent.agent_id}`}>
-                            Resolução
+                            {t("Resolução")}
                         </label>
 
                         <PremiumSelect
@@ -982,7 +982,7 @@ function AgentCard({
                     <div className="agent-display-field">
 
                         <label htmlFor={`agent-scale-${agent.agent_id}`}>
-                            Escala
+                            {t("Escala")}
                         </label>
 
                         <PremiumSelect
@@ -1028,7 +1028,7 @@ function AgentCard({
                                 setEditingDisplay(false);
                             }}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
 
 
@@ -1069,7 +1069,7 @@ function AgentCard({
                                 setEditingDisplay(false);
                             }}
                         >
-                            Salvar display
+                            {t("Salvar display")}
                         </Button>
 
                     </div>
@@ -1086,7 +1086,7 @@ function AgentCard({
 
                 <div className="agent-session">
 
-                    Sessão:{" "}
+                    {t("Sessão:")}{" "}
 
                     <strong>
                         {agent.session_status || "unknown"}
@@ -1122,13 +1122,13 @@ function AgentCard({
                             const confirmar = await confirm({
                                 title:
                                     novoAmbiente === "production"
-                                        ? "Mover Device para Produção?"
-                                        : "Mover Device para Desenvolvimento?",
+                                        ? t("Mover Device para Produção?")
+                                        : t("Mover Device para Desenvolvimento?"),
                                 description:
                                     novoAmbiente === "production"
-                                        ? `“${agent.name}” ficará disponível para execuções no ambiente de Produção.`
-                                        : `“${agent.name}” deixará o ambiente de Produção e voltará para Desenvolvimento / Homologação.`,
-                                confirmLabel: "Confirmar ambiente",
+                                        ? t("“{name}” ficará disponível para execuções no ambiente de Produção.", { name: agent.name })
+                                        : t("“{name}” deixará o ambiente de Produção e voltará para Desenvolvimento / Homologação.", { name: agent.name }),
+                                confirmLabel: t("Confirmar ambiente"),
                                 tone:
                                     novoAmbiente === "production"
                                         ? "danger"
@@ -1145,7 +1145,7 @@ function AgentCard({
                             );
                         }}
                     >
-                        Alterar ambiente
+                        {t("Alterar ambiente")}
                     </Button>
                     )}
                     
@@ -1181,7 +1181,7 @@ function AgentCard({
                             strokeWidth={1.8}
                         />
 
-                        Alterar display
+                        {t("Alterar display")}
 
                     </Button>
                     )}
@@ -1205,7 +1205,7 @@ function AgentCard({
                             strokeWidth={1.8}
                         />
 
-                        Baixar
+                        {t("Baixar")}
 
                     </Button>
                     )}
@@ -1232,7 +1232,7 @@ function AgentCard({
                             strokeWidth={1.8}
                         />
 
-                        Excluir
+                        {t("Excluir")}
 
                     </Button>
                     )}

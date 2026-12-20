@@ -12,6 +12,7 @@ import { useEffect, useRef } from "react";
 
 import type { RobotFolder } from "../../types/robots";
 import { moveTreeFocus } from "../ui/tree/buildTreeView";
+import { t } from "../../i18n/index.ts";
 
 interface RobotFolderNodeProps {
     folder: RobotFolder;
@@ -100,8 +101,8 @@ function RobotFolderNode({
                                 onToggleFolder(folder.id);
                             }}
                             aria-label={expanded
-                                ? `Recolher pasta ${folder.name}`
-                                : `Expandir pasta ${folder.name}`}
+                                ? t("Recolher pasta {name}", { name: folder.name })
+                                : t("Expandir pasta {name}", { name: folder.name })}
                         >
                             {expanded
                                 ? <ChevronDown size={15} aria-hidden="true" />
@@ -143,7 +144,7 @@ function RobotFolderNode({
                         {allChildCount > 0 && (
                             <span
                                 className="robot-folder-child-count"
-                                aria-label={`${allChildCount} ${allChildCount === 1 ? "subpasta" : "subpastas"}`}
+                                aria-label={allChildCount === 1 ? t("{n} subpasta", { n: allChildCount }) : t("{n} subpastas", { n: allChildCount })}
                             >
                                 {allChildCount}
                             </span>
@@ -157,8 +158,8 @@ function RobotFolderNode({
                             <button
                                 type="button"
                                 className="robot-folder-quick-add"
-                                aria-label={`Criar subpasta em ${folder.name}`}
-                                title="Criar subpasta"
+                                aria-label={t("Criar subpasta em {name}", { name: folder.name })}
+                                title={t("Criar subpasta")}
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     onCreateSubfolder(folder);
@@ -175,8 +176,8 @@ function RobotFolderNode({
                                 event.stopPropagation();
                                 onSetOpenFolderMenu(menuOpen ? null : folder.id);
                             }}
-                            aria-label={`Ações da pasta ${folder.name}`}
-                            title="Mais ações"
+                            aria-label={t("Ações da pasta {name}", { name: folder.name })}
+                            title={t("Mais ações")}
                             aria-haspopup="menu"
                             aria-expanded={menuOpen}
                             aria-controls={`robot-folder-menu-${folder.id}`}
@@ -190,7 +191,7 @@ function RobotFolderNode({
                                 id={`robot-folder-menu-${folder.id}`}
                                 className="robot-folder-context-menu"
                                 role="menu"
-                                aria-label={`Ações da pasta ${folder.name}`}
+                                aria-label={t("Ações da pasta {name}", { name: folder.name })}
                             >
                                 {canCreate && (
                                     <button
@@ -203,7 +204,7 @@ function RobotFolderNode({
                                         }}
                                     >
                                         <Upload size={15} strokeWidth={1.8} aria-hidden="true" />
-                                        <span>Enviar pacote</span>
+                                        <span>{t("Enviar pacote")}</span>
                                     </button>
                                 )}
                                 {canCreate && (
@@ -217,7 +218,7 @@ function RobotFolderNode({
                                         }}
                                     >
                                         <FolderPlus size={15} strokeWidth={1.8} aria-hidden="true" />
-                                        <span>Criar subpasta</span>
+                                        <span>{t("Criar subpasta")}</span>
                                     </button>
                                 )}
                                 {canDelete && (
@@ -232,7 +233,7 @@ function RobotFolderNode({
                                         }}
                                     >
                                         <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
-                                        <span>Excluir pasta</span>
+                                        <span>{t("Excluir pasta")}</span>
                                     </button>
                                 )}
                             </div>

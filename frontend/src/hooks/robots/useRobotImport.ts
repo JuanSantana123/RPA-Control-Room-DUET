@@ -34,6 +34,7 @@ import type {
 import {
     obterMensagemErro,
 } from "../../utils/robotErrors";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -354,7 +355,7 @@ export function useRobotImport({
                     obterMensagemErro(
                         requestError,
                         (
-                            `Não foi possível analisar o pacote ` +
+                            `${t("Não foi possível analisar o pacote")} ` +
                             `"${selectedFile.name}".`
                         ),
                     ),
@@ -413,7 +414,7 @@ export function useRobotImport({
 
                 setSuccess(
                     result.message ||
-                    `Pacote "${selectedFile.name}" importado com sucesso.`,
+                    t("Pacote \"{name}\" importado com sucesso.", { name: selectedFile.name }),
                 );
 
                 // Fecha antes de atualizar a grade.
@@ -442,7 +443,7 @@ export function useRobotImport({
                     obterMensagemErro(
                         requestError,
                         (
-                            `Não foi possível importar o pacote ` +
+                            `${t("Não foi possível importar o pacote")} ` +
                             `"${selectedFile.name}".`
                         ),
                     ),

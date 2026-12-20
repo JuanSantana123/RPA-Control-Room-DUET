@@ -42,6 +42,7 @@ import type { DeviceOccupancyItem } from "../../types/baboonAssistants";
 import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -159,13 +160,13 @@ function AgentsList({
 
             <PanelHeader
                 icon={<Monitor />}
-                title="Dispositivos cadastrados"
-                description="Dispositivos disponíveis para execução das automações."
+                title={t("Dispositivos cadastrados")}
+                description={t("Dispositivos disponíveis para execução das automações.")}
                 actions={(
                     <div className="panel-header-meta">
                         {!canCreate && !canEdit && !canDelete && !canBootstrap && <AccessModeBadge />}
                         <span className="panel-count">{agents.length}</span>
-                        <span className="panel-count-label">exibidos</span>
+                        <span className="panel-count-label">{t("exibidos")}</span>
                     </div>
                 )}
             />
@@ -191,12 +192,12 @@ function AgentsList({
 
                     <EmptyState
                         icon={<Monitor />}
-                        title={hasFilters ? "Nenhum Device corresponde aos filtros" : "Nenhum dispositivo cadastrado"}
+                        title={hasFilters ? t("Nenhum Device corresponde aos filtros") : t("Nenhum dispositivo cadastrado")}
                         description={hasFilters
-                            ? "Ajuste a pesquisa ou a disponibilidade para ampliar os resultados."
+                            ? t("Ajuste a pesquisa ou a disponibilidade para ampliar os resultados.")
                             : canCreate
-                                ? "Cadastre o primeiro dispositivo para começar a executar automações com segurança."
-                                : "Nenhum dispositivo está disponível para consulta neste ambiente."}
+                                ? t("Cadastre o primeiro dispositivo para começar a executar automações com segurança.")
+                                : t("Nenhum dispositivo está disponível para consulta neste ambiente.")}
                     />
 
                 )}

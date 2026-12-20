@@ -48,6 +48,7 @@ import type {
     AgentOption,
     RobotOption,
 } from "../../types/schedules";
+import { t } from "../../i18n/index.ts";
 
 interface ScheduleOptionsResponse {
     status: "success" | "error";
@@ -236,7 +237,7 @@ export function useScheduleForm({
 
                     setFormError(
                         data.message ||
-                        "Não foi possível carregar os robôs e dispositivos disponíveis."
+                        t("Não foi possível carregar os robôs e dispositivos disponíveis.")
                     );
                     return false;
                 }
@@ -260,7 +261,7 @@ export function useScheduleForm({
             } catch (err) {
                 setFormError(getApiErrorMessage(
                     err,
-                    "Não foi possível carregar os robôs e dispositivos disponíveis."
+                    t("Não foi possível carregar os robôs e dispositivos disponíveis.")
                 ));
                 return false;
             } finally {
@@ -471,21 +472,21 @@ export function useScheduleForm({
             // ====================================================
 
             if (!robotId) {
-                setFormError("Selecione o robô que será executado.");
+                setFormError(t("Selecione o robô que será executado."));
                 return;
             }
 
 
             if (!dataInicio) {
 
-                setFormError("Informe a data de início do agendamento.");
+                setFormError(t("Informe a data de início do agendamento."));
                 return;
             }
 
 
             if (!horario) {
 
-                setFormError("Informe o horário da primeira execução.");
+                setFormError(t("Informe o horário da primeira execução."));
                 return;
             }
 
@@ -494,7 +495,7 @@ export function useScheduleForm({
                 || misfireGraceSeconds < 30
                 || misfireGraceSeconds > 86400
             ) {
-                setFormError("Informe uma tolerância entre 30 segundos e 24 horas.");
+                setFormError(t("Informe uma tolerância entre 30 segundos e 24 horas."));
                 return;
             }
 
@@ -515,7 +516,7 @@ export function useScheduleForm({
                     diasSemana.length === 0
                 ) {
 
-                    setFormError("Selecione pelo menos um dia para a recorrência semanal.");
+                    setFormError(t("Selecione pelo menos um dia para a recorrência semanal."));
                     return;
                 }
 
@@ -628,11 +629,11 @@ export function useScheduleForm({
                         data.status !== "success"
                     ) {
 
-                        setFormError(data.message || "Não foi possível criar o agendamento.");
+                        setFormError(data.message || t("Não foi possível criar o agendamento."));
                         return;
                     }
 
-                    setSuccessMessage("Agendamento criado com sucesso.");
+                    setSuccessMessage(t("Agendamento criado com sucesso."));
 
                 }
 
@@ -658,11 +659,11 @@ export function useScheduleForm({
                         data.status !== "success"
                     ) {
 
-                        setFormError(data.message || "Não foi possível atualizar o agendamento.");
+                        setFormError(data.message || t("Não foi possível atualizar o agendamento."));
                         return;
                     }
 
-                    setSuccessMessage("Agendamento atualizado com sucesso.");
+                    setSuccessMessage(t("Agendamento atualizado com sucesso."));
                 }
 
 
@@ -677,7 +678,7 @@ export function useScheduleForm({
             } catch (err) {
                 setFormError(getApiErrorMessage(
                     err,
-                    "Não foi possível salvar o agendamento. Revise os dados e tente novamente."
+                    t("Não foi possível salvar o agendamento. Revise os dados e tente novamente.")
                 ));
 
             } finally {
@@ -722,7 +723,7 @@ export function useScheduleForm({
                     data.status !== "success"
                 ) {
 
-                    setFormError(data.message || "Não foi possível carregar o agendamento selecionado.");
+                    setFormError(data.message || t("Não foi possível carregar o agendamento selecionado."));
                     setLoadingOptions(false);
                     return;
                 }
@@ -834,7 +835,7 @@ export function useScheduleForm({
                 setLoadingOptions(false);
                 setFormError(getApiErrorMessage(
                     err,
-                    "Não foi possível carregar o agendamento selecionado."
+                    t("Não foi possível carregar o agendamento selecionado.")
                 ));
             }
         };

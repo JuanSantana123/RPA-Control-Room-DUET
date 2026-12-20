@@ -38,6 +38,7 @@ import PanelHeader from "../ui/PanelHeader";
 import type {
     Schedule,
 } from "../../types/schedules";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -109,8 +110,8 @@ function SchedulesTable({
 
             <PanelHeader
                 icon={<CalendarClock />}
-                title="Agendamentos cadastrados"
-                description="Gerencie as execuções automáticas dos robôs."
+                title={t("Agendamentos cadastrados")}
+                description={t("Gerencie as execuções automáticas dos robôs.")}
                 actions={(
                     <div className="schedules-panel-meta">
                         {!canEdit && !canDelete && <AccessModeBadge />}
@@ -122,24 +123,24 @@ function SchedulesTable({
             />
 
             {schedules.length > 0 && (
-                <div className="schedules-filterbar" aria-label="Filtros dos agendamentos">
+                <div className="schedules-filterbar" aria-label={t("Filtros dos agendamentos")}>
                     <SearchField
-                        label="Pesquisar agendamentos"
+                        label={t("Pesquisar agendamentos")}
                         value={search}
-                        placeholder="Pesquisar por robô, Device, tipo ou ID..."
+                        placeholder={t("Pesquisar por robô, Device, tipo ou ID...")}
                         onValueChange={setSearch}
                     />
                     <PremiumSelect
                         value={status}
-                        aria-label="Filtrar agendamentos por situação"
+                        aria-label={t("Filtrar agendamentos por situação")}
                         onChange={(event) => setStatus(event.target.value as "all" | "active" | "inactive")}
                     >
-                        <option value="all">Todas as situações</option>
-                        <option value="active">Ativos</option>
-                        <option value="inactive">Inativos</option>
+                        <option value="all">{t("Todas as situações")}</option>
+                        <option value="active">{t("Ativos")}</option>
+                        <option value="inactive">{t("Inativos")}</option>
                     </PremiumSelect>
                     <Button size="sm" variant="ghost" disabled={!hasFilters} onClick={clearFilters}>
-                        Limpar filtros
+                        {t("Limpar filtros")}
                     </Button>
                 </div>
             )}
@@ -152,13 +153,13 @@ function SchedulesTable({
                     <thead>
 
                         <tr>
-                            <th>Robô</th>
-                            <th>Dispositivo</th>
-                            <th>Tipo</th>
-                            <th>Horário</th>
-                            <th>Próxima execução</th>
-                            <th>Situação</th>
-                            <th>Ações</th>
+                            <th>{t("Robô")}</th>
+                            <th>{t("Dispositivo")}</th>
+                            <th>{t("Tipo")}</th>
+                            <th>{t("Horário")}</th>
+                            <th>{t("Próxima execução")}</th>
+                            <th>{t("Situação")}</th>
+                            <th>{t("Ações")}</th>
                         </tr>
 
                     </thead>
@@ -195,8 +196,8 @@ function SchedulesTable({
                                     <td colSpan={7}>
                                         <EmptyState
                                             icon={<CalendarClock />}
-                                            title="Nenhum agendamento cadastrado"
-                                            description="Crie um agendamento para executar robôs automaticamente em datas e horários definidos."
+                                            title={t("Nenhum agendamento cadastrado")}
+                                            description={t("Crie um agendamento para executar robôs automaticamente em datas e horários definidos.")}
                                         />
                                     </td>
                                 </tr>
@@ -208,9 +209,9 @@ function SchedulesTable({
                                 <td colSpan={7}>
                                     <EmptyState
                                         icon={<CalendarClock />}
-                                        title="Nenhum agendamento corresponde aos filtros"
-                                        description="Ajuste a pesquisa ou a situação para localizar outros agendamentos."
-                                        action={<Button size="sm" onClick={clearFilters}>Limpar filtros</Button>}
+                                        title={t("Nenhum agendamento corresponde aos filtros")}
+                                        description={t("Ajuste a pesquisa ou a situação para localizar outros agendamentos.")}
+                                        action={<Button size="sm" onClick={clearFilters}>{t("Limpar filtros")}</Button>}
                                     />
                                 </td>
                             </tr>

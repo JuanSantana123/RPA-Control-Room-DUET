@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 export interface InstallerDownloadResponse {
     data: Blob | BlobPart;
     headers: Record<string, unknown>;
@@ -57,7 +58,7 @@ export function deliverInstallerDownload(
 ): { filename: string } {
     const contentType = String(response.headers["content-type"] ?? "");
     if (!contentType.includes("application/octet-stream")) {
-        throw new Error("O Control Room não retornou um instalador válido.");
+        throw new Error(t("O Control Room não retornou um instalador válido."));
     }
 
     const blob = response.data instanceof Blob

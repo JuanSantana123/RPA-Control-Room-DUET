@@ -41,6 +41,7 @@ import { getApiErrorMessage } from "../../utils/apiErrors";
 import type {
     Schedule,
 } from "../../types/schedules";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -127,7 +128,7 @@ export function useSchedulesData() {
                     );
 
 
-                    setError(data.message || "O Control Room recusou a atualização dos agendamentos.");
+                    setError(data.message || t("O Control Room recusou a atualização dos agendamentos."));
                     return;
                 }
 
@@ -155,7 +156,7 @@ export function useSchedulesData() {
 
                 setError(getApiErrorMessage(
                     err,
-                    "Não foi possível carregar os agendamentos.",
+                    t("Não foi possível carregar os agendamentos."),
                 ));
 
             } finally {
@@ -201,9 +202,9 @@ export function useSchedulesData() {
 
             // Mantém exatamente a confirmação existente.
             const confirmar = await confirm({
-                title: "Excluir agendamento?",
-                description: "As ocorrências futuras deixarão de ser criadas. Execuções já registradas permanecerão no histórico.",
-                confirmLabel: "Excluir agendamento",
+                title: t("Excluir agendamento?"),
+                description: t("As ocorrências futuras deixarão de ser criadas. Execuções já registradas permanecerão no histórico."),
+                confirmLabel: t("Excluir agendamento"),
                 tone: "danger",
             });
 
@@ -230,7 +231,7 @@ export function useSchedulesData() {
                     data.status !== "success"
                 ) {
 
-                    notify({ tone: "danger", title: "Agendamento não excluído", message: data.message || "O Control Room recusou a exclusão." });
+                    notify({ tone: "danger", title: t("Agendamento não excluído"), message: data.message || t("O Control Room recusou a exclusão.") });
 
 
                     return;
@@ -239,7 +240,7 @@ export function useSchedulesData() {
 
                 // Atualiza a lista após exclusão.
                 await carregarAgendamentos();
-                notify({ tone: "success", title: "Agendamento excluído", message: "As próximas ocorrências não serão mais criadas." });
+                notify({ tone: "success", title: t("Agendamento excluído"), message: t("As próximas ocorrências não serão mais criadas.") });
 
             } catch (err) {
 
@@ -249,7 +250,7 @@ export function useSchedulesData() {
                 );
 
 
-                notify({ tone: "danger", title: "Falha de comunicação", message: "Não foi possível excluir o agendamento no Control Room." });
+                notify({ tone: "danger", title: t("Falha de comunicação"), message: t("Não foi possível excluir o agendamento no Control Room.") });
             }
         };
 
@@ -287,7 +288,7 @@ export function useSchedulesData() {
                     data.status !== "success"
                 ) {
 
-                    notify({ tone: "danger", title: "Status não alterado", message: data.message || "O Control Room recusou a alteração." });
+                    notify({ tone: "danger", title: t("Status não alterado"), message: data.message || t("O Control Room recusou a alteração.") });
 
 
                     return;
@@ -296,7 +297,7 @@ export function useSchedulesData() {
 
                 // Atualiza a tabela após a alteração.
                 await carregarAgendamentos();
-                notify({ tone: "success", title: ativo ? "Agendamento ativado" : "Agendamento pausado" });
+                notify({ tone: "success", title: ativo ? t("Agendamento ativado") : t("Agendamento pausado") });
 
             } catch (err) {
 
@@ -306,7 +307,7 @@ export function useSchedulesData() {
                 );
 
 
-                notify({ tone: "danger", title: "Falha de comunicação", message: "Não foi possível alterar o agendamento no Control Room." });
+                notify({ tone: "danger", title: t("Falha de comunicação"), message: t("Não foi possível alterar o agendamento no Control Room.") });
             }
         };
 

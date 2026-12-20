@@ -39,6 +39,7 @@ import type {
     ExecutionAgent,
     Robot,
 } from "../../types/robots";
+import { t } from "../../i18n/index.ts";
 
 interface UseRobotExecutionParams {
     setError: React.Dispatch<React.SetStateAction<string>>;
@@ -116,7 +117,7 @@ export function useRobotExecution({ setError, setSuccess }: UseRobotExecutionPar
 
                 setError(obterMensagemErro(
                     err,
-                    "Não foi possível carregar os dispositivos disponíveis para execução. Atualize a página ou verifique a conexão com o Control Room."
+                    t("Não foi possível carregar os dispositivos disponíveis para execução. Atualize a página ou verifique a conexão com o Control Room.")
                 ));
             });
 
@@ -147,7 +148,7 @@ export function useRobotExecution({ setError, setSuccess }: UseRobotExecutionPar
         if (!selectedExecutionAgent) {
 
             setError(
-                "Selecione um dispositivo disponível antes de enviar o robô para execução."
+                t("Selecione um dispositivo disponível antes de enviar o robô para execução.")
             );
 
             return;
@@ -190,14 +191,14 @@ export function useRobotExecution({ setError, setSuccess }: UseRobotExecutionPar
                 setError(
                     typeof response.data?.message === "string" && response.data.message.trim()
                         ? response.data.message
-                        : `Não foi possível enviar "${robot.name}" para execução.`
+                        : t("Não foi possível enviar \"{name}\" para execução.", { name: robot.name })
                 );
                 return;
             }
 
             setSuccess(
                 response.data.message ||
-                "Robô enviado para execução."
+                t("Robô enviado para execução.")
             );
 
         } catch (err: unknown) {
@@ -210,7 +211,7 @@ export function useRobotExecution({ setError, setSuccess }: UseRobotExecutionPar
 
             setError(obterMensagemErro(
                 err,
-                `Não foi possível enviar "${robot.name}" para execução. Confirme o dispositivo selecionado e se ele está online.`
+                t("Não foi possível enviar \"{name}\" para execução. Confirme o dispositivo selecionado e se ele está online.", { name: robot.name })
             ));
 
         } finally {

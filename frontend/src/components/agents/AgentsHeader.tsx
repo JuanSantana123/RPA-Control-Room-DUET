@@ -20,10 +20,11 @@
 // ============================================================
 
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 
 function AgentsHeader() {
 
-    return <PageHeader eyebrow="INFRAESTRUTURA" title="Dispositivos" description="Gerencie os Devices responsáveis pela execução das automações." />;
+    return <PageHeader eyebrow={t("INFRAESTRUTURA")} title={t("Dispositivos")} description={t("Gerencie os Devices responsáveis pela execução das automações.")} />;
 }
 
 

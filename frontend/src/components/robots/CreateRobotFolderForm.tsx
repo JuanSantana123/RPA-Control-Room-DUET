@@ -4,6 +4,7 @@ import {
     getRobotFolderPath,
 } from "../../utils/robotFolders";
 import { FolderEditorDialog } from "../ui/FolderEditorDialog";
+import { t } from "../../i18n/index.ts";
 
 interface CreateRobotFolderFormProps {
     folders: RobotFolder[];
@@ -37,13 +38,13 @@ function CreateRobotFolderForm({
         <FolderEditorDialog
             idPrefix="robot-folder-editor"
             mode="create"
-            eyebrow="Organização do catálogo"
-            rootLabel="Raiz de Robôs"
+            eyebrow={t("Organização do catálogo")}
+            rootLabel={t("Raiz de Robôs")}
             name={newFolderName}
             parentId={newFolderParentId}
             options={destinationOptions}
             busy={creatingFolder}
-            placeholder="Ex.: Conciliações"
+            placeholder={t("Ex.: Conciliações")}
             onNameChange={onFolderNameChange}
             onParentChange={onParentChange}
             onSubmit={onCreateFolder}

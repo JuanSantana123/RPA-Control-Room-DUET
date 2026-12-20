@@ -66,6 +66,7 @@ import { IconButton } from "../components/ui/Button";
 import { useAuth } from "../context/useAuth";
 import { useDeviceOccupancy } from "../hooks/agents/useDeviceOccupancy";
 import { intlLocale } from "../i18n/index.ts";
+import { t } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -185,8 +186,8 @@ function Agents() {
     const maintenanceCount = agents.filter((agent) => !agent.accepting_work).length;
     const attentionCount = agents.filter((agent) => agent.health_state !== "healthy").length;
     const syncStatusLabel = lastUpdated
-        ? `Atualizado às ${lastUpdated.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-        : "Aguardando primeira leitura";
+        ? t("Atualizado às {hora}", { hora: lastUpdated.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })
+        : t("Aguardando primeira leitura");
 
 
     // ========================================================
@@ -210,19 +211,19 @@ function Agents() {
             {error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Não foi possível concluir a operação"
+                    title={t("Não foi possível concluir a operação")}
                     message={error}
                     hint={errorKind === "create"
-                        ? "O formulário foi preservado. A mensagem permanecerá visível até você fechar ou repetir o cadastro."
+                        ? t("O formulário foi preservado. A mensagem permanecerá visível até você fechar ou repetir o cadastro.")
                         : agents.length > 0
-                            ? "O último estado válido permanece visível enquanto você tenta novamente."
-                            : "Verifique a conexão com o Control Room e tente novamente."}
+                            ? t("O último estado válido permanece visível enquanto você tenta novamente.")
+                            : t("Verifique a conexão com o Control Room e tente novamente.")}
                     action={errorKind === "create" && createState.status === "failed" && createState.failure.retryable ? {
-                        label: createState.agentId ? "Tentar download novamente" : "Repetir cadastro",
+                        label: createState.agentId ? t("Tentar download novamente") : t("Repetir cadastro"),
                         onClick: () => retryProvisioning(createState.agentId),
                         busy: creatingAgent,
                     } : errorKind === "catalog" ? {
-                        label: "Atualizar catálogo",
+                        label: t("Atualizar catálogo"),
                         onClick: carregarAgents,
                         busy: refreshing,
                     } : undefined}
@@ -258,56 +259,56 @@ function Agents() {
             <section className="agents-operations" aria-labelledby="agents-operations-title">
                 <div className="agents-operations__summary">
                     <div>
-                        <span>Capacidade disponível</span>
+                        <span>{t("Capacidade disponível")}</span>
                         <strong>{availableCount}</strong>
-                        <small>online e aceitando trabalho</small>
+                        <small>{t("online e aceitando trabalho")}</small>
                     </div>
                     <div>
-                        <span>Em manutenção</span>
+                        <span>{t("Em manutenção")}</span>
                         <strong>{maintenanceCount}</strong>
-                        <small>reservas pausadas conscientemente</small>
+                        <small>{t("reservas pausadas conscientemente")}</small>
                     </div>
                     <div>
-                        <span>Requer atenção</span>
+                        <span>{t("Requer atenção")}</span>
                         <strong>{attentionCount}</strong>
-                        <small>heartbeat atrasado, ausente ou offline</small>
+                        <small>{t("heartbeat atrasado, ausente ou offline")}</small>
                     </div>
                 </div>
                 <div className="agents-operations__toolbar">
                     <div>
-                        <h2 id="agents-operations-title">Visão operacional dos Devices</h2>
-                        <p>Encontre rapidamente a máquina adequada e controle novas reservas.</p>
+                        <h2 id="agents-operations-title">{t("Visão operacional dos Devices")}</h2>
+                        <p>{t("Encontre rapidamente a máquina adequada e controle novas reservas.")}</p>
                     </div>
                     <SearchField
-                        label="Pesquisar Devices"
+                        label={t("Pesquisar Devices")}
                         value={search}
-                        placeholder="Pesquisar por nome, ID ou host…"
+                        placeholder={t("Pesquisar por nome, ID ou host…")}
                         onValueChange={setSearch}
                     />
                     <div className="agents-availability-filter">
-                        <label htmlFor="agents-availability-filter">Disponibilidade</label>
+                        <label htmlFor="agents-availability-filter">{t("Disponibilidade")}</label>
                         <PremiumSelect
                             id="agents-availability-filter"
                             value={availabilityFilter}
                             onChange={(event) => setAvailabilityFilter(event.target.value)}
                         >
-                            <option value="all">Todos os Devices</option>
-                            <option value="available">Disponíveis</option>
-                            <option value="maintenance">Em manutenção</option>
-                            <option value="attention">Requer atenção</option>
+                            <option value="all">{t("Todos os Devices")}</option>
+                            <option value="available">{t("Disponíveis")}</option>
+                            <option value="maintenance">{t("Em manutenção")}</option>
+                            <option value="attention">{t("Requer atenção")}</option>
                         </PremiumSelect>
                     </div>
-                    <div className="agents-operations__legend" aria-label="Legenda operacional">
-                        <span><MonitorCheck size={14} /> Disponível</span>
-                        <span><Wrench size={14} /> Manutenção</span>
-                        <span><TriangleAlert size={14} /> Atenção</span>
+                    <div className="agents-operations__legend" aria-label={t("Legenda operacional")}>
+                        <span><MonitorCheck size={14} /> {t("Disponível")}</span>
+                        <span><Wrench size={14} /> {t("Manutenção")}</span>
+                        <span><TriangleAlert size={14} /> {t("Atenção")}</span>
                         <span className="agents-refresh-status" aria-live="polite">
-                            {refreshing ? "Atualizando…" : syncStatusLabel}
+                            {refreshing ? t("Atualizando…") : syncStatusLabel}
                         </span>
                         <IconButton
                             size="sm"
-                            label="Atualizar Devices agora"
-                            tooltip="Atualizar saúde dos Devices"
+                            label={t("Atualizar Devices agora")}
+                            tooltip={t("Atualizar saúde dos Devices")}
                             busy={refreshing}
                             icon={<RefreshCw size={15} aria-hidden="true" />}
                             onClick={carregarAgents}
@@ -320,10 +321,10 @@ function Agents() {
             {occupancy.error && (
                 <FeedbackBanner
                     tone="warning"
-                    title="Ocupação de IA desatualizada"
+                    title={t("Ocupação de IA desatualizada")}
                     message={occupancy.error}
-                    hint="A última ocupação válida continua nos cartões."
-                    action={{ label: "Tentar de novo", onClick: occupancy.reload }}
+                    hint={t("A última ocupação válida continua nos cartões.")}
+                    action={{ label: t("Tentar de novo"), onClick: occupancy.reload }}
                 />
             )}
 

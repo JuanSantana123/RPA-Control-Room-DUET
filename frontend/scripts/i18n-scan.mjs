@@ -36,6 +36,8 @@ export function looksLikeText(value) {
 
 /** Verdadeiro se a posição é lida pelo código, e não mostrada. */
 function codePosition(node, parents) {
+  // Dentro de onClick/onChange, palavra solta é valor, não texto da tela.
+  if (node.type === "Literal" && /^[a-zà-ú]+$/.test(node.value) && parents.some((item) => item.type === "JSXAttribute" && /^on[A-Z]/.test(nameOf(item.name) ?? ""))) return true;
   if (parents.some((item) => item.type === "JSXAttribute" && /^(?:className|style|inputMode|type|role|id|htmlFor|name|autoComplete|key)$/.test(nameOf(item.name)))) return true;
   // value="root" é código; value="Sem pasta" é texto.
   if (/^[a-z_]+$/.test(String(node.value)) && parents.some((item) => item.type === "JSXAttribute" && nameOf(item.name) === "value")) return true;
@@ -133,9 +135,11 @@ export function findTexts(program) {
       const text = node.quasis.map((quasi, index) => quasi.value.cooked + (index < node.expressions.length ? `{${index}}` : "")).join("");
       const words = node.quasis.map((quasi) => quasi.value.cooked).join(" ");
       const solid = words.trim();
+      // Caminho da API ou nome de arquivo.
+      if (/^\/[^\s]*$/.test(text) || /^\S+\.(?:exe|zip|csv)$/.test(text)) return undefined;
       if (solid && (looksLikeText(solid) || /(?:^|\s)\p{L}{3,}(?:\s|$)/u.test(solid)) && !/^[\w./:?&=%-]*$/.test(solid.replace(/\s/g, "")) === false && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
       // `${n} falhas`, `${a} de ${b}`: palavra comum solta entre valores.
-      else if (/(?:^|\s)(?!(?:ms|h|min|s)(?:\s|$))[a-zà-ú]{1,}(?:\s|$)/.test(words) && !/[/<>=]|--|px|var\(|\w:\s*$/.test(words) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
+      else if (/(?:^|\s)(?!(?:ms|min)(?:\s|$))(?:[aeo]|[a-zà-ú]{2,})(?:\s|$)/.test(words) && !/[/<>=]|--|px|var\(|\w:\s*$/.test(words) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
       else if (looksLikeText(solid) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
     }
     return undefined;

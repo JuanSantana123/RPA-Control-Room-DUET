@@ -12,6 +12,7 @@ import type {
 } from "../../types/robots";
 import { downloadBlob } from "../../utils/browserDownload";
 import { obterMensagemErro } from "../../utils/robotErrors";
+import { t } from "../../i18n/index.ts";
 
 
 export function useRobotVersions() {
@@ -42,7 +43,7 @@ export function useRobotVersions() {
             if (sequence !== requestSequence.current) return;
             setError(obterMensagemErro(
                 requestError,
-                `Não foi possível carregar o histórico de versões de "${robot.name}".`,
+                t("Não foi possível carregar o histórico de versões de \"{name}\".", { name: robot.name }),
             ));
         } finally {
             if (sequence === requestSequence.current) setLoading(false);
@@ -79,7 +80,7 @@ export function useRobotVersions() {
         } catch (requestError) {
             setError(obterMensagemErro(
                 requestError,
-                `A versão v${version.version} não pôde ser baixada. O servidor verificou o artefato e pode ter encontrado uma inconsistência.`,
+                t("A versão v{version} não pôde ser baixada. O servidor verificou o artefato e pode ter encontrado uma inconsistência.", { version: version.version }),
             ));
         } finally {
             setDownloadingVersion(null);
@@ -110,7 +111,7 @@ export function useRobotVersions() {
             setExpandedVersion(null);
             setError(obterMensagemErro(
                 requestError,
-                `Não foi possível consultar as bibliotecas da versão v${version.version}.`,
+                t("Não foi possível consultar as bibliotecas da versão v{version}.", { version: version.version }),
             ));
         } finally {
             setLoadingLibraries(null);

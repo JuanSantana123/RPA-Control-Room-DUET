@@ -55,6 +55,7 @@ import {
     obterMensagemErro,
 } from "../../utils/robotErrors";
 import { useInteraction } from "../../context/useInteraction";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotsDataParams {
@@ -207,7 +208,7 @@ export function useRobotsData({
 
 
                 setError(
-                    obterMensagemErro(err, "Não foi possível carregar os robôs da Raiz de Robôs.")
+                    obterMensagemErro(err, t("Não foi possível carregar os robôs da Raiz de Robôs."))
                 );
 
             } finally {
@@ -271,7 +272,7 @@ export function useRobotsData({
 
 
             setError(
-                obterMensagemErro(err, `Não foi possível carregar os robôs da pasta "${folder.name}".`)
+                obterMensagemErro(err, t("Não foi possível carregar os robôs da pasta \"{name}\".", { name: folder.name }))
             );
 
         } finally {
@@ -373,7 +374,7 @@ export function useRobotsData({
 
             setSuccess(
                 response.data?.message ||
-                "Robô processado com sucesso."
+                t("Robô processado com sucesso.")
             );
 
 
@@ -405,7 +406,7 @@ export function useRobotsData({
 
             setError(obterMensagemErro(
                 err,
-                "O pacote não pôde ser enviado. Confirme se o arquivo é um ZIP válido e se a pasta de destino ainda existe."
+                t("O pacote não pôde ser enviado. Confirme se o arquivo é um ZIP válido e se a pasta de destino ainda existe.")
             ));
 
         } finally {
@@ -424,10 +425,10 @@ export function useRobotsData({
     ) => {
 
         const confirmar = await confirm({
-            title: `Excluir o robô “${robot.name}”?`,
-            description: "A automação deixará de ficar disponível para novas execuções.",
-            detail: "O histórico existente deve permanecer preservado, mas versões e dependências ativas podem impedir a exclusão.",
-            confirmLabel: "Excluir robô",
+            title: t("Excluir o robô “{name}”?", { name: robot.name }),
+            description: t("A automação deixará de ficar disponível para novas execuções."),
+            detail: t("O histórico existente deve permanecer preservado, mas versões e dependências ativas podem impedir a exclusão."),
+            confirmLabel: t("Excluir robô"),
             tone: "danger",
         });
 
@@ -466,7 +467,7 @@ export function useRobotsData({
             setError(
                 obterMensagemErro(
                     error,
-                    `Não foi possível excluir o robô "${robot.name}".`
+                    t("Não foi possível excluir o robô \"{name}\".", { name: robot.name })
                 )
             );
 
@@ -481,7 +482,7 @@ export function useRobotsData({
 
         const mensagemSucesso =
             response.data?.message ||
-            `Robô "${robot.name}" excluído com sucesso.`;
+            t("Robô \"{name}\" excluído com sucesso.", { name: robot.name });
 
 
         const aviso =
@@ -521,7 +522,7 @@ export function useRobotsData({
 
 
             setError(
-                "O Robot foi excluído, mas não foi possível atualizar a lista. Atualize a página."
+                t("O Robot foi excluído, mas não foi possível atualizar a lista. Atualize a página.")
             );
         }
     };
@@ -598,7 +599,7 @@ export function useRobotsData({
 
             setError(obterMensagemErro(
                 err,
-                `Não foi possível baixar o robô "${robot.name}". Confirme se o pacote ainda está disponível e tente novamente.`
+                t("Não foi possível baixar o robô \"{name}\". Confirme se o pacote ainda está disponível e tente novamente.", { name: robot.name })
             ));
         }
     };
@@ -635,8 +636,7 @@ export function useRobotsData({
                                 projectName,
 
                             description:
-                                `Alteração do Robot ${robot.name} ` +
-                                `a partir da versão ${robot.version}.`,
+                                t("Alteração do Robot {name} a partir da versão {version}.", { name: robot.name, version: robot.version }),
 
                             folder_id:
                                 null,
@@ -654,7 +654,7 @@ export function useRobotsData({
                 if (!project?.id) {
 
                     throw new Error(
-                        "O backend não retornou o projeto criado."
+                        t("O backend não retornou o projeto criado.")
                     );
                 }
 
@@ -679,7 +679,7 @@ export function useRobotsData({
 
                 setError(obterMensagemErro(
                     err,
-                    "Não foi possível criar o projeto de alteração a partir deste robô."
+                    t("Não foi possível criar o projeto de alteração a partir deste robô.")
                 ));
             }
         };

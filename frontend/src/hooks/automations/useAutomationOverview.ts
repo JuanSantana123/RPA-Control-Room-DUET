@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../../services/api";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 export interface AutomationProjectSummary {
   id: number;
@@ -88,7 +89,7 @@ export default function useAutomationOverview(access: OverviewAccess): OverviewS
               .sort((left, right) => (right.updatedAt ?? "").localeCompare(left.updatedAt ?? ""));
           })
           .catch((error: unknown) => {
-            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, "Projetos indisponíveis."));
+            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, t("Projetos indisponíveis.")));
           }));
       }
 
@@ -97,12 +98,12 @@ export default function useAutomationOverview(access: OverviewAccess): OverviewS
           api.get<unknown>("/robots/root", { signal: controller.signal }).then(({ data: responseData }) => {
             nextData.robotCount = readArray(responseData, "robots").length;
           }).catch((error: unknown) => {
-            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, "Robôs publicados indisponíveis."));
+            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, t("Robôs publicados indisponíveis.")));
           }),
           api.get<unknown>("/robot-folders", { signal: controller.signal }).then(({ data: responseData }) => {
             nextData.folderCount = readArray(responseData, "folders").length;
           }).catch((error: unknown) => {
-            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, "Pastas de robôs indisponíveis."));
+            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, t("Pastas de robôs indisponíveis.")));
           }),
         );
       }
@@ -112,7 +113,7 @@ export default function useAutomationOverview(access: OverviewAccess): OverviewS
           .then(({ data: responseData }) => {
             nextData.availableAgentCount = readArray(responseData, "agents").length;
           }).catch((error: unknown) => {
-            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, "Dispositivos de execução indisponíveis."));
+            if (!controller.signal.aborted) nextWarnings.push(getApiErrorMessage(error, t("Dispositivos de execução indisponíveis.")));
           }));
       }
 

@@ -1,5 +1,6 @@
 import type { AgentProvisioningStage } from "../types/agents.ts";
 import type { InstallerDownloadResponse } from "./installerDownload.ts";
+import { t } from "../i18n/index.ts";
 
 export const AGENT_PROVISIONING_STAGES = [
     "creating",
@@ -81,7 +82,7 @@ export async function startAgentProvisioning({
     const agentId = String(payload.agent?.agent_id ?? "").trim();
     if (payload.status !== "success" || !agentId) {
         throw new ProvisioningRejectedError(
-            payload.message?.trim() || "Não foi possível criar a identidade do Device.",
+            payload.message?.trim() || t("Não foi possível criar a identidade do Device."),
             payload.error_code,
         );
     }

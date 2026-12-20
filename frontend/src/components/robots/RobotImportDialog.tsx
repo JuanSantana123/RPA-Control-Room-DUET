@@ -44,6 +44,7 @@ import { FilePicker } from "../ui/FilePicker";
 
 import PremiumSelect
     from "../ui/PremiumSelect";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -247,20 +248,19 @@ export default function RobotImportDialog({
                         <div>
 
                             <span className="page-eyebrow">
-                                IMPORTAR PACOTE
+                                {t("IMPORTAR PACOTE")}
                             </span>
 
                             <h2
                                 id="robot-import-title"
                             >
-                                Importar robô publicado
+                                {t("Importar robô publicado")}
                             </h2>
 
                             <p
                                 id="robot-import-description"
                             >
-                                Analise o ZIP, escolha o arquivo Python
-                                que inicia a automação e confirme a publicação.
+                                {t("Analise o ZIP, escolha o arquivo Python que inicia a automação e confirme a publicação.")}
                             </p>
 
                         </div>
@@ -271,7 +271,7 @@ export default function RobotImportDialog({
                     <IconButton
                         data-autofocus
 
-                        label="Fechar importação"
+                        label={t("Fechar importação")}
 
                         icon={
                             <X
@@ -308,13 +308,13 @@ export default function RobotImportDialog({
                             tone="error"
 
                             title={
-                                "Não foi possível concluir a importação"
+                                t("Não foi possível concluir a importação")
                             }
 
                             message={error}
 
                             hint={
-                                "Nenhum Robot foi publicado. Revise o pacote e tente novamente."
+                                t("Nenhum Robot foi publicado. Revise o pacote e tente novamente.")
                             }
                         />
 
@@ -331,7 +331,7 @@ export default function RobotImportDialog({
                     >
 
                         <span className="page-eyebrow">
-                            DESTINO
+                            {t("DESTINO")}
                         </span>
 
                         <strong
@@ -350,8 +350,8 @@ export default function RobotImportDialog({
 
                     <FilePicker
                         id="robot-import-file"
-                        label="Pacote ZIP"
-                        description="Selecione o pacote publicado do robô para análise."
+                        label={t("Pacote ZIP")}
+                        description={t("Selecione o pacote publicado do robô para análise.")}
                         file={selectedFile}
                         accept=".zip,application/zip"
                         disabled={busy}
@@ -391,15 +391,14 @@ export default function RobotImportDialog({
                                 <div>
 
                                     <strong>
-                                        Pacote analisado
+                                        {t("Pacote analisado")}
                                     </strong>
 
                                     <div>
                                         <small>
                                             {analysis.filename}
                                             {" · "}
-                                            {analysis.python_files.length}
-                                            {" arquivo(s) Python"}
+                                            {analysis.python_files.length === 1 ? t("{n} arquivo Python", { n: 1 }) : t("{n} arquivos Python", { n: analysis.python_files.length })}
                                         </small>
                                     </div>
 
@@ -421,7 +420,7 @@ export default function RobotImportDialog({
                             <label
                                 htmlFor="robot-import-entrypoint"
                             >
-                                EntryPoint
+                                {t("EntryPoint")}
                             </label>
 
 
@@ -446,7 +445,7 @@ export default function RobotImportDialog({
                                 {!entrypointLocked && (
 
                                     <option value="">
-                                        Selecione o arquivo Python
+                                        {t("Selecione o arquivo Python")}
                                     </option>
 
                                 )}
@@ -481,16 +480,13 @@ export default function RobotImportDialog({
                             {entrypointLocked ? (
 
                                 <small>
-                                    Este pacote já é um Release SAVANNAZ compatível.
-                                    O EntryPoint faz parte da versão
-                                    publicada e será preservado.
+                                    {t("Este pacote já é um Release SAVANNAZ compatível. O EntryPoint faz parte da versão publicada e será preservado.")}
                                 </small>
 
                             ) : (
 
                                 <small>
-                                    Escolha explicitamente qual arquivo
-                                    .py inicia a automação.
+                                    {t("Escolha explicitamente qual arquivo .py inicia a automação.")}
                                 </small>
 
                             )}
@@ -506,7 +502,7 @@ export default function RobotImportDialog({
                         <section>
 
                             <span className="page-eyebrow">
-                                ARQUIVOS PYTHON ENCONTRADOS
+                                {t("ARQUIVOS PYTHON ENCONTRADOS")}
                             </span>
 
                             <div
@@ -592,7 +588,7 @@ export default function RobotImportDialog({
                                     );
                                 }}
                             >
-                                Trocar pacote
+                                {t("Trocar pacote")}
                             </Button>
 
                         )}
@@ -614,7 +610,7 @@ export default function RobotImportDialog({
 
                             onClick={onClose}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
 
 
@@ -629,7 +625,7 @@ export default function RobotImportDialog({
                                 busy={analyzing}
 
                                 loadingLabel={
-                                    "Analisando pacote"
+                                    t("Analisando pacote")
                                 }
 
                                 onClick={() => {
@@ -642,7 +638,7 @@ export default function RobotImportDialog({
                                     aria-hidden="true"
                                 />
 
-                                Analisar pacote
+                                {t("Analisar pacote")}
 
                             </Button>
 
@@ -654,7 +650,7 @@ export default function RobotImportDialog({
                                 busy={importing}
 
                                 loadingLabel={
-                                    "Importando pacote"
+                                    t("Importando pacote")
                                 }
 
                                 onClick={() => {
@@ -667,7 +663,7 @@ export default function RobotImportDialog({
                                     aria-hidden="true"
                                 />
 
-                                Importar pacote
+                                {t("Importar pacote")}
 
                             </Button>
 

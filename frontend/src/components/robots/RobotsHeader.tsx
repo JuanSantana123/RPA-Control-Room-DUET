@@ -17,10 +17,11 @@
 // ============================================================
 
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 
 function RobotsHeader() {
 
-    return <PageHeader eyebrow="GESTÃO DE AUTOMAÇÕES" title="Robôs" description="Gerencie pacotes publicados, versões e execução nos Devices conectados." />;
+    return <PageHeader eyebrow={t("GESTÃO DE AUTOMAÇÕES")} title={t("Robôs")} description={t("Gerencie pacotes publicados, versões e execução nos Devices conectados.")} />;
 }
 
 

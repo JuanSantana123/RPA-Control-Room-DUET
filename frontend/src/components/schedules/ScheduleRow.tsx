@@ -31,6 +31,7 @@ import {
 } from "../../utils/scheduleFormatters";
 import { Pencil, Power, Trash2 } from "lucide-react";
 import { Button } from "../ui/Button";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -75,7 +76,7 @@ function ScheduleRow({
         : 300;
     const graceLabel = graceSeconds >= 3600
         ? `${graceSeconds / 3600} h`
-        : `${Math.round(graceSeconds / 60)} min`;
+        : t("{n} min", { n: Math.round(graceSeconds / 60) });
 
     return (
         <tr>
@@ -136,18 +137,9 @@ function ScheduleRow({
                 {schedule.intervalo_ativo && (
 
                     <small className="schedule-interval-summary">
-                        A cada{" "}
-                        {schedule.intervalo_valor}{" "}
-
                         {schedule.intervalo_unidade ===
-                        "minutes"
-                            ? "minuto(s)"
-                            : "hora(s)"
-                        }
-
-                        {" "}até{" "}
-
-                        {schedule.horario_fim}
+                        "minutes" ? Number(schedule.intervalo_valor) === 1 ? t("A cada {n} minuto até {fim}", { n: schedule.intervalo_valor, fim: schedule.horario_fim }) : t("A cada {n} minutos até {fim}", { n: schedule.intervalo_valor, fim: schedule.horario_fim })
+                          : Number(schedule.intervalo_valor) === 1 ? t("A cada {n} hora até {fim}", { n: schedule.intervalo_valor, fim: schedule.horario_fim }) : t("A cada {n} horas até {fim}", { n: schedule.intervalo_valor, fim: schedule.horario_fim })}
 
                     </small>
 
@@ -181,15 +173,15 @@ function ScheduleRow({
                 <div className="schedule-status-cell">
                     <span className={`schedule-status-badge ${schedule.ativo ? "active" : "inactive"}`}>
                         <i aria-hidden="true" />
-                        {schedule.ativo ? "Ativo" : "Inativo"}
+                        {schedule.ativo ? t("Ativo") : t("Inativo")}
                     </span>
                     <small>
                         {schedule.misfire_policy === "skip"
-                            ? `Ignora atraso > ${graceLabel}`
-                            : `Recupera 1 atraso > ${graceLabel}`}
+                            ? t("Ignora atraso > {graceLabel}", { graceLabel })
+                            : t("Recupera 1 atraso > {graceLabel}", { graceLabel })}
                     </small>
                     {schedule.ultima_ocorrencia_perdida && (
-                        <strong>Ignorada em {formatarData(schedule.ultima_ocorrencia_perdida)}</strong>
+                        <strong>{t("Ignorada em {data}", { data: formatarData(schedule.ultima_ocorrencia_perdida) })}</strong>
                     )}
                 </div>
 
@@ -212,7 +204,7 @@ function ScheduleRow({
                     }}
                 >
                     <Pencil size={14} strokeWidth={1.9} aria-hidden="true" />
-                    Editar
+                    {t("Editar")}
                 </Button>}
 
                 {canEdit && <Button
@@ -227,8 +219,8 @@ function ScheduleRow({
                 >
                     <Power size={14} strokeWidth={1.9} aria-hidden="true" />
                     {schedule.ativo
-                        ? "Desativar"
-                        : "Ativar"
+                        ? t("Desativar")
+                        : t("Ativar")
                     }
                 </Button>}
 
@@ -242,11 +234,11 @@ function ScheduleRow({
                     }}
                 >
                     <Trash2 size={14} strokeWidth={1.9} aria-hidden="true" />
-                    Excluir
+                    {t("Excluir")}
                 </Button>}
 
                 {!canEdit && !canDelete && (
-                    <span className="table-readonly-label">Consulta</span>
+                    <span className="table-readonly-label">{t("Consulta")}</span>
                 )}
 
             </td>

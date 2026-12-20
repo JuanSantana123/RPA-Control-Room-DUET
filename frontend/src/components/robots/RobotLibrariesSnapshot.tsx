@@ -32,6 +32,7 @@ import type {
 
 import { PanelSkeleton }
     from "../ui/Skeletons";
+import { t } from "../../i18n/index.ts";
 
 
 interface RobotLibrariesSnapshotProps {
@@ -54,7 +55,7 @@ function RobotLibrariesSnapshot({
                 <>
                     {libraries.length === 0 ? (
                         <div className="robot-library-empty">
-                            Este Release não possui bibliotecas vinculadas.
+                            {t("Este Release não possui bibliotecas vinculadas.")}
                         </div>
                     ) : (
                         <div className="robot-library-list">
@@ -88,8 +89,8 @@ function RobotLibrariesSnapshot({
                                             }
                                         >
                                             {library.is_current_production
-                                                ? "Vigente em Produção"
-                                                : "Versão histórica"}
+                                                ? t("Vigente em Produção")
+                                                : t("Versão histórica")}
                                         </span>
                                     </div>
                                 </div>

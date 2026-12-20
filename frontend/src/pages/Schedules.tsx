@@ -62,6 +62,7 @@ import {
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import { useAuth } from "../context/useAuth";
 import { intlLocale } from "../i18n/index.ts";
+import { t } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -197,11 +198,11 @@ function Schedules() {
             {error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Não foi possível atualizar os agendamentos"
+                    title={t("Não foi possível atualizar os agendamentos")}
                     message={error}
-                    hint="Os dados exibidos podem estar desatualizados. Tente novamente em instantes."
+                    hint={t("Os dados exibidos podem estar desatualizados. Tente novamente em instantes.")}
                     action={{
-                        label: "Atualizar agora",
+                        label: t("Atualizar agora"),
                         onClick: carregarAgendamentos,
                         busy: refreshing,
                     }}
@@ -210,16 +211,16 @@ function Schedules() {
 
             <div className="schedules-sync-status" role="status" aria-live="polite">
                 {refreshing
-                    ? "Atualizando agendamentos…"
+                    ? t("Atualizando agendamentos…")
                     : lastUpdated
-                        ? `Sincronizado às ${lastUpdated.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}`
-                        : "Aguardando a primeira sincronização"}
+                        ? t("Sincronizado às {hora}", { hora: lastUpdated.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) })
+                        : t("Aguardando a primeira sincronização")}
             </div>
 
             {successMessage && (
                 <FeedbackBanner
                     tone="success"
-                    title="Agendamento salvo"
+                    title={t("Agendamento salvo")}
                     message={successMessage}
                     onDismiss={clearSuccessMessage}
                 />

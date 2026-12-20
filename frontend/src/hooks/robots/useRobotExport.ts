@@ -37,6 +37,7 @@ import {
 import {
     obterMensagemErro,
 } from "../../utils/robotErrors";
+import { t } from "../../i18n/index.ts";
 
 
 function buildExportFilename(
@@ -108,7 +109,7 @@ export function useRobotExport() {
 
             setError(obterMensagemErro(
                 requestError,
-                `Não foi possível carregar as versões de "${robot.name}".`,
+                t("Não foi possível carregar as versões de \"{name}\".", { name: robot.name }),
             ));
 
         } finally {
@@ -188,7 +189,7 @@ export function useRobotExport() {
         } catch (requestError) {
             setError(obterMensagemErro(
                 requestError,
-                `Não foi possível exportar ${selectedRobot.name} v${selectedVersion.version}. O artefato publicado pode estar indisponível ou inconsistente.`,
+                t("Não foi possível exportar {name} v{version}. O artefato publicado pode estar indisponível ou inconsistente.", { name: selectedRobot.name, version: selectedVersion.version }),
             ));
 
             setExporting(false);

@@ -28,6 +28,7 @@ import FeedbackBanner from "../ui/FeedbackBanner";
 import { PanelSkeleton } from "../ui/Skeletons";
 import RobotLibrariesSnapshot from "./RobotLibrariesSnapshot";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 
 interface RobotVersionsDialogProps {
@@ -53,7 +54,7 @@ function formatDate(value: string | null) {
             dateStyle: "medium",
             timeStyle: "short",
         }).format(parsed)
-        : "Data original não registrada";
+        : t("Data original não registrada");
 }
 
 
@@ -108,37 +109,37 @@ export default function RobotVersionsDialog({
                             <History size={20} />
                         </span>
                         <div>
-                            <span className="page-eyebrow">CENTRAL DE VERSÕES</span>
+                            <span className="page-eyebrow">{t("CENTRAL DE VERSÕES")}</span>
                             <h2 id="robot-versions-title">{robot.name}</h2>
                             <p id="robot-versions-description">
-                                Consulte a proveniência e exporte snapshots imutáveis já publicados.
+                                {t("Consulte a proveniência e exporte snapshots imutáveis já publicados.")}
                             </p>
                         </div>
                     </div>
                     <IconButton
                         data-autofocus
-                        label="Fechar histórico de versões"
+                        label={t("Fechar histórico de versões")}
                         icon={<X size={18} aria-hidden="true" />}
                         disabled={busy}
                         onClick={onClose}
                     />
                 </header>
 
-                <div className="robot-versions-summary" aria-label="Resumo do robô">
+                <div className="robot-versions-summary" aria-label={t("Resumo do robô")}>
                     <div>
                         <FileArchive size={16} aria-hidden="true" />
-                        <span>Pacote atual</span>
+                        <span>{t("Pacote atual")}</span>
                         <strong title={robot.filename}>{robot.filename}</strong>
                     </div>
                     <div>
                         <ShieldCheck size={16} aria-hidden="true" />
-                        <span>Release vigente</span>
-                        <strong>v{robot.version}</strong>
+                        <span>{t("Release vigente")}</span>
+                        <strong>{`v${robot.version}`}</strong>
                     </div>
                     <div>
                         <GitBranch size={16} aria-hidden="true" />
-                        <span>Histórico</span>
-                        <strong>{loading ? "…" : `${versions.length} ${versions.length === 1 ? "versão" : "versões"}`}</strong>
+                        <span>{t("Histórico")}</span>
+                        <strong>{loading ? "…" : `${versions.length} ${versions.length === 1 ? t("versão") : t("versões")}`}</strong>
                     </div>
                 </div>
 
@@ -146,10 +147,10 @@ export default function RobotVersionsDialog({
                     {error && (
                         <FeedbackBanner
                             tone="error"
-                            title="Não foi possível concluir a consulta"
+                            title={t("Não foi possível concluir a consulta")}
                             message={error}
-                            hint="Os releases existentes não foram alterados. Tente novamente ou valide o artefato com a equipe responsável."
-                            action={onRetry ? { label: "Tentar novamente", onClick: onRetry } : undefined}
+                            hint={t("Os releases existentes não foram alterados. Tente novamente ou valide o artefato com a equipe responsável.")}
+                            action={onRetry ? { label: t("Tentar novamente"), onClick: onRetry } : undefined}
                         />
                     )}
 
@@ -158,15 +159,15 @@ export default function RobotVersionsDialog({
                     ) : versions.length === 0 && !error ? (
                         <EmptyState
                             icon={<History />}
-                            title="Nenhum release registrado"
-                            description="Este robô não possui snapshots no catálogo de versões. Pacotes legados podem precisar de reconciliação administrativa."
+                            title={t("Nenhum release registrado")}
+                            description={t("Este robô não possui snapshots no catálogo de versões. Pacotes legados podem precisar de reconciliação administrativa.")}
                         />
                     ) : (
                         <ol className="robot-version-timeline">
                             {versions.map((version) => {
                                 const expanded = expandedVersion === version.version;
                                 const libraries = librariesByVersion[version.version] ?? [];
-                                const publisher = version.publisher?.name || version.publisher?.username || "Autor não identificado";
+                                const publisher = version.publisher?.name || version.publisher?.username || t("Autor não identificado");
 
                                 return (
                                     <li
@@ -179,8 +180,8 @@ export default function RobotVersionsDialog({
                                         <div className="robot-version-card">
                                             <div className="robot-version-card__top">
                                                 <div className="robot-version-identity">
-                                                    <span className="robot-version-number">v{version.version}</span>
-                                                    {version.is_current && <span className="robot-version-current">Vigente</span>}
+                                                    <span className="robot-version-number">{`v${version.version}`}</span>
+                                                    {version.is_current && <span className="robot-version-current">{t("Vigente")}</span>}
                                                 </div>
                                                 <time dateTime={version.published_at || version.created_at}>
                                                     {formatDate(version.published_at || version.created_at)}
@@ -189,23 +190,23 @@ export default function RobotVersionsDialog({
 
                                             <div className="robot-version-metadata">
                                                 <span><UserRound size={14} aria-hidden="true" />{publisher}</span>
-                                                <span><GitBranch size={14} aria-hidden="true" />{version.source_project?.name || "Publicação direta"}</span>
-                                                <span title={version.file_hash}><ShieldCheck size={14} aria-hidden="true" />SHA-256 {shortHash(version.file_hash)}</span>
+                                                <span><GitBranch size={14} aria-hidden="true" />{version.source_project?.name || t("Publicação direta")}</span>
+                                                <span title={version.file_hash}><ShieldCheck size={14} aria-hidden="true" />{`SHA-256 ${shortHash(version.file_hash)}`}</span>
                                             </div>
 
                                             <div className="robot-version-variables">
                                                 <span className="robot-version-variables__label">
                                                     <Variable size={14} aria-hidden="true" />
-                                                    Variáveis usadas
+                                                    {t("Variáveis usadas")}
                                                 </span>
                                                 {(version.declared_variables ?? []).length > 0 ? (
-                                                    <ul aria-label={`Variáveis usadas pela versão ${version.version}`}>
+                                                    <ul aria-label={t("Variáveis usadas pela versão {version}", { version: version.version })}>
                                                         {version.declared_variables.map((name) => (
                                                             <li key={name}><code>{name}</code></li>
                                                         ))}
                                                     </ul>
                                                 ) : (
-                                                    <span className="robot-version-variables__empty">Nenhuma</span>
+                                                    <span className="robot-version-variables__empty">{t("Nenhuma")}</span>
                                                 )}
                                             </div>
 
@@ -217,19 +218,19 @@ export default function RobotVersionsDialog({
                                                     aria-expanded={expanded}
                                                 >
                                                     <Boxes size={15} aria-hidden="true" />
-                                                    Bibliotecas
+                                                    {t("Bibliotecas")}
                                                     {expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
                                                 </Button>
                                                 <Button
                                                     size="sm"
                                                     variant={version.is_current ? "primary" : "secondary"}
                                                     busy={downloadingVersion === version.version}
-                                                    loadingLabel={`Validando e exportando versão ${version.version}`}
+                                                    loadingLabel={t("Validando e exportando versão {version}", { version: version.version })}
                                                     disabled={busy && downloadingVersion !== version.version}
                                                     onClick={() => void onDownload(version)}
                                                 >
                                                     <Download size={15} aria-hidden="true" />
-                                                    Exportar v{version.version}
+                                                    {t("Exportar v{version}", { version: version.version })}
                                                 </Button>
                                             </div>
 
@@ -250,12 +251,12 @@ export default function RobotVersionsDialog({
                 <footer className="robot-versions-footer ui-modal-footer">
                     <p>
                         <ShieldCheck size={15} aria-hidden="true" />
-                        O servidor valida o SHA-256 antes de disponibilizar qualquer pacote.
+                        {t("O servidor valida o SHA-256 antes de disponibilizar qualquer pacote.")}
                     </p>
-                    <Button variant="secondary" onClick={onClose} disabled={busy}>Fechar</Button>
+                    <Button variant="secondary" onClick={onClose} disabled={busy}>{t("Fechar")}</Button>
                     {error && onRetry && (
                         <Button onClick={onRetry} disabled={loading}>
-                            <RotateCw size={15} aria-hidden="true" /> Atualizar
+                            <RotateCw size={15} aria-hidden="true" /> {t("Atualizar")}
                         </Button>
                     )}
                 </footer>

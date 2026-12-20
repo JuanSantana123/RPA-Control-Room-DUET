@@ -46,6 +46,7 @@ import {
     getRobotFolderAncestorIds,
     isRobotFolder,
 } from "../../utils/robotFolders";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotFoldersParams {
@@ -187,14 +188,14 @@ export function useRobotFolders({
             if (responseRecord?.status !== "success" || !Array.isArray(receivedFolders)) {
                 const message = typeof responseRecord?.message === "string"
                     ? responseRecord.message
-                    : "O Control Room retornou uma resposta inválida ao listar as pastas.";
+                    : t("O Control Room retornou uma resposta inválida ao listar as pastas.");
                 setError(message);
                 return;
             }
 
             const validFolders = receivedFolders.filter(isRobotFolder);
             if (validFolders.length !== receivedFolders.length) {
-                setError("Algumas pastas retornadas pelo Control Room possuem dados inválidos e não puderam ser exibidas.");
+                setError(t("Algumas pastas retornadas pelo Control Room possuem dados inválidos e não puderam ser exibidas."));
             }
 
             setFolders(validFolders);
@@ -213,7 +214,7 @@ export function useRobotFolders({
 
             setError(obterMensagemErro(
                 err,
-                "Não foi possível carregar as pastas de robôs. Verifique a conexão e tente novamente."
+                t("Não foi possível carregar as pastas de robôs. Verifique a conexão e tente novamente.")
             ));
 
         } finally {
@@ -404,7 +405,7 @@ export function useRobotFolders({
         if (!nome) {
 
             setError(
-                "Informe um nome para a pasta."
+                t("Informe um nome para a pasta.")
             );
 
             return;
@@ -438,7 +439,7 @@ export function useRobotFolders({
                 setError(
                     typeof responseRecord?.message === "string"
                         ? responseRecord.message
-                        : `Não foi possível criar a pasta "${nome}". O Control Room não confirmou a operação.`,
+                        : t("Não foi possível criar a pasta \"{nome}\". O Control Room não confirmou a operação.", { nome }),
                 );
                 return;
             }
@@ -479,8 +480,8 @@ export function useRobotFolders({
 
             setSuccess(
                 createdFolder.parent_id === null
-                    ? `Pasta "${createdFolder.name}" criada na Raiz de Robôs.`
-                    : `Subpasta "${createdFolder.name}" criada com sucesso.`,
+                    ? t("Pasta \"{name}\" criada na Raiz de Robôs.", { name: createdFolder.name })
+                    : t("Subpasta \"{name}\" criada com sucesso.", { name: createdFolder.name }),
             );
 
         } catch (err) {
@@ -493,7 +494,7 @@ export function useRobotFolders({
 
             setError(obterMensagemErro(
                 err,
-                `Não foi possível criar a pasta "${nome}". Confirme se o nome já está em uso e tente novamente.`
+                t("Não foi possível criar a pasta \"{nome}\". Confirme se o nome já está em uso e tente novamente.", { nome })
             ));
 
         } finally {
@@ -516,10 +517,10 @@ export function useRobotFolders({
     ) => {
 
         const confirmar = await confirm({
-            title: `Excluir a pasta “${folder.name}”?`,
-            description: "A pasta será removida da organização do catálogo de robôs.",
-            detail: "Pastas com conteúdo ou dependências podem ser protegidas pelo Control Room.",
-            confirmLabel: "Excluir pasta",
+            title: t("Excluir a pasta “{name}”?", { name: folder.name }),
+            description: t("A pasta será removida da organização do catálogo de robôs."),
+            detail: t("Pastas com conteúdo ou dependências podem ser protegidas pelo Control Room."),
+            confirmLabel: t("Excluir pasta"),
             tone: "danger",
         });
 
@@ -548,7 +549,7 @@ export function useRobotFolders({
                 setError(
                     typeof responseRecord?.message === "string"
                         ? responseRecord.message
-                        : `Não foi possível excluir a pasta "${folder.name}". O Control Room não confirmou a operação.`,
+                        : t("Não foi possível excluir a pasta \"{name}\". O Control Room não confirmou a operação.", { name: folder.name }),
                 );
                 return;
             }
@@ -567,7 +568,7 @@ export function useRobotFolders({
 
 
             await carregarPastas();
-            setSuccess(`Pasta "${folder.name}" excluída com sucesso.`);
+            setSuccess(t("Pasta \"{name}\" excluída com sucesso.", { name: folder.name }));
 
         } catch (err) {
 
@@ -579,7 +580,7 @@ export function useRobotFolders({
 
             setError(obterMensagemErro(
                 err,
-                `Não foi possível excluir a pasta "${folder.name}". Ela pode conter robôs ou subpastas vinculadas.`
+                t("Não foi possível excluir a pasta \"{name}\". Ela pode conter robôs ou subpastas vinculadas.", { name: folder.name })
             ));
         }
     };

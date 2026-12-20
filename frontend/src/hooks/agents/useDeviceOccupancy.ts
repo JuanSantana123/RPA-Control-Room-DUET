@@ -11,6 +11,7 @@ import { usePollingTask } from "../async/usePollingTask";
 import { baboonAssistantsApi } from "../../services/baboonAssistantsApi";
 import type { DeviceOccupancyItem } from "../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 export function useDeviceOccupancy(enabled: boolean) {
     const [byAgent, setByAgent] = useState<Record<string, DeviceOccupancyItem>>({});
@@ -27,7 +28,7 @@ export function useDeviceOccupancy(enabled: boolean) {
         } catch (err) {
             if (signal?.aborted) return;
             // Mantém a última ocupação válida visível; só avisa a falha.
-            setError(getApiErrorMessage(err, "Não foi possível atualizar a ocupação das máquinas."));
+            setError(getApiErrorMessage(err, t("Não foi possível atualizar a ocupação das máquinas.")));
         }
     };
 

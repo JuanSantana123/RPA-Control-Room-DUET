@@ -41,6 +41,7 @@ import type {
     RobotLibraryDependency,
     RobotLibrariesResponse,
 } from "../../types/robots";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotLibrariesParams {
@@ -208,7 +209,7 @@ export function useRobotLibraries({
 
                 setError(obterMensagemErro(
                     err,
-                    `Não foi possível carregar as bibliotecas de "${robot.name}". O release pode não possuir um snapshot de dependências.`
+                    t("Não foi possível carregar as bibliotecas de \"{name}\". O release pode não possuir um snapshot de dependências.", { name: robot.name })
                 ));
 
 

@@ -1,4 +1,5 @@
 import { Boxes, FolderTree, PackageCheck, Server } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 interface RobotsOverviewProps {
   folderCount: number;
@@ -8,20 +9,20 @@ interface RobotsOverviewProps {
 }
 
 const metrics = [
-  { key: "robots", label: "Robôs nesta localização", icon: PackageCheck },
-  { key: "folders", label: "Pastas organizacionais", icon: FolderTree },
-  { key: "agents", label: "Dispositivos disponíveis", icon: Server },
+  { key: "robots", get label() { return t("Robôs nesta localização"); }, icon: PackageCheck },
+  { key: "folders", get label() { return t("Pastas organizacionais"); }, icon: FolderTree },
+  { key: "agents", get label() { return t("Dispositivos disponíveis"); }, icon: Server },
 ] as const;
 
 export default function RobotsOverview({ folderCount, robotCount, availableAgentCount, selectedLocation }: RobotsOverviewProps) {
   const values = { robots: robotCount, folders: folderCount, agents: availableAgentCount };
 
   return (
-    <section className="robots-overview" aria-label="Resumo do catálogo de automações">
+    <section className="robots-overview" aria-label={t("Resumo do catálogo de automações")}>
       <div className="robots-overview__context">
         <span className="robots-overview__icon"><Boxes size={18} aria-hidden="true" /></span>
         <div>
-          <small>Localização atual</small>
+          <small>{t("Localização atual")}</small>
           <strong>{selectedLocation}</strong>
         </div>
       </div>

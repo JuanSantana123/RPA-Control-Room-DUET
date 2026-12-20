@@ -4,6 +4,7 @@ import { CalendarPlus } from "lucide-react";
 import { Button } from "../ui/Button";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 // SAVANNAZ CORE - SCHEDULES - HEADER
 // ============================================================
 //
@@ -43,15 +44,15 @@ function SchedulesHeader({
 }: SchedulesHeaderProps) {
 
     return <PageHeader
-        eyebrow="AGENDAMENTOS DE AUTOMAÇÃO"
-        title="Agendamentos"
-        description="Programe execuções recorrentes ou pontuais com controle operacional."
+        eyebrow={t("AGENDAMENTOS DE AUTOMAÇÃO")}
+        title={t("Agendamentos")}
+        description={t("Programe execuções recorrentes ou pontuais com controle operacional.")}
         actions={canCreate ? <Button
                 variant="primary"
                 onClick={onNewSchedule}
             >
                 <CalendarPlus size={17} strokeWidth={1.9} aria-hidden="true" />
-                Novo agendamento
+                {t("Novo agendamento")}
             </Button> : <AccessModeBadge />}
     />;
 }

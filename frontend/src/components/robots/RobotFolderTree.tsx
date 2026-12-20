@@ -13,6 +13,7 @@ import { FolderTreeToolbar } from "../ui/FolderTreeToolbar";
 import { PanelSkeleton } from "../ui/Skeletons";
 import { buildTreeView } from "../ui/tree/buildTreeView";
 import RobotFolderNode from "./RobotFolderNode";
+import { t } from "../../i18n/index.ts";
 
 interface RobotFolderTreeProps {
     folders: RobotFolder[];
@@ -99,10 +100,10 @@ function RobotFolderTree({
         <div className="robots-folders-content">
             {folders.length > 0 && (
                 <FolderTreeToolbar
-                    searchLabel="Pesquisar pastas"
-                    searchPlaceholder="Pesquisar pastas..."
+                    searchLabel={t("Pesquisar pastas")}
+                    searchPlaceholder={t("Pesquisar pastas...")}
                     searchValue={query}
-                    clearLabel="Limpar pesquisa de pastas"
+                    clearLabel={t("Limpar pesquisa de pastas")}
                     onSearchChange={setQuery}
                     onExpandAll={onExpandAll}
                     onCollapseAll={onCollapseAll}
@@ -112,36 +113,36 @@ function RobotFolderTree({
             {searching && (
                 <div className="robot-folder-search-status" role="status">
                     {resultCount === 0
-                        ? "Nenhuma pasta corresponde à pesquisa."
-                        : `${resultCount} ${resultCount === 1 ? "pasta visível" : "pastas visíveis"} no contexto da pesquisa.`}
+                        ? t("Nenhuma pasta corresponde à pesquisa.")
+                        : (resultCount === 1 ? t("{resultCount} pasta visível no contexto da pesquisa.", { resultCount }) : t("{resultCount} pastas visíveis no contexto da pesquisa.", { resultCount }))}
                 </div>
             )}
 
             {folders.length === 0 ? (
                 <EmptyState
                     icon={<FolderPlus />}
-                    title="Organize seu catálogo"
-                    description="Crie a primeira pasta e depois adicione subpastas para representar áreas, processos ou ambientes."
+                    title={t("Organize seu catálogo")}
+                    description={t("Crie a primeira pasta e depois adicione subpastas para representar áreas, processos ou ambientes.")}
                     action={canCreate ? (
                         <Button size="sm" onClick={onCreateRootFolder}>
                             <FolderPlus size={15} aria-hidden="true" />
-                            Criar primeira pasta
+                            {t("Criar primeira pasta")}
                         </Button>
                     ) : undefined}
                 />
             ) : searching && rootFolders.length === 0 ? (
                 <EmptyState
                     icon={<Folder />}
-                    title="Nenhuma pasta encontrada"
-                    description="Tente outro termo ou limpe a pesquisa para voltar à árvore completa."
+                    title={t("Nenhuma pasta encontrada")}
+                    description={t("Tente outro termo ou limpe a pesquisa para voltar à árvore completa.")}
                     action={(
                         <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
-                            Limpar pesquisa
+                            {t("Limpar pesquisa")}
                         </Button>
                     )}
                 />
             ) : (
-                <div className="robot-folders-tree" role="tree" aria-label="Pastas de robôs">
+                <div className="robot-folders-tree" role="tree" aria-label={t("Pastas de robôs")}>
                     {!searching && (
                         <div
                             className="robot-folder-node robot-folder-root"
@@ -162,7 +163,7 @@ function RobotFolderTree({
                                         {rootSelected
                                             ? <FolderOpen className="robot-folder-icon" size={17} strokeWidth={1.8} aria-hidden="true" />
                                             : <Folder className="robot-folder-icon" size={17} strokeWidth={1.8} aria-hidden="true" />}
-                                        <span className="robot-folder-name">Raiz de Robôs</span>
+                                        <span className="robot-folder-name">{t("Raiz de Robôs")}</span>
                                     </button>
                                 </div>
                             </div>

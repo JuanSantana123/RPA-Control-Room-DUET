@@ -1,4 +1,5 @@
 import { intlLocale } from "../i18n/index.ts";
+import { t } from "../i18n/index.ts";
 
 // ============================================================
 // SAVANNAZ CORE - SCHEDULES - FORMATTERS
@@ -32,10 +33,10 @@ export function formatarTipo(
 ) {
 
     const tipos: Record<string, string> = {
-        once: "Uma vez",
-        daily: "Diário",
-        weekly: "Semanal",
-        monthly: "Mensal",
+        once: t("Uma vez"),
+        daily: t("Diário"),
+        weekly: t("Semanal"),
+        monthly: t("Mensal"),
     };
 
 

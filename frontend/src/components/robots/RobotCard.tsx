@@ -48,6 +48,7 @@ import type {
 
 import RobotLibrariesSnapshot from "./RobotLibrariesSnapshot";
 import { Button } from "../ui/Button";
+import { t } from "../../i18n/index.ts";
 
 
 interface RobotCardProps {
@@ -147,8 +148,8 @@ function RobotCard({
                 <button
                     type="button"
                     className="robot-card-menu"
-                    title="Opções do robô"
-                    aria-label="Opções do robô"
+                    title={t("Opções do robô")}
+                    aria-label={t("Opções do robô")}
                     aria-expanded={openRobotMenu === robot.id}
                     aria-controls={`robot-menu-${robot.id}`}
                     onClick={(event) => {
@@ -175,7 +176,7 @@ function RobotCard({
                         id={`robot-menu-${robot.id}`}
                         className="robot-card-context-menu"
                         role="group"
-                        aria-label={`Opções de ${robot.name}`}
+                        aria-label={t("Opções de {name}", { name: robot.name })}
                     >
 
                         {/* Baixa o arquivo da versão atual. */}
@@ -193,7 +194,7 @@ function RobotCard({
                             />
 
                             <span>
-                                Exportar versão atual
+                                {t("Exportar versão atual")}
                             </span>
                         </button>
 
@@ -217,7 +218,7 @@ function RobotCard({
                                 strokeWidth={1.8}
                             />
 
-                            <span>Excluir</span>
+                            <span>{t("Excluir")}</span>
                         </button>}
                     </div>
                 )}
@@ -232,7 +233,7 @@ function RobotCard({
                 </p>
 
                 <div className="robot-card-meta">
-                    <span>Versão</span>
+                    <span>{t("Versão")}</span>
 
                     <strong>
                         {robot.version}
@@ -256,7 +257,7 @@ function RobotCard({
                 }
             >
                 <span>
-                    Bibliotecas
+                    {t("Bibliotecas")}
                 </span>
 
                 <strong>
@@ -264,7 +265,7 @@ function RobotCard({
                         ? "..."
                         : loadedRobotLibraries.has(robot.id)
                             ? libraries.length
-                            : "Ver"}
+                            : t("Ver")}
                 </strong>
 
                 {librariesExpanded ? (
@@ -298,7 +299,7 @@ function RobotCard({
                     onClick={() => onOpenVersions(robot)}
                 >
                     <History size={15} strokeWidth={1.9} />
-                    Versões
+                    {t("Versões")}
                 </Button>
 
                 {/* Cria uma nova versão editável a partir do Robot. */}
@@ -313,7 +314,7 @@ function RobotCard({
                         strokeWidth={1.9}
                     />
 
-                    Nova versão
+                    {t("Nova versão")}
                 </Button>}
 
 
@@ -325,14 +326,14 @@ function RobotCard({
                     }
                     disabled={!selectedExecutionAgent}
                     busy={executingRobotId === robot.id}
-                    loadingLabel="Enviando robô para execução"
+                    loadingLabel={t("Enviando robô para execução")}
                 >
                     <CirclePlay
                         size={15}
                         strokeWidth={1.9}
                     />
 
-                    Executar
+                    {t("Executar")}
                 </Button>}
             </div>
         </article>

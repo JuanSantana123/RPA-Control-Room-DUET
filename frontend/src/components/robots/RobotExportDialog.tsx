@@ -41,6 +41,7 @@ import EmptyState from "../ui/EmptyState";
 import FeedbackBanner from "../ui/FeedbackBanner";
 import PremiumSelect from "../ui/PremiumSelect";
 import { PanelSkeleton } from "../ui/Skeletons";
+import { t } from "../../i18n/index.ts";
 
 
 interface RobotExportDialogProps {
@@ -110,17 +111,17 @@ export default function RobotExportDialog({
                         </span>
 
                         <div>
-                            <span className="page-eyebrow">EXPORTAR PACOTE</span>
-                            <h2 id="robot-export-title">Exportar robô publicado</h2>
+                            <span className="page-eyebrow">{t("EXPORTAR PACOTE")}</span>
+                            <h2 id="robot-export-title">{t("Exportar robô publicado")}</h2>
                             <p id="robot-export-description">
-                                Escolha o robô e a versão exata que será salva como arquivo ZIP.
+                                {t("Escolha o robô e a versão exata que será salva como arquivo ZIP.")}
                             </p>
                         </div>
                     </div>
 
                     <IconButton
                         data-autofocus
-                        label="Fechar exportação"
+                        label={t("Fechar exportação")}
                         icon={<X size={18} aria-hidden="true" />}
                         disabled={exporting}
                         onClick={onClose}
@@ -131,27 +132,27 @@ export default function RobotExportDialog({
                     {error && (
                         <FeedbackBanner
                             tone="error"
-                            title="Não foi possível concluir a exportação"
+                            title={t("Não foi possível concluir a exportação")}
                             message={error}
-                            hint="Nenhum release foi alterado. Revise a seleção e tente novamente."
+                            hint={t("Nenhum release foi alterado. Revise a seleção e tente novamente.")}
                         />
                     )}
 
                     {robots.length === 0 ? (
                         <EmptyState
                             icon={<Package />}
-                            title="Nenhum robô nesta localização"
-                            description="Selecione uma pasta que possua robôs publicados antes de exportar um pacote."
+                            title={t("Nenhum robô nesta localização")}
+                            description={t("Selecione uma pasta que possua robôs publicados antes de exportar um pacote.")}
                         />
                     ) : (
                         <>
                             <div className="robot-export-form">
                                 <div className="form-field">
-                                    <label htmlFor="robot-export-robot">Robô publicado</label>
+                                    <label htmlFor="robot-export-robot">{t("Robô publicado")}</label>
                                     <PremiumSelect
                                         id="robot-export-robot"
                                         value={selectedRobot ? String(selectedRobot.id) : ""}
-                                        placeholder="Selecione um robô"
+                                        placeholder={t("Selecione um robô")}
                                         disabled={exporting}
                                         onChange={(event) => {
                                             const robotId = Number(event.target.value);
@@ -159,32 +160,32 @@ export default function RobotExportDialog({
                                             void onRobotChange(robot);
                                         }}
                                     >
-                                        <option value="" disabled>Selecione um robô</option>
+                                        <option value="" disabled>{t("Selecione um robô")}</option>
                                         {robots.map((robot) => (
                                             <option key={robot.id} value={String(robot.id)}>
-                                                {robot.name} · v{robot.version}
+                                                {`${robot.name} · v${robot.version}`}
                                             </option>
                                         ))}
                                     </PremiumSelect>
                                 </div>
 
                                 <div className="form-field">
-                                    <label htmlFor="robot-export-version">Versão publicada</label>
+                                    <label htmlFor="robot-export-version">{t("Versão publicada")}</label>
                                     <PremiumSelect
                                         id="robot-export-version"
                                         value={selectedVersion ? String(selectedVersion.version) : ""}
-                                        placeholder={loadingVersions ? "Carregando versões..." : "Selecione uma versão"}
+                                        placeholder={loadingVersions ? t("Carregando versões...") : t("Selecione uma versão")}
                                         disabled={!selectedRobot || loadingVersions || exporting || versions.length === 0}
                                         onChange={(event) => {
                                             onVersionChange(Number(event.target.value));
                                         }}
                                     >
                                         <option value="" disabled>
-                                            {loadingVersions ? "Carregando versões..." : "Selecione uma versão"}
+                                            {loadingVersions ? t("Carregando versões...") : t("Selecione uma versão")}
                                         </option>
                                         {versions.map((version) => (
                                             <option key={version.id} value={String(version.version)}>
-                                                v{version.version}{version.is_current ? " · Vigente" : ""}
+                                                {version.is_current ? t("v{version} · Vigente", { version: version.version }) : `v${version.version}`}
                                             </option>
                                         ))}
                                     </PremiumSelect>
@@ -198,31 +199,30 @@ export default function RobotExportDialog({
                             ) : selectedRobot && versions.length === 0 && !error ? (
                                 <EmptyState
                                     icon={<FileArchive />}
-                                    title="Nenhuma versão disponível"
-                                    description="Este robô não possui um snapshot publicado disponível para exportação."
+                                    title={t("Nenhuma versão disponível")}
+                                    description={t("Este robô não possui um snapshot publicado disponível para exportação.")}
                                 />
                             ) : selectedRobot && selectedVersion ? (
-                                <section className="robot-export-preview" aria-label="Resumo da exportação">
+                                <section className="robot-export-preview" aria-label={t("Resumo da exportação")}>
                                     <div>
                                         <FileArchive size={16} aria-hidden="true" />
-                                        <span>Pacote</span>
+                                        <span>{t("Pacote")}</span>
                                         <strong title={selectedVersion.filename}>{selectedVersion.filename}</strong>
                                     </div>
 
                                     <div>
                                         <Package size={16} aria-hidden="true" />
-                                        <span>Versão</span>
+                                        <span>{t("Versão")}</span>
                                         <strong>
-                                            v{selectedVersion.version}
-                                            {selectedVersion.is_current ? " · Vigente" : ""}
+                                            {selectedVersion.is_current ? t("v{version} · Vigente", { version: selectedVersion.version }) : `v${selectedVersion.version}`}
                                         </strong>
                                     </div>
 
                                     <div>
                                         <ShieldCheck size={16} aria-hidden="true" />
-                                        <span>Integridade</span>
+                                        <span>{t("Integridade")}</span>
                                         <strong title={selectedVersion.file_hash}>
-                                            SHA-256 {shortHash(selectedVersion.file_hash)}
+                                            {`SHA-256 ${shortHash(selectedVersion.file_hash)}`}
                                         </strong>
                                     </div>
                                 </section>
@@ -234,7 +234,7 @@ export default function RobotExportDialog({
                 <footer className="robot-export-footer ui-modal-footer">
                     <p>
                         <ShieldCheck size={15} aria-hidden="true" />
-                        O SAVANNAZ exporta o snapshot publicado, sem reconstruir o pacote.
+                        {t("O SAVANNAZ exporta o snapshot publicado, sem reconstruir o pacote.")}
                     </p>
 
                     <div className="robot-export-footer__actions">
@@ -243,18 +243,18 @@ export default function RobotExportDialog({
                             disabled={exporting}
                             onClick={onClose}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
 
                         <Button
                             variant="primary"
                             busy={exporting}
-                            loadingLabel="Exportando pacote"
+                            loadingLabel={t("Exportando pacote")}
                             disabled={!selectedRobot || !selectedVersion || loadingVersions}
                             onClick={() => void onExport()}
                         >
                             <Download size={15} strokeWidth={1.9} aria-hidden="true" />
-                            Exportar .zip
+                            {t("Exportar .zip")}
                         </Button>
                     </div>
                 </footer>
