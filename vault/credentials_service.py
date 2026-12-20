@@ -32,6 +32,7 @@ from datetime import datetime
 import logging
 
 from database import SessionLocal
+from mailer.service import credential_in_use as usada_no_envio_de_email
 
 from models import (
     VaultCredential,
@@ -857,6 +858,17 @@ def excluir_credencial_service(
             return {
                 "status": "error",
                 "message": "Credencial não encontrada.",
+            }
+
+
+        if usada_no_envio_de_email(db, credential_id):
+
+            return {
+                "status": "error",
+                "message": (
+                    "Esta credencial é usada no envio de e-mail. Troque em "
+                    "Administração > Configurações > E-mail antes de excluir."
+                ),
             }
 
 

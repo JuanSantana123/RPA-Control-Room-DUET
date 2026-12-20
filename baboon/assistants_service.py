@@ -91,6 +91,7 @@ from models.assistants import (
 
 USO_CONVERSA = "conversa"
 USO_EMBEDDINGS = "embeddings"
+from vault.credential_options import credential_options as opcoes_de_credencial  # noqa: F401
 from vault.crypto import criptografar, descriptografar
 
 
@@ -1281,23 +1282,6 @@ def _molde_conferido(template, *, chave_no_endereco: bool, uso: str = USO_CONVER
             provider_template.validar_molde(template, chave_no_endereco=chave_no_endereco)
     except (provider_template.MoldeInvalido, embedding_template.MoldeInvalido) as erro:
         raise AssistantServiceError(422, ai_provider.sem_valores_escondidos(f"Molde inválido: {erro}")) from erro
-
-
-def opcoes_de_credencial(db: Session) -> list[dict]:
-    """Credenciais de automação e os nomes dos campos. Nunca um valor."""
-
-    campos: dict[int, list[str]] = {}
-    for credential_id, nome in db.query(VaultField.credential_id, VaultField.name).order_by(VaultField.id).all():
-        nomes = campos.setdefault(credential_id, [])
-        if nome not in nomes:
-            nomes.append(nome)
-    return [
-        {"id": i, "name": n, "fields": campos.get(i, [])}
-        for i, n in db.query(VaultCredential.id, VaultCredential.name)
-        .filter(VaultCredential.scope == "automation")
-        .order_by(VaultCredential.name)
-        .all()
-    ]
 
 
 def opcoes_de_variavel(db: Session) -> list[dict]:

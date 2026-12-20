@@ -98,6 +98,7 @@ from models.mcp import (  # noqa: F401
     McpToolRole,
     McpToolSetting,
 )
+from models.email_settings import EmailSettings  # noqa: F401
 from models.variables import (  # noqa: F401
     GlobalVariable,
     GlobalVariableEvent,
@@ -153,6 +154,7 @@ __all__ = [
     "DevelopmentFolder",
     "DevelopmentStage",
     "Execution",
+    "EmailSettings",
     "GlobalVariable",
     "GlobalVariableEvent",
     "Library",

@@ -13,7 +13,7 @@ from installer_tooling.windows.common.hashes import sha256_file
 APP_DIRECTORIES = (
     "agent_executions", "agent_heartbeat", "agents", "api", "auth",
     "automation_templates", "baboon", "core", "dashboard", "development", "executions",
-    "installer_tooling", "libraries", "logs", "migrations", "models", "packaging", "releases",
+    "installer_tooling", "libraries", "logs", "mailer", "migrations", "models", "packaging", "releases",
     "robots", "role_vault_permissions", "roles", "scheduler", "schemas", "security",
     "tools", "user_roles", "variables", "vault",
 )

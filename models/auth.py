@@ -89,6 +89,13 @@ class User(Base):
     mfa_enrolled_at = Column(DateTime, nullable=True)
     password_changed_at = Column(DateTime, nullable=True)
 
+    # Código de acesso por e-mail. ``email_normalized`` (minúsculas) é a
+    # cópia única; ``email`` fica como a pessoa digitou.
+    email = Column(String(length=254), nullable=True)
+    email_normalized = Column(String(length=254), nullable=True, unique=True)
+    # totp = aplicativo autenticador; email = código enviado por e-mail.
+    second_factor = Column(String(length=16), nullable=False, default="totp", server_default=text("'totp'"))
+
     # Guarda automaticamente a data e hora
     # em que o usuário foi criado.
     created_at = Column(
@@ -111,6 +118,11 @@ class UserAuthChallenge(Base):
     attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
     consumed_at = Column(DateTime, nullable=True)
     pending_secret_encrypted = Column(Text, nullable=True)
+    # Código por e-mail: só o HMAC dele, a validade e o controle de envios.
+    email_code_hash = Column(String(length=64), nullable=True)
+    email_code_expires_at = Column(DateTime, nullable=True)
+    email_sent_at = Column(DateTime, nullable=True)
+    email_sends = Column(Integer, nullable=False, default=0, server_default=text("0"))
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=text("CURRENT_TIMESTAMP"))
 
 

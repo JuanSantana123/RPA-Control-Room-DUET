@@ -406,6 +406,10 @@ PERMISSOES_INICIAIS = [
     ("Variables", "edit"),
     ("Variables", "delete"),
     ("Variables", "reveal"),
+
+    # Configurações da ferramenta (e-mail de envio).
+    ("Settings", "view"),
+    ("Settings", "manage"),
 ]
 
 
