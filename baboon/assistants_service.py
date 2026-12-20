@@ -26,6 +26,7 @@ from __future__ import annotations
 import contextvars
 import copy
 import csv
+import hashlib
 import io
 import json
 import os
@@ -6142,6 +6143,13 @@ def _versoes_no_ar(db: Session) -> list[tuple[BaboonAssistant, dict]]:
     return pares
 
 
+def hash_do_snapshot(snapshot: dict) -> str:
+    """SHA-256 do snapshot em JSON canônico: prova qual configuração respondeu."""
+
+    texto = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
 def _congelar_rascunho(db: Session, actor: User, assistente: BaboonAssistant) -> tuple[BaboonAssistantRelease, bool]:
     """Nova versão numerada; se nada mudou desde a pendente ou a atual, reaproveita."""
 
@@ -6159,6 +6167,7 @@ def _congelar_rascunho(db: Session, actor: User, assistente: BaboonAssistant) ->
         assistant_id=assistente.id,
         version_number=(ultimo or 0) + 1,
         snapshot=copia,
+        snapshot_sha256=hash_do_snapshot(copia),
         published_by_user_id=actor.id,
         published_at=_utcnow(),
     )
