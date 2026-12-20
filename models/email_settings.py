@@ -27,6 +27,9 @@ class EmailSettings(Base):
     vault_credential_id = Column(Integer, ForeignKey("vault_credentials.id", ondelete="SET NULL"), nullable=True)
     vault_username_field = Column(String(255), nullable=True)
     vault_secret_field = Column(String(255), nullable=True)
+    # De variáveis globais: o nome como cadastrado, que não muda depois de criado.
+    username_variable = Column(String(64), nullable=True)
+    secret_variable = Column(String(64), nullable=True)
     oauth_token_url = Column(String(500), nullable=False, default="")
     oauth_client_id = Column(String(255), nullable=False, default="")
     oauth_scope = Column(String(500), nullable=False, default="")

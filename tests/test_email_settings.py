@@ -11,8 +11,9 @@ from sqlalchemy.pool import StaticPool
 
 from mailer import service
 from mailer.transport import MailError
-from models import Base, EmailSettings, LocaleSettings, User, VaultCredential, VaultField
+from models import Base, EmailSettings, GlobalVariable, GlobalVariableEvent, LocaleSettings, User, VaultCredential, VaultField
 from schemas.email_settings import EmailSettingsRequest, EmailSettingsResponse
+from variables import service as variables_service
 
 SECRET = "segredo-falso-digitado"
 NOW = datetime(2026, 1, 1)
@@ -22,10 +23,14 @@ NOW = datetime(2026, 1, 1)
 def db(monkeypatch):
     monkeypatch.setattr(service, "criptografar", lambda value, associated_data: f"{associated_data}|{value[::-1]}")
     monkeypatch.setattr(service, "descriptografar", lambda value, associated_data: value.removeprefix(f"{associated_data}|")[::-1])
+    monkeypatch.setattr(variables_service, "criptografar", lambda value, associated_data: f"{associated_data}|{value[::-1]}")
+    monkeypatch.setattr(variables_service, "descriptografar", lambda value, associated_data: value.removeprefix(f"{associated_data}|")[::-1])
     engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(
         engine,
-        tables=[model.__table__ for model in (User, VaultCredential, VaultField, EmailSettings, LocaleSettings)],
+        tables=[model.__table__ for model in (
+            User, VaultCredential, VaultField, EmailSettings, LocaleSettings, GlobalVariable, GlobalVariableEvent,
+        )],
     )
     with sessionmaker(bind=engine)() as session:
         session.add(User(id=1, username="admin", password_hash="x", name="Admin", is_active=1))
@@ -51,15 +56,28 @@ def _actor(db):
     return db.get(User, 1)
 
 
-def _save(db, can_use_vault=True, **changes):
-    return service.save_settings(db, _actor(db), _request(**changes), can_use_vault=can_use_vault)
+def _save(db, can_use_vault=True, can_use_variables=True, can_reveal_variables=True, **changes):
+    return service.save_settings(
+        db, _actor(db), _request(**changes), can_use_vault=can_use_vault,
+        can_use_variables=can_use_variables, can_reveal_variables=can_reveal_variables,
+    )
+
+
+def _variable(db, name, value, hidden=False):
+    scope = variables_service._associated_data(name.lower())
+    stored = f"{scope}|{value[::-1]}" if hidden else value
+    db.add(GlobalVariable(name=name, name_normalized=name.lower(), value=stored, hidden=hidden, created_at=NOW, updated_at=NOW))
+    db.commit()
+
+
+FROM_VARIABLE = {"secret_source": "variable", "secret": None, "secret_variable": "SMTP_SENHA"}
 
 
 def test_sem_configuracao_a_tela_recebe_os_padroes(db):
-    view = EmailSettingsResponse(**service.settings_view(db, include_credentials=False))
+    view = EmailSettingsResponse(**service.settings_view(db, include_credentials=False, include_variables=False))
     assert view.configured is False and view.ready is False
     assert (view.code_minutes, view.code_attempts, view.resend_seconds) == (10, 5, 60)
-    assert view.credentials == []
+    assert view.credentials == [] and view.variables == []
 
 
 def test_segredo_digitado_fica_criptografado_e_nunca_volta(db):
@@ -134,6 +152,86 @@ def test_credencial_em_uso_no_envio_nao_e_excluida(db, monkeypatch):
     assert answer["status"] == "error"
     assert "Configurações > E-mail" in answer["message"]
     assert db.query(VaultField).filter(VaultField.credential_id == 7).count() == 2
+
+
+def test_usuario_e_senha_podem_vir_de_variaveis(db):
+    _variable(db, "SMTP_USUARIO", "robo@empresa.test")
+    _variable(db, "SMTP_SENHA", "da-variavel", hidden=True)
+    _save(db)
+    view = _save(db, username=None, username_variable="smtp_usuario", **FROM_VARIABLE)
+    server = service.mail_server(db)
+    assert (server.username, server.secret) == ("robo@empresa.test", "da-variavel")
+    assert db.query(EmailSettings).one().secret_encrypted is None
+    assert "da-variavel" not in repr(view)
+    assert (view["secret_source"], view["username_variable"], view["secret_variable"]) == ("variable", "SMTP_USUARIO", "SMTP_SENHA")
+    assert view["variables"] == [{"name": "SMTP_SENHA", "hidden": True}, {"name": "SMTP_USUARIO", "hidden": False}]
+    assert EmailSettingsResponse(**view).secret_source == "variable"
+
+
+def test_valor_novo_da_variavel_vale_no_proximo_envio(db):
+    _variable(db, "SMTP_SENHA", "antiga")
+    _save(db, **FROM_VARIABLE)
+    assert (service.mail_server(db).username, service.mail_server(db).secret) == ("robo", "antiga")
+    db.query(GlobalVariable).update({GlobalVariable.value: "nova"})
+    db.commit()
+    assert service.mail_server(db).secret == "nova"
+
+
+@pytest.mark.parametrize("access", [{"can_use_variables": False}, {"can_reveal_variables": False}])
+def test_escolher_variavel_exige_acesso_a_ela(db, access):
+    _variable(db, "SMTP_SENHA", "da-variavel", hidden=True)
+    with pytest.raises(HTTPException) as error:
+        _save(db, **access, **FROM_VARIABLE)
+    assert error.value.status_code == 403
+    assert db.query(EmailSettings).count() == 0
+
+
+def test_mandar_variavel_escondida_a_outro_servidor_exige_poder_revelar(db):
+    _variable(db, "SMTP_SENHA", "da-variavel", hidden=True)
+    _save(db, **FROM_VARIABLE)
+    _save(db, can_reveal_variables=False, code_minutes=5, **FROM_VARIABLE)
+    with pytest.raises(HTTPException) as error:
+        _save(db, can_reveal_variables=False, host="smtp.outro.test", **FROM_VARIABLE)
+    assert error.value.status_code == 403
+    assert db.query(EmailSettings).one().host == "smtp.empresa.test"
+
+
+def test_variavel_visivel_nao_exige_poder_revelar(db):
+    _variable(db, "SMTP_SENHA", "da-variavel")
+    assert _save(db, can_reveal_variables=False, **FROM_VARIABLE)["secret_source"] == "variable"
+
+
+def test_variavel_que_nao_existe_e_recusada(db):
+    with pytest.raises(HTTPException) as error:
+        _save(db, **FROM_VARIABLE)
+    assert error.value.status_code == 422
+
+
+def test_sem_acesso_as_variaveis_a_lista_vem_vazia(db):
+    _variable(db, "SMTP_SENHA", "da-variavel")
+    assert service.settings_view(db, include_credentials=True, include_variables=False)["variables"] == []
+
+
+def test_variavel_em_uso_no_envio_nao_e_excluida(db):
+    _variable(db, "SMTP_SENHA", "da-variavel")
+    _save(db, **FROM_VARIABLE)
+    variable_id = db.query(GlobalVariable.id).scalar()
+    with pytest.raises(HTTPException) as error:
+        variables_service.delete_variable(db, variable_id, "SMTP_SENHA", 1)
+    assert error.value.status_code == 409
+    assert "Configurações > E-mail" in error.value.detail
+    _save(db)
+    assert variables_service.delete_variable(db, variable_id, "SMTP_SENHA", 1) == "SMTP_SENHA"
+
+
+def test_variavel_que_sumiu_para_o_envio_com_motivo(db):
+    _variable(db, "SMTP_SENHA", "da-variavel")
+    _save(db, **FROM_VARIABLE)
+    db.query(GlobalVariable).delete()
+    db.commit()
+    with pytest.raises(HTTPException) as error:
+        service.mail_server(db)
+    assert error.value.status_code == 409
 
 
 def test_sem_login_apaga_o_segredo_guardado(db):

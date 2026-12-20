@@ -25,14 +25,18 @@ def get_db():
         db.close()
 
 
-def _can_use_vault(usuario, db: Session) -> bool:
-    return usuario_tem_permissao(usuario, db, "Vault", "view")
+def _pode(usuario, db: Session, recurso: str, acao: str) -> bool:
+    return usuario_tem_permissao(usuario, db, recurso, acao)
 
 
 @router.get("", response_model=EmailSettingsResponse)
 def ler_configuracao(usuario=Depends(require_permission("Settings", "view")), db: Session = Depends(get_db)):
-    pode_escolher = usuario_tem_permissao(usuario, db, "Settings", "manage") and _can_use_vault(usuario, db)
-    return settings_view(db, include_credentials=pode_escolher)
+    gerencia = _pode(usuario, db, "Settings", "manage")
+    return settings_view(
+        db,
+        include_credentials=gerencia and _pode(usuario, db, "Vault", "view"),
+        include_variables=gerencia and _pode(usuario, db, "Variables", "view"),
+    )
 
 
 @router.put("", response_model=EmailSettingsResponse)
@@ -41,7 +45,12 @@ def salvar_configuracao(
     usuario=Depends(require_permission("Settings", "manage")),
     db: Session = Depends(get_db),
 ):
-    return save_settings(db, usuario, request, can_use_vault=_can_use_vault(usuario, db))
+    return save_settings(
+        db, usuario, request,
+        can_use_vault=_pode(usuario, db, "Vault", "view"),
+        can_use_variables=_pode(usuario, db, "Variables", "view"),
+        can_reveal_variables=_pode(usuario, db, "Variables", "reveal"),
+    )
 
 
 @router.post("/test", response_model=EmailTestResponse)

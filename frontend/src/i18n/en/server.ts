@@ -304,6 +304,9 @@ const serverCatalog: Record<string, string> = {
   "O envio de e-mail não está configurado e testado em Administração > Configurações.": "Email sending is not set up and tested in Administration > Settings.",
   "Aguarde um minuto para enviar outra senha inicial.": "Wait one minute before sending another initial password.",
   "Entre pela tela do SAVANNAZ e crie sua senha antes de gerar um token.": "Sign in on the SAVANNAZ screen and create your password before generating a token.",
+  "Senha inicial criada e mostrada ao administrador": "Initial password created and shown to the administrator",
+  "Senha inicial enviada por e-mail": "Initial password sent by email",
+  "Senha inicial não enviada por e-mail (motivo: {0})": "Initial password not sent by email (reason: {0})",
   // auth/users_service.py
   "Não é permitido desativar o próprio usuário.": "You cannot deactivate your own user.",
   "Usuário ativado": "User activated",
@@ -1694,6 +1697,10 @@ const serverCatalog: Record<string, string> = {
   "Teste de e-mail falhou (motivo: {0}, código: {1})": "Email test failed (reason: {0}, code: {1})",
   "A configuração mudou durante o teste. Teste de novo.": "The configuration changed during the test. Test again.",
   "E-mail de teste enviado para {0}.": "Test email sent to {0}.",
+  "Para usar uma variável, você precisa ver as Variáveis (Variables:view).": "To use a variable, you must be able to see the Variables (Variables:view).",
+  "Esta variável não existe mais. Escolha outra.": "This variable no longer exists. Choose another one.",
+  "Para usar uma variável escondida, você precisa poder revelar valores (Variables:reveal).": "To use a hidden variable, you must be able to reveal values (Variables:reveal).",
+  "A variável do e-mail não existe mais. Escolha outra.": "The email variable no longer exists. Choose another one.",
   // mailer/transport.py
   "O endereço de e-mail ou o nome do remetente não é válido.": "The email address or the sender name is not valid.",
   "Usuário e senha só podem ser enviados com a conexão protegida (STARTTLS ou SSL/TLS).": "Username and password can only be sent over a protected connection (STARTTLS or SSL/TLS).",
@@ -1808,6 +1815,8 @@ const serverCatalog: Record<string, string> = {
   "Com usuário e senha, escolha STARTTLS ou SSL/TLS.": "With username and password, choose STARTTLS or SSL/TLS.",
   "Escolha a credencial e o campo da senha.": "Choose the credential and the password field.",
   "Informe o usuário ou escolha o campo dele na credencial.": "Enter the username or choose its field in the credential.",
+  "Escolha a variável da senha.": "Choose the password variable.",
+  "Informe o usuário ou escolha a variável dele.": "Enter the username or choose its variable.",
   "Informe o usuário ou a caixa de envio.": "Enter the username or the sending mailbox.",
   "O endereço de token precisa começar com https://.": "The token address must start with https://.",
   "Informe o ID do aplicativo e o escopo.": "Enter the application ID and the scope.",
@@ -1873,6 +1882,7 @@ const serverCatalog: Record<string, string> = {
   "O comentário pode ter no máximo {0} caracteres.": "The comment can have at most {0} characters.",
   // variables/service.py
   "Já existe uma variável com esse nome.": "There is already a variable with this name.",
+  "Esta variável é usada em Administração > Configurações > E-mail. Troque lá antes de excluir.": "This variable is used in Administration > Settings > Email. Change it there before deleting.",
   "Variável não encontrada.": "Variable not found.",
   "Não foi possível proteger ou ler o valor escondido agora. Confira o Vault do Control Room e tente novamente.": "Could not protect or read the hidden value now. Check the Control Room Vault and try again.",
   "Digite o nome exato da variável para confirmar a exclusão.": "Type the exact variable name to confirm the deletion.",

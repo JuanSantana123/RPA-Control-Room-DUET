@@ -586,3 +586,12 @@ Execuções e Histórico mostram só robôs e foram para Automação; os agentes
 - **Limite conhecido:** o SAVANNAZ sabe se o servidor de e-mail aceitou a mensagem, não se ela chegou à pessoa.
 - **Verificação:** `tests/test_initial_password.py` e os casos visuais `users-password-*`.
 - **Falta validar:** envio real de e-mail e leitor de tela.
+
+### Variáveis globais no e-mail da ferramenta (2026-12-20)
+
+- **Tela:** em Configurações > E-mail, "De onde vem" aceita "Digitar aqui", "Credencial do Cofre" e "Variável global". A senha (ou o segredo do aplicativo) e, se quiser, o usuário vêm de variáveis. Uma variável visível escolhida como senha mostra um aviso para escondê-la.
+- **Servidor:** `secret_source: "variable"` com `secret_variable` e `username_variable`. O banco guarda só os nomes (migração `a6d1e8b3c057`); o valor é lido na hora do envio e nunca volta para a tela.
+- **Permissões:** escolher exige `Variables:view`. Variável escondida exige também `Variables:reveal`, porque o valor vai para o servidor que a pessoa digitar.
+- **Exclusão:** uma variável usada pelo e-mail não pode ser excluída; a resposta 409 diz onde trocar.
+- **Verificação:** `tests/test_email_settings.py` e os casos visuais `settings-email-variable-*`.
+- **Falta validar:** envio real de e-mail e leitor de tela.

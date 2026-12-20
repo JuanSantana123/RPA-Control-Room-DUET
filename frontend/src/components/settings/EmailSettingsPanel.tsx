@@ -11,7 +11,7 @@ import FeedbackBanner from "../ui/FeedbackBanner";
 import PanelHeader from "../ui/PanelHeader";
 import PremiumSelect from "../ui/PremiumSelect";
 import { TextField } from "../ui/TextField";
-import { applyPreset, formFrom, presetOf, PRESETS, requestFrom, validate, type EmailForm, type EmailFormErrors, type EmailPreset } from "./emailForm";
+import { applyPreset, formFrom, presetOf, PRESETS, requestFrom, usernameIsLinked, validate, type EmailForm, type EmailFormErrors, type EmailPreset } from "./emailForm";
 import { t } from "../../i18n/index.ts";
 
 interface EmailSettingsPanelProps {
@@ -71,12 +71,17 @@ export default function EmailSettingsPanel({ settings, canManage, onSave, onTest
   const status = statusOf(settings);
   const people = settings.users_by_email;
   const fromVault = form.secretSource === "credential";
+  const fromVariable = form.secretSource === "variable";
   const oauth = form.authMode === "oauth";
   const secretLabel = oauth ? t("Segredo do cliente") : t("Senha");
   const credential = settings.credentials.find((item) => String(item.id) === form.credentialId);
   // Sem acesso ao Cofre, a lista vem vazia: a escolha atual continua visível.
   const credentialFields = credential?.fields
     ?? [form.credentialUsernameField, form.credentialSecretField].filter(Boolean);
+
+  // Sem acesso às Variáveis, a lista também vem vazia: a escolha atual continua visível.
+  const variableNames = [...new Set([...settings.variables.map((item) => item.name), form.usernameVariable, form.secretVariable].filter(Boolean))];
+  const secretIsVisible = settings.variables.some((item) => item.name === form.secretVariable && !item.hidden);
 
   const change = (patch: Partial<EmailForm>) => {
     setForm((current) => ({ ...current, ...patch }));
@@ -168,7 +173,7 @@ export default function EmailSettingsPanel({ settings, canManage, onSave, onTest
         </section>
 
         <section className="email-settings__panel">
-          <PanelHeader icon={<KeyRound />} title={t("Login no servidor")} description={t("Digite aqui ou use uma credencial do Cofre.")} />
+          <PanelHeader icon={<KeyRound />} title={t("Login no servidor")} description={t("Digite aqui ou use uma credencial do Cofre ou variáveis globais.")} />
           <div className="email-settings__grid email-settings__grid--two">
             <Choice id="email-auth-mode" label={t("Tipo de login")} value={form.authMode} disabled={locked}
               onChange={(value) => change({ authMode: value as EmailAuthMode, secret: "" })}>
@@ -181,6 +186,7 @@ export default function EmailSettingsPanel({ settings, canManage, onSave, onTest
                 onChange={(value) => change({ secretSource: value as EmailSecretSource, secret: "" })}>
                 <option value="typed">{t("Digitar aqui")}</option>
                 <option value="credential">{t("Credencial do Cofre")}</option>
+                <option value="variable">{t("Variável global")}</option>
               </Choice>
             )}
             {form.authMode !== "none" && fromVault && (
@@ -206,11 +212,29 @@ export default function EmailSettingsPanel({ settings, canManage, onSave, onTest
                 </Choice>
               </>
             )}
-            {form.authMode !== "none" && !(fromVault && form.credentialUsernameField) && (
+            {form.authMode !== "none" && fromVariable && (
+              <>
+                <Choice id="email-variable-secret" label={oauth ? t("Variável com o segredo") : t("Variável com a senha")} value={form.secretVariable}
+                  disabled={locked} error={errors.secretVariable}
+                  description={settings.variables.length
+                    ? secretIsVisible ? t("O valor desta variável aparece na tela de Variáveis. Para proteger, deixe-a escondida.") : undefined
+                    : t("Nenhuma variável disponível para você.")}
+                  onChange={(value) => change({ secretVariable: value })}>
+                  <option value="">{t("Escolha")}</option>
+                  {variableNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                </Choice>
+                <Choice id="email-variable-username" label={t("Variável com o usuário")} value={form.usernameVariable} disabled={locked}
+                  onChange={(value) => change({ usernameVariable: value })}>
+                  <option value="">{t("Digitar o usuário")}</option>
+                  {variableNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                </Choice>
+              </>
+            )}
+            {form.authMode !== "none" && !usernameIsLinked(form) && (
               <TextField id="email-username" label={oauth ? t("Caixa que envia") : t("Usuário")} placeholder="automacoes@empresa.com" maxLength={254} autoComplete="off" spellCheck={false} disabled={locked}
                 value={form.username} error={errors.username} onChange={(event) => change({ username: event.target.value })} />
             )}
-            {form.authMode !== "none" && !fromVault && (
+            {form.authMode !== "none" && !fromVault && !fromVariable && (
               <TextField id="email-secret" label={secretLabel} type="password" autoComplete="new-password" spellCheck={false} maxLength={2000} disabled={locked}
                 placeholder={settings.has_secret ? t("Guardado. Preencha só para trocar.") : undefined}
                 value={form.secret} error={errors.secret} onChange={(event) => change({ secret: event.target.value })} />

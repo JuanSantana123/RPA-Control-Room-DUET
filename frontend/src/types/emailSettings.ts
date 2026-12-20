@@ -1,11 +1,16 @@
 export type EmailSecurity = "starttls" | "ssl" | "none";
 export type EmailAuthMode = "none" | "password" | "oauth";
-export type EmailSecretSource = "typed" | "credential";
+export type EmailSecretSource = "typed" | "credential" | "variable";
 
 export interface EmailCredentialOption {
   id: number;
   name: string;
   fields: string[];
+}
+
+export interface EmailVariableOption {
+  name: string;
+  hidden: boolean;
 }
 
 interface EmailSettingsValues {
@@ -19,6 +24,8 @@ interface EmailSettingsValues {
   credential_id: number | null;
   credential_username_field: string | null;
   credential_secret_field: string | null;
+  username_variable: string | null;
+  secret_variable: string | null;
   oauth_token_url: string;
   oauth_client_id: string;
   oauth_scope: string;
@@ -37,6 +44,7 @@ export interface EmailSettings extends EmailSettingsValues {
   updated_at: string | null;
   users_by_email: number;
   credentials: EmailCredentialOption[];
+  variables: EmailVariableOption[];
 }
 
 export interface EmailSettingsRequest extends EmailSettingsValues {

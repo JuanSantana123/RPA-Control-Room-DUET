@@ -15,11 +15,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from models import Execution, GlobalVariable, GlobalVariableEvent, Robot, RobotVersion, User
+from models import EmailSettings, Execution, GlobalVariable, GlobalVariableEvent, Robot, RobotVersion, User
 from vault.crypto import criptografar, descriptografar
 from schemas.variables import GlobalVariableCreateRequest, GlobalVariableUpdateRequest
 from variables.rules import (
@@ -33,6 +33,7 @@ from variables.rules import (
 logger = logging.getLogger("control_room")
 
 DUPLICATE_NAME = "Já existe uma variável com esse nome."
+IN_USE_BY_EMAIL = "Esta variável é usada em Administração > Configurações > E-mail. Troque lá antes de excluir."
 NOT_FOUND = "Variável não encontrada."
 UNHIDE_FORBIDDEN = "Só quem pode revelar valores pode mostrar esta variável de novo."
 PROTECTION_UNAVAILABLE = (
@@ -319,6 +320,10 @@ def delete_variable(db: Session, variable_id: int, confirm_name: str, user_id: i
             detail="Digite o nome exato da variável para confirmar a exclusão.",
         )
     name = variable.name
+    if db.query(EmailSettings.id).filter(or_(
+        EmailSettings.secret_variable == name, EmailSettings.username_variable == name,
+    )).first():
+        raise HTTPException(status_code=409, detail=IN_USE_BY_EMAIL)
     db.add(
         _event(
             variable,

@@ -29,13 +29,15 @@ class EmailSettingsRequest(BaseModel):
     from_name: str = Field(default="", max_length=120)
     from_address: str = Field(max_length=254)
     auth_mode: Literal["none", "password", "oauth"]
-    secret_source: Literal["typed", "credential"] = "typed"
+    secret_source: Literal["typed", "credential", "variable"] = "typed"
     username: str | None = Field(default=None, max_length=254)
     # Vazio mantém o segredo já guardado. Nunca é devolvido.
     secret: str | None = Field(default=None, max_length=4000, repr=False)
     credential_id: int | None = None
     credential_username_field: str | None = Field(default=None, max_length=255)
     credential_secret_field: str | None = Field(default=None, max_length=255)
+    username_variable: str | None = Field(default=None, max_length=64)
+    secret_variable: str | None = Field(default=None, max_length=64)
     oauth_token_url: str = Field(default="", max_length=500)
     oauth_client_id: str = Field(default="", max_length=255)
     oauth_scope: str = Field(default="", max_length=500)
@@ -73,6 +75,11 @@ class EmailSettingsRequest(BaseModel):
                 raise ValueError("Escolha a credencial e o campo da senha.")
             if not self.credential_username_field and not self.username:
                 raise ValueError("Informe o usuário ou escolha o campo dele na credencial.")
+        elif self.secret_source == "variable":
+            if not self.secret_variable:
+                raise ValueError("Escolha a variável da senha.")
+            if not self.username_variable and not self.username:
+                raise ValueError("Informe o usuário ou escolha a variável dele.")
         elif not self.username:
             raise ValueError("Informe o usuário ou a caixa de envio.")
         if self.auth_mode == "oauth":
@@ -89,6 +96,11 @@ class EmailCredentialOption(BaseModel):
     fields: list[str]
 
 
+class EmailVariableOption(BaseModel):
+    name: str
+    hidden: bool
+
+
 class EmailSettingsResponse(BaseModel):
     configured: bool
     ready: bool
@@ -98,12 +110,14 @@ class EmailSettingsResponse(BaseModel):
     from_name: str
     from_address: str
     auth_mode: Literal["none", "password", "oauth"]
-    secret_source: Literal["typed", "credential"]
+    secret_source: Literal["typed", "credential", "variable"]
     username: str
     has_secret: bool
     credential_id: int | None
     credential_username_field: str | None
     credential_secret_field: str | None
+    username_variable: str | None
+    secret_variable: str | None
     oauth_token_url: str
     oauth_client_id: str
     oauth_scope: str
@@ -114,6 +128,7 @@ class EmailSettingsResponse(BaseModel):
     updated_at: datetime | None
     users_by_email: int
     credentials: list[EmailCredentialOption]
+    variables: list[EmailVariableOption]
 
 
 class EmailTestRequest(BaseModel):

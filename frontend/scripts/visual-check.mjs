@@ -126,6 +126,8 @@ const allCases = [
   { name: "settings-email-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", interaction: "email-settings-test" },
   { name: "settings-email-new-390-dark", route: "/settings", width: 390, height: 844, colorScheme: "dark", authenticated: true, emailSettings: "empty", interaction: "email-settings-new" },
   { name: "settings-email-new-1440-dark", route: "/settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, emailSettings: "empty", interaction: "email-settings-new" },
+  { name: "settings-email-variable-320-light", route: "/settings", width: 320, height: 760, colorScheme: "light", authenticated: true, emailSettings: "ready", interaction: "email-settings-variable" },
+  { name: "settings-email-variable-1440-dark", route: "/settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, emailSettings: "ready", interaction: "email-settings-variable" },
   { name: "settings-email-readonly-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", readOnlyDomain: "Settings", interaction: "capability-readonly" },
   { name: "users-password-shown-320-light", route: "/users", width: 320, height: 760, colorScheme: "light", authenticated: true, userData: true, emailReady: false, interaction: "initial-password-shown" },
   { name: "users-password-shown-1440-dark", route: "/users", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, userData: true, emailReady: false, interaction: "initial-password-shown" },
@@ -342,6 +344,8 @@ function emailSettingsMock(testCase) {
     code_minutes: 10, code_attempts: 5, resend_seconds: 60,
     tested_at: ready ? "2026-09-26T18:30:00Z" : null, updated_at: ready ? "2026-09-26T18:29:00Z" : null,
     users_by_email: ready ? 3 : 0,
+    username_variable: null, secret_variable: null,
+    variables: [{ name: "SMTP_SENHA", hidden: true }, { name: "SMTP_USUARIO", hidden: false }],
     credentials: [{ id: 4, name: "E-mail da ferramenta", fields: ["usuario", "segredo"] }],
   };
 }
@@ -2370,6 +2374,27 @@ try {
       if (body.host !== "smtp.gmail.com" || body.port !== 587 || body.auth_mode !== "password" || body.secret !== "valor-de-teste" || "credentials" in body) throw new Error("A configuração foi enviada errada.");
       await page.getByText("Falta testar o envio", { exact: true }).waitFor();
       if (await page.locator("#email-secret").inputValue() !== "") throw new Error("A senha ficou na tela depois de salvar.");
+    }
+    if (testCase.interaction === "email-settings-variable") {
+      const choose = async (label, name) => {
+        await page.getByRole("combobox", { name: label, exact: true }).click();
+        await page.getByRole("option", { name, exact: true }).click();
+      };
+      const warning = page.getByText("O valor desta variável aparece na tela de Variáveis.", { exact: false });
+      await choose("De onde vem", "Variável global");
+      await choose("Variável com o segredo", "SMTP_USUARIO");
+      await warning.waitFor();
+      await choose("Variável com o segredo", "SMTP_SENHA");
+      if (await warning.count()) throw new Error("O aviso ficou para uma variável escondida.");
+      await choose("Variável com o usuário", "SMTP_USUARIO");
+      if (await page.locator("#email-username, #email-secret, #email-credential").count()) throw new Error("Sobrou campo de outra origem.");
+      const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/settings/email"));
+      await page.getByRole("button", { name: "Salvar configuração" }).click();
+      const body = (await sent).postDataJSON();
+      if (body.secret_source !== "variable" || body.secret_variable !== "SMTP_SENHA" || body.username_variable !== "SMTP_USUARIO"
+        || body.username !== null || body.secret !== null || body.credential_id !== null) throw new Error("A variável foi enviada errada.");
+      await page.getByText("Falta testar o envio", { exact: true }).waitFor();
+      await page.locator("#email-variable-secret").scrollIntoViewIfNeeded();
     }
     if (testCase.interaction === "shell-search") {
       await page.keyboard.press("Control+k");

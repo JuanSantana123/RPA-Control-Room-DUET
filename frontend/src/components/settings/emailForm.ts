@@ -16,6 +16,8 @@ export interface EmailForm {
   credentialId: string;
   credentialUsernameField: string;
   credentialSecretField: string;
+  usernameVariable: string;
+  secretVariable: string;
   tokenUrl: string;
   clientId: string;
   scope: string;
@@ -83,24 +85,35 @@ export function formFrom(settings: EmailSettings): EmailForm {
     credentialId: settings.credential_id === null ? "" : String(settings.credential_id),
     credentialUsernameField: settings.credential_username_field ?? "",
     credentialSecretField: settings.credential_secret_field ?? "",
+    usernameVariable: settings.username_variable ?? "",
+    secretVariable: settings.secret_variable ?? "",
     tokenUrl: settings.oauth_token_url, clientId: settings.oauth_client_id, scope: settings.oauth_scope,
     codeMinutes: String(settings.code_minutes), codeAttempts: String(settings.code_attempts),
     resendSeconds: String(settings.resend_seconds),
   };
 }
 
+/** O usuário vem do Cofre ou de uma variável, e não do campo digitado. */
+export function usernameIsLinked(form: EmailForm): boolean {
+  return form.secretSource === "credential" ? form.credentialUsernameField !== ""
+    : form.secretSource === "variable" && form.usernameVariable !== "";
+}
+
 export function requestFrom(form: EmailForm): EmailSettingsRequest {
-  const fromVault = form.authMode !== "none" && form.secretSource === "credential";
-  const usernameFromVault = fromVault && form.credentialUsernameField !== "";
+  const signsIn = form.authMode !== "none";
+  const fromVault = signsIn && form.secretSource === "credential";
+  const fromVariable = signsIn && form.secretSource === "variable";
   return {
     host: form.host.trim(), port: Number(form.port), security: form.security,
     from_name: form.fromName.trim(), from_address: form.fromAddress.trim(),
     auth_mode: form.authMode, secret_source: form.secretSource,
-    username: form.authMode === "none" || usernameFromVault ? null : form.username.trim() || null,
-    secret: form.authMode === "none" || fromVault ? null : form.secret || null,
+    username: !signsIn || usernameIsLinked(form) ? null : form.username.trim() || null,
+    secret: !signsIn || fromVault || fromVariable ? null : form.secret || null,
     credential_id: fromVault && form.credentialId ? Number(form.credentialId) : null,
-    credential_username_field: usernameFromVault ? form.credentialUsernameField : null,
+    credential_username_field: fromVault ? form.credentialUsernameField || null : null,
     credential_secret_field: fromVault ? form.credentialSecretField || null : null,
+    username_variable: fromVariable ? form.usernameVariable || null : null,
+    secret_variable: fromVariable ? form.secretVariable || null : null,
     oauth_token_url: form.tokenUrl.trim(), oauth_client_id: form.clientId.trim(), oauth_scope: form.scope.trim(),
     code_minutes: Number(form.codeMinutes), code_attempts: Number(form.codeAttempts),
     resend_seconds: Number(form.resendSeconds),
@@ -130,8 +143,9 @@ export function validate(form: EmailForm, hasStoredSecret: boolean): EmailFormEr
     const fromVault = form.secretSource === "credential";
     if (fromVault && !form.credentialId) errors.credentialId = t("Escolha a credencial.");
     if (fromVault && form.credentialId && !form.credentialSecretField) errors.credentialSecretField = t("Escolha o campo.");
-    if (!(fromVault && form.credentialUsernameField) && !form.username.trim()) errors.username = t("Informe o usuário.");
-    if (!fromVault && !form.secret && !hasStoredSecret) errors.secret = t("Preencha este campo.");
+    if (form.secretSource === "variable" && !form.secretVariable) errors.secretVariable = t("Escolha a variável.");
+    if (!usernameIsLinked(form) && !form.username.trim()) errors.username = t("Informe o usuário.");
+    if (form.secretSource === "typed" && !form.secret && !hasStoredSecret) errors.secret = t("Preencha este campo.");
   }
   if (form.authMode === "oauth") {
     if (!form.tokenUrl.trim().toLowerCase().startsWith("https://")) errors.tokenUrl = t("Informe um endereço https://.");
