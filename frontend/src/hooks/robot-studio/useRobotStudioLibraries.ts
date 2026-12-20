@@ -48,6 +48,7 @@ import {
     preserveLoadedFileContents,
 } from "../../utils/robotStudioTree";
 import { useInteraction } from "../../context/useInteraction";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotStudioLibrariesParams {
@@ -327,7 +328,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Salve as alterações antes de gerenciar bibliotecas.",
+                        t("[SAVANNAZ] Salve as alterações antes de gerenciar bibliotecas."),
                     ]
                 );
 
@@ -396,7 +397,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Salve as alterações antes de importar uma biblioteca.",
+                        t("[SAVANNAZ] Salve as alterações antes de importar uma biblioteca."),
                     ]
                 );
 
@@ -548,13 +549,11 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Biblioteca criada: ${name} (${
-                            createdLibrary
+                        t("[SAVANNAZ] Biblioteca criada: {name} ({import_name}).", { name, import_name: createdLibrary
                                 ?.import_name ||
-                            importName
-                        }).`,
+                            importName }),
 
-                        "[SAVANNAZ] Ela será publicada em Produção somente junto ao Release do projeto.",
+                        t("[SAVANNAZ] Ela será publicada em Produção somente junto ao Release do projeto."),
                     ]
                 );
 
@@ -598,7 +597,7 @@ export function useRobotStudioLibraries({
                 setLibraryCreateError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível criar a biblioteca."
+                        t("Não foi possível criar a biblioteca.")
                     )
                 );
 
@@ -740,15 +739,11 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Biblioteca importada para o projeto: ${namespace}.`,
+                        t("[SAVANNAZ] Biblioteca importada para o projeto: {namespace}.", { namespace }),
 
                         importedLibrary?.is_new
-                            ? "[SAVANNAZ] A biblioteca é nova e será publicada somente junto ao Release."
-                            : `[SAVANNAZ] Working Copy criada a partir da Library publicada${
-                                importedLibrary?.version
-                                    ? ` (${importedLibrary.version})`
-                                    : ""
-                            }.`,
+                            ? t("[SAVANNAZ] A biblioteca é nova e será publicada somente junto ao Release.")
+                            : (importedLibrary?.version ? t("[SAVANNAZ] Working Copy criada a partir da Library publicada ({version}).", { version: importedLibrary.version }) : t("[SAVANNAZ] Working Copy criada a partir da Library publicada.")),
                     ]
                 );
 
@@ -791,7 +786,7 @@ export function useRobotStudioLibraries({
                 setImportLibraryError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível importar a biblioteca para o projeto."
+                        t("Não foi possível importar a biblioteca para o projeto.")
                     )
                 );
 
@@ -900,7 +895,7 @@ export function useRobotStudioLibraries({
                 setExistingLibraryError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível carregar as bibliotecas publicadas."
+                        t("Não foi possível carregar as bibliotecas publicadas.")
                     )
                 );
 
@@ -1020,7 +1015,7 @@ export function useRobotStudioLibraries({
             ) {
 
                 setExistingLibraryError(
-                    "Selecione pelo menos uma biblioteca."
+                    t("Selecione pelo menos uma biblioteca.")
                 );
 
                 return;
@@ -1044,7 +1039,7 @@ export function useRobotStudioLibraries({
             ) {
 
                 setExistingLibraryError(
-                    "Todas as bibliotecas selecionadas precisam possuir uma versão."
+                    t("Todas as bibliotecas selecionadas precisam possuir uma versão.")
                 );
 
                 return;
@@ -1131,7 +1126,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ${librariesSelecionadas.length} biblioteca(s) adicionada(s) ao projeto.`,
+                        librariesSelecionadas.length === 1 ? t("[SAVANNAZ] {total} biblioteca adicionada ao projeto.", { total: librariesSelecionadas.length }) : t("[SAVANNAZ] {total} bibliotecas adicionadas ao projeto.", { total: librariesSelecionadas.length }),
                     ]
                 );
 
@@ -1156,7 +1151,7 @@ export function useRobotStudioLibraries({
                 setExistingLibraryError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível adicionar as bibliotecas."
+                        t("Não foi possível adicionar as bibliotecas.")
                     )
                 );
 
@@ -1214,7 +1209,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Salve as alterações antes de remover uma biblioteca.",
+                        t("[SAVANNAZ] Salve as alterações antes de remover uma biblioteca."),
                     ]
                 );
 
@@ -1303,7 +1298,7 @@ export function useRobotStudioLibraries({
                         (current) => [
                             ...current,
 
-                            `[SAVANNAZ] Não foi possível localizar a biblioteca ${importName} no projeto.`,
+                            t("[SAVANNAZ] Não foi possível localizar a biblioteca {importName} no projeto.", { importName }),
                         ]
                     );
 
@@ -1325,20 +1320,20 @@ export function useRobotStudioLibraries({
                 const confirmed =
                     await confirm({
                         title:
-                            "Remover biblioteca do projeto?",
+                            t("Remover biblioteca do projeto?"),
 
                         description:
                             library.is_new
-                                ? `A biblioteca nova “${importName}” e sua Working Copy serão removidas deste projeto.`
-                                : `A biblioteca “${importName}” será removida deste projeto.`,
+                                ? t("A biblioteca nova “{importName}” e sua Working Copy serão removidas deste projeto.", { importName })
+                                : t("A biblioteca “{importName}” será removida deste projeto.", { importName }),
 
                         detail:
                             library.is_new
-                                ? "Como ela ainda não foi publicada, seu código local será descartado."
-                                : "As versões publicadas da biblioteca continuarão preservadas em Produção.",
+                                ? t("Como ela ainda não foi publicada, seu código local será descartado.")
+                                : t("As versões publicadas da biblioteca continuarão preservadas em Produção."),
 
                         confirmLabel:
-                            "Remover biblioteca",
+                            t("Remover biblioteca"),
 
                         tone:
                             "danger",
@@ -1521,7 +1516,7 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Biblioteca removida do projeto: ${importName}.`,
+                        t("[SAVANNAZ] Biblioteca removida do projeto: {importName}.", { importName }),
                     ]
                 );
 
@@ -1548,12 +1543,10 @@ export function useRobotStudioLibraries({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO: ${
-                            getApiErrorMessage(
+                        t("[SAVANNAZ] ERRO: {err}", { err: getApiErrorMessage(
                                 err,
-                                "Não foi possível remover a biblioteca do projeto."
-                            )
-                        }`,
+                                t("Não foi possível remover a biblioteca do projeto.")
+                            ) }),
                     ]
                 );
             }

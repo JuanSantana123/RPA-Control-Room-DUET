@@ -9,6 +9,7 @@ import type {
     ProjectEntrypointState,
 } from "../../services/projectEntrypointApi";
 import PremiumSelect from "../ui/PremiumSelect";
+import { t } from "../../i18n/index.ts";
 
 interface ProjectEntrypointControlProps {
     state: ProjectEntrypointState | null;
@@ -44,8 +45,8 @@ export default function ProjectEntrypointControl({
         <label
             title={
                 missing
-                    ? "O arquivo de entrada configurado não existe. Selecione outro .py antes de executar ou publicar."
-                    : "Arquivo Python usado na execução oficial do projeto"
+                    ? t("O arquivo de entrada configurado não existe. Selecione outro .py antes de executar ou publicar.")
+                    : t("Arquivo Python usado na execução oficial do projeto")
             }
             style={{
                 display: "flex",
@@ -63,7 +64,7 @@ export default function ProjectEntrypointControl({
                     whiteSpace: "nowrap",
                 }}
             >
-                Entrada
+                {t("Entrada")}
             </span>
 
             <PremiumSelect
@@ -79,13 +80,13 @@ export default function ProjectEntrypointControl({
                         event.target.value
                     );
                 }}
-                aria-label="Arquivo de entrada do projeto"
+                aria-label={t("Arquivo de entrada do projeto")}
             >
                 {!hasCurrentOption && (
                     <option value={path}>
                         {path}
                         {missing
-                            ? " (não encontrado)"
+                            ? ` ${t("(não encontrado)")}`
                             : ""}
                     </option>
                 )}

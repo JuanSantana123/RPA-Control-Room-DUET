@@ -65,6 +65,7 @@ import {
 import type {
     DevelopmentProject,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -248,7 +249,7 @@ function useDevelopmentData():
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível carregar os projetos."
+                    t("Não foi possível carregar os projetos.")
                 )
             );
 
@@ -363,7 +364,7 @@ function useDevelopmentData():
                     setError(
                         getApiErrorMessage(
                             err,
-                            "Não foi possível carregar suas permissões."
+                            t("Não foi possível carregar suas permissões.")
                         )
                     );
 

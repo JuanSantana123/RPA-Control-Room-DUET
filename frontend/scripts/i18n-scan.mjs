@@ -27,6 +27,8 @@ const nameOf = (node) => {
 export function looksLikeText(value) {
   const text = value.trim();
   if (!LETTER.test(text) || NEVER.test(text)) return false;
+  // Medida de CSS.
+  if (/^(?:min\(|max\(|\d+(?:px)? )[\d\sa-z(),+-]*$/.test(text) && /\dpx/.test(text)) return false;
   // Consulta de mídia e aviso para quem programa.
   if (/^\([\w-]+:|must be used within|deve ser utilizado dentro de/.test(text)) return false;
   if (ACCENT.test(text)) return true;

@@ -63,6 +63,7 @@ import type {
     OriginRobotFolder,
     ProjectOriginMode,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -437,7 +438,7 @@ function useDevelopmentProjectCreation({
                 setOriginRobotsError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível carregar a estrutura de Robôs de Produção."
+                        t("Não foi possível carregar a estrutura de Robôs de Produção.")
                     )
                 );
             });
@@ -603,7 +604,7 @@ function useDevelopmentProjectCreation({
             if (!project) {
 
                 throw new Error(
-                    "O backend não retornou o projeto criado."
+                    t("O backend não retornou o projeto criado.")
                 );
             }
 
@@ -643,7 +644,7 @@ function useDevelopmentProjectCreation({
             onError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível criar o projeto."
+                    t("Não foi possível criar o projeto.")
                 )
             );
 

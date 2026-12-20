@@ -38,6 +38,7 @@ import {
     downloadWorkspaceAsset,
     uploadWorkspaceAsset,
 } from "../../services/workspaceAssetsApi";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotStudioWorkspaceAssetsParams {
@@ -104,7 +105,7 @@ export function useRobotStudioWorkspaceAssets({
             setOutputLines(
                 (current) => [
                     ...current,
-                    "[SAVANNAZ] Faça Checkout do projeto e da Library para enviar arquivos.",
+                    t("[SAVANNAZ] Faça Checkout do projeto e da Library para enviar arquivos."),
                 ]
             );
 
@@ -147,7 +148,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        "[SAVANNAZ] A Library não está mais disponível para edição por este usuário.",
+                        t("[SAVANNAZ] A Library não está mais disponível para edição por este usuário."),
                     ]
                 );
 
@@ -197,7 +198,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] Arquivo enviado para a Library: ${result.path}`,
+                        t("[SAVANNAZ] Arquivo enviado para a Library: {path}", { path: result.path }),
                     ]
                 );
 
@@ -219,12 +220,10 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] ERRO NO UPLOAD: ${
-                            getApiErrorMessage(
+                        t("[SAVANNAZ] ERRO NO UPLOAD: {err}", { err: getApiErrorMessage(
                                 err,
-                                "Não foi possível enviar o arquivo para a Library."
-                            )
-                        }`,
+                                t("Não foi possível enviar o arquivo para a Library.")
+                            ) }),
                     ]
                 );
 
@@ -302,7 +301,7 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] Download iniciado: ${downloadName}`,
+                        t("[SAVANNAZ] Download iniciado: {downloadName}", { downloadName }),
                     ]
                 );
 
@@ -315,12 +314,10 @@ export function useRobotStudioWorkspaceAssets({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] ERRO NO DOWNLOAD: ${
-                            getApiErrorMessage(
+                        t("[SAVANNAZ] ERRO NO DOWNLOAD: {err}", { err: getApiErrorMessage(
                                 err,
-                                "Não foi possível baixar o item da Library."
-                            )
-                        }`,
+                                t("Não foi possível baixar o item da Library.")
+                            ) }),
                     ]
                 );
 

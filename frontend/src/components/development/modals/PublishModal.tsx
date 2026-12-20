@@ -65,6 +65,7 @@ import type {
 } from "../../../types/development";
 import { Button } from "../../ui/Button";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -352,7 +353,7 @@ function PublishModal({
 
         return names.length
             ? names.join(" / ")
-            : "Raiz de Robôs";
+            : t("Raiz de Robôs");
     };
 
 
@@ -612,7 +613,7 @@ function PublishModal({
                             0,
                     }}
                 >
-                    Publicar Release
+                    {t("Publicar Release")}
                 </h2>
 
 
@@ -624,7 +625,7 @@ function PublishModal({
                 {loading && (
 
                     <p role="status">
-                        Preparando prévia...
+                        {t("Preparando prévia...")}
                     </p>
                 )}
 
@@ -638,8 +639,7 @@ function PublishModal({
 
                         <p>
                             <strong>
-                                Versão do Robô:{" "}
-                                {preview.next_version}
+                                {t("Versão do Robô: {next_version}", { next_version: preview.next_version })}
                             </strong>
                         </p>
 
@@ -652,7 +652,7 @@ function PublishModal({
 
                             <p>
 
-                                Destino:{" "}
+                                {t("Destino:")}{" "}
 
                                 <strong>
                                     {getFolderLabel(
@@ -662,9 +662,7 @@ function PublishModal({
 
                                 <br />
 
-                                Robô:{" "}
-                                {preview.robot.name}{" "}
-                                (#{preview.robot.id})
+                                {t("Robô: {name} (#{id})", { name: preview.robot.name, id: preview.robot.id })}
 
                             </p>
 
@@ -701,7 +699,7 @@ function PublishModal({
                                     <label
                                         htmlFor="release-robot-name"
                                     >
-                                        Nome do novo Robô
+                                        {t("Nome do novo Robô")}
                                     </label>
 
 
@@ -737,7 +735,7 @@ function PublishModal({
                                 >
 
                                     <label>
-                                        Pasta de destino
+                                        {t("Pasta de destino")}
                                     </label>
 
 
@@ -835,7 +833,7 @@ function PublishModal({
                                                 strokeWidth={1.8}
                                             />
 
-                                            Raiz de Robôs
+                                            {t("Raiz de Robôs")}
 
                                         </button>
 
@@ -877,7 +875,7 @@ function PublishModal({
                                                     0.65,
                                             }}
                                         >
-                                            Destino selecionado:
+                                            {t("Destino selecionado:")}
                                         </span>
 
                                         {" "}
@@ -890,7 +888,7 @@ function PublishModal({
                                                         releaseFolderId
                                                     )
                                                 )
-                                                : "Raiz de Robôs"}
+                                                : t("Raiz de Robôs")}
 
                                         </strong>
 
@@ -915,7 +913,7 @@ function PublishModal({
                                     <label
                                         htmlFor="release-new-folder"
                                     >
-                                        Criar pastas dentro do destino (opcional)
+                                        {t("Criar pastas dentro do destino (opcional)")}
                                     </label>
 
 
@@ -926,7 +924,7 @@ function PublishModal({
                                             newReleaseFolder
                                         }
 
-                                        placeholder="Ex.: Financeiro/Pagamentos"
+                                        placeholder={t("Ex.: Financeiro/Pagamentos")}
 
                                         onChange={(event) => {
 
@@ -952,7 +950,7 @@ function PublishModal({
                                     8,
                             }}
                         >
-                            Bibliotecas
+                            {t("Bibliotecas")}
                         </h3>
 
 
@@ -960,7 +958,7 @@ function PublishModal({
                             0 && (
 
                             <p>
-                                Este projeto não possui Bibliotecas vinculadas.
+                                {t("Este projeto não possui Bibliotecas vinculadas.")}
                             </p>
                         )}
 
@@ -1003,9 +1001,7 @@ function PublishModal({
                                                     `release-library-${dependency.library_id}`
                                                 }
                                             >
-                                                Base{" "}
-                                                {dependency.version}{" "}
-                                                alterada — publicar como
+                                                {t("Base {version} alterada — publicar como", { version: dependency.version })}
                                             </label>
 
 
@@ -1058,7 +1054,7 @@ function PublishModal({
                             <>
 
                                 <h3>
-                                    Publicar novas Bibliotecas
+                                    {t("Publicar novas Bibliotecas")}
                                 </h3>
 
 
@@ -1068,8 +1064,7 @@ function PublishModal({
                                             13,
                                     }}
                                 >
-                                    Selecione os pacotes do projeto que deseja
-                                    disponibilizar para outros Robôs.
+                                    {t("Selecione os pacotes do projeto que deseja disponibilizar para outros Robôs.")}
                                 </p>
 
 
@@ -1165,7 +1160,7 @@ function PublishModal({
                                                                 `new-library-name-${namespace}`
                                                             }
                                                         >
-                                                            Nome
+                                                            {t("Nome")}
                                                         </label>
 
 
@@ -1215,7 +1210,7 @@ function PublishModal({
                                                                 `new-library-version-${namespace}`
                                                             }
                                                         >
-                                                            Versão
+                                                            {t("Versão")}
                                                         </label>
 
 
@@ -1263,8 +1258,7 @@ function PublishModal({
                                     13,
                             }}
                         >
-                            O Release inclui o código atual e as Bibliotecas acima.
-                            As versões anteriores permanecem preservadas.
+                            {t("O Release inclui o código atual e as Bibliotecas acima. As versões anteriores permanecem preservadas.")}
                         </p>
 
 
@@ -1277,7 +1271,7 @@ function PublishModal({
                             <label
                                 htmlFor="development-publish-confirmation"
                             >
-                                Digite o título da demanda para confirmar
+                                {t("Digite o título da demanda para confirmar")}
                             </label>
 
 
@@ -1364,7 +1358,7 @@ function PublishModal({
                             onClose
                         }
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
 
@@ -1375,13 +1369,13 @@ function PublishModal({
                         }
 
                         busy={publishingProjectId !== null}
-                        loadingLabel="Publicando release"
+                        loadingLabel={t("Publicando release")}
 
                         disabled={
                             publishDisabled
                         }
                     >
-                        Publicar release
+                        {t("Publicar release")}
                     </Button>
 
                 </div>

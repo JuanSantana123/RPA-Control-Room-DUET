@@ -37,6 +37,7 @@ import { useInteraction } from "../../context/useInteraction";
 import type {
     ProjectCheckoutState,
 } from "../../types/robotStudio";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotStudioCheckoutParams {
@@ -88,8 +89,8 @@ export function useRobotStudioCheckout({
         outputLines,
         setOutputLines,
     ] = useState<string[]>([
-        "[SAVANNAZ] Studio inicializado.",
-        "[SAVANNAZ] Workspace pronto para desenvolvimento.",
+        t("[SAVANNAZ] Studio inicializado."),
+        t("[SAVANNAZ] Workspace pronto para desenvolvimento."),
     ]);
 
 
@@ -140,22 +141,20 @@ export function useRobotStudioCheckout({
     const workspaceReadOnlyMessage =
         !canEditWorkspace
             ? (
-                "Seu usuário não possui permissão Development:edit."
+                t("Seu usuário não possui permissão Development:edit.")
             )
             : checkoutState.checked_out
                 ? (
-                    `Projeto em Checkout por ${
-                        checkoutState.checkout
+                    t("Projeto em Checkout por {user_name}.", { user_name: checkoutState.checkout
                             ?.user_name ||
-                        "outro usuário"
-                    }.`
+                        "outro usuário" })
                 )
                 : canCheckout
                     ? (
-                        "Realize Checkout para editar este projeto."
+                        t("Realize Checkout para editar este projeto.")
                     )
                     : (
-                        "Seu usuário não possui permissão Development:checkout."
+                        t("Seu usuário não possui permissão Development:checkout.")
                     );
 
 
@@ -229,7 +228,7 @@ export function useRobotStudioCheckout({
                         setOutputLines(
                             (current) => [
                                 ...current,
-                                "[SAVANNAZ] Você possui o Checkout deste projeto.",
+                                t("[SAVANNAZ] Você possui o Checkout deste projeto."),
                             ]
                         );
 
@@ -242,11 +241,9 @@ export function useRobotStudioCheckout({
                             (current) => [
                                 ...current,
 
-                                `[SAVANNAZ] Projeto em Checkout por ${
-                                    novoEstado.checkout
+                                t("[SAVANNAZ] Projeto em Checkout por {user_name}.", { user_name: novoEstado.checkout
                                         ?.user_name ||
-                                    "outro usuário"
-                                }.`,
+                                    "outro usuário" }),
                             ]
                         );
 
@@ -256,7 +253,7 @@ export function useRobotStudioCheckout({
                             (current) => [
                                 ...current,
 
-                                "[SAVANNAZ] Projeto aberto em modo somente leitura.",
+                                t("[SAVANNAZ] Projeto aberto em modo somente leitura."),
                             ]
                         );
                     }
@@ -280,14 +277,14 @@ export function useRobotStudioCheckout({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível consultar o Checkout."
+                        t("Não foi possível consultar o Checkout.")
                     );
 
 
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] ERRO: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO: {mensagem}", { mensagem }),
                     ]
                 );
 
@@ -410,7 +407,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Checkout realizado. Workspace liberado para edição.",
+                        t("[SAVANNAZ] Checkout realizado. Workspace liberado para edição."),
                     ]
                 );
 
@@ -432,14 +429,14 @@ export function useRobotStudioCheckout({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível realizar o Checkout."
+                        t("Não foi possível realizar o Checkout.")
                     );
 
 
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] CHECKOUT: ${mensagem}`,
+                        t("[SAVANNAZ] CHECKOUT: {mensagem}", { mensagem }),
                     ]
                 );
 
@@ -479,7 +476,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto.",
+                        t("[SAVANNAZ] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto."),
                     ]
                 );
 
@@ -508,7 +505,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Checkin realizado. Projeto voltou para modo somente leitura.",
+                        t("[SAVANNAZ] Checkin realizado. Projeto voltou para modo somente leitura."),
                     ]
                 );
 
@@ -528,14 +525,14 @@ export function useRobotStudioCheckout({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível realizar o Checkin."
+                        t("Não foi possível realizar o Checkin.")
                     );
 
 
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] CHECKIN: ${mensagem}`,
+                        t("[SAVANNAZ] CHECKIN: {mensagem}", { mensagem }),
                     ]
                 );
 
@@ -569,14 +566,14 @@ export function useRobotStudioCheckout({
             const checkoutOwner =
                 checkoutState.checkout
                     ?.user_name ||
-                "outro usuário";
+                t("outro usuário");
 
 
             const confirmed = await confirm({
-                title: "Forçar liberação do checkout?",
-                description: `${checkoutOwner} perderá o bloqueio de edição deste projeto.`,
-                detail: "Alterações ainda não salvas pelo usuário podem ser perdidas.",
-                confirmLabel: "Forçar liberação",
+                title: t("Forçar liberação do checkout?"),
+                description: t("{checkoutOwner} perderá o bloqueio de edição deste projeto.", { checkoutOwner }),
+                detail: t("Alterações ainda não salvas pelo usuário podem ser perdidas."),
+                confirmLabel: t("Forçar liberação"),
                 tone: "danger",
             });
 
@@ -607,7 +604,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Force Release realizado. Checkout de ${checkoutOwner} liberado.`,
+                        t("[SAVANNAZ] Force Release realizado. Checkout de {checkoutOwner} liberado.", { checkoutOwner }),
                     ]
                 );
 
@@ -627,7 +624,7 @@ export function useRobotStudioCheckout({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível forçar a liberação do Checkout."
+                        t("Não foi possível forçar a liberação do Checkout.")
                     );
 
 
@@ -635,7 +632,7 @@ export function useRobotStudioCheckout({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] FORCE RELEASE: ${mensagem}`,
+                        t("[SAVANNAZ] FORCE RELEASE: {mensagem}", { mensagem }),
                     ]
                 );
 

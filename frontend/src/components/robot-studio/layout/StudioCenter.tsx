@@ -20,6 +20,7 @@ import type {
     LibraryCheckoutController,
     WorkspaceController,
 } from "./robotStudioControllers";
+import { t } from "../../../i18n/index.ts";
 
 type StudioCenterProps =
     Pick<
@@ -109,8 +110,8 @@ function StudioCenter({
                                     type="button"
                                     onClick={() => closeTab(tab.id)}
                                     style={styles.tabClose}
-                                    title="Fechar"
-                                    aria-label={`Fechar ${tab.name}`}
+                                    title={t("Fechar")}
+                                    aria-label={t("Fechar {name}", { name: tab.name })}
                                 >
                                     <X size={13} />
                                 </button>
@@ -136,7 +137,7 @@ function StudioCenter({
                                     ?.setAttribute("aria-hidden", "true");
                             }}
                             options={{
-                                ariaLabel: "Editor de código",
+                                ariaLabel: t("Editor de código"),
                                 // O código somente pode ser alterado
                                 // com Development:edit + Checkout próprio.
                                 readOnly: !canWriteActiveFile,
@@ -165,9 +166,9 @@ function StudioCenter({
                     ) : (
                         <div style={styles.editorEmpty}>
                             <FileCode2 size={34} strokeWidth={1.3} />
-                            <h3>Nenhum arquivo aberto</h3>
+                            <h3>{t("Nenhum arquivo aberto")}</h3>
                             <p>
-                                Selecione um arquivo no Explorer para começar a desenvolver.
+                                {t("Selecione um arquivo no Explorer para começar a desenvolver.")}
                             </p>
                         </div>
                     )}
@@ -181,21 +182,21 @@ function StudioCenter({
                         <div style={styles.outputHeader}>
                             <div style={styles.outputTitle}>
                                 <Terminal size={15} />
-                                OUTPUT
+                                {t("OUTPUT")}
                             </div>
 
                             <button
                                 type="button"
                                 onClick={() => setShowOutput(false)}
                                 style={styles.smallIconButton}
-                                title="Fechar output"
-                                aria-label="Fechar output"
+                                title={t("Fechar output")}
+                                aria-label={t("Fechar output")}
                             >
                                 <X size={14} />
                             </button>
                         </div>
 
-                        <div style={styles.outputBody}>
+                        <div className="studio-output" style={styles.outputBody}>
                             {outputLines.map((line, index) => (
                                 <div key={`${index}-${line}`}>
                                     {line}
@@ -210,7 +211,7 @@ function StudioCenter({
                         style={styles.outputCollapsed}
                     >
                         <Terminal size={14} />
-                        OUTPUT
+                        {t("OUTPUT")}
                     </button>
                 )}
 
@@ -242,10 +243,10 @@ function StudioCenter({
                         }
                         disabledMessage={
                             !canWriteWorkspace
-                                ? "Faça Checkout do projeto para utilizar o terminal."
+                                ? t("Faça Checkout do projeto para utilizar o terminal.")
                                 : !libraryCheckout.overviewLoaded
-                                    ? "Consultando Checkout das bibliotecas..."
-                                    : "Faça Checkout de todas as bibliotecas do projeto para utilizar o terminal."
+                                    ? t("Consultando Checkout das bibliotecas...")
+                                    : t("Faça Checkout de todas as bibliotecas do projeto para utilizar o terminal.")
                         }
                     />
                 )}

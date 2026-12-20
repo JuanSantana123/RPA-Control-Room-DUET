@@ -37,6 +37,7 @@ import type {
     WorkspaceAssetsController,
     WorkspaceController,
 } from "./robotStudioControllers";
+import { t } from "../../../i18n/index.ts";
 
 type StudioExplorerPanelProps =
     Pick<CheckoutController, "canWriteWorkspace" | "workspaceReadOnlyMessage">
@@ -135,7 +136,7 @@ function StudioExplorerPanel({
 
             const displayName =
                 node.id === "_libraries"
-                    ? "Bibliotecas"
+                    ? t("Bibliotecas")
                     : node.name;
 
             const libraryNamespace =
@@ -250,18 +251,18 @@ function StudioExplorerPanel({
                                         title={
                                             libraryCheckoutState?.checked_out
                                                 ? libraryCheckoutState.owns_checkout
-                                                    ? "Library em edição por você"
-                                                    : `Library em edição por ${libraryCheckoutState.checkout?.user_name || "outro usuário"}`
-                                                : "Library em modo somente leitura até adquirir Checkout"
+                                                    ? t("Library em edição por você")
+                                                    : t("Library em edição por {user_name}", { user_name: libraryCheckoutState.checkout?.user_name || t("outro usuário") })
+                                                : t("Library em modo somente leitura até adquirir Checkout")
                                         }
                                     >
                                         {libraryCheckout.loading && !libraryCheckoutState
-                                            ? "Consultando..."
+                                            ? t("Consultando...")
                                             : libraryCheckoutState?.owns_checkout
-                                                ? "Em edição por você"
+                                                ? t("Em edição por você")
                                                 : libraryCheckoutState?.checked_out
-                                                    ? `Em edição por ${libraryCheckoutState.checkout?.user_name || "outro usuário"}`
-                                                    : "Somente leitura"}
+                                                    ? t("Em edição por {user_name}", { user_name: libraryCheckoutState.checkout?.user_name || t("outro usuário") })
+                                                    : t("Somente leitura")}
                                     </span>
                                 </span>
                             ) : (
@@ -308,8 +309,8 @@ function StudioExplorerPanel({
                                                     ? "pointer"
                                                     : "not-allowed",
                                         }}
-                                        title="Novo arquivo nesta pasta"
-                                        aria-label={`Novo arquivo em ${node.name}`}
+                                        title={t("Novo arquivo nesta pasta")}
+                                        aria-label={t("Novo arquivo em {name}", { name: node.name })}
                                     >
                                         <FilePlus2
                                             size={13}
@@ -347,8 +348,8 @@ function StudioExplorerPanel({
                                                     ? "pointer"
                                                     : "not-allowed",
                                         }}
-                                        title="Nova pasta dentro desta pasta"
-                                        aria-label={`Nova pasta em ${node.name}`}
+                                        title={t("Nova pasta dentro desta pasta")}
+                                        aria-label={t("Nova pasta em {name}", { name: node.name })}
                                     >
                                         <FolderPlus
                                             size={13}
@@ -388,10 +389,10 @@ function StudioExplorerPanel({
                                         }}
                                         title={
                                             canWriteNode
-                                                ? "Enviar arquivo para esta pasta"
-                                                : "Faça Checkout da Library para enviar arquivos"
+                                                ? t("Enviar arquivo para esta pasta")
+                                                : t("Faça Checkout da Library para enviar arquivos")
                                         }
-                                        aria-label={`Enviar arquivo para ${node.name}`}
+                                        aria-label={t("Enviar arquivo para {name}", { name: node.name })}
                                     >
                                         <Upload
                                             size={13}
@@ -426,8 +427,8 @@ function StudioExplorerPanel({
                                                     ? "wait"
                                                     : "pointer",
                                         }}
-                                        title="Baixar pasta como ZIP"
-                                        aria-label={`Baixar ${node.name}`}
+                                        title={t("Baixar pasta como ZIP")}
+                                        aria-label={t("Baixar {name}", { name: node.name })}
                                     >
                                         <Download
                                             size={13}
@@ -465,15 +466,15 @@ function StudioExplorerPanel({
                                         }}
                                         title={
                                             libraryCheckoutState.owns_checkout
-                                                ? "Fazer Check-in da biblioteca"
+                                                ? t("Fazer Check-in da biblioteca")
                                                 : libraryCheckoutState.checked_out
-                                                    ? `Em edição por ${libraryCheckoutState.checkout?.user_name || "outro usuário"}`
-                                                    : "Fazer Checkout da biblioteca"
+                                                    ? t("Em edição por {user_name}", { user_name: libraryCheckoutState.checkout?.user_name || t("outro usuário") })
+                                                    : t("Fazer Checkout da biblioteca")
                                         }
                                         aria-label={
                                             libraryCheckoutState.owns_checkout
-                                                ? `Check-in de ${node.name}`
-                                                : `Checkout de ${node.name}`
+                                                ? t("Check-in de {name}", { name: node.name })
+                                                : t("Checkout de {name}", { name: node.name })
                                         }
                                     >
                                         <LockKeyhole
@@ -521,8 +522,8 @@ function StudioExplorerPanel({
                                                     ? "pointer"
                                                     : "not-allowed",
                                         }}
-                                        title="Remover biblioteca do projeto"
-                                        aria-label={`Remover ${node.name} do projeto`}
+                                        title={t("Remover biblioteca do projeto")}
+                                        aria-label={t("Remover {name} do projeto", { name: node.name })}
                                     >
                                         <Unlink
                                             size={13}
@@ -558,8 +559,8 @@ function StudioExplorerPanel({
                                                         ? "pointer"
                                                         : "not-allowed",
                                             }}
-                                            title="Renomear pasta"
-                                            aria-label={`Renomear ${node.name}`}
+                                            title={t("Renomear pasta")}
+                                            aria-label={t("Renomear {name}", { name: node.name })}
                                         >
                                             <Pencil
                                                 size={13}
@@ -586,8 +587,8 @@ function StudioExplorerPanel({
                                                         ? "pointer"
                                                         : "not-allowed",
                                             }}
-                                            title="Excluir pasta"
-                                            aria-label={`Excluir ${node.name}`}
+                                            title={t("Excluir pasta")}
+                                            aria-label={t("Excluir {name}", { name: node.name })}
                                         >
                                             <Trash2
                                                 size={13}
@@ -715,8 +716,8 @@ function StudioExplorerPanel({
                                             ? "wait"
                                             : "pointer",
                                 }}
-                                title="Baixar arquivo"
-                                aria-label={`Baixar ${node.name}`}
+                                title={t("Baixar arquivo")}
+                                aria-label={t("Baixar {name}", { name: node.name })}
                             >
                                 <Download
                                     size={13}
@@ -748,8 +749,8 @@ function StudioExplorerPanel({
                                         ? "pointer"
                                         : "not-allowed",
                             }}
-                            title="Renomear arquivo"
-                            aria-label={`Renomear ${node.name}`}
+                            title={t("Renomear arquivo")}
+                            aria-label={t("Renomear {name}", { name: node.name })}
                         >
                             <Pencil
                                 size={13}
@@ -780,8 +781,8 @@ function StudioExplorerPanel({
                                         ? "pointer"
                                         : "not-allowed",
                             }}
-                            title="Excluir arquivo"
-                            aria-label={`Excluir ${node.name}`}
+                            title={t("Excluir arquivo")}
+                            aria-label={t("Excluir {name}", { name: node.name })}
                         >
                             <Trash2
                                 size={13}
@@ -803,7 +804,7 @@ function StudioExplorerPanel({
             ============================================= */}
             <aside className="robot-studio__explorer" style={styles.sidebar}>
                 <div style={styles.sidebarHeader}>
-                    <span>EXPLORER</span>
+                    <span>{t("EXPLORER")}</span>
 
                     <div style={styles.sidebarActions}>
                         <button
@@ -848,13 +849,13 @@ function StudioExplorerPanel({
                             }}
                             title={
                                 canWriteWorkspace
-                                    ? "Gerenciar bibliotecas do projeto"
+                                    ? t("Gerenciar bibliotecas do projeto")
                                     : workspaceReadOnlyMessage
                             }
-                            aria-label="Gerenciar bibliotecas"
+                            aria-label={t("Gerenciar bibliotecas")}
                         >
                             <Plus size={13} />
-                            <span>Lib</span>
+                            <span>{t("Lib")}</span>
                         </button>
 
                         <button
@@ -878,11 +879,11 @@ function StudioExplorerPanel({
 
                             title={
                                 canWriteWorkspace
-                                    ? "Novo arquivo"
+                                    ? t("Novo arquivo")
                                     : workspaceReadOnlyMessage
                             }
 
-                            aria-label="Novo arquivo"
+                            aria-label={t("Novo arquivo")}
                         >
                             <FilePlus2 size={15} />
                         </button>
@@ -908,11 +909,11 @@ function StudioExplorerPanel({
 
                             title={
                                 canWriteWorkspace
-                                    ? "Nova pasta"
+                                    ? t("Nova pasta")
                                     : workspaceReadOnlyMessage
                             }
 
-                            aria-label="Nova pasta"
+                            aria-label={t("Nova pasta")}
                         >
                             <FolderPlus size={15} />
                         </button>
@@ -942,14 +943,14 @@ function StudioExplorerPanel({
                 </div>
 
                 <div style={styles.sidebarFooter}>
-                    <span>Destino de criação:</span>
+                    <span>{t("Destino de criação:")}</span>
                     <strong>
                         {selectedFolderId
                             ? findNodeById(
                                 workspace,
                                 selectedFolderId
-                            )?.name || "Pasta"
-                            : "Raiz"}
+                            )?.name || t("Pasta")
+                            : t("Raiz")}
                     </strong>
                 </div>
             </aside>

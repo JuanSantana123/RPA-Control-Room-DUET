@@ -36,6 +36,7 @@ import {
 import type {
     DevelopmentProject,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseDevelopmentProjectImportParams {
@@ -113,9 +114,9 @@ function formatImportError(
         ).trim();
 
     return [
-        "O pacote não pôde ser importado.",
+        t("O pacote não pôde ser importado."),
         "",
-        "Motivo:",
+        t("Motivo:"),
         reason,
     ].join("\n");
 }
@@ -246,7 +247,7 @@ function useDevelopmentProjectImport({
             setImportError(
                 formatImportError(
                     err,
-                    "Não foi possível analisar o pacote do projeto."
+                    t("Não foi possível analisar o pacote do projeto.")
                 )
             );
 
@@ -297,7 +298,7 @@ function useDevelopmentProjectImport({
 
             if (!response.project) {
                 throw new Error(
-                    "O backend não retornou o projeto importado."
+                    t("O backend não retornou o projeto importado.")
                 );
             }
 
@@ -321,7 +322,7 @@ function useDevelopmentProjectImport({
             setImportError(
                 formatImportError(
                     err,
-                    "Não foi possível importar o projeto."
+                    t("Não foi possível importar o projeto.")
                 )
             );
 

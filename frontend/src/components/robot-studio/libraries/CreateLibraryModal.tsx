@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import { Button, IconButton } from "../../ui/Button";
+import { t } from "../../../i18n/index.ts";
 
 
 export interface CreateLibraryModalStyles {
@@ -162,22 +163,21 @@ function CreateLibraryModal({
 
                     <div>
                         <div style={styles.modalEyebrow}>
-                            REUSABLE LIBRARY
+                            {t("REUSABLE LIBRARY")}
                         </div>
 
                         <h2 id="studio-create-library-title" style={styles.modalTitle}>
-                            Nova biblioteca
+                            {t("Nova biblioteca")}
                         </h2>
 
                         <p style={styles.modalSubtitle}>
-                            Crie uma Working Copy isolada neste projeto.
-                            Ela só aparecerá em Produção após o Release.
+                            {t("Crie uma Working Copy isolada neste projeto. Ela só aparecerá em Produção após o Release.")}
                         </p>
                     </div>
 
 
                     <IconButton
-                        label="Fechar"
+                        label={t("Fechar")}
                         icon={<X size={16} aria-hidden="true" />}
                         onClick={() =>
                             !creatingLibrary &&
@@ -197,13 +197,13 @@ function CreateLibraryModal({
                     ========================================= */}
 
                     <label style={styles.modalField}>
-                        <span>Nome</span>
+                        <span>{t("Nome")}</span>
 
                         <input
                             type="text"
                             autoFocus
                             value={libraryName}
-                            placeholder="Ex.: Financeiro Core"
+                            placeholder={t("Ex.: Financeiro Core")}
                             onChange={(event) => {
 
                                 const value =
@@ -257,8 +257,7 @@ function CreateLibraryModal({
                         />
 
                         <small style={styles.modalHint}>
-                            Namespace Python usado em imports, por exemplo:
-                            from financeiro_core import ...
+                            {t("Namespace Python usado em imports, por exemplo: from financeiro_core import ...")}
                         </small>
                     </label>
 
@@ -269,12 +268,12 @@ function CreateLibraryModal({
 
                     <label style={styles.modalField}>
                         <span>
-                            Descrição <em>opcional</em>
+                            {t("Descrição")} <em>{t("opcional")}</em>
                         </span>
 
                         <textarea
                             value={libraryDescription}
-                            placeholder="Responsabilidade desta biblioteca..."
+                            placeholder={t("Responsabilidade desta biblioteca...")}
                             onChange={(event) =>
                                 onLibraryDescriptionChange(
                                     event.target.value
@@ -302,14 +301,14 @@ function CreateLibraryModal({
                         disabled={creatingLibrary}
                         style={styles.modalSecondaryButton}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
 
                     <Button
                         variant="primary"
                         busy={creatingLibrary}
-                        loadingLabel="Criando biblioteca"
+                        loadingLabel={t("Criando biblioteca")}
                         onClick={onCreateLibrary}
                         disabled={
                             !libraryName.trim() ||
@@ -327,8 +326,8 @@ function CreateLibraryModal({
                         }}
                     >
                         {creatingLibrary
-                            ? "Criando..."
-                            : "Criar biblioteca"}
+                            ? t("Criando...")
+                            : t("Criar biblioteca")}
                     </Button>
 
                 </div>

@@ -50,6 +50,7 @@ import {
 import type {
     ProjectMenuState,
 } from "../../../types/development";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -284,8 +285,8 @@ function ProjectOptionsMenu({
 
                     {deletingProjectId ===
                         menu.projectId
-                        ? "Excluindo..."
-                        : "Excluir projeto"}
+                        ? t("Excluindo...")
+                        : t("Excluir projeto")}
 
                 </button>
 

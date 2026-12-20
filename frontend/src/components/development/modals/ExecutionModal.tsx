@@ -60,6 +60,7 @@ import type {
 import PremiumSelect from "../../ui/PremiumSelect";
 import { Button } from "../../ui/Button";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -302,7 +303,7 @@ function ExecutionModal({
                                 0.58,
                         }}
                     >
-                        EXECUÇÃO DE DESENVOLVIMENTO
+                        {t("EXECUÇÃO DE DESENVOLVIMENTO")}
                     </div>
 
 
@@ -317,7 +318,7 @@ function ExecutionModal({
                                 20,
                         }}
                     >
-                        Executar projeto
+                        {t("Executar projeto")}
                     </h2>
 
                 </div>
@@ -377,9 +378,7 @@ function ExecutionModal({
                                 0.76,
                         }}
                     >
-                        O SAVANNAZ Weaver montará um snapshot do workspace,
-                        incluirá as versões fixadas das Libraries e
-                        enviará o pacote para o Agent selecionado.
+                        {t("O SAVANNAZ Weaver montará um snapshot do workspace, incluirá as versões fixadas das Libraries e enviará o pacote para o Agent selecionado.")}
                     </p>
 
                 </div>
@@ -401,7 +400,7 @@ function ExecutionModal({
                     <label
                         htmlFor="development-execution-agent"
                     >
-                        Agent
+                        {t("Agent")}
                     </label>
 
 
@@ -428,8 +427,8 @@ function ExecutionModal({
                         <option value="">
 
                             {loadingAgents
-                                ? "Carregando Agents..."
-                                : "Selecione um Agent"}
+                                ? t("Carregando Agents...")
+                                : t("Selecione um Agent")}
 
                         </option>
 
@@ -486,7 +485,7 @@ function ExecutionModal({
                                         {ready
                                             ? " — pronto"
                                             : online
-                                                ? " — sessão será preparada automaticamente"
+                                                ? ` ${t("— sessão será preparada automaticamente")}`
                                                 : ` — ${agent.status}`}
 
                                     </option>
@@ -518,7 +517,7 @@ function ExecutionModal({
                                 0,
                         }}
                     >
-                        Nenhum Agent está online.
+                        {t("Nenhum Agent está online.")}
                     </div>
                 )}
 
@@ -576,13 +575,13 @@ function ExecutionModal({
                             onClose
                         }
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
 
                     <Button
                         busy={executingProjectId === project.id}
-                        loadingLabel="Iniciando execução"
+                        loadingLabel={t("Iniciando execução")}
 
                         disabled={
                             !selectedAgentId ||
@@ -601,7 +600,7 @@ function ExecutionModal({
                         />
 
 
-                        Executar
+                        {t("Executar")}
 
                     </Button>
 

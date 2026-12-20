@@ -64,6 +64,7 @@ import type {
 
 import KanbanColumn
     from "./KanbanColumn";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -268,8 +269,8 @@ function KanbanBoard({
 
             <EmptyState
                 icon={<Code2 />}
-                title="Workflow não configurado"
-                description="Nenhum estágio ativo foi retornado pelo Control Room. Revise a configuração do fluxo."
+                title={t("Workflow não configurado")}
+                description={t("Nenhum estágio ativo foi retornado pelo Control Room. Revise a configuração do fluxo.")}
             />
         );
     }
@@ -284,7 +285,7 @@ function KanbanBoard({
         <div
             className="kanban-board"
             role="region"
-            aria-label="Quadro de workflow. Use rolagem horizontal para consultar todas as etapas."
+            aria-label={t("Quadro de workflow. Use rolagem horizontal para consultar todas as etapas.")}
             tabIndex={0}
         >
 

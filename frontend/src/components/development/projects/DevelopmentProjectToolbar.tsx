@@ -58,6 +58,7 @@ import SearchField from "../../ui/SearchField";
 import type {
     DevelopmentViewMode,
 } from "../../../types/development";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -211,11 +212,11 @@ function DevelopmentProjectToolbar({
 
     const title =
         showTrash
-            ? "Lixeira de projetos"
+            ? t("Lixeira de projetos")
             : (
                 viewMode === "kanban"
-                    ? "Workflow de desenvolvimento"
-                    : "Projetos de automação"
+                    ? t("Workflow de desenvolvimento")
+                    : t("Projetos de automação")
             );
 
 
@@ -225,11 +226,11 @@ function DevelopmentProjectToolbar({
 
     const description =
         showTrash
-            ? "Projetos removidos que ainda podem ser restaurados."
+            ? t("Projetos removidos que ainda podem ser restaurados.")
             : (
                 viewMode === "kanban"
-                    ? "Acompanhe e mova os projetos entre as etapas oficiais do desenvolvimento."
-                    : "Workspaces editáveis usados para desenvolvimento e testes."
+                    ? t("Acompanhe e mova os projetos entre as etapas oficiais do desenvolvimento.")
+                    : t("Workspaces editáveis usados para desenvolvimento e testes.")
             );
 
 
@@ -239,11 +240,11 @@ function DevelopmentProjectToolbar({
 
     const searchPlaceholder =
         showTrash
-            ? "Pesquisar na Lixeira..."
+            ? t("Pesquisar na Lixeira...")
             : (
                 viewMode === "kanban"
-                    ? "Pesquisar no Kanban..."
-                    : "Pesquisar projetos..."
+                    ? t("Pesquisar no Kanban...")
+                    : t("Pesquisar projetos...")
             );
 
 
@@ -263,10 +264,10 @@ function DevelopmentProjectToolbar({
 
     const countLabel =
         showTrash
-            ? "na lixeira"
+            ? t("na lixeira")
             : (
                 viewMode === "kanban"
-                    ? "no quadro"
+                    ? t("no quadro")
                     : "projetos"
             );
 
@@ -338,7 +339,7 @@ function DevelopmentProjectToolbar({
                                 strokeWidth={1.9}
                             />
 
-                            Voltar aos projetos
+                            {t("Voltar aos projetos")}
 
                         </Button>
 
@@ -353,7 +354,7 @@ function DevelopmentProjectToolbar({
                                 SELETOR PROJETOS / KANBAN
                             ================================= */}
 
-                            <div className="development-view-switcher" role="group" aria-label="Visualização do desenvolvimento">
+                            <div className="development-view-switcher" role="group" aria-label={t("Visualização do desenvolvimento")}>
 
                                 <button
                                     type="button"
@@ -365,7 +366,7 @@ function DevelopmentProjectToolbar({
 
                                 >
                                     <span className="development-view-switcher__icon"><LayoutGrid size={15} strokeWidth={1.9} aria-hidden="true" /></span>
-                                    <span>Projetos</span>
+                                    <span>{t("Projetos")}</span>
                                     <small>{projectCount}</small>
                                 </button>
 
@@ -380,7 +381,7 @@ function DevelopmentProjectToolbar({
 
                                 >
                                     <span className="development-view-switcher__icon"><Columns3 size={15} strokeWidth={1.9} aria-hidden="true" /></span>
-                                    <span>Kanban</span>
+                                    <span>{t("Kanban")}</span>
                                     <small>{kanbanProjectCount}</small>
                                 </button>
 
@@ -391,7 +392,7 @@ function DevelopmentProjectToolbar({
                                         onClick={() => void onOpenTrash()}
                                     >
                                         <span className="development-view-switcher__icon"><Trash2 size={15} strokeWidth={1.9} aria-hidden="true" /></span>
-                                        <span>Lixeira</span>
+                                        <span>{t("Lixeira")}</span>
                                         <small>{trashProjectCount}</small>
                                     </button>
                                 )}
@@ -415,7 +416,7 @@ function DevelopmentProjectToolbar({
                                         strokeWidth={1.9}
                                     />
 
-                                    Importar projeto
+                                    {t("Importar projeto")}
                                 </Button>
                             )}
 
@@ -438,7 +439,7 @@ function DevelopmentProjectToolbar({
                                         strokeWidth={2}
                                     />
 
-                                    Novo projeto
+                                    {t("Novo projeto")}
 
                                 </Button>
                             )}
@@ -458,9 +459,9 @@ function DevelopmentProjectToolbar({
             {error && (
                 <FeedbackBanner
                     tone="error"
-                    title="A operação de desenvolvimento não foi concluída"
+                    title={t("A operação de desenvolvimento não foi concluída")}
                     message={error}
-                    hint="Seu trabalho local foi preservado. Revise os dados, permissões e tente novamente."
+                    hint={t("Seu trabalho local foi preservado. Revise os dados, permissões e tente novamente.")}
                 />
             )}
 
@@ -468,7 +469,7 @@ function DevelopmentProjectToolbar({
             {executionMessage && (
                 <FeedbackBanner
                     tone="success"
-                    title="Operação confirmada pelo Control Room"
+                    title={t("Operação confirmada pelo Control Room")}
                     message={executionMessage}
                 />
             )}

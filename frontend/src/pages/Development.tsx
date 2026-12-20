@@ -235,6 +235,7 @@ import useDevelopmentExecution
         from "../components/development/layout/DevelopmentKanbanSection";
     import DevelopmentModals
         from "../components/development/layout/DevelopmentModals";
+import { t } from "../i18n/index.ts";
 
 
     // ============================================================
@@ -818,7 +819,7 @@ import useDevelopmentExecution
                 ]);
 
                 setSuccessMessage(
-                    `Projeto "${project.name}" importado com sucesso.`
+                    t("Projeto \"{name}\" importado com sucesso.", { name: project.name })
                 );
             },
 
@@ -1119,7 +1120,7 @@ import useDevelopmentExecution
                     CABEÇALHO
                 ================================================= */}
 
-                {!embedded && <PageHeader eyebrow="DESENVOLVIMENTO DE AUTOMAÇÕES" title="Desenvolvimento" description="Crie, teste e publique automações com controle de versão e workflow." />}
+                {!embedded && <PageHeader eyebrow={t("DESENVOLVIMENTO DE AUTOMAÇÕES")} title={t("Desenvolvimento")} description={t("Crie, teste e publique automações com controle de versão e workflow.")} />}
 
 
                 {/* =================================================
@@ -1129,9 +1130,9 @@ import useDevelopmentExecution
                 {permissionsLoaded && !canViewDevelopment && (
                     <FeedbackBanner
                         tone="error"
-                        title="Acesso ao desenvolvimento restrito"
-                        message="Seu perfil não possui a permissão Development:view."
-                        hint="Solicite a vinculação da permissão ao administrador do Control Room."
+                        title={t("Acesso ao desenvolvimento restrito")}
+                        message={t("Seu perfil não possui a permissão Development:view.")}
+                        hint={t("Solicite a vinculação da permissão ao administrador do Control Room.")}
                     />
                 )}
 

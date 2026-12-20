@@ -56,6 +56,7 @@ import { useInteraction } from "../../context/useInteraction";
 import type {
     DevelopmentProject,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -246,7 +247,7 @@ function useDevelopmentTrash({
 
             const message = getApiErrorMessage(
                 err,
-                "Não foi possível carregar a Lixeira."
+                t("Não foi possível carregar a Lixeira.")
             );
 
 
@@ -313,7 +314,7 @@ function useDevelopmentTrash({
             if (!restoredProject) {
 
                 throw new Error(
-                    "O backend não retornou o projeto restaurado."
+                    t("O backend não retornou o projeto restaurado.")
                 );
             }
 
@@ -344,7 +345,7 @@ function useDevelopmentTrash({
 
             const message = getApiErrorMessage(
                 err,
-                "Não foi possível restaurar o projeto."
+                t("Não foi possível restaurar o projeto.")
             );
 
 
@@ -394,14 +395,14 @@ function useDevelopmentTrash({
         // ====================================================
 
         const confirmed = await confirm({
-            title: `Excluir “${project.name}” permanentemente?`,
-            description: "Esta ação é irreversível e removerá o workspace associado ao projeto.",
-            detail: "O histórico operacional preservado pelo Control Room não deve ser confundido com os arquivos editáveis deste projeto.",
-            confirmLabel: "Excluir permanentemente",
+            title: t("Excluir “{name}” permanentemente?", { name: project.name }),
+            description: t("Esta ação é irreversível e removerá o workspace associado ao projeto."),
+            detail: t("O histórico operacional preservado pelo Control Room não deve ser confundido com os arquivos editáveis deste projeto."),
+            confirmLabel: t("Excluir permanentemente"),
             tone: "danger",
             requireText: {
                 expected: project.name,
-                label: `Digite “${project.name}” para confirmar`,
+                label: t("Digite “{name}” para confirmar", { name: project.name }),
             },
         });
 
@@ -448,7 +449,7 @@ function useDevelopmentTrash({
 
             const message = getApiErrorMessage(
                 err,
-                "Não foi possível excluir o projeto permanentemente."
+                t("Não foi possível excluir o projeto permanentemente.")
             );
 
 

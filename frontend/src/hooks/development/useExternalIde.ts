@@ -25,6 +25,7 @@ import {
 import {
     getApiErrorMessage,
 } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseExternalIdeOptions {
@@ -58,7 +59,7 @@ function useExternalIde({
 
         if (!canOpenExternalIde) {
             onError(
-                "Você não possui permissão para editar este projeto em uma IDE externa."
+                t("Você não possui permissão para editar este projeto em uma IDE externa.")
             );
             return;
         }
@@ -81,14 +82,14 @@ function useExternalIde({
             );
 
             onSuccess(
-                `Abrindo "${project.name}" no SAVANNAZ Weaver Developer Tools...`
+                t("Abrindo \"{name}\" no SAVANNAZ Weaver Developer Tools...", { name: project.name })
             );
 
         } catch (err) {
             onError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível abrir o projeto em uma IDE externa."
+                    t("Não foi possível abrir o projeto em uma IDE externa.")
                 )
             );
 

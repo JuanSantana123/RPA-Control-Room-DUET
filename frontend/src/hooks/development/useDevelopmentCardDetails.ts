@@ -69,6 +69,7 @@ import {
     MAX_COMMENT_ATTACHMENT_BYTES,
     SAFE_IMAGE_MEDIA_TYPES,
 } from "../../components/ui/richTextSafety";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -451,7 +452,7 @@ function useDevelopmentCardDetails({
             setCardDetailsError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível carregar os detalhes do card."
+                    t("Não foi possível carregar os detalhes do card.")
                 )
             );
 
@@ -558,7 +559,7 @@ function useDevelopmentCardDetails({
         ) {
 
             setCardDetailsError(
-                "Informe uma quantidade de horas válida."
+                t("Informe uma quantidade de horas válida.")
             );
 
             return;
@@ -685,7 +686,7 @@ function useDevelopmentCardDetails({
             setCardDetailsError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível salvar os detalhes do card."
+                    t("Não foi possível salvar os detalhes do card.")
                 )
             );
 
@@ -794,7 +795,7 @@ function useDevelopmentCardDetails({
             setCardDetailsError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível adicionar o comentário."
+                    t("Não foi possível adicionar o comentário.")
                 )
             );
 
@@ -810,15 +811,15 @@ function useDevelopmentCardDetails({
     const uploadCommentAttachment = async (file: File) => {
         if (!selectedCardProject || !canEditDevelopment || uploadingCommentAttachment) return;
         if (pendingCommentAttachments.length >= MAX_COMMENT_ATTACHMENTS) {
-            setCardDetailsError("O limite é de 5 imagens por comentário. Remova uma imagem para continuar.");
+            setCardDetailsError(t("O limite é de 5 imagens por comentário. Remova uma imagem para continuar."));
             return;
         }
         if (!SAFE_IMAGE_MEDIA_TYPES.has(file.type)) {
-            setCardDetailsError("Selecione uma imagem PNG, JPEG, GIF ou WebP.");
+            setCardDetailsError(t("Selecione uma imagem PNG, JPEG, GIF ou WebP."));
             return;
         }
         if (file.size > MAX_COMMENT_ATTACHMENT_BYTES) {
-            setCardDetailsError("A imagem excede o limite de 5 MB.");
+            setCardDetailsError(t("A imagem excede o limite de 5 MB."));
             return;
         }
 
@@ -836,7 +837,7 @@ function useDevelopmentCardDetails({
                 setPendingCommentAttachments((current) => [...current, attachment]);
             }
         } catch (err) {
-            setCardDetailsError(getApiErrorMessage(err, "Não foi possível anexar a imagem."));
+            setCardDetailsError(getApiErrorMessage(err, t("Não foi possível anexar a imagem.")));
         } finally {
             setUploadingCommentAttachment(false);
         }
@@ -853,7 +854,7 @@ function useDevelopmentCardDetails({
                 current.filter((attachment) => attachment.id !== attachmentId)
             );
         } catch (err) {
-            setCardDetailsError(getApiErrorMessage(err, "Não foi possível remover a imagem."));
+            setCardDetailsError(getApiErrorMessage(err, t("Não foi possível remover a imagem.")));
         }
     };
 

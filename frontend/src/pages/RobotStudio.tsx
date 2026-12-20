@@ -21,6 +21,7 @@ import StudioModals from "../components/robot-studio/layout/StudioModals";
 import StudioFooter from "../components/robot-studio/layout/StudioFooter";
 import { styles } from "../components/robot-studio/layout/robotStudioStyles";
 import "./RobotStudio.css";
+import { t } from "../i18n/index.ts";
 // ============================================================
 // SAVANNAZ CORE - ROBOT STUDIO
 // ============================================================
@@ -212,7 +213,7 @@ function RobotStudio() {
         if (dirtyFiles.size > 0) {
             setOutputLines((current) => [
                 ...current,
-                "[SAVANNAZ] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto.",
+                t("[SAVANNAZ] CHECKIN BLOQUEADO: salve as alterações antes de liberar o projeto."),
             ]);
 
             return;
@@ -221,7 +222,7 @@ function RobotStudio() {
         if (libraryCheckout.hasOwnedCheckouts) {
             setOutputLines((current) => [
                 ...current,
-                "[SAVANNAZ] CHECKIN BLOQUEADO: faça Check-in das bibliotecas em edição antes de liberar o projeto.",
+                t("[SAVANNAZ] CHECKIN BLOQUEADO: faça Check-in das bibliotecas em edição antes de liberar o projeto."),
             ]);
 
             return;
@@ -313,7 +314,7 @@ function RobotStudio() {
         (
             location.state as StudioLocationState | null
         )?.projectName ||
-        `Projeto ${projectId || ""}`;
+        t("Projeto {projectId}", { projectId: projectId || "" });
 
     const canWriteActiveFile =
         activeFile?.type === "file"
@@ -346,7 +347,7 @@ function RobotStudio() {
                     justifyContent: "center",
                 }}
             >
-                Verificando permissões...
+                {t("Verificando permissões...")}
             </div>
         );
     }
@@ -363,10 +364,10 @@ function RobotStudio() {
                     gap: 12,
                 }}
             >
-                <strong>Acesso não autorizado.</strong>
+                <strong>{t("Acesso não autorizado.")}</strong>
 
                 <span>
-                    Seu usuário não possui Development:view.
+                    {t("Seu usuário não possui Development:view.")}
                 </span>
 
                 <button
@@ -374,7 +375,7 @@ function RobotStudio() {
                     onClick={() => navigate("/")}
                     style={styles.secondaryAccessButton}
                 >
-                    Voltar
+                    {t("Voltar")}
                 </button>
             </div>
         );

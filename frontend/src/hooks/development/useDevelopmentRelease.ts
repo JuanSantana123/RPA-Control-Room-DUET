@@ -62,6 +62,7 @@ import type {
     DevelopmentProject,
     ReleasePreview,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -596,7 +597,7 @@ function useDevelopmentRelease({
             setPublishError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível preparar o Release."
+                    t("Não foi possível preparar o Release.")
                 )
             );
 
@@ -741,7 +742,7 @@ function useDevelopmentRelease({
             // ====================================================
 
             onSuccess(
-                `Release publicado: ${response.data.release.robot_name} — versão ${response.data.release.version}.`
+                t("Release publicado: {robot_name} — versão {version}.", { robot_name: response.data.release.robot_name, version: response.data.release.version })
             );
 
 
@@ -785,7 +786,7 @@ function useDevelopmentRelease({
             setPublishError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível publicar o projeto."
+                    t("Não foi possível publicar o projeto.")
                 )
             );
 

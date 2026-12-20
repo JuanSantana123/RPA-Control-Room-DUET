@@ -62,6 +62,7 @@ import { useInteraction } from "../../context/useInteraction";
 import type {
     DevelopmentProject,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -201,9 +202,9 @@ function useDevelopmentProjectActions({
         // ----------------------------------------------------
 
         const confirmed = await confirm({
-            title: `Mover “${project.name}” para a Lixeira?`,
-            description: "O projeto deixará a área ativa de Desenvolvimento, mas poderá ser restaurado posteriormente.",
-            confirmLabel: "Mover para a Lixeira",
+            title: t("Mover “{name}” para a Lixeira?", { name: project.name }),
+            description: t("O projeto deixará a área ativa de Desenvolvimento, mas poderá ser restaurado posteriormente."),
+            confirmLabel: t("Mover para a Lixeira"),
             tone: "danger",
         });
 
@@ -282,7 +283,7 @@ function useDevelopmentProjectActions({
             onError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível excluir o projeto."
+                    t("Não foi possível excluir o projeto.")
                 )
             );
 

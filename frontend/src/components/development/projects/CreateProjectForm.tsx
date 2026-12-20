@@ -14,6 +14,7 @@ import { Button } from "../../ui/Button";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
+import { t } from "../../../i18n/index.ts";
 
 
 interface CreateProjectFormProps {
@@ -159,7 +160,7 @@ export default function CreateProjectForm({
       if (
         folderId === null
       ) {
-        return "Raiz de Robôs";
+        return t("Raiz de Robôs");
       }
 
 
@@ -212,7 +213,7 @@ export default function CreateProjectForm({
 
 
       return [
-        "Raiz de Robôs",
+        t("Raiz de Robôs"),
         ...names,
       ].join(" / ");
     };
@@ -348,15 +349,15 @@ export default function CreateProjectForm({
         <div>
 
           <span className="project-create-panel__eyebrow">
-            Novo workspace
+            {t("Novo workspace")}
           </span>
 
           <h2>
-            Crie um projeto de automação
+            {t("Crie um projeto de automação")}
           </h2>
 
           <p>
-            Comece do zero, use um Template ou evolua uma versão publicada.
+            {t("Comece do zero, use um Template ou evolua uma versão publicada.")}
           </p>
 
         </div>
@@ -364,14 +365,14 @@ export default function CreateProjectForm({
 
         <div
           className="project-create-panel__progress"
-          aria-label="Duas etapas"
+          aria-label={t("Duas etapas")}
         >
 
           <span className="is-active">
             1
             {" "}
             <small>
-              Origem
+              {t("Origem")}
             </small>
           </span>
 
@@ -387,7 +388,7 @@ export default function CreateProjectForm({
             2
             {" "}
             <small>
-              Demanda
+              {t("Demanda")}
             </small>
           </span>
 
@@ -401,7 +402,7 @@ export default function CreateProjectForm({
         <fieldset className="project-origin-fieldset">
 
           <legend>
-            Escolha a origem
+            {t("Escolha a origem")}
           </legend>
 
 
@@ -440,11 +441,11 @@ export default function CreateProjectForm({
               <span>
 
                 <strong>
-                  Nova automação
+                  {t("Nova automação")}
                 </strong>
 
                 <small>
-                  Workspace limpo para começar uma solução inédita.
+                  {t("Workspace limpo para começar uma solução inédita.")}
                 </small>
 
               </span>
@@ -497,11 +498,11 @@ export default function CreateProjectForm({
               <span>
 
                 <strong>
-                  Usar Template
+                  {t("Usar Template")}
                 </strong>
 
                 <small>
-                  Comece com uma estrutura de código já preparada.
+                  {t("Comece com uma estrutura de código já preparada.")}
                 </small>
 
               </span>
@@ -545,11 +546,11 @@ export default function CreateProjectForm({
               <span>
 
                 <strong>
-                  Evoluir robô publicado
+                  {t("Evoluir robô publicado")}
                 </strong>
 
                 <small>
-                  Recupere código e bibliotecas de uma versão existente.
+                  {t("Recupere código e bibliotecas de uma versão existente.")}
                 </small>
 
               </span>
@@ -583,7 +584,7 @@ export default function CreateProjectForm({
           (
             <section
               className="project-origin-browser"
-              aria-label="Selecionar Template"
+              aria-label={t("Selecionar Template")}
             >
 
               <div className="project-origin-browser__folders">
@@ -591,14 +592,14 @@ export default function CreateProjectForm({
                 <div className="project-origin-browser__title">
 
                   <span>
-                    Templates
+                    {t("Templates")}
                   </span>
 
                   <small>
                     {
                       loadingTemplates
-                        ? "Carregando..."
-                        : `${templates.length} disponíveis`
+                        ? t("Carregando...")
+                        : templates.length === 1 ? t("{total} disponível", { total: templates.length }) : t("{total} disponíveis", { total: templates.length })
                     }
                   </small>
 
@@ -617,11 +618,11 @@ export default function CreateProjectForm({
                         />
 
                         <strong>
-                          Nenhum Template disponível
+                          {t("Nenhum Template disponível")}
                         </strong>
 
                         <span>
-                          Cadastre um Template para utilizar esta origem.
+                          {t("Cadastre um Template para utilizar esta origem.")}
                         </span>
 
                       </div>
@@ -683,14 +684,14 @@ export default function CreateProjectForm({
                 <div className="project-origin-browser__title">
 
                   <span>
-                    Versões
+                    {t("Versões")}
                   </span>
 
                   <small>
                     {
                       selectedTemplate
                         ? selectedTemplate.name
-                        : "Selecione um Template"
+                        : t("Selecione um Template")
                     }
                   </small>
 
@@ -708,11 +709,11 @@ export default function CreateProjectForm({
                         />
 
                         <strong>
-                          Selecione um Template
+                          {t("Selecione um Template")}
                         </strong>
 
                         <span>
-                          A versão atual será selecionada automaticamente.
+                          {t("A versão atual será selecionada automaticamente.")}
                         </span>
 
                       </div>
@@ -764,14 +765,14 @@ export default function CreateProjectForm({
                                     <span>
 
                                       <strong>
-                                        v{version.version}
+                                        {`v${version.version}`}
                                       </strong>
 
                                       <small>
                                         {
                                           version.is_current
-                                            ? "Versão atual"
-                                            : "Versão anterior"
+                                            ? t("Versão atual")
+                                            : t("Versão anterior")
                                         }
                                       </small>
 
@@ -782,7 +783,7 @@ export default function CreateProjectForm({
 
                                       {
                                         version.is_current
-                                          ? "Atual"
+                                          ? t("Atual")
                                           : `v${version.version}`
                                       }
 
@@ -824,21 +825,10 @@ export default function CreateProjectForm({
               <span>
 
                 <strong>
-                  Template selecionado:
+                  {t("Template selecionado:")}
                 </strong>
 
-                {" "}
-                {selectedTemplate.name}
-                {" · "}
-                versão
-                {" "}
-                {selectedTemplateVersion.version}
-
-                {
-                  selectedTemplateVersion.is_current
-                    ? " · Atual"
-                    : " · Versão anterior"
-                }
+                {selectedTemplateVersion.is_current ? t("{name} · versão {version} · Atual", { name: selectedTemplate.name, version: selectedTemplateVersion.version }) : t("{name} · versão {version} · Versão anterior", { name: selectedTemplate.name, version: selectedTemplateVersion.version })}
 
               </span>
 
@@ -854,7 +844,7 @@ export default function CreateProjectForm({
           (
             <FeedbackBanner
               tone="error"
-              title="Não foi possível carregar os Templates"
+              title={t("Não foi possível carregar os Templates")}
               message={templatesError}
             />
           )
@@ -871,7 +861,7 @@ export default function CreateProjectForm({
           (
             <section
               className="project-origin-browser"
-              aria-label="Selecionar robô de origem"
+              aria-label={t("Selecionar robô de origem")}
             >
 
               <div className="project-origin-browser__folders">
@@ -879,11 +869,11 @@ export default function CreateProjectForm({
                 <div className="project-origin-browser__title">
 
                   <span>
-                    Localização
+                    {t("Localização")}
                   </span>
 
                   <small>
-                    {folders.length} pastas
+                    {folders.length === 1 ? t("{total} pasta", { total: folders.length }) : t("{total} pastas", { total: folders.length })}
                   </small>
 
                 </div>
@@ -910,7 +900,7 @@ export default function CreateProjectForm({
                   />
 
                   <span>
-                    Raiz de Robôs
+                    {t("Raiz de Robôs")}
                   </span>
 
                 </button>
@@ -930,7 +920,7 @@ export default function CreateProjectForm({
                 <div className="project-origin-browser__title">
 
                   <span>
-                    Robôs publicados
+                    {t("Robôs publicados")}
                   </span>
 
                   <small>
@@ -956,11 +946,11 @@ export default function CreateProjectForm({
                         />
 
                         <strong>
-                          Nenhum robô nesta localização
+                          {t("Nenhum robô nesta localização")}
                         </strong>
 
                         <span>
-                          Selecione outra pasta para continuar.
+                          {t("Selecione outra pasta para continuar.")}
                         </span>
 
                       </div>
@@ -1007,14 +997,14 @@ export default function CreateProjectForm({
                                     </strong>
 
                                     <small>
-                                      Robô #{robot.id}
+                                      {t("Robô #{id}", { id: robot.id })}
                                     </small>
 
                                   </span>
 
 
                                   <span className="project-origin-robot-version">
-                                    v{robot.version}
+                                    {`v${robot.version}`}
                                   </span>
 
                                 </button>
@@ -1052,7 +1042,7 @@ export default function CreateProjectForm({
               <span>
 
                 <strong>
-                  Base selecionada:
+                  {t("Base selecionada:")}
                 </strong>
 
                 {" "}
@@ -1063,7 +1053,7 @@ export default function CreateProjectForm({
                 }
                 {" / "}
                 {selectedRobot.name}
-                {" · versão "}
+                {` ${t("· versão")} `}
                 {selectedRobot.version}
 
               </span>
@@ -1080,7 +1070,7 @@ export default function CreateProjectForm({
           (
             <FeedbackBanner
               tone="error"
-              title="Não foi possível carregar os robôs"
+              title={t("Não foi possível carregar os robôs")}
               message={robotsError}
             />
           )
@@ -1095,11 +1085,11 @@ export default function CreateProjectForm({
 
           <TextField
             id="development-project-name"
-            label="Título da demanda"
-            description="Use um título curto que identifique claramente o objetivo."
+            label={t("Título da demanda")}
+            description={t("Use um título curto que identifique claramente o objetivo.")}
             type="text"
             value={projectName}
-            placeholder="Ex.: Automatizar conciliação de contratos"
+            placeholder={t("Ex.: Automatizar conciliação de contratos")}
             required
             disabled={creating}
             onChange={
@@ -1113,14 +1103,14 @@ export default function CreateProjectForm({
 
           <TextAreaField
             id="development-project-description"
-            label="Descrição"
-            description="Opcional: registre contexto, resultado esperado ou restrições."
+            label={t("Descrição")}
+            description={t("Opcional: registre contexto, resultado esperado ou restrições.")}
             value={projectDescription}
-            placeholder="Descreva o que esta automação precisa resolver..."
+            placeholder={t("Descreva o que esta automação precisa resolver...")}
             rows={3}
             disabled={creating}
             counter={
-              `${projectDescription.length} caracteres`
+              t("{total} caracteres", { total: projectDescription.length })
             }
             onChange={
               (event) =>
@@ -1142,14 +1132,14 @@ export default function CreateProjectForm({
             originMode ===
               "existing" &&
             !baseRobotId
-              ? "Selecione uma versão publicada para continuar."
+              ? t("Selecione uma versão publicada para continuar.")
               : originMode ===
                   "template" &&
                 !selectedTemplateVersionId
-                ? "Selecione um Template para continuar."
+                ? t("Selecione um Template para continuar.")
                 : !projectName.trim()
-                  ? "Informe o título da demanda para continuar."
-                  : "Tudo pronto para criar o workspace."
+                  ? t("Informe o título da demanda para continuar.")
+                  : t("Tudo pronto para criar o workspace.")
           }
         </p>
 
@@ -1162,7 +1152,7 @@ export default function CreateProjectForm({
             disabled={creating}
             onClick={onCancel}
           >
-            Cancelar
+            {t("Cancelar")}
           </Button>
 
 
@@ -1171,15 +1161,14 @@ export default function CreateProjectForm({
             type="submit"
             busy={creating}
             disabled={createDisabled}
-            loadingLabel="Criando projeto"
+            loadingLabel={t("Criando projeto")}
           >
             <Plus
               size={15}
               aria-hidden="true"
             />
 
-            {" "}
-            Criar projeto
+            {" "}{t("Criar projeto")}
           </Button>
 
         </div>

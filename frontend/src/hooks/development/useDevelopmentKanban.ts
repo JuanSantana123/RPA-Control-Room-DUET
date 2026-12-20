@@ -61,6 +61,7 @@ import type {
     DevelopmentProject,
     DevelopmentStage,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -314,7 +315,7 @@ function useDevelopmentKanban({
             onError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível carregar o Kanban."
+                    t("Não foi possível carregar o Kanban.")
                 )
             );
 
@@ -452,7 +453,7 @@ function useDevelopmentKanban({
             onError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível movimentar o projeto."
+                    t("Não foi possível movimentar o projeto.")
                 )
             );
 
@@ -597,7 +598,7 @@ function useDevelopmentKanban({
         if (!project) {
 
             onError(
-                "Não foi possível localizar o projeto no quadro."
+                t("Não foi possível localizar o projeto no quadro.")
             );
 
 

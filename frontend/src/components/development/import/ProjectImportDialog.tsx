@@ -28,6 +28,7 @@ import type {
 } from "../../../services/developmentProjectImportApi";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import { FilePicker } from "../../ui/FilePicker";
+import { t } from "../../../i18n/index.ts";
 
 
 interface ProjectImportDialogProps {
@@ -166,7 +167,7 @@ function ProjectImportDialog({
                                 opacity: 0.58,
                             }}
                         >
-                            DEVELOPMENT
+                            {t("DEVELOPMENT")}
                         </div>
 
                         <h2
@@ -176,7 +177,7 @@ function ProjectImportDialog({
                                 fontSize: 20,
                             }}
                         >
-                            Importar projeto Python
+                            {t("Importar projeto Python")}
                         </h2>
 
                         <p
@@ -187,7 +188,7 @@ function ProjectImportDialog({
                                 opacity: 0.72,
                             }}
                         >
-                            Analise o pacote, escolha explicitamente o EntryPoint e só então confirme a criação do AutomationProject.
+                            {t("Analise o pacote, escolha explicitamente o EntryPoint e só então confirme a criação do AutomationProject.")}
                         </p>
                     </div>
 
@@ -195,8 +196,8 @@ function ProjectImportDialog({
                         type="button"
                         className="secondary-button"
                         disabled={busy}
-                        aria-label="Fechar importação"
-                        title="Fechar"
+                        aria-label={t("Fechar importação")}
+                        title={t("Fechar")}
                         onClick={onClose}
                         style={{
                             minWidth: 38,
@@ -240,7 +241,7 @@ function ProjectImportDialog({
                                     fontSize: 13,
                                 }}
                             >
-                                Importação em duas etapas
+                                {t("Importação em duas etapas")}
                             </strong>
 
                             <p
@@ -251,7 +252,7 @@ function ProjectImportDialog({
                                     opacity: 0.72,
                                 }}
                             >
-                                A análise apenas inspeciona o ZIP e localiza arquivos Python. O projeto só é criado depois que você selecionar o EntryPoint.
+                                {t("A análise apenas inspeciona o ZIP e localiza arquivos Python. O projeto só é criado depois que você selecionar o EntryPoint.")}
                             </p>
                         </div>
                     </div>
@@ -261,8 +262,8 @@ function ProjectImportDialog({
                 <FilePicker
                     key={analysis?.import_token || "new-package"}
                     id="development-project-import-file"
-                    label="Pacote ZIP"
-                    description="Selecione o projeto completo para analisar seus arquivos Python."
+                    label={t("Pacote ZIP")}
+                    description={t("Selecione o projeto completo para analisar seus arquivos Python.")}
                     file={selectedFile}
                     accept=".zip,application/zip"
                     disabled={busy}
@@ -286,7 +287,7 @@ function ProjectImportDialog({
                             disabled={busy}
                             onClick={onClose}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </button>
 
                         <button
@@ -304,8 +305,8 @@ function ProjectImportDialog({
                             />
 
                             {analyzing
-                                ? "Analisando..."
-                                : "Analisar pacote"}
+                                ? t("Analisando...")
+                                : t("Analisar pacote")}
                         </button>
                     </div>
                 )}
@@ -327,7 +328,7 @@ function ProjectImportDialog({
                                     fontSize: 13,
                                 }}
                             >
-                                Pacote analisado com sucesso
+                                {t("Pacote analisado com sucesso")}
                             </strong>
 
                             <div
@@ -338,7 +339,7 @@ function ProjectImportDialog({
                                     opacity: 0.72,
                                 }}
                             >
-                                {analysis.filename} · {analysis.python_files.length} arquivo(s) Python encontrado(s)
+                                {analysis.python_files.length === 1 ? t("{filename} · {total} arquivo Python encontrado", { filename: analysis.filename, total: analysis.python_files.length }) : t("{filename} · {total} arquivos Python encontrados", { filename: analysis.filename, total: analysis.python_files.length })}
                             </div>
                         </div>
 
@@ -350,7 +351,7 @@ function ProjectImportDialog({
                             }}
                         >
                             <label htmlFor="development-project-import-name">
-                                Nome do projeto
+                                {t("Nome do projeto")}
                             </label>
 
                             <input
@@ -375,7 +376,7 @@ function ProjectImportDialog({
                             }}
                         >
                             <label htmlFor="development-project-import-description">
-                                Descrição
+                                {t("Descrição")}
                             </label>
 
                             <textarea
@@ -400,7 +401,7 @@ function ProjectImportDialog({
                             }}
                         >
                             <label htmlFor="development-project-import-entrypoint">
-                                EntryPoint *
+                                {t("EntryPoint *")}
                             </label>
 
                             <select
@@ -414,7 +415,7 @@ function ProjectImportDialog({
                                 }}
                             >
                                 <option value="">
-                                    Selecione explicitamente o EntryPoint
+                                    {t("Selecione explicitamente o EntryPoint")}
                                 </option>
 
                                 {analysis.python_files.map(
@@ -433,7 +434,7 @@ function ProjectImportDialog({
                             </select>
 
                             <small>
-                                A plataforma não seleciona automaticamente. A importação só é confirmada depois da sua escolha.
+                                {t("A plataforma não seleciona automaticamente. A importação só é confirmada depois da sua escolha.")}
                             </small>
                         </div>
 
@@ -455,7 +456,7 @@ function ProjectImportDialog({
                                     onFileChange(null);
                                 }}
                             >
-                                Trocar pacote
+                                {t("Trocar pacote")}
                             </button>
 
                             <div
@@ -471,7 +472,7 @@ function ProjectImportDialog({
                                     disabled={busy}
                                     onClick={onClose}
                                 >
-                                    Cancelar
+                                    {t("Cancelar")}
                                 </button>
 
                                 <button
@@ -486,8 +487,8 @@ function ProjectImportDialog({
                                     />
 
                                     {confirming
-                                        ? "Importando..."
-                                        : "Importar projeto"}
+                                        ? t("Importando...")
+                                        : t("Importar projeto")}
                                 </button>
                             </div>
                         </div>

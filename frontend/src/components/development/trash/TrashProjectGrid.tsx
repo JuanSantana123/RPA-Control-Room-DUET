@@ -59,6 +59,7 @@ import { CardGridSkeleton }
     from "../../ui/Skeletons";
 import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -182,10 +183,10 @@ function TrashProjectGrid({
 
             <EmptyState
                 icon={<Trash2 />}
-                title={trashIsEmpty ? "A Lixeira está vazia" : "Nenhum projeto encontrado"}
+                title={trashIsEmpty ? t("A Lixeira está vazia") : t("Nenhum projeto encontrado")}
                 description={trashIsEmpty
-                    ? "Projetos excluídos aparecerão aqui antes da remoção permanente."
-                    : "Tente pesquisar por outro nome, descrição ou ajuste os filtros."}
+                    ? t("Projetos excluídos aparecerão aqui antes da remoção permanente.")
+                    : t("Tente pesquisar por outro nome, descrição ou ajuste os filtros.")}
             />
         );
     }
@@ -242,7 +243,7 @@ function TrashProjectGrid({
                             <p className="robot-filename">
 
                                 {project.description ||
-                                    "Projeto de automação SAVANNAZ"}
+                                    t("Projeto de automação SAVANNAZ")}
 
                             </p>
                             
@@ -255,8 +256,8 @@ function TrashProjectGrid({
 
                                     <span>
                                         {project.base_robot_id
-                                            ? "Robô de origem"
-                                            : "Origem"}
+                                            ? t("Robô de origem")
+                                            : t("Origem")}
                                     </span>
 
 
@@ -264,9 +265,9 @@ function TrashProjectGrid({
                                         {project.base_robot_id
                                             ? (
                                                 project.base_robot_name ||
-                                                `Robot #${project.base_robot_id}`
+                                                t("Robot #{base_robot_id}", { base_robot_id: project.base_robot_id })
                                             )
-                                            : "Novo projeto"}
+                                            : t("Novo projeto")}
                                     </strong>
 
                                 </div>
@@ -278,7 +279,7 @@ function TrashProjectGrid({
                             <div className="robot-card-meta">
 
                                 <span>
-                                    Excluído por
+                                    {t("Excluído por")}
                                 </span>
 
 
@@ -287,8 +288,8 @@ function TrashProjectGrid({
                                     {project.deleted_by_name ||
                                         (
                                             project.deleted_by
-                                                ? `Usuário #${project.deleted_by}`
-                                                : "Não registrado"
+                                                ? t("Usuário #{deleted_by}", { deleted_by: project.deleted_by })
+                                                : t("Não registrado")
                                         )}
 
                                 </strong>
@@ -303,7 +304,7 @@ function TrashProjectGrid({
                             <div className="robot-card-meta">
 
                                 <span>
-                                    Data da exclusão
+                                    {t("Data da exclusão")}
                                 </span>
 
 
@@ -340,7 +341,7 @@ function TrashProjectGrid({
                                     <Button
                                         size="sm"
                                         busy={restoringProjectId === project.id}
-                                        loadingLabel="Restaurando projeto"
+                                        loadingLabel={t("Restaurando projeto")}
 
                                         disabled={
                                             restoringProjectId ===
@@ -363,7 +364,7 @@ function TrashProjectGrid({
                                         />
 
 
-                                        Restaurar
+                                        {t("Restaurar")}
 
                                     </Button>
                                 )}
@@ -379,7 +380,7 @@ function TrashProjectGrid({
                                         variant="danger"
                                         size="sm"
                                         busy={permanentlyDeletingProjectId === project.id}
-                                        loadingLabel="Excluindo projeto permanentemente"
+                                        loadingLabel={t("Excluindo projeto permanentemente")}
 
                                         disabled={
                                             permanentlyDeletingProjectId ===
@@ -403,7 +404,7 @@ function TrashProjectGrid({
                                         />
 
 
-                                        Excluir permanentemente
+                                        {t("Excluir permanentemente")}
 
                                     </Button>
                                 )}

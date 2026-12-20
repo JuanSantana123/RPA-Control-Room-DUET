@@ -37,6 +37,7 @@
 //     principal e permitir reutilização e manutenção isoladas.
 // ============================================================
 
+import { stageName } from "../../../utils/stageName.ts";
 import type {
     DragEvent,
 } from "react";
@@ -55,6 +56,7 @@ import {
 import { ArrowRight, Clock3, Code2, LockKeyhole, MessageSquare, MoveRight, PanelRightOpen, PackageCheck } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { intlLocale } from "../../../i18n/index.ts";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -337,13 +339,11 @@ function KanbanCard({
 
                     title={
                         project.checkout.checked_out_at
-                            ? `Checkout realizado em ${
-                                parseApiDateTime(
+                            ? t("Checkout realizado em {checked_out_at}", { checked_out_at: parseApiDateTime(
                                     project.checkout.checked_out_at
                                 )?.toLocaleString(
                                     intlLocale()
-                                ) || "Data não disponível"
-                            }`
+                                ) || "Data não disponível" })
                             : undefined
                     }
                 >
@@ -381,9 +381,8 @@ function KanbanCard({
                                     "nowrap",
                             }}
                         >
-                            Em edição por{" "}
-                            {project.checkout.user_name ||
-                                `Usuário #${project.checkout.user_id}`}
+                            {t("Em edição por {user_name}", { user_name: project.checkout.user_name ||
+                                `Usuário #${project.checkout.user_id}` })}
                         </div>
 
 
@@ -398,8 +397,7 @@ function KanbanCard({
                                         0.62,
                                 }}
                             >
-                                desde{" "}
-                                {parseApiDateTime(
+                                {t("desde {checked_out_at}", { checked_out_at: parseApiDateTime(
                                     project.checkout.checked_out_at
                                 )?.toLocaleString(
                                     intlLocale(),
@@ -416,7 +414,7 @@ function KanbanCard({
                                         minute:
                                             "2-digit",
                                     }
-                                ) || "Data não disponível"}
+                                ) || "Data não disponível" })}
                             </div>
                         )}
 
@@ -502,7 +500,7 @@ function KanbanCard({
                                             700,
                                     }}
                                 >
-                                    FUNC.
+                                    {t("FUNC.")}
                                 </span>{" "}
 
                                 <strong>
@@ -529,7 +527,7 @@ function KanbanCard({
                                             700,
                                     }}
                                 >
-                                    TÉC.
+                                    {t("TÉC.")}
                                 </span>{" "}
 
                                 <strong>
@@ -589,7 +587,7 @@ function KanbanCard({
 
                             <span className="kanban-card-meta-item">
                                 <Clock3 size={12} strokeWidth={1.8} aria-hidden="true" />
-                                {project.effort_hours}h
+                                {`${project.effort_hours}h`}
                             </span>
                         )}
 
@@ -659,8 +657,8 @@ function KanbanCard({
                     }}
                 >
                     {moving
-                        ? "Movendo..."
-                        : stage.name}
+                        ? t("Movendo...")
+                        : stageName(stage.name)}
                 </span>
 
 
@@ -681,7 +679,7 @@ function KanbanCard({
                                 0.65,
                         }}
                     >
-                        BLOQUEADO
+                        {t("BLOQUEADO")}
                     </span>
                 )}
 
@@ -727,7 +725,7 @@ function KanbanCard({
 
                 >
                     <PanelRightOpen size={14} strokeWidth={1.9} aria-hidden="true" />
-                    Detalhes
+                    {t("Detalhes")}
                 </Button>
 
 
@@ -749,7 +747,7 @@ function KanbanCard({
 
                 >
                     <Code2 size={14} strokeWidth={1.9} aria-hidden="true" />
-                    Abrir Studio
+                    {t("Abrir Studio")}
                 </Button>
 
 
@@ -776,17 +774,17 @@ function KanbanCard({
 
                     >
                         <PackageCheck size={14} strokeWidth={1.9} aria-hidden="true" />
-                        Publicar
+                        {t("Publicar")}
                     </Button>
                 )}
 
                 {draggable && (
                     <details className="kanban-card-move">
-                        <summary aria-label={`Mover ${project.name} para outra etapa`}>
+                        <summary aria-label={t("Mover {name} para outra etapa", { name: project.name })}>
                             <MoveRight size={14} strokeWidth={1.9} aria-hidden="true" />
-                            Mover
+                            {t("Mover")}
                         </summary>
-                        <div className="kanban-card-move__menu" role="menu" aria-label="Etapas disponíveis">
+                        <div className="kanban-card-move__menu" role="menu" aria-label={t("Etapas disponíveis")}>
                             {stages
                                 .filter((target) => target.id !== stage.id && target.code !== "PUBLISHED")
                                 .map((target) => (
@@ -799,7 +797,7 @@ function KanbanCard({
                                             void onMove(project, target);
                                         }}
                                     >
-                                        {target.name}
+                                        {stageName(target.name)}
                                     </button>
                                 ))}
                         </div>

@@ -60,6 +60,7 @@ import type {
     DevelopmentProject,
     ExecutionAgent,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -321,7 +322,7 @@ function useDevelopmentExecution({
             setExecutionError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível carregar os Agents disponíveis."
+                    t("Não foi possível carregar os Agents disponíveis.")
                 )
             );
 
@@ -441,7 +442,7 @@ function useDevelopmentExecution({
 
                     throw new Error(
                         response.data?.message ||
-                        "O Control Room não conseguiu iniciar a execução."
+                        t("O Control Room não conseguiu iniciar a execução.")
                     );
                 }
 
@@ -470,13 +471,13 @@ function useDevelopmentExecution({
                 ) {
 
                     setExecutionMessage(
-                        `Projeto "${projectName}" adicionado à fila do Agent ${agentId}.`
+                        t("Projeto \"{projectName}\" adicionado à fila do Agent {agentId}.", { projectName, agentId })
                     );
 
                 } else {
 
                     setExecutionMessage(
-                        `Projeto "${projectName}" iniciado no Agent ${agentId}` +
+                        t("Projeto \"{projectName}\" iniciado no Agent {agentId}", { projectName, agentId }) +
                         (
                             pid
                                 ? ` (PID ${pid}).`
@@ -510,7 +511,7 @@ function useDevelopmentExecution({
                 setExecutionError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível executar o projeto."
+                        t("Não foi possível executar o projeto.")
                     )
                 );
 

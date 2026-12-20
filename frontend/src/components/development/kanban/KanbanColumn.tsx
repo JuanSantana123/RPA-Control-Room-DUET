@@ -47,6 +47,7 @@
 //     dentro de Development.tsx.
 // ============================================================
 
+import { stageName } from "../../../utils/stageName.ts";
 import type {
     DragEvent,
 } from "react";
@@ -60,6 +61,7 @@ import type {
     DevelopmentProject,
     DevelopmentStage,
 } from "../../../types/development";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -351,7 +353,7 @@ function KanbanColumn({
                                 1.3,
                         }}
                     >
-                        {stage.name}
+                        {stageName(stage.name)}
                     </div>
 
 
@@ -369,11 +371,11 @@ function KanbanColumn({
                     >
 
                         {publishedStage
-                            ? "Publicação protegida"
+                            ? t("Publicação protegida")
                             : (
                                 canMoveDevelopmentStage
-                                    ? "Arraste projetos para esta etapa"
-                                    : "Somente leitura"
+                                    ? t("Arraste projetos para esta etapa")
+                                    : t("Somente leitura")
                             )}
 
                     </div>
@@ -391,8 +393,8 @@ function KanbanColumn({
                     // a relação entre quantidade visível e total.
                     title={
                         search.trim()
-                            ? `${stage.projects.length} visíveis de ${stage.total_projects}`
-                            : `${stage.total_projects} projetos`
+                            ? t("{total} visíveis de {total_projects}", { total: stage.projects.length, total_projects: stage.total_projects })
+                            : stage.total_projects === 1 ? t("{total_projects} projeto", { total_projects: stage.total_projects }) : t("{total_projects} projetos", { total_projects: stage.total_projects })
                     }
 
                     style={{
@@ -514,8 +516,8 @@ function KanbanColumn({
                     >
 
                         {search.trim()
-                            ? "Nenhum projeto encontrado nesta etapa."
-                            : "Nenhum projeto nesta etapa."}
+                            ? t("Nenhum projeto encontrado nesta etapa.")
+                            : t("Nenhum projeto nesta etapa.")}
 
                     </div>
 

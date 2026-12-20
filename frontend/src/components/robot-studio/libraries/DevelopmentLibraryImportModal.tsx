@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 
 import "./DevelopmentLibraryImportModal.css";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -268,7 +269,7 @@ function DevelopmentLibraryImportModal({
                 );
 
                 setLocalError(
-                    "Selecione um arquivo ZIP válido."
+                    t("Selecione um arquivo ZIP válido.")
                 );
 
                 return;
@@ -352,7 +353,7 @@ function DevelopmentLibraryImportModal({
             ) {
 
                 setLocalError(
-                    "Selecione o ZIP da biblioteca."
+                    t("Selecione o ZIP da biblioteca.")
                 );
 
                 return;
@@ -364,7 +365,7 @@ function DevelopmentLibraryImportModal({
             ) {
 
                 setLocalError(
-                    "Informe o nome da biblioteca."
+                    t("Informe o nome da biblioteca.")
                 );
 
                 return;
@@ -376,7 +377,7 @@ function DevelopmentLibraryImportModal({
             ) {
 
                 setLocalError(
-                    "Informe o import_name da biblioteca."
+                    t("Informe o import_name da biblioteca.")
                 );
 
                 return;
@@ -447,19 +448,17 @@ function DevelopmentLibraryImportModal({
                         <span
                             className="development-library-import-eyebrow"
                         >
-                            PROJECT LIBRARY
+                            {t("PROJECT LIBRARY")}
                         </span>
 
                         <h2
                             id="development-library-import-title"
                         >
-                            Importar biblioteca
+                            {t("Importar biblioteca")}
                         </h2>
 
                         <p>
-                            Importe um pacote ZIP diretamente
-                            para a Working Copy deste projeto.
-                            Nenhuma versão será publicada agora.
+                            {t("Importe um pacote ZIP diretamente para a Working Copy deste projeto. Nenhuma versão será publicada agora.")}
                         </p>
                     </div>
 
@@ -473,7 +472,7 @@ function DevelopmentLibraryImportModal({
                         disabled={
                             busy
                         }
-                        aria-label="Fechar"
+                        aria-label={t("Fechar")}
                     >
                         <X
                             size={17}
@@ -588,13 +587,13 @@ function DevelopmentLibraryImportModal({
                             <strong>
                                 {file
                                     ? file.name
-                                    : "Selecione ou arraste o ZIP"}
+                                    : t("Selecione ou arraste o ZIP")}
                             </strong>
 
                             <small>
                                 {file
-                                    ? `${formatarTamanho(file.size)} · pacote pronto para validação`
-                                    : "O pacote deve conter o namespace Python da biblioteca na raiz."}
+                                    ? t("{size} · pacote pronto para validação", { size: formatarTamanho(file.size) })
+                                    : t("O pacote deve conter o namespace Python da biblioteca na raiz.")}
                             </small>
                         </span>
 
@@ -603,8 +602,8 @@ function DevelopmentLibraryImportModal({
                             className="development-library-import-dropzone-action"
                         >
                             {file
-                                ? "Trocar"
-                                : "Selecionar"}
+                                ? t("Trocar")
+                                : t("Selecionar")}
                         </span>
                     </button>
 
@@ -622,14 +621,11 @@ function DevelopmentLibraryImportModal({
 
                         <div>
                             <strong>
-                                Importação em Desenvolvimento
+                                {t("Importação em Desenvolvimento")}
                             </strong>
 
                             <span>
-                                O código será criado somente
-                                como Working Copy. A publicação
-                                para Produção acontecerá junto
-                                ao Release do projeto.
+                                {t("O código será criado somente como Working Copy. A publicação para Produção acontecerá junto ao Release do projeto.")}
                             </span>
                         </div>
                     </div>
@@ -643,7 +639,7 @@ function DevelopmentLibraryImportModal({
                         className="development-library-import-field"
                     >
                         <span>
-                            Nome
+                            {t("Nome")}
                         </span>
 
                         <input
@@ -654,7 +650,7 @@ function DevelopmentLibraryImportModal({
                             disabled={
                                 busy
                             }
-                            placeholder="Ex.: Logging Core"
+                            placeholder={t("Ex.: Logging Core")}
                             onChange={(event) => {
 
                                 const value =
@@ -725,8 +721,7 @@ function DevelopmentLibraryImportModal({
                         />
 
                         <small>
-                            Namespace Python do pacote.
-                            Exemplo: from logging_core import ...
+                            {t("Namespace Python do pacote. Exemplo: from logging_core import ...")}
                         </small>
                     </label>
 
@@ -739,9 +734,9 @@ function DevelopmentLibraryImportModal({
                         className="development-library-import-field"
                     >
                         <span>
-                            Descrição
+                            {t("Descrição")}
                             <em>
-                                opcional
+                                {t("opcional")}
                             </em>
                         </span>
 
@@ -752,7 +747,7 @@ function DevelopmentLibraryImportModal({
                             disabled={
                                 busy
                             }
-                            placeholder="Responsabilidade desta biblioteca..."
+                            placeholder={t("Responsabilidade desta biblioteca...")}
                             onChange={(event) => {
 
                                 setDescription(
@@ -799,7 +794,7 @@ function DevelopmentLibraryImportModal({
                             cancelar
                         }
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </button>
 
 
@@ -817,8 +812,8 @@ function DevelopmentLibraryImportModal({
                         }
                     >
                         {busy
-                            ? "Importando..."
-                            : "Importar para o projeto"}
+                            ? t("Importando...")
+                            : t("Importar para o projeto")}
                     </button>
                 </footer>
             </section>

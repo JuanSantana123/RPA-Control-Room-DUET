@@ -19,6 +19,7 @@ import {
 } from "../../hooks/robot-studio/useRobotStudioTerminal";
 
 import "./RobotStudioTerminal.css";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -141,7 +142,7 @@ export default function RobotStudioTerminal({
     const terminalInput = container.querySelector<HTMLTextAreaElement>(
       ".xterm-helper-textarea",
     );
-    terminalInput?.setAttribute("aria-label", "Entrada do terminal");
+    terminalInput?.setAttribute("aria-label", t("Entrada do terminal"));
 
 
     /*
@@ -280,7 +281,7 @@ export default function RobotStudioTerminal({
       <div className="studio-terminal__header">
 
         <span>
-          TERMINAL
+          {t("TERMINAL")}
         </span>
 
         <span
@@ -290,12 +291,12 @@ export default function RobotStudioTerminal({
           }
         >
           {status === "connected"
-            ? "Conectado"
+            ? t("Conectado")
             : status === "connecting"
-              ? "Conectando..."
+              ? t("Conectando...")
               : status === "error"
-                ? "Erro"
-                : "Desconectado"}
+                ? t("Erro")
+                : t("Desconectado")}
         </span>
 
       </div>
@@ -306,7 +307,7 @@ export default function RobotStudioTerminal({
         <div className="studio-terminal__disabled">
 
           {disabledMessage ||
-            "Faça Checkout do projeto para utilizar o terminal."}
+            t("Faça Checkout do projeto para utilizar o terminal.")}
 
         </div>
 

@@ -208,7 +208,7 @@ export const styles: RobotStudioStyles = {
     sidebarHeader: {
         height: 36,
         minHeight: 36,
-        padding: "0 9px 0 13px",
+        get padding() { return "0 9px 0 13px"; },
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
@@ -383,7 +383,7 @@ export const styles: RobotStudioStyles = {
 
     sidebarFooter: {
         minHeight: 42,
-        padding: "8px 12px",
+        get padding() { return "8px 12px"; },
         borderTop: "1px solid var(--studio-surface-hover)",
         display: "flex",
         flexDirection: "column",
@@ -427,7 +427,7 @@ export const styles: RobotStudioStyles = {
         flex: 1,
         minWidth: 0,
         height: "100%",
-        padding: "0 7px 0 10px",
+        get padding() { return "0 7px 0 10px"; },
         border: "none",
         background: "transparent",
         color: "var(--studio-text-secondary)",
@@ -488,7 +488,7 @@ export const styles: RobotStudioStyles = {
     outputHeader: {
         minHeight: 34,
         height: 34,
-        padding: "0 8px 0 13px",
+        get padding() { return "0 8px 0 13px"; },
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
@@ -509,7 +509,7 @@ export const styles: RobotStudioStyles = {
         flex: 1,
         minHeight: 0,
         overflow: "auto",
-        padding: "8px 12px",
+        get padding() { return "8px 12px"; },
         fontFamily: "Consolas, 'Courier New', monospace",
         fontSize: 12,
         lineHeight: 1.55,
@@ -545,7 +545,7 @@ export const styles: RobotStudioStyles = {
     },
 
     modalCard: {
-        width: "min(520px, calc(100vw - 40px))",
+        get width() { return "min(520px, calc(100vw - 40px))"; },
         border: "1px solid var(--modal-border)",
         borderRadius: "var(--modal-radius)",
         background: "var(--modal-surface)",
@@ -554,7 +554,7 @@ export const styles: RobotStudioStyles = {
     },
 
     modalHeader: {
-        padding: "20px 22px 16px",
+        get padding() { return "20px 22px 16px"; },
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "space-between",
@@ -599,7 +599,7 @@ export const styles: RobotStudioStyles = {
     },
 
     modalBody: {
-        padding: "18px 22px 20px",
+        get padding() { return "18px 22px 20px"; },
         display: "flex",
         flexDirection: "column",
         gap: 15,
@@ -631,7 +631,7 @@ export const styles: RobotStudioStyles = {
         width: "100%",
         minHeight: 82,
         resize: "vertical",
-        padding: "10px 11px",
+        get padding() { return "10px 11px"; },
         border: "1px solid var(--studio-border)",
         borderRadius: 7,
         outline: "none",
@@ -651,7 +651,7 @@ export const styles: RobotStudioStyles = {
     },
 
     modalError: {
-        padding: "9px 11px",
+        get padding() { return "9px 11px"; },
         border: "1px solid color-mix(in srgb, var(--studio-danger) 45%, var(--studio-border))",
         borderRadius: 7,
         background: "var(--studio-danger-soft)",
@@ -661,7 +661,7 @@ export const styles: RobotStudioStyles = {
     },
 
     modalFooter: {
-        padding: "14px 22px",
+        get padding() { return "14px 22px"; },
         display: "flex",
         justifyContent: "flex-end",
         gap: 9,
@@ -698,8 +698,8 @@ export const styles: RobotStudioStyles = {
     // ========================================================
 
     modalCardWide: {
-        width: "min(760px, calc(100vw - 40px))",
-        maxHeight: "min(760px, calc(100vh - 48px))",
+        get width() { return "min(760px, calc(100vw - 40px))"; },
+        get maxHeight() { return "min(760px, calc(100vh - 48px))"; },
         display: "flex",
         flexDirection: "column",
         border: "1px solid var(--modal-border)",
@@ -751,7 +751,7 @@ export const styles: RobotStudioStyles = {
 
     existingLibrariesBody: {
         minHeight: 180,
-        padding: "16px 20px",
+        get padding() { return "16px 20px"; },
         display: "flex",
         flexDirection: "column",
         gap: 12,
@@ -824,7 +824,7 @@ export const styles: RobotStudioStyles = {
 
 
     libraryAlreadyBadge: {
-        padding: "2px 6px",
+        get padding() { return "2px 6px"; },
         border: "1px solid var(--studio-border-strong)",
         borderRadius: 999,
         color: "var(--studio-text-secondary)",
@@ -867,7 +867,7 @@ export const styles: RobotStudioStyles = {
 
     oldVersionWarning: {
         marginLeft: 27,
-        padding: "8px 10px",
+        get padding() { return "8px 10px"; },
         border: "1px solid color-mix(in srgb, var(--studio-warning) 45%, var(--studio-border))",
         borderRadius: 6,
         display: "flex",

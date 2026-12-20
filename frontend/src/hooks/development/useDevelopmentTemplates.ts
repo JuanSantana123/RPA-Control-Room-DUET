@@ -35,6 +35,7 @@ import type {
     AutomationTemplate,
     AutomationTemplateVersion,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseDevelopmentTemplatesResult {
@@ -207,7 +208,7 @@ function useDevelopmentTemplates(
                         setTemplatesError(
                             getApiErrorMessage(
                                 error,
-                                "Não foi possível carregar os Templates."
+                                t("Não foi possível carregar os Templates.")
                             )
                         );
                     }

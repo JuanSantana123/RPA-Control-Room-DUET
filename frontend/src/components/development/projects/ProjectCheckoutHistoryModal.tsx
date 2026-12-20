@@ -5,6 +5,7 @@ import type { DevelopmentProject } from "../../../types/development";
 import type { ProjectCheckoutHistoryEvent } from "../../../hooks/development/useProjectCheckoutHistory";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import { intlLocale } from "../../../i18n/index.ts";
+import { t } from "../../../i18n/index.ts";
 
 interface ProjectCheckoutHistoryModalProps {
     project: DevelopmentProject | null;
@@ -16,7 +17,7 @@ interface ProjectCheckoutHistoryModalProps {
 
 const formatDateTime = (value: string | null): string => {
     if (!value) {
-        return "Data não informada";
+        return t("Data não informada");
     }
 
     const date = new Date(value);
@@ -32,9 +33,9 @@ const eventPresentation = (
 ) => {
     if (event.event_type === "checkout") {
         return {
-            label: "Checkout",
+            label: t("Checkout"),
             icon: <LockKeyhole size={16} strokeWidth={1.8} />,
-            description: `${event.actor_user_name} reservou o projeto para edição.`,
+            description: t("{actor_user_name} reservou o projeto para edição.", { actor_user_name: event.actor_user_name }),
         };
     }
 
@@ -42,18 +43,18 @@ const eventPresentation = (
         return {
             label: "Check-in",
             icon: <LockKeyholeOpen size={16} strokeWidth={1.8} />,
-            description: `${event.actor_user_name} liberou o projeto.`,
+            description: t("{actor_user_name} liberou o projeto.", { actor_user_name: event.actor_user_name }),
         };
     }
 
     const owner = event.checkout_owner_user_name;
     return {
-        label: "Force Release",
+        label: t("Force Release"),
         icon: <ShieldAlert size={16} strokeWidth={1.8} />,
         description:
             event.actor_user_name === owner
-                ? `${event.actor_user_name} forçou a liberação do Checkout.`
-                : `${event.actor_user_name} liberou administrativamente o Checkout de ${owner}.`,
+                ? t("{actor_user_name} forçou a liberação do Checkout.", { actor_user_name: event.actor_user_name })
+                : t("{actor_user_name} liberou administrativamente o Checkout de {owner}.", { actor_user_name: event.actor_user_name, owner }),
     };
 };
 
@@ -101,10 +102,10 @@ function ProjectCheckoutHistoryModal({
                 <header className="execution-modal-header ui-modal-header">
                     <div>
                         <span className="page-eyebrow">
-                            RASTREABILIDADE
+                            {t("RASTREABILIDADE")}
                         </span>
                         <h2 id="checkout-history-title">
-                            Histórico de Checkout
+                            {t("Histórico de Checkout")}
                         </h2>
                         <p>
                             {project.name}
@@ -115,8 +116,8 @@ function ProjectCheckoutHistoryModal({
                         type="button"
                         className="icon-button"
                         onClick={onClose}
-                        title="Fechar histórico"
-                        aria-label="Fechar histórico de Checkout"
+                        title={t("Fechar histórico")}
+                        aria-label={t("Fechar histórico de Checkout")}
                     >
                         <X size={18} strokeWidth={1.8} />
                     </button>
@@ -132,7 +133,7 @@ function ProjectCheckoutHistoryModal({
                 >
                     {loading && (
                         <div className="panel-empty-state">
-                            Carregando histórico...
+                            {t("Carregando histórico...")}
                         </div>
                     )}
 
@@ -146,7 +147,7 @@ function ProjectCheckoutHistoryModal({
                         <div className="panel-empty-state">
                             <History size={22} strokeWidth={1.7} />
                             <p>
-                                Nenhum evento de Checkout foi registrado ainda.
+                                {t("Nenhum evento de Checkout foi registrado ainda.")}
                             </p>
                         </div>
                     )}

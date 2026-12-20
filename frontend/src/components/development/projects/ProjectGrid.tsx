@@ -62,6 +62,7 @@ import EmptyState from "../../ui/EmptyState";
 import type {
     DevelopmentProject,
 } from "../../../types/development";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -208,7 +209,7 @@ const getStatusLabel = (
         "modified"
     ) {
 
-        return "Alterações em desenvolvimento";
+        return t("Alterações em desenvolvimento");
     }
 
 
@@ -219,13 +220,13 @@ const getStatusLabel = (
     ) {
 
         return project.base_version
-            ? `Base: v${project.base_version}`
-            : "Publicado";
+            ? t("Base: v{base_version}", { base_version: project.base_version })
+            : t("Publicado");
     }
 
 
     // Projeto ainda sem publicação.
-    return "Não publicado";
+    return t("Não publicado");
 };
 
 
@@ -281,10 +282,10 @@ function ProjectGrid({
 
             <EmptyState
                 icon={<Code2 />}
-                title={projectListIsEmpty ? "Nenhum projeto em desenvolvimento" : "Nenhum projeto encontrado"}
+                title={projectListIsEmpty ? t("Nenhum projeto em desenvolvimento") : t("Nenhum projeto encontrado")}
                 description={projectListIsEmpty
-                    ? "Crie um projeto para começar a desenvolver uma nova automação."
-                    : "Tente pesquisar por outro nome, descrição ou ajuste os filtros."}
+                    ? t("Crie um projeto para começar a desenvolver uma nova automação.")
+                    : t("Tente pesquisar por outro nome, descrição ou ajuste os filtros.")}
             />
         );
     }
@@ -346,10 +347,10 @@ function ProjectGrid({
                                         );
                                     }}
 
-                                    title="Opções do projeto"
+                                    title={t("Opções do projeto")}
 
                                     aria-label={
-                                        `Opções do projeto ${project.name}`
+                                        t("Opções do projeto {name}", { name: project.name })
                                     }
 
                                     aria-haspopup="menu"
@@ -385,7 +386,7 @@ function ProjectGrid({
                             <p className="robot-filename">
 
                                 {project.description ||
-                                    "Projeto de automação SAVANNAZ"}
+                                    t("Projeto de automação SAVANNAZ")}
 
                             </p>
 
@@ -398,8 +399,8 @@ function ProjectGrid({
 
                                 <span>
                                     {project.base_robot_id
-                                        ? "Robô de origem"
-                                        : "Origem"}
+                                        ? t("Robô de origem")
+                                        : t("Origem")}
                                 </span>
 
 
@@ -407,9 +408,9 @@ function ProjectGrid({
                                     {project.base_robot_id
                                         ? (
                                             project.base_robot_name ||
-                                            `Robot #${project.base_robot_id}`
+                                            t("Robot #{base_robot_id}", { base_robot_id: project.base_robot_id })
                                         )
-                                        : "Novo projeto"}
+                                        : t("Novo projeto")}
                                 </strong>
 
                             </div>
@@ -422,7 +423,7 @@ function ProjectGrid({
                             <div className="robot-card-meta">
 
                                 <span>
-                                    Status
+                                    {t("Status")}
                                 </span>
 
 
@@ -436,18 +437,16 @@ function ProjectGrid({
 
                             {/* SAVANNAZ_PROJECT_CHECKOUT_V22_20261002:PROJECT_GRID */}
                             <div className="robot-card-meta">
-                                <span>Checkout</span>
+                                <span>{t("Checkout")}</span>
                                 <strong>
                                     {checkoutStates[project.id] === undefined
-                                        ? "Consultando..."
+                                        ? t("Consultando...")
                                         : checkoutStates[project.id]?.checked_out
-                                            ? `Em edição por ${
-                                                checkoutStates[project.id]?.owns_checkout
+                                            ? t("Em edição por {user_name}", { user_name: checkoutStates[project.id]?.owns_checkout
                                                     ? "você"
                                                     : checkoutStates[project.id]?.checkout?.user_name ||
-                                                    "outro usuário"
-                                            }`
-                                            : "Disponível"}
+                                                    "outro usuário" })
+                                            : t("Disponível")}
                                 </strong>
                             </div>
 
@@ -480,7 +479,7 @@ function ProjectGrid({
                                     strokeWidth={1.9}
                                 />
 
-                                Abrir no Studio
+                                {t("Abrir no Studio")}
 
                             </Button>
 
@@ -513,7 +512,7 @@ function ProjectGrid({
                                             );
                                         }}
 
-                                        title="Abrir o Workspace em uma IDE externa"
+                                        title={t("Abrir o Workspace em uma IDE externa")}
                                     >
 
                                         <ExternalLink
@@ -522,8 +521,8 @@ function ProjectGrid({
                                         />
 
                                         {openingIdeProjectId === project.id
-                                            ? "Abrindo..."
-                                            : "Abrir em IDE"}
+                                            ? t("Abrindo...")
+                                            : t("Abrir em IDE")}
 
                                     </button>
                                 )}
@@ -556,7 +555,7 @@ function ProjectGrid({
                                         strokeWidth={1.9}
                                     />
 
-                                    Executar
+                                    {t("Executar")}
 
                                 </Button>
                             )}
@@ -569,9 +568,9 @@ function ProjectGrid({
                                 onClick={() => {
                                     onOpenCheckoutHistory(project);
                                 }}
-                                title="Ver histórico de Checkout"
+                                title={t("Ver histórico de Checkout")}
                             >
-                                Histórico
+                                {t("Histórico")}
                             </button>
 </div>
 

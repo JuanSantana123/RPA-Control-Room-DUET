@@ -59,6 +59,7 @@ import {
     updateFileContent,
 } from "../../utils/robotStudioTree";
 import { useInteraction } from "../../context/useInteraction";
+import { intlLocale, t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -337,7 +338,7 @@ export function useRobotStudioWorkspace({
                         (current) => [
                             ...current,
 
-                            "[SAVANNAZ] Workspace carregado do Control Room.",
+                            t("[SAVANNAZ] Workspace carregado do Control Room."),
                         ]
                     );
 
@@ -351,7 +352,7 @@ export function useRobotStudioWorkspace({
 
                     const mensagem = getApiErrorMessage(
                         err,
-                        "Não foi possível carregar o workspace."
+                        t("Não foi possível carregar o workspace.")
                     );
 
 
@@ -359,7 +360,7 @@ export function useRobotStudioWorkspace({
                         (current) => [
                             ...current,
 
-                            `[SAVANNAZ] ERRO: ${mensagem}`,
+                            t("[SAVANNAZ] ERRO: {mensagem}", { mensagem }),
                         ]
                     );
                 }
@@ -404,7 +405,7 @@ export function useRobotStudioWorkspace({
                 setOutputLines(
                     (current) => [
                         ...current,
-                        `[SAVANNAZ] ${node.name} é um arquivo não textual. Use Download ou abra o projeto na IDE externa.`,
+                        t("[SAVANNAZ] {name} é um arquivo não textual. Use Download ou abra o projeto na IDE externa.", { name: node.name }),
                     ]
                 );
 
@@ -496,7 +497,7 @@ export function useRobotStudioWorkspace({
 
                 const mensagem = getApiErrorMessage(
                         err,
-                        "Não foi possível abrir o arquivo."
+                        t("Não foi possível abrir o arquivo.")
                     );
 
 
@@ -504,7 +505,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO: {mensagem}", { mensagem }),
                     ]
                 );
             }
@@ -672,7 +673,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ${activeFile.name} salvo às ${new Date().toLocaleTimeString()}.`,
+                        t("[SAVANNAZ] {name} salvo às {hora}.", { name: activeFile.name, hora: new Date().toLocaleTimeString(intlLocale()) }),
                     ]
                 );
 
@@ -698,7 +699,7 @@ export function useRobotStudioWorkspace({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível salvar o arquivo."
+                        t("Não foi possível salvar o arquivo.")
                     );
 
 
@@ -706,7 +707,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO AO SALVAR: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO AO SALVAR: {mensagem}", { mensagem }),
                     ]
                 );
             }
@@ -789,7 +790,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Selecione uma biblioteca para criar arquivos dentro dela.",
+                        t("[SAVANNAZ] Selecione uma biblioteca para criar arquivos dentro dela."),
                     ]
                 );
 
@@ -800,7 +801,7 @@ export function useRobotStudioWorkspace({
             const name =
                 window
                     .prompt(
-                        "Nome do novo arquivo:"
+                        t("Nome do novo arquivo:")
                     )
                     ?.trim();
 
@@ -887,7 +888,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Arquivo criado: ${path}`,
+                        t("[SAVANNAZ] Arquivo criado: {path}", { path }),
                     ]
                 );
 
@@ -913,7 +914,7 @@ export function useRobotStudioWorkspace({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível criar o arquivo."
+                        t("Não foi possível criar o arquivo.")
                     );
 
 
@@ -921,7 +922,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO: {mensagem}", { mensagem }),
                     ]
                 );
             }
@@ -947,7 +948,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] Use o botão 'Lib' para criar ou adicionar uma biblioteca.",
+                        t("[SAVANNAZ] Use o botão 'Lib' para criar ou adicionar uma biblioteca."),
                     ]
                 );
 
@@ -958,7 +959,7 @@ export function useRobotStudioWorkspace({
             const name =
                 window
                     .prompt(
-                        "Nome da nova pasta:"
+                        t("Nome da nova pasta:")
                     )
                     ?.trim();
 
@@ -1047,7 +1048,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Pasta criada: ${path}`,
+                        t("[SAVANNAZ] Pasta criada: {path}", { path }),
                     ]
                 );
 
@@ -1073,7 +1074,7 @@ export function useRobotStudioWorkspace({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível criar a pasta."
+                        t("Não foi possível criar a pasta.")
                     );
 
 
@@ -1081,7 +1082,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO: {mensagem}", { mensagem }),
                     ]
                 );
             }
@@ -1136,7 +1137,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] main.py não pode ser renomeado.",
+                        t("[SAVANNAZ] main.py não pode ser renomeado."),
                     ]
                 );
 
@@ -1163,7 +1164,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] __init__.py da raiz de uma Biblioteca não pode ser renomeado.",
+                        t("[SAVANNAZ] __init__.py da raiz de uma Biblioteca não pode ser renomeado."),
                     ]
                 );
 
@@ -1174,7 +1175,7 @@ export function useRobotStudioWorkspace({
             const novoNome =
                 window
                     .prompt(
-                        `Novo nome para "${node.name}":`,
+                        t("Novo nome para \"{name}\":", { name: node.name }),
                         node.name
                     )
                     ?.trim();
@@ -1217,7 +1218,7 @@ export function useRobotStudioWorkspace({
                 if (!newPath) {
 
                     throw new Error(
-                        "O backend não retornou o novo caminho do item."
+                        t("O backend não retornou o novo caminho do item.")
                     );
                 }
 
@@ -1369,7 +1370,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Renomeado: ${oldPath} → ${newPath}`,
+                        t("[SAVANNAZ] Renomeado: {oldPath} → {newPath}", { oldPath, newPath }),
                     ]
                 );
 
@@ -1395,7 +1396,7 @@ export function useRobotStudioWorkspace({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível renomear o item."
+                        t("Não foi possível renomear o item.")
                     );
 
 
@@ -1403,7 +1404,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO AO RENOMEAR: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO AO RENOMEAR: {mensagem}", { mensagem }),
                     ]
                 );
             }
@@ -1435,7 +1436,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        "[SAVANNAZ] main.py não pode ser excluído.",
+                        t("[SAVANNAZ] main.py não pode ser excluído."),
                     ]
                 );
 
@@ -1460,19 +1461,19 @@ export function useRobotStudioWorkspace({
             const confirmado = await confirm({
                 title:
                     node.type === "folder"
-                        ? `Excluir a pasta “${node.name}”?`
-                        : `Excluir o arquivo “${node.name}”?`,
+                        ? t("Excluir a pasta “{name}”?", { name: node.name })
+                        : t("Excluir o arquivo “{name}”?", { name: node.name }),
                 description:
                     node.type === "folder"
-                        ? "Todo o conteúdo da pasta também será excluído do projeto."
-                        : "O arquivo será removido do workspace do projeto.",
+                        ? t("Todo o conteúdo da pasta também será excluído do projeto.")
+                        : t("O arquivo será removido do workspace do projeto."),
                 detail: possuiAlteracaoNaoSalva
-                    ? "Existem alterações não salvas neste item e elas serão perdidas."
-                    : "Esta ação não pode ser desfeita.",
+                    ? t("Existem alterações não salvas neste item e elas serão perdidas.")
+                    : t("Esta ação não pode ser desfeita."),
                 confirmLabel:
                     node.type === "folder"
-                        ? "Excluir pasta"
-                        : "Excluir arquivo",
+                        ? t("Excluir pasta")
+                        : t("Excluir arquivo"),
                 tone: "danger",
             });
 
@@ -1649,7 +1650,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] Excluído: ${deletedPath}`,
+                        t("[SAVANNAZ] Excluído: {deletedPath}", { deletedPath }),
                     ]
                 );
 
@@ -1675,7 +1676,7 @@ export function useRobotStudioWorkspace({
                 const mensagem =
                     getApiErrorMessage(
                         err,
-                        "Não foi possível excluir o item."
+                        t("Não foi possível excluir o item.")
                     );
 
 
@@ -1683,7 +1684,7 @@ export function useRobotStudioWorkspace({
                     (current) => [
                         ...current,
 
-                        `[SAVANNAZ] ERRO AO EXCLUIR: ${mensagem}`,
+                        t("[SAVANNAZ] ERRO AO EXCLUIR: {mensagem}", { mensagem }),
                     ]
                 );
             }

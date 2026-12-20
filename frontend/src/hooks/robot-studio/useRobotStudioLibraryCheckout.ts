@@ -29,6 +29,7 @@ import type {
 import {
     getApiErrorMessage,
 } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotStudioLibraryCheckoutParams {
@@ -105,7 +106,7 @@ export function useRobotStudioLibraryCheckout({
                     ...current,
                     `[SAVANNAZ] ${getApiErrorMessage(
                         error,
-                        "Não foi possível consultar o Checkout das bibliotecas."
+                        t("Não foi possível consultar o Checkout das bibliotecas.")
                     )}`,
                 ]);
             }
@@ -214,13 +215,13 @@ export function useRobotStudioLibraryCheckout({
     ): string => {
         if (!canWriteWorkspace) {
             return workspaceMessage ||
-                "Faça Checkout do projeto para editar.";
+                t("Faça Checkout do projeto para editar.");
         }
 
         const state = getStateForPath(path);
 
         if (!state) {
-            return "Faça Checkout da biblioteca para editar seus arquivos.";
+            return t("Faça Checkout da biblioteca para editar seus arquivos.");
         }
 
         if (state.owns_checkout) {
@@ -230,12 +231,12 @@ export function useRobotStudioLibraryCheckout({
         if (state.checked_out) {
             const owner =
                 state.checkout?.user_name ||
-                "outro usuário";
+                t("outro usuário");
 
-            return `Biblioteca em edição por ${owner}.`;
+            return t("Biblioteca em edição por {owner}.", { owner });
         }
 
-        return "Faça Checkout da biblioteca para editar seus arquivos.";
+        return t("Faça Checkout da biblioteca para editar seus arquivos.");
     }, [
         canWriteWorkspace,
         getStateForPath,
@@ -275,14 +276,14 @@ export function useRobotStudioLibraryCheckout({
 
             setOutputLines((current) => [
                 ...current,
-                `[SAVANNAZ] Checkout da biblioteca ${state.library_name} adquirido.`,
+                t("[SAVANNAZ] Checkout da biblioteca {library_name} adquirido.", { library_name: state.library_name }),
             ]);
         } catch (error: unknown) {
             setOutputLines((current) => [
                 ...current,
                 `[SAVANNAZ] ${getApiErrorMessage(
                     error,
-                    "Não foi possível fazer Checkout da biblioteca."
+                    t("Não foi possível fazer Checkout da biblioteca.")
                 )}`,
             ]);
 
@@ -324,7 +325,7 @@ export function useRobotStudioLibraryCheckout({
         if (hasDirtyFiles) {
             setOutputLines((current) => [
                 ...current,
-                `[SAVANNAZ] CHECK-IN DA LIBRARY BLOQUEADO: salve as alterações de ${state.library_name} antes de liberar o Checkout.`,
+                t("[SAVANNAZ] CHECK-IN DA LIBRARY BLOQUEADO: salve as alterações de {library_name} antes de liberar o Checkout.", { library_name: state.library_name }),
             ]);
             return;
         }
@@ -347,14 +348,14 @@ export function useRobotStudioLibraryCheckout({
 
             setOutputLines((current) => [
                 ...current,
-                `[SAVANNAZ] Check-in da biblioteca ${state.library_name} realizado. O draft foi preservado e nenhuma versão foi publicada.`,
+                t("[SAVANNAZ] Check-in da biblioteca {library_name} realizado. O draft foi preservado e nenhuma versão foi publicada.", { library_name: state.library_name }),
             ]);
         } catch (error: unknown) {
             setOutputLines((current) => [
                 ...current,
                 `[SAVANNAZ] ${getApiErrorMessage(
                     error,
-                    "Não foi possível fazer Check-in da biblioteca."
+                    t("Não foi possível fazer Check-in da biblioteca.")
                 )}`,
             ]);
 

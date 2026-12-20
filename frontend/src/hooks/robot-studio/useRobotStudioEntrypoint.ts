@@ -22,6 +22,7 @@ import {
     updateProjectEntrypoint,
     type ProjectEntrypointState,
 } from "../../services/projectEntrypointApi";
+import { t } from "../../i18n/index.ts";
 
 interface UseRobotStudioEntrypointParams {
     projectId?: string;
@@ -132,7 +133,7 @@ export function useRobotStudioEntrypoint({
 
             setOutputLines((current) => [
                 ...current,
-                "[SAVANNAZ] Não foi possível consultar o arquivo de entrada do projeto.",
+                t("[SAVANNAZ] Não foi possível consultar o arquivo de entrada do projeto."),
             ]);
         } finally {
             setLoading(false);
@@ -227,7 +228,7 @@ export function useRobotStudioEntrypoint({
 
                 setOutputLines((current) => [
                     ...current,
-                    `[SAVANNAZ] Arquivo de entrada alterado para ${updated.entrypoint_path}.`,
+                    t("[SAVANNAZ] Arquivo de entrada alterado para {entrypoint_path}.", { entrypoint_path: updated.entrypoint_path }),
                 ]);
             } catch (error: any) {
                 console.error(
@@ -238,15 +239,13 @@ export function useRobotStudioEntrypoint({
                 const message =
                     error?.response?.data?.detail ||
                     error?.response?.data?.message ||
-                    "Não foi possível alterar o arquivo de entrada.";
+                    t("Não foi possível alterar o arquivo de entrada.");
 
                 setOutputLines((current) => [
                     ...current,
-                    `[SAVANNAZ] ENTRYPOINT: ${
-                        typeof message === "string"
+                    t("[SAVANNAZ] ENTRYPOINT: {message}", { message: typeof message === "string"
                             ? message
-                            : JSON.stringify(message)
-                    }`,
+                            : JSON.stringify(message) }),
                 ]);
             } finally {
                 setSaving(false);

@@ -29,6 +29,7 @@ import { getApiErrorMessage } from "../../utils/apiErrors";
 import type {
     AutomationProject,
 } from "../../types/robotStudio";
+import { t } from "../../i18n/index.ts";
 
 
 interface UseRobotStudioDataParams {
@@ -178,7 +179,7 @@ export function useRobotStudioData({
                 if (!projectId) {
 
                     setProjectError(
-                        "ID do projeto não informado."
+                        t("ID do projeto não informado.")
                     );
 
                     return;
@@ -202,7 +203,7 @@ export function useRobotStudioData({
                     if (!projeto) {
 
                         throw new Error(
-                            "O backend não retornou os dados do projeto."
+                            t("O backend não retornou os dados do projeto.")
                         );
                     }
 
@@ -220,7 +221,7 @@ export function useRobotStudioData({
 
                     const mensagem = getApiErrorMessage(
                 err,
-                "Não foi possível carregar o projeto."
+                t("Não foi possível carregar o projeto.")
             );
 
                     setProjectError(

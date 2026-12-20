@@ -8,6 +8,7 @@ import type {
     EntrypointController,
     WorkspaceController,
 } from "./robotStudioControllers";
+import { t } from "../../../i18n/index.ts";
 
 type StudioTopBarProps =
     Pick<
@@ -62,15 +63,15 @@ function StudioTopBar({
                         type="button"
                         onClick={() => navigate("/development")}
                         style={styles.iconButton}
-                        title="Voltar para Robôs"
-                        aria-label="Voltar para Robôs"
+                        title={t("Voltar para Robôs")}
+                        aria-label={t("Voltar para Robôs")}
                     >
                         <ArrowLeft size={18} />
                     </button>
 
                     <div>
                         <div style={styles.eyebrow}>
-                            SAVANNAZ WEAVER STUDIO
+                            {t("SAVANNAZ WEAVER STUDIO")}
                         </div>
 
                         <div style={styles.robotTitle}>
@@ -95,18 +96,16 @@ function StudioTopBar({
                     <span style={styles.checkoutState}>
 
                         {loadingCheckout
-                            ? "Verificando Checkout..."
+                            ? t("Verificando Checkout...")
 
                             : ownsCheckout
-                                ? "Checkout: você"
+                                ? t("Checkout: você")
 
                                 : checkoutState.checked_out
-                                    ? `Checkout: ${
-                                        checkoutState.checkout?.user_name ||
-                                        "outro usuário"
-                                    }`
+                                    ? t("Checkout: {user_name}", { user_name: checkoutState.checkout?.user_name ||
+                                        "outro usuário" })
 
-                                    : "Somente leitura"}
+                                    : t("Somente leitura")}
 
                     </span>
 
@@ -133,8 +132,8 @@ function StudioTopBar({
                             }}
                         >
                             {checkoutActionLoading
-                                ? "Aguarde..."
-                                : "Checkout"}
+                                ? t("Aguarde...")
+                                : t("Checkout")}
                         </button>
                     )}
 
@@ -153,8 +152,8 @@ function StudioTopBar({
                             }
                             title={
                                 dirty
-                                    ? "Salve as alterações antes do Checkin."
-                                    : "Liberar Checkout"
+                                    ? t("Salve as alterações antes do Checkin.")
+                                    : t("Liberar Checkout")
                             }
                             style={{
                                 ...styles.checkinButton,
@@ -171,8 +170,8 @@ function StudioTopBar({
                             }}
                         >
                             {checkoutActionLoading
-                                ? "Aguarde..."
-                                : "Checkin"}
+                                ? t("Aguarde...")
+                                : t("Checkin")}
                         </button>
                     )}
 
@@ -198,11 +197,11 @@ function StudioTopBar({
                                         ? "not-allowed"
                                         : "pointer",
                             }}
-                            title="Forçar liberação do Checkout"
+                            title={t("Forçar liberação do Checkout")}
                         >
                             {checkoutActionLoading
-                                ? "Aguarde..."
-                                : "Force Release"}
+                                ? t("Aguarde...")
+                                : t("Force Release")}
                         </button>
                     )}
 
@@ -218,8 +217,8 @@ function StudioTopBar({
                         }}
                     >
                         {dirty
-                            ? "Alterações não salvas"
-                            : "Salvo"}
+                            ? t("Alterações não salvas")
+                            : t("Salvo")}
                     </span>
 
 
@@ -253,7 +252,7 @@ function StudioTopBar({
                             strokeWidth={1.9}
                         />
 
-                        Salvar
+                        {t("Salvar")}
                     </button>
 
                 </div>

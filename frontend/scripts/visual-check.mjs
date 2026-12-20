@@ -291,8 +291,9 @@ const allCases = [
   { name: "dashboard-details-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-details" },
 ];
 // Os mesmos casos, trocando para inglês com a tela já aberta: nada pode ficar em português.
+// As linhas do output do Studio já escritas são histórico e ficam como saíram.
 // Nomes de pastas e campos dos dados de exemplo: o que as pessoas escreveram não é traduzido.
-const WRITTEN_BY_PEOPLE = ["Integrações", "Produção", "Senha"];
+const WRITTEN_BY_PEOPLE = ["Integrações", "Produção", "Senha", "Projeto de validação visual"];
 const ENGLISH_CASES = [
   "dashboard-full-1440-light", "dashboard-full-390-dark", "dashboard-full-320-light", "dashboard-failures-1440-dark", "dashboard-empty-390-light", "dashboard-down-1440-dark", "dashboard-many-1440-light",
   "executions-1440-light", "executions-queue-details-1440-dark", "executions-queue-details-390-light", "executions-empty-1440-light",
@@ -303,6 +304,7 @@ const ENGLISH_CASES = [
   "libraries-hierarchy-390-dark", "libraries-hierarchy-1440-light", "templates-390-dark", "templates-1440-light", "templates-create-768-dark",
   "vault-390-dark", "vault-automation-data-390-light", "vault-automation-data-1440-dark", "variables-320-light", "variables-1440-dark", "variables-hidden-1440-light",
   "roles-390-light", "roles-1440-dark", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark",
+  "development-390-dark", "development-1440-light", "development-kanban-390-dark", "development-kanban-1440-light", "development-activity-1440-light", "studio-390-dark", "studio-1440-light", "development-create-390-dark", "development-create-1440-dark",
 ];
 for (const name of ENGLISH_CASES) {
   const base = allCases.find((item) => item.name === name);
@@ -2377,7 +2379,7 @@ try {
         const known = new Set(portuguese), valid = new Set(english), found = new Set(), templates = patterns.map((pattern) => new RegExp(pattern, "u"));
         const check = (text) => { const clean = text?.trim(); if (clean && !valid.has(clean) && (known.has(clean) || templates.some((template) => template.test(clean)))) found.add(clean); };
         const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-toast")) check(texts.currentNode.data);
+        while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-toast, .studio-output")) check(texts.currentNode.data);
         for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]")) for (const name of ["aria-label", "title", "placeholder"]) check(element.getAttribute(name));
         return [...found];
       }, { portuguese: PORTUGUESE_TEXTS, patterns: PORTUGUESE_PATTERNS, english: [...ENGLISH_TEXTS, ...WRITTEN_BY_PEOPLE] });

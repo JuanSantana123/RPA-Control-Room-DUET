@@ -3,6 +3,7 @@ import { useState } from "react";
 import api from "../../services/api";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 import type { DevelopmentProject } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 export interface ProjectCheckoutHistoryEvent {
     id: number;
@@ -51,7 +52,7 @@ function useProjectCheckoutHistory() {
             setCheckoutHistoryError(
                 getApiErrorMessage(
                     error,
-                    "Não foi possível carregar o histórico de Checkout."
+                    t("Não foi possível carregar o histórico de Checkout.")
                 )
             );
         } finally {

@@ -1,5 +1,6 @@
 import { CircleDotDashed, GitBranch, MessagesSquare, UsersRound } from "lucide-react";
 import type { DevelopmentProject, DevelopmentStage } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 interface DevelopmentOverviewProps {
   projects: DevelopmentProject[];
@@ -12,18 +13,18 @@ export default function DevelopmentOverview({ projects, stages }: DevelopmentOve
   const comments = projects.reduce((total, project) => total + (project.comments_count || 0), 0);
 
   const metrics = [
-    { label: "Projetos ativos", value: projects.length, icon: CircleDotDashed },
-    { label: "Etapas do workflow", value: stages.length, icon: GitBranch },
-    { label: "Em edição", value: inCheckout, icon: UsersRound },
-    { label: "Comentários", value: comments, icon: MessagesSquare },
+    { label: t("Projetos ativos"), value: projects.length, icon: CircleDotDashed },
+    { label: t("Etapas do workflow"), value: stages.length, icon: GitBranch },
+    { label: t("Em edição"), value: inCheckout, icon: UsersRound },
+    { label: t("Comentários"), value: comments, icon: MessagesSquare },
   ];
 
   return (
-    <section className="development-overview" aria-label="Resumo do desenvolvimento">
+    <section className="development-overview" aria-label={t("Resumo do desenvolvimento")}>
       <div className="development-overview__intro">
-        <small>Capacidade de entrega</small>
-        <strong>{planned} de {projects.length} projetos possuem planejamento</strong>
-        <span>Acompanhe demanda, edição, workflow e colaboração em uma única visão.</span>
+        <small>{t("Capacidade de entrega")}</small>
+        <strong>{t("{planned} de {total} projetos possuem planejamento", { planned, total: projects.length })}</strong>
+        <span>{t("Acompanhe demanda, edição, workflow e colaboração em uma única visão.")}</span>
       </div>
       <div className="development-overview__metrics">
         {metrics.map(({ label, value, icon: Icon }) => (

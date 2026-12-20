@@ -38,6 +38,7 @@ import {
 
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import { Button, IconButton } from "../../ui/Button";
+import { t } from "../../../i18n/index.ts";
 
 
 export interface LibraryActionsModalStyles {
@@ -130,22 +131,21 @@ function LibraryActionsModal({
 
                     <div>
                         <div style={styles.modalEyebrow}>
-                            PROJECT LIBRARIES
+                            {t("PROJECT LIBRARIES")}
                         </div>
 
                         <h2 id="studio-library-actions-title" style={styles.modalTitle}>
-                            Bibliotecas
+                            {t("Bibliotecas")}
                         </h2>
 
                         <p style={styles.modalSubtitle}>
-                            Crie uma nova Working Copy, importe um pacote ZIP
-                            ou utilize bibliotecas já publicadas.
+                            {t("Crie uma nova Working Copy, importe um pacote ZIP ou utilize bibliotecas já publicadas.")}
                         </p>
                     </div>
 
 
                     <IconButton
-                        label="Fechar"
+                        label={t("Fechar")}
                         icon={<X size={16} aria-hidden="true" />}
                         onClick={onClose}
                         style={styles.modalClose}
@@ -184,17 +184,16 @@ function LibraryActionsModal({
 
                         <div>
                             <strong>
-                                Criar nova biblioteca
+                                {t("Criar nova biblioteca")}
                             </strong>
 
                             <span>
-                                Cria uma Working Copy nova e isolada
-                                neste projeto.
+                                {t("Cria uma Working Copy nova e isolada neste projeto.")}
                             </span>
 
                             {!canCreateLibrary && (
                                 <small>
-                                    Requer Libraries:create
+                                    {t("Requer Libraries:create")}
                                 </small>
                             )}
                         </div>
@@ -229,17 +228,16 @@ function LibraryActionsModal({
 
                         <div>
                             <strong>
-                                Importar ZIP
+                                {t("Importar ZIP")}
                             </strong>
 
                             <span>
-                                Importa uma biblioteca diretamente
-                                como Working Copy deste projeto.
+                                {t("Importa uma biblioteca diretamente como Working Copy deste projeto.")}
                             </span>
 
                             {!canCreateLibrary && (
                                 <small>
-                                    Requer Libraries:create
+                                    {t("Requer Libraries:create")}
                                 </small>
                             )}
                         </div>
@@ -278,12 +276,11 @@ function LibraryActionsModal({
 
                         <div>
                             <strong>
-                                Adicionar existentes
+                                {t("Adicionar existentes")}
                             </strong>
 
                             <span>
-                                Selecione uma ou várias bibliotecas
-                                já publicadas em Produção.
+                                {t("Selecione uma ou várias bibliotecas já publicadas em Produção.")}
                             </span>
 
                             {(
@@ -291,7 +288,7 @@ function LibraryActionsModal({
                                 !canUseLibrary
                             ) && (
                                 <small>
-                                    Requer Libraries:view e Libraries:use
+                                    {t("Requer Libraries:view e Libraries:use")}
                                 </small>
                             )}
                         </div>

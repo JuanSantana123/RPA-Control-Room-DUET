@@ -1,3 +1,4 @@
+import { stageName } from "../../../utils/stageName.ts";
 import { ArrowRight, GitCommitHorizontal, MessageSquare, MessageSquarePlus } from "lucide-react";
 
 import type { CardComment, CardCommentAttachment } from "../../../types/development";
@@ -7,6 +8,7 @@ import { PanelSkeleton } from "../../ui/Skeletons";
 import { RichTextContent } from "../../ui/RichTextContent";
 import { RichTextEditor } from "../../ui/RichTextEditor";
 import { intlLocale } from "../../../i18n/index.ts";
+import { t } from "../../../i18n/index.ts";
 
 interface CardCommentsSectionProps {
   comments: CardComment[];
@@ -44,18 +46,18 @@ export default function CardCommentsSection({
         <div className="card-comments-heading">
           <span className="card-comments-heading__icon" aria-hidden="true"><MessageSquare size={16} /></span>
           <div>
-            <h3 id="card-comments-title">Atividade e comentários</h3>
-            <p>Decisões do time e movimentações auditáveis do workflow.</p>
+            <h3 id="card-comments-title">{t("Atividade e comentários")}</h3>
+            <p>{t("Decisões do time e movimentações auditáveis do workflow.")}</p>
           </div>
         </div>
-        <span className="card-comments-count" aria-label={`${commentCount} comentários e ${movementCount} movimentações`}>{comments.length}</span>
+        <span className="card-comments-count" aria-label={t("Comentários: {commentCount}. Movimentações: {movementCount}.", { commentCount, movementCount })}>{comments.length}</span>
       </header>
 
       {loading ? <PanelSkeleton lines={3} /> : comments.length === 0 ? (
         <div className="card-comments-empty">
           <MessageSquare size={20} aria-hidden="true" />
-          <strong>A atividade desta demanda aparecerá aqui</strong>
-          <span>Comentários e mudanças de etapa serão organizados cronologicamente.</span>
+          <strong>{t("A atividade desta demanda aparecerá aqui")}</strong>
+          <span>{t("Comentários e mudanças de etapa serão organizados cronologicamente.")}</span>
         </div>
       ) : (
         <div className="card-comments-list">
@@ -65,7 +67,7 @@ export default function CardCommentsSection({
                 <span className="card-comment__avatar" aria-hidden="true">
                   {comment.kind === "stage_movement" ? <GitCommitHorizontal size={15} /> : (comment.user_name || `U${comment.user_id}`).trim().charAt(0).toLocaleUpperCase("pt-BR")}
                 </span>
-                <div><strong>{comment.user_name || `Usuário #${comment.user_id}`}</strong>
+                <div><strong>{comment.user_name || t("Usuário #{user_id}", { user_id: comment.user_id })}</strong>
                   <time dateTime={comment.created_at || undefined}>
                     {comment.created_at ? parseApiDateTime(comment.created_at)?.toLocaleString(intlLocale()) || "" : ""}
                   </time>
@@ -73,10 +75,10 @@ export default function CardCommentsSection({
               </header>
               {comment.kind === "stage_movement" ? (
                 <div className="card-comment__movement">
-                  <span>moveu o projeto</span>
-                  <strong>{comment.from_stage?.name || "Etapa inicial"}</strong>
+                  <span>{t("moveu o projeto")}</span>
+                  <strong>{(comment.from_stage?.name && stageName(comment.from_stage.name)) || t("Etapa inicial")}</strong>
                   <ArrowRight size={14} aria-hidden="true" />
-                  <strong>{comment.to_stage?.name || "Nova etapa"}</strong>
+                  <strong>{(comment.to_stage?.name && stageName(comment.to_stage.name)) || t("Nova etapa")}</strong>
                 </div>
               ) : (
                 <RichTextContent
@@ -103,10 +105,10 @@ export default function CardCommentsSection({
           onSubmit={onAddComment}
         />
         <div className="card-comment-composer__actions">
-          <span>{newComment.trim() ? "Ctrl + Enter para enviar" : "Escreva uma mensagem para habilitar o envio"}</span>
-          <Button variant="primary" busy={addingComment} loadingLabel="Adicionando comentário"
+          <span>{newComment.trim() ? t("Ctrl + Enter para enviar") : t("Escreva uma mensagem para habilitar o envio")}</span>
+          <Button variant="primary" busy={addingComment} loadingLabel={t("Adicionando comentário")}
             disabled={!canEdit || !newComment.trim()} onClick={() => void onAddComment()}>
-            <MessageSquarePlus size={15} aria-hidden="true" />Adicionar comentário
+            <MessageSquarePlus size={15} aria-hidden="true" />{t("Adicionar comentário")}
           </Button>
         </div>
       </div>

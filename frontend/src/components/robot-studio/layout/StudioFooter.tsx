@@ -1,6 +1,7 @@
 import { languageFromFilename } from "./robotStudioFiles";
 import { styles } from "./robotStudioStyles";
 import type { WorkspaceController } from "./robotStudioControllers";
+import { t } from "../../../i18n/index.ts";
 
 type StudioFooterProps =
     Pick<WorkspaceController, "activeFile">
@@ -19,8 +20,8 @@ function StudioFooter({
                 STATUS BAR
             ================================================= */}
             <footer style={styles.statusBar}>
-                <span>SAVANNAZ WEAVER</span>
-                <span>Project ID: {projectId || "-"}</span>
+                <span>{t("SAVANNAZ WEAVER")}</span>
+                <span>{t("Project ID: {projectId}", { projectId: projectId || "-" })}</span>
                 <span>
                     {activeFile && activeFile.type === "file"
                         ? languageFromFilename(activeFile.name)

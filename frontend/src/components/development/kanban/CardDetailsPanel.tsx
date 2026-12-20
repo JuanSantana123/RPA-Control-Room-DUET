@@ -61,6 +61,7 @@ import { Save, X } from "lucide-react";
 import { Button } from "../../ui/Button";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import CardCommentsSection from "./CardCommentsSection";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -337,7 +338,7 @@ function CardDetailsPanel({
                                 opacity: 0.5,
                             }}
                         >
-                            DETALHES DA DEMANDA
+                            {t("DETALHES DA DEMANDA")}
                         </div>
 
 
@@ -368,7 +369,7 @@ function CardDetailsPanel({
                                 opacity: 0.55,
                             }}
                         >
-                            Projeto #{project.id}
+                            {t("Projeto #{id}", { id: project.id })}
                         </div>
 
                     </div>
@@ -393,7 +394,7 @@ function CardDetailsPanel({
                         }}
                     >
                         <X size={15} strokeWidth={1.8} aria-hidden="true" />
-                        Fechar
+                        {t("Fechar")}
                     </Button>
 
                 </div>
@@ -435,7 +436,7 @@ function CardDetailsPanel({
                                     fontWeight: 800,
                                 }}
                             >
-                                Planejamento
+                                {t("Planejamento")}
                             </div>
 
 
@@ -448,7 +449,7 @@ function CardDetailsPanel({
                                     opacity: 0.62,
                                 }}
                             >
-                                Responsáveis, prazo e esforço individual deste card.
+                                {t("Responsáveis, prazo e esforço individual deste card.")}
                             </div>
 
                         </div>
@@ -472,7 +473,7 @@ function CardDetailsPanel({
                             <div className="form-field">
 
                                 <label htmlFor="card-functional-responsible">
-                                    Responsável funcional
+                                    {t("Responsável funcional")}
                                 </label>
 
 
@@ -496,7 +497,7 @@ function CardDetailsPanel({
                                 >
 
                                     <option value="">
-                                        Não definido
+                                        {t("Não definido")}
                                     </option>
 
 
@@ -531,7 +532,7 @@ function CardDetailsPanel({
                             <div className="form-field">
 
                                 <label htmlFor="card-technical-responsible">
-                                    Responsável técnico
+                                    {t("Responsável técnico")}
                                 </label>
 
 
@@ -555,7 +556,7 @@ function CardDetailsPanel({
                                 >
 
                                     <option value="">
-                                        Não definido
+                                        {t("Não definido")}
                                     </option>
 
 
@@ -590,7 +591,7 @@ function CardDetailsPanel({
                             <div className="form-field">
 
                                 <label htmlFor="card-start-date">
-                                    Data de início
+                                    {t("Data de início")}
                                 </label>
 
 
@@ -624,7 +625,7 @@ function CardDetailsPanel({
                             <div className="form-field">
 
                                 <label htmlFor="card-due-date">
-                                    Previsão de conclusão
+                                    {t("Previsão de conclusão")}
                                 </label>
 
 
@@ -658,7 +659,7 @@ function CardDetailsPanel({
                             <div className="form-field">
 
                                 <label htmlFor="card-effort-hours">
-                                    Horas de esforço
+                                    {t("Horas de esforço")}
                                 </label>
 
 
@@ -730,7 +731,7 @@ function CardDetailsPanel({
 
                             <Button
                                 busy={saving}
-                                loadingLabel="Salvando planejamento"
+                                loadingLabel={t("Salvando planejamento")}
 
                                 disabled={
                                     !canEdit ||
@@ -743,8 +744,8 @@ function CardDetailsPanel({
                             >
                                 <Save size={15} strokeWidth={1.8} aria-hidden="true" />
                                 {saving
-                                    ? "Salvando..."
-                                    : "Salvar planejamento"}
+                                    ? t("Salvando...")
+                                    : t("Salvar planejamento")}
                             </Button>
 
                         </div>

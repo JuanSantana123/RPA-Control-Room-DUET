@@ -44,6 +44,7 @@ import { PanelSkeleton }
 import PremiumSelect from "../../ui/PremiumSelect";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import { Button, IconButton } from "../../ui/Button";
+import { t } from "../../../i18n/index.ts";
 
 
 export interface AddExistingLibrariesModalStyles {
@@ -173,23 +174,21 @@ function AddExistingLibrariesModal({
 
                     <div>
                         <div style={styles.modalEyebrow}>
-                            PUBLISHED LIBRARIES
+                            {t("PUBLISHED LIBRARIES")}
                         </div>
 
                         <h2 id="studio-add-library-title" style={styles.modalTitle}>
-                            Adicionar bibliotecas
+                            {t("Adicionar bibliotecas")}
                         </h2>
 
                         <p style={styles.modalSubtitle}>
-                            Selecione uma ou várias bibliotecas.
-                            A versão vigente em Produção é utilizada
-                            por padrão.
+                            {t("Selecione uma ou várias bibliotecas. A versão vigente em Produção é utilizada por padrão.")}
                         </p>
                     </div>
 
 
                     <IconButton
-                        label="Fechar"
+                        label={t("Fechar")}
                         icon={<X size={16} aria-hidden="true" />}
                         onClick={() =>
                             !addingExistingLibraries &&
@@ -214,7 +213,7 @@ function AddExistingLibrariesModal({
                     ) : availableLibraries.length === 0 ? (
 
                         <div style={styles.libraryEmptyState}>
-                            Nenhuma biblioteca publicada está disponível.
+                            {t("Nenhuma biblioteca publicada está disponível.")}
                         </div>
 
                     ) : (
@@ -325,7 +324,7 @@ function AddExistingLibrariesModal({
                                                                     styles.libraryAlreadyBadge
                                                                 }
                                                             >
-                                                                JÁ NO PROJETO
+                                                                {t("JÁ NO PROJETO")}
                                                             </span>
                                                         )}
                                                     </div>
@@ -351,7 +350,7 @@ function AddExistingLibrariesModal({
                                                 }
                                             >
                                                 <label>
-                                                    Versão
+                                                    {t("Versão")}
                                                 </label>
 
                                                 <PremiumSelect
@@ -383,7 +382,7 @@ function AddExistingLibrariesModal({
                                                             >
                                                                 {version.version}
                                                                 {version.is_production
-                                                                    ? " • PRODUÇÃO"
+                                                                    ? ` ${t("• PRODUÇÃO")}`
                                                                     : " • anterior"}
                                                             </option>
                                                         )
@@ -400,7 +399,7 @@ function AddExistingLibrariesModal({
                                                         styles.productionVersionInfo
                                                     }
                                                 >
-                                                    Produção atual:{" "}
+                                                    {t("Produção atual:")}{" "}
 
                                                     <strong>
                                                         {
@@ -420,23 +419,12 @@ function AddExistingLibrariesModal({
                                                     }
                                                 >
                                                     <strong>
-                                                        Atenção:
-                                                    </strong>{" "}
-
-                                                    você selecionou uma versão
-                                                    anterior.
+                                                        {t("Atenção:")}
+                                                    </strong>{" "}{t("você selecionou uma versão anterior.")}
 
                                                     <span>
-                                                        Produção atual:{" "}
-                                                        {
-                                                            item.production_version
-                                                                .version
-                                                        }
-                                                        {" · "}
-                                                        Selecionada:{" "}
-                                                        {
-                                                            selectedVersion?.version
-                                                        }
+                                                        {t("Produção atual: {version} · Selecionada: {version2}", { version: item.production_version
+                                                                .version, version2: selectedVersion?.version })}
                                                     </span>
                                                 </div>
                                             )}
@@ -466,10 +454,7 @@ function AddExistingLibrariesModal({
                 <div className="ui-modal-footer" style={styles.modalFooter}>
 
                     <div style={styles.librarySelectionCount}>
-                        {
-                            selectedExistingLibraries.size
-                        }{" "}
-                        selecionada(s)
+                        {selectedExistingLibraries.size === 1 ? t("{size} selecionada", { size: selectedExistingLibraries.size }) : t("{size} selecionadas", { size: selectedExistingLibraries.size })}
                     </div>
 
 
@@ -479,14 +464,14 @@ function AddExistingLibrariesModal({
                         disabled={addingExistingLibraries}
                         style={styles.modalSecondaryButton}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
 
                     <Button
                         variant="primary"
                         busy={addingExistingLibraries}
-                        loadingLabel="Adicionando bibliotecas"
+                        loadingLabel={t("Adicionando bibliotecas")}
                         onClick={onAddLibraries}
                         disabled={
                             selectedExistingLibraries.size === 0
@@ -502,10 +487,10 @@ function AddExistingLibrariesModal({
                         }}
                     >
                         {addingExistingLibraries
-                            ? "Adicionando..."
+                            ? t("Adicionando...")
                             : selectedExistingLibraries.size === 1
-                                ? "Adicionar biblioteca"
-                                : `Adicionar ${selectedExistingLibraries.size} bibliotecas`}
+                                ? t("Adicionar biblioteca")
+                                : t("Adicionar {size} bibliotecas", { size: selectedExistingLibraries.size })}
                     </Button>
 
                 </div>
