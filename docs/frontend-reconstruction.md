@@ -571,3 +571,7 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 - **Mensagens novas do servidor:** `tests/test_server_messages_i18n.py` segue os imports de `main.py` e acusa mensagem sem inglês.
 - **Casos sem versão em inglês:** `baboon-access-only-390-light` (o teste procura "Meus tokens" em português) e `assistants-settings-files-1440-light` (a confirmação já está aberta quando o teste troca o idioma). As mesmas telas são vistas em inglês por outros casos.
 - **Falta validar:** envio real do e-mail em inglês, leitor de tela em inglês e revisão dos textos por quem tem inglês como língua materna.
+
+### Menu por assunto (2026-12-20)
+
+Execuções e Histórico mostram só robôs e foram para Automação; os agentes de IA têm as próprias execuções no grupo Inteligência artificial. Logs do sistema mostra o Lion inteiro e foi para Administração. O grupo Monitoramento deixou de existir. Endereços, telas e permissões não mudaram; `npm run test:ui-contract` confere os grupos.

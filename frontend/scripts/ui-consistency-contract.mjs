@@ -105,6 +105,20 @@ for (const requirement of ["useDialogFocus", 'role="dialog"', 'aria-modal="true"
   }
 }
 
+// Menu: o que é de robô fica em Automação; os registros são do Lion inteiro.
+const navigationSource = readFileSync(path.join(root, "components", "navigation", "navigationModel.ts"), "utf8");
+const menuPages = (group) => {
+  const block = navigationSource.match(new RegExp(`\\{ id: "${group}"[\\s\\S]*?\\n  \\]\\}`))?.[0] ?? "";
+  return [...block.matchAll(/^ {4}\{ to: "([^"]+)"/gm)].map((match) => match[1]).join(" ");
+};
+for (const [group, expected] of [
+  ["automacao", "/automations /templates /schedules /devices /executions /history"],
+  ["administracao", "/variables /vault /roles /users /settings /logs"],
+  ["monitoramento", ""],
+]) {
+  if (menuPages(group) !== expected) failures.push(`menu group ${group} has "${menuPages(group)}" instead of "${expected}"`);
+}
+
 if (failures.length) {
   console.error(failures.map((failure) => `- ${failure}`).join("\n"));
   process.exitCode = 1;

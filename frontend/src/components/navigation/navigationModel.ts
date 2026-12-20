@@ -45,14 +45,11 @@ const navigationGroups: NavigationGroup[] = [
     { to: "/templates", get label() { return t("Templates"); }, permissions: ["Templates:view"], icon: LayoutTemplate },
     { to: "/schedules", get label() { return t("Agendamentos"); }, permissions: ["Schedules:view"], icon: CalendarClock },
     { to: "/devices", get label() { return t("Dispositivos"); }, permissions: ["Agents:view"], icon: Monitor },
+    { to: "/executions", get label() { return t("Execuções"); }, permissions: ["Executions:view"], icon: PlayCircle },
+    { to: "/history", get label() { return t("Histórico"); }, permissions: ["History:view"], icon: History },
   ]},
   { id: "ia", get label() { return t("Inteligência artificial"); }, agentPages: true, items: [
     { to: "/baboon/mcp", label: "MCP", permissions: ["MCP:access", "MCP:manage", "MCP:audit"], icon: Sparkles },
-  ]},
-  { id: "monitoramento", get label() { return t("Monitoramento"); }, items: [
-    { to: "/executions", get label() { return t("Execuções"); }, permissions: ["Executions:view"], icon: PlayCircle },
-    { to: "/history", get label() { return t("Histórico"); }, permissions: ["History:view"], icon: History },
-    { to: "/logs", get label() { return t("Logs do sistema"); }, permissions: ["Logs:view"], icon: FileText },
   ]},
   { id: "administracao", get label() { return t("Administração"); }, items: [
     { to: "/variables", get label() { return t("Variáveis"); }, permissions: ["Variables:view"], icon: Variable },
@@ -60,6 +57,7 @@ const navigationGroups: NavigationGroup[] = [
     { to: "/roles", get label() { return t("Perfis de acesso"); }, permissions: ["Roles:view"], icon: ShieldCheck },
     { to: "/users", get label() { return t("Usuários"); }, permissions: ["Users:view"], icon: Users },
     { to: "/settings", get label() { return t("Configurações"); }, permissions: ["Settings:view"], icon: Settings },
+    { to: "/logs", get label() { return t("Logs do sistema"); }, permissions: ["Logs:view"], icon: FileText },
   ]},
 ];
 

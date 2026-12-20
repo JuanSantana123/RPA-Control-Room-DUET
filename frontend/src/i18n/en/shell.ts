@@ -64,7 +64,6 @@ export default {
   "Agendamentos": "Schedules",
   "Dispositivos": "Devices",
   "Inteligência artificial": "Artificial intelligence",
-  "Monitoramento": "Monitoring",
   "Histórico": "History",
   "Logs do sistema": "System logs",
   "Administração": "Administration",
