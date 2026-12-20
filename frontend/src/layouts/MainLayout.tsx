@@ -6,6 +6,7 @@ import { PageSearchDialog } from "../components/navigation/PageSearchDialog";
 import { ProductProvider } from "../components/navigation/ProductContext";
 import { navigationTrail } from "../components/navigation/navigationModel";
 import { useNavigationTree } from "../components/navigation/useNavigationTree";
+import { t } from "../i18n/index.ts";
 
 const RAIL_KEY = "savannaz.nav.encolhido";
 /** Abaixo disso o menu é uma gaveta e nunca fica encolhido. */
@@ -62,10 +63,10 @@ function MainLayout() {
   return (
     <ProductProvider pathname={location.pathname}>
       <div className={`layout${rail ? " layout--rail" : ""}`}>
-        <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
+        <a className="skip-link" href="#main-content">{t("Pular para o conteúdo")}</a>
         <Sidebar tree={tree} rail={rail} open={navigationOpen} onClose={() => setNavigationOpen(false)} />
         {navigationOpen && (
-          <button className="navigation-backdrop" type="button" aria-label="Fechar navegação" onClick={() => setNavigationOpen(false)} />
+          <button className="navigation-backdrop" type="button" aria-label={t("Fechar navegação")} onClick={() => setNavigationOpen(false)} />
         )}
         <div className="app-main">
           <Header

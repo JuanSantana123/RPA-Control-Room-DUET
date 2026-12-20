@@ -60,6 +60,7 @@ import type {
 } from "../types/development";
 
 import "../styles/templates.css";
+import { intlLocale } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -746,7 +747,7 @@ function Templates() {
                                                                         {version.published_at
                                                                             ? new Date(
                                                                                 version.published_at
-                                                                            ).toLocaleString("pt-BR")
+                                                                            ).toLocaleString(intlLocale())
                                                                             : "Data não disponível"}
                                                                     </small>
                                                                 </div>

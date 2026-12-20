@@ -2,7 +2,7 @@
 
 - Preserve FastAPI endpoints, payloads, RBAC and operational semantics. Backend changes require a documented, minimal, backward-compatible justification.
 - The product is self-hosted. Do not add mandatory cloud services, analytics, CDNs or multitenancy assumptions.
-- Keep UI copy in Brazilian Portuguese and preserve business terms. Never infer a final RPA state from request acceptance alone.
+- Brazilian Portuguese is the default and the source language of the UI; preserve business terms. Every user-facing text goes through `t()` from `frontend/src/i18n` with the Portuguese text as the key and an English entry in `src/i18n/en`; module-level labels use getters, dates and numbers use `intlLocale()`, and `npm run test:i18n` must pass. Never translate what people wrote (robot, folder and agent names) or robot logs. Never infer a final RPA state from request acceptance alone.
 - Reuse semantic tokens from `frontend/src/styles/tokens.css`; support light, dark and system themes, keyboard focus, reduced motion and 320 px reflow.
 - Keep server state inside domain hooks/services and interface state inside components. Render API/log content as untrusted text.
 - Run `npm run lint`, `npm run build` and, with Vite running locally, `npm run test:visual` for shared-shell or responsive changes.

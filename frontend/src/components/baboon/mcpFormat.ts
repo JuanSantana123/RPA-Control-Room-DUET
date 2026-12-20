@@ -8,6 +8,7 @@
 
 import type { McpRisk, McpScope, McpTokenSummary } from "../../types/baboon";
 import { parseApiDateTime } from "../../utils/dateTime";
+import { intlLocale } from "../../i18n/index.ts";
 
 export const SCOPE_LABELS: Record<McpScope, string> = {
     read: "Somente leitura",
@@ -29,7 +30,7 @@ export const AUDIT_EVENT_LABELS: Record<string, string> = {
 export function formatMcpDate(value: string | null): string {
     const date = parseApiDateTime(value);
     if (!date) return "—";
-    return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    return date.toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
 export type McpTokenStatus = "active" | "expired" | "revoked";

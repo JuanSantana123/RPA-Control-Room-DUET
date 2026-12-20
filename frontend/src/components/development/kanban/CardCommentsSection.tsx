@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { PanelSkeleton } from "../../ui/Skeletons";
 import { RichTextContent } from "../../ui/RichTextContent";
 import { RichTextEditor } from "../../ui/RichTextEditor";
+import { intlLocale } from "../../../i18n/index.ts";
 
 interface CardCommentsSectionProps {
   comments: CardComment[];
@@ -66,7 +67,7 @@ export default function CardCommentsSection({
                 </span>
                 <div><strong>{comment.user_name || `Usuário #${comment.user_id}`}</strong>
                   <time dateTime={comment.created_at || undefined}>
-                    {comment.created_at ? parseApiDateTime(comment.created_at)?.toLocaleString("pt-BR") || "" : ""}
+                    {comment.created_at ? parseApiDateTime(comment.created_at)?.toLocaleString(intlLocale()) || "" : ""}
                   </time>
                 </div>
               </header>

@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 type UnknownRecord = Record<string, unknown>;
 
 export interface ApiErrorDetails {
@@ -55,14 +56,14 @@ function formatValidationDetail(detail: unknown): string | undefined {
                 : "";
             const message = typeof itemRecord?.msg === "string"
                 ? itemRecord.msg
-                : "Valor inválido";
+                : t("Valor inválido");
 
             return field ? `${field}: ${message}` : message;
         })
         .filter(Boolean);
 
     return messages.length > 0
-        ? `Revise os dados informados: ${messages.join("; ")}.`
+        ? t("Revise os dados informados: {messages}.", { messages: messages.join("; ") })
         : undefined;
 }
 
@@ -96,42 +97,42 @@ export const getApiErrorMessage = (
     }
 
     if (status === 401) {
-        return "Sua sessão expirou. Entre novamente para continuar.";
+        return t("Sua sessão expirou. Entre novamente para continuar.");
     }
     if (status === 403) {
-        return "Seu perfil não possui permissão para realizar esta operação.";
+        return t("Seu perfil não possui permissão para realizar esta operação.");
     }
     if (status === 404) {
-        return "O recurso solicitado não foi encontrado ou deixou de existir.";
+        return t("O recurso solicitado não foi encontrado ou deixou de existir.");
     }
     if (status === 409) {
-        return "A operação entra em conflito com um registro existente.";
+        return t("A operação entra em conflito com um registro existente.");
     }
     if (status === 408) {
-        return "A operação excedeu o tempo disponível. Confirme o estado atual antes de tentar novamente.";
+        return t("A operação excedeu o tempo disponível. Confirme o estado atual antes de tentar novamente.");
     }
     if (status === 413) {
-        return "O arquivo enviado excede o tamanho permitido pelo servidor.";
+        return t("O arquivo enviado excede o tamanho permitido pelo servidor.");
     }
     if (status === 429) {
-        return "Há muitas solicitações em andamento. Aguarde alguns instantes e tente novamente.";
+        return t("Há muitas solicitações em andamento. Aguarde alguns instantes e tente novamente.");
     }
     if (status === 422) {
-        return "Os dados enviados não foram aceitos. Revise os campos e tente novamente.";
+        return t("Os dados enviados não foram aceitos. Revise os campos e tente novamente.");
     }
     if (status === 502 || status === 503 || status === 504) {
-        return "O serviço está temporariamente indisponível. Aguarde alguns instantes e tente novamente.";
+        return t("O serviço está temporariamente indisponível. Aguarde alguns instantes e tente novamente.");
     }
     if (typeof status === "number" && status >= 500) {
-        return "O servidor encontrou uma falha interna. Tente novamente e consulte os logs se o problema persistir.";
+        return t("O servidor encontrou uma falha interna. Tente novamente e consulte os logs se o problema persistir.");
     }
 
     if (errorRecord?.code === "ECONNABORTED" || errorRecord?.code === "ETIMEDOUT") {
-        return "O Control Room demorou mais do que o esperado para responder. Confirme o estado da operação antes de tentar novamente.";
+        return t("O Control Room demorou mais do que o esperado para responder. Confirme o estado da operação antes de tentar novamente.");
     }
 
     if (errorRecord?.code === "ERR_CANCELED") {
-        return "A operação foi cancelada antes de ser concluída.";
+        return t("A operação foi cancelada antes de ser concluída.");
     }
 
     if (typeof errorRecord?.message === "string" && errorRecord.message.trim()) {
@@ -143,7 +144,7 @@ export const getApiErrorMessage = (
             return errorRecord.message;
         }
         return status === undefined
-            ? "O Control Room não respondeu. Verifique a conexão e tente novamente."
+            ? t("O Control Room não respondeu. Verifique a conexão e tente novamente.")
             : errorRecord.message;
     }
 
@@ -163,7 +164,7 @@ export const getApiErrorDetails = (
 
     return {
         message: supportReference
-            ? `${message} Referência para suporte: ${supportReference}.`
+            ? t("{message} Referência para suporte: {supportReference}.", { message, supportReference })
             : message,
         status,
         requestId,

@@ -65,6 +65,7 @@ import PremiumSelect from "../components/ui/PremiumSelect";
 import { IconButton } from "../components/ui/Button";
 import { useAuth } from "../context/useAuth";
 import { useDeviceOccupancy } from "../hooks/agents/useDeviceOccupancy";
+import { intlLocale } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -184,7 +185,7 @@ function Agents() {
     const maintenanceCount = agents.filter((agent) => !agent.accepting_work).length;
     const attentionCount = agents.filter((agent) => agent.health_state !== "healthy").length;
     const syncStatusLabel = lastUpdated
-        ? `Atualizado às ${lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+        ? `Atualizado às ${lastUpdated.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
         : "Aguardando primeira leitura";
 
 

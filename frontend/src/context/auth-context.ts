@@ -1,3 +1,4 @@
+import type { Locale } from "../i18n/index.ts";
 import { createContext } from "react";
 import type { LoginFailure } from "../utils/loginError";
 
@@ -10,6 +11,9 @@ export interface AuthUser {
     must_change_password?: boolean;
     mfa_required?: boolean;
     mfa_enabled?: boolean;
+    /** Idioma escolhido pela pessoa. Nulo segue o padrão da empresa. */
+    locale?: Locale | null;
+    default_locale?: Locale;
 }
 
 export type AccessStep =
@@ -50,6 +54,10 @@ export interface AuthContextValue {
     resendEmailCode: () => Promise<AccessResult>;
     acknowledgeRecoveryCodes: () => Promise<AccessResult>;
     logout: () => Promise<void>;
+    /** Troca o idioma da pessoa na hora e guarda. Se não guardar, volta e falha. */
+    chooseLocale: (locale: Locale) => Promise<void>;
+    /** O padrão da empresa mudou: quem segue o padrão muda junto. */
+    applyDefaultLocale: (locale: Locale) => Promise<void>;
 }
 
 export type LoginResult =

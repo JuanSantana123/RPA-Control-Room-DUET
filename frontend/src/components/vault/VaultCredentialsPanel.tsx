@@ -50,6 +50,7 @@ import type {
     VaultCredential,
     VaultFolder,
 } from "../../types/vault";
+import { intlLocale } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -266,8 +267,8 @@ function VaultCredentialsPanel({
                     />
                     <div className="vault-credentials-refresh">
                         {lastUpdatedAt && (
-                            <span title={lastUpdatedAt.toLocaleString("pt-BR")}>
-                                Atualizado às {lastUpdatedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                            <span title={lastUpdatedAt.toLocaleString(intlLocale())}>
+                                Atualizado às {lastUpdatedAt.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}
                             </span>
                         )}
                         <Button

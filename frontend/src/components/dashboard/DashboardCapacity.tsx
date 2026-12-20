@@ -5,6 +5,7 @@ import { capacity, explainCapacity } from "../../utils/dashboardOverview";
 import EmptyState from "../ui/EmptyState";
 import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
+import { intlLocale } from "../../i18n/index.ts";
 
 /** Estados exclusivos: cada dispositivo aparece em um só. */
 const STATES: { key: keyof DashboardDeviceStates; label: string; hint: string; always?: boolean }[] = [
@@ -55,7 +56,7 @@ export default function DashboardCapacity({ devices }: { devices: DashboardOverv
           <ul className="dash-states">
             {STATES.filter(({ key, always }) => always || states[key] > 0).map(({ key, label, hint }) => (
               <li key={key} className={`dash-state--${key}`} title={hint}>
-                <span className="dash-swatch" aria-hidden="true" /><span>{label}<span className="sr-only">: {hint}.</span></span><strong>{states[key].toLocaleString("pt-BR")}</strong>
+                <span className="dash-swatch" aria-hidden="true" /><span>{label}<span className="sr-only">: {hint}.</span></span><strong>{states[key].toLocaleString(intlLocale())}</strong>
               </li>
             ))}
           </ul>

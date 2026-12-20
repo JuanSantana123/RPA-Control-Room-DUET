@@ -6,6 +6,7 @@ import { axisTicks, axisTop, bucketLabel, bucketTitle, dayMarks, explainSuccessR
 import EmptyState from "../ui/EmptyState";
 import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
+import { intlLocale } from "../../i18n/index.ts";
 
 type Series = keyof DashboardOutcomes;
 
@@ -81,7 +82,7 @@ export default function DashboardExecutionsChart({ history, until, outdated }: D
           <div className="dash-legend" role="group" aria-label="Mostrar ou ocultar resultados">
             {series.map((item) => (
               <button key={item.key} type="button" className={`dash-legend__item dash-series--${item.key}`} aria-pressed={visible.includes(item)} onClick={() => toggle(item.key)}>
-                <span className="dash-swatch" aria-hidden="true" />{item.label}<strong>{totals[item.key].toLocaleString("pt-BR")}</strong>
+                <span className="dash-swatch" aria-hidden="true" />{item.label}<strong>{totals[item.key].toLocaleString(intlLocale())}</strong>
               </button>
             ))}
           </div>
@@ -95,7 +96,7 @@ export default function DashboardExecutionsChart({ history, until, outdated }: D
             onPointerLeave={() => setActive(null)}
           >
             <div className="dash-plot__axis" aria-hidden="true">
-              {axisTicks(top).reverse().map((tick) => <span key={tick}>{tick.toLocaleString("pt-BR")}</span>)}
+              {axisTicks(top).reverse().map((tick) => <span key={tick}>{tick.toLocaleString(intlLocale())}</span>)}
             </div>
             <div className="dash-plot__area">
               <div className="dash-plot__grid" aria-hidden="true"><i /><i /><i /><i /><i /></div>
@@ -118,7 +119,7 @@ export default function DashboardExecutionsChart({ history, until, outdated }: D
                 <div className="dash-tooltip" role="status" data-side={active >= buckets.length / 2 ? "left" : "right"} style={{ left: `${((active + 0.5) / buckets.length) * 100}%` }}>
                   <strong>{bucketTitle(current.start, unit, history.start, until)}</strong>
                   {[...visible].reverse().map(({ key, label }) => (
-                    <span key={key} className={`dash-series--${key}`}><i className="dash-swatch" aria-hidden="true" />{label}<b>{current[key].toLocaleString("pt-BR")}</b></span>
+                    <span key={key} className={`dash-series--${key}`}><i className="dash-swatch" aria-hidden="true" />{label}<b>{current[key].toLocaleString(intlLocale())}</b></span>
                   ))}
                 </div>
               )}

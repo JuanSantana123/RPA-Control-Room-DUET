@@ -2,11 +2,13 @@ import { useMemo } from "react";
 import { useAuth } from "../../context/useAuth";
 import { useAgentScreens } from "../../hooks/baboon/useAgentScreens";
 import { AGENT_PERMISSIONS, agentAccess, visibleSections } from "../baboon/assistants/agentSections";
+import { useLocale } from "../../i18n/useLocale";
 import { allowedNavigation, type NavigationItem, type NavigationTree } from "./navigationModel";
 
 /** Páginas que a pessoa pode abrir. Lido uma vez só, no MainLayout. */
 export function useNavigationTree(): NavigationTree {
   const { can } = useAuth();
+  const locale = useLocale();
   // Mesma regra da página: quem vê o quê vem de agentSections.ts.
   const { newScreens } = useAgentScreens(AGENT_PERMISSIONS.some(can));
   return useMemo(() => {
@@ -18,5 +20,7 @@ export function useNavigationTree(): NavigationTree {
       else pages.push(item);
     }
     return allowedNavigation(can, pages, settings);
-  }, [can, newScreens]);
+    // Os nomes das páginas saem no idioma atual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [can, newScreens, locale]);
 }

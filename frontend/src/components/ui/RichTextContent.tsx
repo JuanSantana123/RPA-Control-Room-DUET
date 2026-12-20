@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { CardCommentAttachment } from "../../types/development";
 import api from "../../services/api";
 import { safeWebUrl } from "./richTextSafety";
+import { t } from "../../i18n/index.ts";
 
 function renderInline(value: string): ReactNode[] {
   const pattern = /(!?\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
@@ -9,7 +10,7 @@ function renderInline(value: string): ReactNode[] {
     const image = part.match(/^!\[([^\]]+)\]\(([^)]+)\)$/);
     if (image) {
       const url = safeWebUrl(image[2] ?? "");
-      return url ? <img className="rich-text-content__external-image" key={index} src={url} alt={image[1] ?? "Imagem"} loading="lazy" referrerPolicy="no-referrer" /> : part;
+      return url ? <img className="rich-text-content__external-image" key={index} src={url} alt={image[1] ?? t("Imagem")} loading="lazy" referrerPolicy="no-referrer" /> : part;
     }
     const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (link) {
@@ -47,7 +48,7 @@ function ProtectedAttachmentImage({ projectId, attachment }: { projectId: number
 
   return (
     <figure className="rich-text-content__attachment">
-      {source ? <img src={source} alt={attachment.name} loading="lazy" /> : <div aria-label={`Não foi possível carregar ${attachment.name}`} />}
+      {source ? <img src={source} alt={attachment.name} loading="lazy" /> : <div aria-label={t("Não foi possível carregar {name}", { name: attachment.name })} />}
       <figcaption>{attachment.name}</figcaption>
     </figure>
   );

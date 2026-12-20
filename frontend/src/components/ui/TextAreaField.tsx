@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
+import { t } from "../../i18n/index.ts";
 
 interface TextAreaFieldProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label: string;
@@ -42,7 +43,7 @@ export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>
       <div className="ui-textarea-field__heading">
         <label className={labelHidden ? "sr-only" : "ui-field__label"} htmlFor={id}>
           {label}
-          {required && <span className="ui-field__required">obrigatório</span>}
+          {required && <span className="ui-field__required">{t("obrigatório")}</span>}
         </label>
         {counter && <span className="ui-textarea-field__counter">{counter}</span>}
       </div>

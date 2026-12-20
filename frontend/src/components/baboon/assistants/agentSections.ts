@@ -16,6 +16,7 @@
 // ============================================================
 
 import { Activity, Bot, BookOpen, MessagesSquare, PlugZap, ScrollText, Settings2, Wrench, type LucideIcon } from "lucide-react";
+import { t } from "../../../i18n/index.ts";
 
 export type AgentPanel =
     | "chat" | "assistants" | "knowledge" | "vectors" | "sources"
@@ -84,54 +85,54 @@ export interface AgentSection {
 
 export const AGENT_SECTIONS: AgentSection[] = [
     {
-        id: "catalogo", path: "/agentes", label: "Agentes", title: "Agentes",
-        description: "Crie, teste e publique os agentes. Cada pessoa só vê os agentes liberados para o perfil dela.",
-        icon: Bot, panels: [{ panel: "assistants", slug: "", label: "Agentes" }],
+        id: "catalogo", path: "/agentes", get label() { return t("Agentes"); }, get title() { return t("Agentes"); },
+        get description() { return t("Crie, teste e publique os agentes. Cada pessoa só vê os agentes liberados para o perfil dela."); },
+        icon: Bot, panels: [{ panel: "assistants", slug: "", get label() { return t("Agentes"); } }],
     },
     {
-        id: "conversas", path: "/agentes/conversas", label: "Conversas", title: "Conversas",
-        description: "Pergunte aos agentes publicados e retome conversas anteriores.",
-        icon: MessagesSquare, panels: [{ panel: "chat", slug: "", label: "Conversas" }],
+        id: "conversas", path: "/agentes/conversas", get label() { return t("Conversas"); }, get title() { return t("Conversas"); },
+        get description() { return t("Pergunte aos agentes publicados e retome conversas anteriores."); },
+        icon: MessagesSquare, panels: [{ panel: "chat", slug: "", get label() { return t("Conversas"); } }],
     },
     {
-        id: "conhecimento", path: "/agentes/conhecimento", label: "Conhecimento", title: "Conhecimento",
-        description: "Bases de documentos e sites que os agentes consultam, e onde ficam os vetores da busca por significado.",
+        id: "conhecimento", path: "/agentes/conhecimento", get label() { return t("Conhecimento"); }, get title() { return t("Conhecimento"); },
+        get description() { return t("Bases de documentos e sites que os agentes consultam, e onde ficam os vetores da busca por significado."); },
         icon: BookOpen,
         panels: [
-            { panel: "knowledge", slug: "", label: "Bases" },
-            { panel: "vectors", slug: "vetores", label: "Bancos de vetores" },
+            { panel: "knowledge", slug: "", get label() { return t("Bases"); } },
+            { panel: "vectors", slug: "vetores", get label() { return t("Bancos de vetores"); } },
         ],
     },
     {
-        id: "ferramentas", path: "/agentes/ferramentas", label: "Ferramentas", title: "Ferramentas",
-        description: "Servidores MCP e fontes Python que os agentes chamam, leitores de PDF próprios e a sua conta nos servidores que pedem login.",
+        id: "ferramentas", path: "/agentes/ferramentas", get label() { return t("Ferramentas"); }, get title() { return t("Ferramentas"); },
+        get description() { return t("Servidores MCP e fontes Python que os agentes chamam, leitores de PDF próprios e a sua conta nos servidores que pedem login."); },
         icon: Wrench,
         panels: [
-            { panel: "mcp", slug: "", label: "Servidores MCP" },
-            { panel: "sources", slug: "fontes", label: "Fontes Python" },
-            { panel: "readers", slug: "leitores", label: "Leitores de PDF" },
-            { panel: "connections", slug: "contas", label: "Minhas contas" },
+            { panel: "mcp", slug: "", get label() { return t("Servidores MCP"); } },
+            { panel: "sources", slug: "fontes", get label() { return t("Fontes Python"); } },
+            { panel: "readers", slug: "leitores", get label() { return t("Leitores de PDF"); } },
+            { panel: "connections", slug: "contas", get label() { return t("Minhas contas"); } },
         ],
     },
     {
-        id: "provedores", path: "/agentes/provedores", label: "Provedores de IA", title: "Provedores de IA",
-        description: "As IAs que os agentes usam, os modelos e onde fica a chave de cada uma.",
-        icon: PlugZap, panels: [{ panel: "providers", slug: "", label: "Provedores de IA" }],
+        id: "provedores", path: "/agentes/provedores", get label() { return t("Provedores de IA"); }, get title() { return t("Provedores de IA"); },
+        get description() { return t("As IAs que os agentes usam, os modelos e onde fica a chave de cada uma."); },
+        icon: PlugZap, panels: [{ panel: "providers", slug: "", get label() { return t("Provedores de IA"); } }],
     },
     {
-        id: "execucoes", path: "/agentes/execucoes", label: "Execuções", title: "Execuções",
-        description: "Cada pergunta, as etapas que ela fez e a máquina que respondeu.",
-        icon: Activity, panels: [{ panel: "runs", slug: "", label: "Execuções" }],
+        id: "execucoes", path: "/agentes/execucoes", get label() { return t("Execuções"); }, get title() { return t("Execuções"); },
+        get description() { return t("Cada pergunta, as etapas que ela fez e a máquina que respondeu."); },
+        icon: Activity, panels: [{ panel: "runs", slug: "", get label() { return t("Execuções"); } }],
     },
     {
-        id: "auditoria", path: "/agentes/auditoria", label: "Auditoria", title: "Auditoria",
-        description: "Quem criou, mudou, publicou ou usou cada agente, e quando.",
-        icon: ScrollText, panels: [{ panel: "audit", slug: "", label: "Auditoria" }],
+        id: "auditoria", path: "/agentes/auditoria", get label() { return t("Auditoria"); }, get title() { return t("Auditoria"); },
+        get description() { return t("Quem criou, mudou, publicou ou usou cada agente, e quando."); },
+        icon: ScrollText, panels: [{ panel: "audit", slug: "", get label() { return t("Auditoria"); } }],
     },
     {
-        id: "configuracoes", path: "/agentes/configuracoes", label: "Configurações", title: "Configurações",
-        description: "Limites e tetos das perguntas, valendo para todos os agentes.",
-        icon: Settings2, panels: [{ panel: "settings", slug: "", label: "Configurações" }],
+        id: "configuracoes", path: "/agentes/configuracoes", get label() { return t("Configurações"); }, get title() { return t("Configurações"); },
+        get description() { return t("Limites e tetos das perguntas, valendo para todos os agentes."); },
+        icon: Settings2, panels: [{ panel: "settings", slug: "", get label() { return t("Configurações"); } }],
     },
 ];
 

@@ -1,5 +1,6 @@
 import { CheckCircle2, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
 import { Button, IconButton } from "./Button";
+import { t } from "../../i18n/index.ts";
 
 interface FeedbackAction {
   label: string;
@@ -43,7 +44,7 @@ export default function FeedbackBanner({ tone = "info", title, message, hint, on
               size="sm"
               variant="ghost"
               busy={action.busy}
-              loadingLabel={`${action.label} em andamento`}
+              loadingLabel={t("{label} em andamento", { label: action.label })}
               onClick={action.onClick}
             >
               {action.label}
@@ -53,7 +54,7 @@ export default function FeedbackBanner({ tone = "info", title, message, hint, on
             <IconButton
               size="sm"
               className="feedback-banner__dismiss"
-              label="Fechar mensagem"
+              label={t("Fechar mensagem")}
               icon={<X size={16} aria-hidden="true" />}
               onClick={onDismiss}
             />

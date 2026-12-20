@@ -1,4 +1,5 @@
 import { LockKeyhole } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 interface AccessModeBadgeProps {
     label?: string;
@@ -6,8 +7,8 @@ interface AccessModeBadgeProps {
 }
 
 export default function AccessModeBadge({
-    label = "Somente leitura",
-    title = "Você pode consultar estes dados, mas não possui permissão para alterá-los.",
+    label = t("Somente leitura"),
+    title = t("Você pode consultar estes dados, mas não possui permissão para alterá-los."),
 }: AccessModeBadgeProps) {
     return (
         <span className="access-mode-badge" title={title}>

@@ -1,3 +1,5 @@
+import { intlLocale } from "../../../i18n/index.ts";
+
 /**
  * FORMATADORES DO MÓDULO DE BIBLIOTECAS
  * ======================================
@@ -27,7 +29,7 @@ export function formatarData(
     }
 
     return new Intl.DateTimeFormat(
-        "pt-BR",
+        intlLocale(),
         {
             dateStyle: "short",
             timeStyle: "short",

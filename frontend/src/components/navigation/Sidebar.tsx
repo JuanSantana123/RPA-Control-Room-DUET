@@ -5,6 +5,7 @@ import { BrandMark } from "../brand/BrandMark";
 import { IconButton } from "../ui/Button";
 import { matchesPath, type NavigationItem, type NavigationTree } from "./navigationModel";
 import { SidebarUserMenu } from "./SidebarUserMenu";
+import { t } from "../../i18n/index.ts";
 
 const CLOSED_GROUPS_KEY = "savannaz.nav.grupos.fechados";
 /** Chave antiga, de quando só o grupo de IA fechava. */
@@ -56,12 +57,12 @@ function Sidebar({ tree, open, rail, onClose }: SidebarProps) {
   };
 
   return (
-    <aside id="primary-navigation" className={`sidebar${open ? " sidebar--open" : ""}`} aria-label="Navegação principal">
+    <aside id="primary-navigation" className={`sidebar${open ? " sidebar--open" : ""}`} aria-label={t("Navegação principal")}>
       <div className="sidebar-brand">
         <BrandMark />
-        <IconButton className="sidebar-close" label="Fechar navegação" icon={<X size={20} aria-hidden="true" />} onClick={onClose} />
+        <IconButton className="sidebar-close" label={t("Fechar navegação")} icon={<X size={20} aria-hidden="true" />} onClick={onClose} />
       </div>
-      <nav className="sidebar-nav" aria-label="Páginas">
+      <nav className="sidebar-nav" aria-label={t("Páginas")}>
         {tree.groups.map((group) => {
           // Encolhido não há título para reabrir o grupo: mostra todos.
           const isClosed = Boolean(group.label) && !rail && closedGroups.includes(group.id);

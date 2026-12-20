@@ -1,3 +1,4 @@
+import { t } from "../../i18n/index.ts";
 interface SkeletonProps {
   className?: string;
 }
@@ -8,7 +9,7 @@ export function Skeleton({ className = "" }: SkeletonProps) {
 
 export function CardGridSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <div className="skeleton-card-grid" role="status" aria-label="Carregando conteúdo">
+    <div className="skeleton-card-grid" role="status" aria-label={t("Carregando conteúdo")}>
       {Array.from({ length: count }, (_, index) => (
         <div className="skeleton-card" key={index} aria-hidden="true">
           <div className="skeleton-card__top">
@@ -24,14 +25,14 @@ export function CardGridSkeleton({ count = 3 }: { count?: number }) {
           </div>
         </div>
       ))}
-      <span className="sr-only">Carregando conteúdo…</span>
+      <span className="sr-only">{t("Carregando conteúdo…")}</span>
     </div>
   );
 }
 
 export function TableSkeleton({ rows = 5, columns = 5 }: { rows?: number; columns?: number }) {
   return (
-    <div className="skeleton-table" role="status" aria-label="Carregando tabela">
+    <div className="skeleton-table" role="status" aria-label={t("Carregando tabela")}>
       {Array.from({ length: rows }, (_, row) => (
         <div className="skeleton-table__row" style={{ "--skeleton-columns": columns } as React.CSSProperties} key={row} aria-hidden="true">
           {Array.from({ length: columns }, (_, column) => (
@@ -39,14 +40,14 @@ export function TableSkeleton({ rows = 5, columns = 5 }: { rows?: number; column
           ))}
         </div>
       ))}
-      <span className="sr-only">Carregando tabela…</span>
+      <span className="sr-only">{t("Carregando tabela…")}</span>
     </div>
   );
 }
 
 export function PanelSkeleton({ lines = 4 }: { lines?: number }) {
   return (
-    <div className="skeleton-panel" role="status" aria-label="Carregando conteúdo">
+    <div className="skeleton-panel" role="status" aria-label={t("Carregando conteúdo")}>
       {Array.from({ length: lines }, (_, index) => (
         <div className="skeleton-panel__row" key={index} aria-hidden="true">
           <Skeleton className="skeleton-icon" />
@@ -56,14 +57,14 @@ export function PanelSkeleton({ lines = 4 }: { lines?: number }) {
           </span>
         </div>
       ))}
-      <span className="sr-only">Carregando conteúdo…</span>
+      <span className="sr-only">{t("Carregando conteúdo…")}</span>
     </div>
   );
 }
 
 export function DashboardSkeleton() {
   return (
-    <div className="dashboard-skeleton" role="status" aria-label="Carregando visão geral">
+    <div className="dashboard-skeleton" role="status" aria-label={t("Carregando visão geral")}>
       <div className="dash-kpis" aria-hidden="true">
         {Array.from({ length: 5 }, (_, index) => (
           <div key={index} className="dash-kpi">
@@ -80,14 +81,14 @@ export function DashboardSkeleton() {
         <Skeleton className="skeleton-line skeleton-line--title" />
         <TableSkeleton rows={2} columns={4} />
       </div>
-      <span className="sr-only">Preparando indicadores e atividade operacional…</span>
+      <span className="sr-only">{t("Preparando indicadores e atividade operacional…")}</span>
     </div>
   );
 }
 
 export function PageSkeleton() {
   return (
-    <div className="page-skeleton" role="status" aria-label="Carregando módulo">
+    <div className="page-skeleton" role="status" aria-label={t("Carregando módulo")}>
       <div className="page-skeleton__heading" aria-hidden="true">
         <div>
           <Skeleton className="skeleton-chip" />
@@ -97,7 +98,7 @@ export function PageSkeleton() {
         <Skeleton className="skeleton-icon skeleton-icon--large" />
       </div>
       <CardGridSkeleton count={3} />
-      <span className="sr-only">Carregando módulo…</span>
+      <span className="sr-only">{t("Carregando módulo…")}</span>
     </div>
   );
 }

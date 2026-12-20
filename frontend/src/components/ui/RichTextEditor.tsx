@@ -13,6 +13,7 @@ import { Button, IconButton } from "./Button";
 import { TextAreaField } from "./TextAreaField";
 import { TextField } from "./TextField";
 import { MAX_COMMENT_ATTACHMENTS, safeWebUrl } from "./richTextSafety";
+import { t } from "../../i18n/index.ts";
 
 type InsertMode = "link" | "image" | null;
 
@@ -72,10 +73,10 @@ export function RichTextEditor({
   const insertLink = () => {
     const url = linkUrl.trim();
     if (!safeWebUrl(url)) {
-      setInsertError("Informe uma URL completa iniciada por http:// ou https://.");
+      setInsertError(t("Informe uma URL completa iniciada por http:// ou https://."));
       return;
     }
-    const label = linkLabel.trim() || (insertMode === "image" ? "Imagem" : url);
+    const label = linkLabel.trim() || (insertMode === "image" ? t("Imagem") : url);
     const snippet = insertMode === "image" ? `![${label}](${url})` : `[${label}](${url})`;
     const separator = value && !value.endsWith(" ") && !value.endsWith("\n") ? " " : "";
     onChange(`${value}${separator}${snippet}`.slice(0, 5000));
@@ -95,19 +96,19 @@ export function RichTextEditor({
 
   return (
     <div className="rich-text-editor">
-      <div className="rich-text-editor__toolbar" role="toolbar" aria-label="Formatação do comentário">
-        <IconButton label="Negrito" tooltip="Negrito" size="sm" icon={<Bold />} disabled={disabled} onClick={() => wrapSelection("**")} />
-        <IconButton label="Itálico" tooltip="Itálico" size="sm" icon={<Italic />} disabled={disabled} onClick={() => wrapSelection("*")} />
-        <IconButton label="Código" tooltip="Código" size="sm" icon={<Code2 />} disabled={disabled} onClick={() => wrapSelection("`")} />
+      <div className="rich-text-editor__toolbar" role="toolbar" aria-label={t("Formatação do comentário")}>
+        <IconButton label={t("Negrito")} tooltip={t("Negrito")} size="sm" icon={<Bold />} disabled={disabled} onClick={() => wrapSelection("**")} />
+        <IconButton label={t("Itálico")} tooltip={t("Itálico")} size="sm" icon={<Italic />} disabled={disabled} onClick={() => wrapSelection("*")} />
+        <IconButton label={t("Código")} tooltip={t("Código")} size="sm" icon={<Code2 />} disabled={disabled} onClick={() => wrapSelection("`")} />
         <span className="rich-text-editor__divider" aria-hidden="true" />
-        <IconButton label="Inserir link" tooltip="Inserir link" size="sm" icon={<Link2 />} disabled={disabled} aria-pressed={insertMode === "link"} onClick={() => openInsert("link")} />
-        <IconButton label="Inserir imagem por URL" tooltip="Imagem por URL" size="sm" icon={<ImageIcon />} disabled={disabled} aria-pressed={insertMode === "image"} onClick={() => openInsert("image")} />
-        <IconButton label="Anexar imagem" tooltip="Anexar imagem (máx. 5 MB)" size="sm" busy={uploading} icon={<Paperclip />} disabled={disabled || attachments.length >= MAX_COMMENT_ATTACHMENTS} onClick={() => fileRef.current?.click()} />
+        <IconButton label={t("Inserir link")} tooltip={t("Inserir link")} size="sm" icon={<Link2 />} disabled={disabled} aria-pressed={insertMode === "link"} onClick={() => openInsert("link")} />
+        <IconButton label={t("Inserir imagem por URL")} tooltip={t("Imagem por URL")} size="sm" icon={<ImageIcon />} disabled={disabled} aria-pressed={insertMode === "image"} onClick={() => openInsert("image")} />
+        <IconButton label={t("Anexar imagem")} tooltip={t("Anexar imagem (máx. 5 MB)")} size="sm" busy={uploading} icon={<Paperclip />} disabled={disabled || attachments.length >= MAX_COMMENT_ATTACHMENTS} onClick={() => fileRef.current?.click()} />
         <input
           ref={fileRef}
           className="sr-only"
           type="file"
-          aria-label="Selecionar imagem para anexar"
+          aria-label={t("Selecionar imagem para anexar")}
           accept="image/png,image/jpeg,image/gif,image/webp"
           tabIndex={-1}
           onChange={(event) => {
@@ -116,15 +117,15 @@ export function RichTextEditor({
             event.target.value = "";
           }}
         />
-        <span className="rich-text-editor__hint">Markdown simples</span>
+        <span className="rich-text-editor__hint">{t("Markdown simples")}</span>
       </div>
 
       {insertMode && (
-        <div className="rich-text-editor__insert" role="group" aria-label={insertMode === "image" ? "Inserir imagem por URL" : "Inserir link"}>
+        <div className="rich-text-editor__insert" role="group" aria-label={insertMode === "image" ? t("Inserir imagem por URL") : t("Inserir link")}>
           <TextField
-            label={insertMode === "image" ? "Descrição da imagem" : "Texto do link"}
+            label={insertMode === "image" ? t("Descrição da imagem") : t("Texto do link")}
             value={linkLabel}
-            placeholder={insertMode === "image" ? "Ex.: Fluxo aprovado" : "Ex.: Documentação"}
+            placeholder={insertMode === "image" ? t("Ex.: Fluxo aprovado") : t("Ex.: Documentação")}
             onChange={(event) => setLinkLabel(event.target.value)}
           />
           <TextField
@@ -136,8 +137,8 @@ export function RichTextEditor({
             onChange={(event) => { setLinkUrl(event.target.value); setInsertError(""); }}
           />
           <div className="rich-text-editor__insert-actions">
-            <Button size="sm" variant="ghost" onClick={() => setInsertMode(null)}>Cancelar</Button>
-            <Button size="sm" onClick={insertLink}>Inserir</Button>
+            <Button size="sm" variant="ghost" onClick={() => setInsertMode(null)}>{t("Cancelar")}</Button>
+            <Button size="sm" onClick={insertLink}>{t("Inserir")}</Button>
           </div>
         </div>
       )}
@@ -145,12 +146,12 @@ export function RichTextEditor({
       <TextAreaField
         ref={textareaRef}
         id="card-new-comment"
-        label="Novo comentário"
+        label={t("Novo comentário")}
         labelHidden
         value={value}
         rows={4}
         maxLength={5000}
-        placeholder={disabled ? "Você não possui permissão para comentar." : "Compartilhe uma atualização, decisão ou link com o time..."}
+        placeholder={disabled ? t("Você não possui permissão para comentar.") : t("Compartilhe uma atualização, decisão ou link com o time...")}
         disabled={disabled || busy}
         counter={`${value.length}/5000`}
         onChange={(event) => onChange(event.target.value)}
@@ -158,14 +159,14 @@ export function RichTextEditor({
       />
 
       {attachments.length > 0 && (
-        <div className="rich-text-editor__attachments" aria-label="Imagens anexadas">
+        <div className="rich-text-editor__attachments" aria-label={t("Imagens anexadas")}>
           {attachments.map((attachment) => (
             <div key={attachment.id} className="rich-text-editor__attachment">
               <ImageIcon size={15} aria-hidden="true" />
               <span title={attachment.name}>{attachment.name}</span>
-              <small>{Math.max(1, Math.round(attachment.size_bytes / 1024))} KB</small>
+              <small>{t("{valor} KB", { valor: Math.max(1, Math.round(attachment.size_bytes / 1024)) })}</small>
               <IconButton
-                label={`Remover ${attachment.name}`}
+                label={t("Remover {name}", { name: attachment.name })}
                 size="sm"
                 variant="ghost"
                 icon={<Trash2 />}

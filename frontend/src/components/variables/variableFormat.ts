@@ -4,11 +4,12 @@
 
 import { parseApiDateTime } from "../../utils/dateTime";
 import type { GlobalVariableUsage } from "../../types/variables";
+import { intlLocale } from "../../i18n/index.ts";
 
 export function formatVariableDate(value: string | null): string {
     const date = parseApiDateTime(value);
     if (!date || Number.isNaN(date.getTime())) return "—";
-    return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    return date.toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
 /** "Robô Financeiro (v1, v3)" — versões publicadas que declaram a variável. */

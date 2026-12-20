@@ -7,6 +7,8 @@ import { PageSkeleton } from "./components/ui/Skeletons";
 import InteractionProvider from "./components/ui/InteractionProvider";
 import BaboonHome from "./pages/BaboonHome";
 import Login from "./pages/Login";
+import { t } from "./i18n/index.ts";
+import { useLocale } from "./i18n/useLocale";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Agents = lazy(() => import("./pages/Agents"));
@@ -45,16 +47,18 @@ function NotFound() {
   return (
     <section className="not-found">
       <span className="not-found-code">404</span>
-      <h2>Página não encontrada</h2>
-      <p>O endereço informado não corresponde a uma área disponível do SAVANNAZ Lion.</p>
+      <h2>{t("Página não encontrada")}</h2>
+      <p>{t("O endereço informado não corresponde a uma área disponível do SAVANNAZ Lion.")}</p>
       <Link className="ui-button ui-button--primary ui-button--md" to="/">
-        <span className="ui-button__content">Voltar à visão geral</span>
+        <span className="ui-button__content">{t("Voltar à visão geral")}</span>
       </Link>
     </section>
   );
 }
 
 function App() {
+  // Trocar o idioma redesenha tudo a partir daqui, sem perder o que está na tela.
+  useLocale();
   return (
     <InteractionProvider>
       <AuthProvider>

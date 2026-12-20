@@ -2,12 +2,35 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
+import { readdirSync } from "node:fs";
+import { parse, walk } from "./i18n-scan.mjs";
 import { DASHBOARD_NOW, QUEUE_WARNING_SECONDS, dashboardExecutions, dashboardOverview } from "./dashboard-fixtures.mjs";
 
 const baseUrl = process.env.SAVANNAZ_FRONTEND_URL ?? "http://localhost:5173";
 const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const outputDir = path.resolve("..", ".e2e", "frontend-rebuild");
+// Textos em português que têm inglês diferente: não podem sobrar numa tela em inglês.
+const PORTUGUESE_TEXTS = [];
+for (const file of readdirSync("src/i18n/en").filter((name) => name !== "index.ts")) {
+  walk(parse(`src/i18n/en/${file}`).program, (node) => {
+    if (node.type !== "Property" || !node.value.value) return;
+    const key = node.key.value ?? node.key.name;
+    if (key !== node.value.value && !key.includes("{")) PORTUGUESE_TEXTS.push(key);
+  });
+}
+const ENGLISH_TEXTS = new Set();
+for (const file of readdirSync("src/i18n/en").filter((name) => name !== "index.ts")) {
+  walk(parse(`src/i18n/en/${file}`).program, (node) => { if (node.type === "Property") ENGLISH_TEXTS.add(node.value.value); });
+}
 const allCases = [
+  { name: "locale-login-320-light", route: "/login", width: 320, height: 720, colorScheme: "light", locale: "en" },
+  { name: "locale-login-1440-dark", route: "/login", width: 1440, height: 1000, colorScheme: "dark", locale: "en" },
+  { name: "locale-menu-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", interaction: "locale-menu", endLocale: "en" },
+  { name: "locale-menu-320-dark", route: "/settings", width: 320, height: 720, colorScheme: "dark", authenticated: true, emailSettings: "ready", interaction: "locale-menu", endLocale: "en" },
+  { name: "locale-fails-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", interaction: "locale-fails" },
+  { name: "locale-settings-1440-light", route: "/settings?aba=idioma", width: 1440, height: 1000, colorScheme: "light", authenticated: true, interaction: "locale-settings", endLocale: "en" },
+  { name: "locale-settings-320-dark", route: "/settings?aba=idioma", width: 320, height: 720, colorScheme: "dark", authenticated: true, interaction: "locale-settings", endLocale: "en" },
+  { name: "locale-email-320-dark", route: "/settings", width: 320, height: 720, colorScheme: "dark", authenticated: true, emailSettings: "ready", locale: "en" },
   { name: "login-320-light", route: "/login", width: 320, height: 720, colorScheme: "light" },
   { name: "login-390-light", route: "/login", width: 390, height: 844, colorScheme: "light" },
   { name: "login-768-dark", route: "/login", width: 768, height: 1024, colorScheme: "dark" },
@@ -371,7 +394,7 @@ try {
           if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
           if (/^(?:Assistants|AITools|AIConnections):/.test(permission) && !testCase.assistantData) return false;
           // Configurações só nos casos da tela /settings, pelo mesmo motivo.
-          if (/^Settings:/.test(permission) && !testCase.emailSettings) return false;
+          if (/^Settings:/.test(permission) && !testCase.emailSettings && !testCase.route.startsWith("/settings")) return false;
           if (testCase.readOnlyDomain === "Settings" && permission === "Settings:manage") return false;
           // Variáveis só nos casos da tela /variables, para não mudar o menu dos demais.
           if (/^Variables:/.test(permission) && testCase.variableData === undefined) return false;
@@ -407,7 +430,7 @@ try {
           ? testCase.authenticated && viewer === 2
             ? { status: "success", user: { id: 2, username: "consulta", name: "Consulta SAVANNAZ", is_active: 1, permissions: ["Dashboard:view", "Agents:view"] } }
             : testCase.authenticated && viewer === 1
-            ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions } }
+            ? { status: "success", user: { id: 1, username: "operador", name: testCase.longLabels ? "Administradora de automações corporativas da unidade Sudeste" : "Operador SAVANNAZ", is_active: 1, permissions, locale: testCase.locale ?? null, default_locale: "pt-BR" } }
             : { status: "unauthenticated" }
           : pathname === "/dashboard/overview"
             ? dashboardOverview(testCase.dashboard, new URL(route.request().url()).searchParams.get("period") ?? "24h", permissions, dashboardNow())
@@ -531,6 +554,12 @@ try {
               ? testCase.roleData ? [{ id: 1, resource: "Robots", action: "view" }] : []
             : pathname === "/roles"
               ? testCase.roleData ? [{ id: 7, name: "Operação assistida", description: "Consulta execuções e dispositivos sem alterar configurações." }] : []
+            : pathname === "/auth/locale"
+              ? { default_locale: testCase.locale ?? "pt-BR" }
+            : pathname === "/auth/me/locale"
+              ? { locale: JSON.parse(route.request().postData() || "{}").locale, default_locale: "pt-BR" }
+            : pathname === "/settings/locale"
+              ? { default_locale: method === "PUT" ? JSON.parse(route.request().postData() || "{}").default_locale : "pt-BR" }
             : pathname === "/settings/email/status"
               ? { ready: testCase.emailReady ?? true }
             : pathname === "/settings/email/test"
@@ -2178,7 +2207,7 @@ try {
 
     let mobileNavigation = null;
     if (testCase.authenticated && !testCase.studio && !testCase.interaction && testCase.width <= 1024) {
-      await page.getByRole("button", { name: "Abrir navegação" }).click();
+      await page.getByRole("button", { name: /^(?:Abrir navegação|Open navigation)$/ }).click();
       await page.waitForTimeout(260);
       mobileNavigation = await page.locator("#primary-navigation").evaluate((element) => element.classList.contains("sidebar--open") && Math.abs(element.getBoundingClientRect().left) < 1);
       await page.keyboard.press("Escape");
@@ -2269,6 +2298,42 @@ try {
       await dialog.waitFor();
       await page.waitForTimeout(260);
     }
+    if (testCase.interaction === "locale-menu" || testCase.interaction === "locale-fails") {
+      await page.getByText("Servidor de envio", { exact: true }).waitFor();
+      // O que a pessoa digitou continua na tela depois da troca.
+      await page.locator("#email-from-name").fill("Nome digitado");
+      const fails = testCase.interaction === "locale-fails";
+      if (fails) await page.route("**/auth/me/locale", (route) => route.fulfill({ status: 503, contentType: "application/json", headers: { "access-control-allow-origin": new URL(page.url()).origin, "access-control-allow-credentials": "true" }, body: "{}" }));
+      const opener = page.getByRole("button", { name: "Abrir navegação" });
+      if (await opener.isVisible()) await opener.click();
+      await page.locator("#primary-navigation").getByRole("button", { name: /Menu de/ }).click();
+      const portuguese = page.getByRole("menuitemradio", { name: "Português" });
+      if (await portuguese.getAttribute("aria-checked") !== "true" || !await portuguese.evaluate((item) => item === document.activeElement)) throw new Error("O menu não marcou o idioma atual.");
+      await page.keyboard.press("ArrowDown");
+      const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/auth/me/locale"));
+      await page.keyboard.press("Enter");
+      if ((await sent).postDataJSON().locale !== "en") throw new Error("O idioma foi enviado errado.");
+      if (fails) {
+        await page.getByText("O idioma não foi trocado", { exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Configurações", level: 1 }).waitFor();
+        consoleErrors.length = 0; // o 503 simulado
+      } else {
+        await page.getByText("Outgoing server", { exact: true }).waitFor();
+        await page.locator("#primary-navigation").getByRole("link", { name: "Runs", exact: true }).waitFor({ state: "attached" });
+      }
+      if (await page.locator("#email-from-name").inputValue() !== "Nome digitado") throw new Error("A troca de idioma apagou o que foi digitado.");
+      await page.waitForTimeout(300);
+    }
+    if (testCase.interaction === "locale-settings") {
+      await page.getByRole("combobox", { name: "Idioma" }).click();
+      await page.getByRole("option", { name: "English" }).click();
+      const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/settings/locale"));
+      await page.getByRole("button", { name: "Salvar idioma" }).click();
+      if ((await sent).postDataJSON().default_locale !== "en") throw new Error("O idioma padrão foi enviado errado.");
+      // Quem segue o padrão vê a mudança na hora.
+      await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+      await page.waitForTimeout(300);
+    }
     if (testCase.interaction === "shell-user-menu") {
       await page.locator("#primary-navigation").getByRole("button", { name: /Menu de/ }).click();
       await page.getByRole("menuitem", { name: "Sair" }).waitFor();
@@ -2278,6 +2343,21 @@ try {
       await page.getByRole("button", { name: "Novo template" }).click();
       await page.getByRole("dialog", { name: "Novo template" }).waitFor();
       await page.waitForTimeout(180);
+    }
+
+    if ((testCase.endLocale ?? testCase.locale) === "en") {
+      await page.waitForTimeout(150);
+      const left = await page.evaluate(({ portuguese, english }) => {
+        const known = new Set(portuguese), valid = new Set(english), found = new Set();
+        const check = (text) => { const clean = text?.trim(); if (clean && known.has(clean) && !valid.has(clean)) found.add(clean); };
+        const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-notification, .notification")) check(texts.currentNode.data);
+        for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]")) for (const name of ["aria-label", "title", "placeholder"]) check(element.getAttribute(name));
+        return [...found];
+      }, { portuguese: PORTUGUESE_TEXTS, english: [...ENGLISH_TEXTS] });
+      if (await page.evaluate(() => document.documentElement.lang) !== "en") throw new Error("A página não se declarou em inglês.");
+      if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) throw new Error("A tela em inglês passou da largura.");
+      if (left.length) throw new Error(`Sobrou português na tela em inglês: ${left.slice(0, 12).join(" | ")}`);
     }
 
     // Depois de sair, a página é a de login e não tem menu de produto.
@@ -2311,7 +2391,7 @@ try {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.cutRowActions || result.hiddenTableWidth > 0 || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false || result.variableHiddenWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.cutRowActions || result.hiddenTableWidth > 0 || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== (result.locale ?? "pt-BR") || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false || result.variableHiddenWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

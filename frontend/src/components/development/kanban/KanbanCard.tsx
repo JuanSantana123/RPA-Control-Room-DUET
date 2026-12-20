@@ -54,6 +54,7 @@ import {
 } from "../../../utils/dateTime";
 import { ArrowRight, Clock3, Code2, LockKeyhole, MessageSquare, MoveRight, PanelRightOpen, PackageCheck } from "lucide-react";
 import { Button } from "../../ui/Button";
+import { intlLocale } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -340,7 +341,7 @@ function KanbanCard({
                                 parseApiDateTime(
                                     project.checkout.checked_out_at
                                 )?.toLocaleString(
-                                    "pt-BR"
+                                    intlLocale()
                                 ) || "Data não disponível"
                             }`
                             : undefined
@@ -401,7 +402,7 @@ function KanbanCard({
                                 {parseApiDateTime(
                                     project.checkout.checked_out_at
                                 )?.toLocaleString(
-                                    "pt-BR",
+                                    intlLocale(),
                                     {
                                         day:
                                             "2-digit",

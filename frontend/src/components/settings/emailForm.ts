@@ -1,6 +1,7 @@
 // Formulário do envio de e-mail: modelos prontos e conversão de/para a API.
 // Os modelos só preenchem os campos; tudo continua editável.
 import type { EmailAuthMode, EmailSecretSource, EmailSecurity, EmailSettings, EmailSettingsRequest } from "../../types/emailSettings";
+import { t } from "../../i18n/index.ts";
 
 export interface EmailForm {
   host: string;
@@ -31,28 +32,28 @@ const MICROSOFT_SCOPE = "https://outlook.office365.com/.default";
 export const PRESETS: Record<EmailPreset, { label: string; steps: string[] }> = {
   microsoft: {
     label: "Microsoft 365",
-    steps: [
-      "Na caixa que vai enviar, deixe o SMTP autenticado ligado.",
-      "No Entra ID, registre um aplicativo com a permissão de aplicativo SMTP.SendAsApp (Office 365 Exchange Online) e dê o consentimento do administrador.",
-      "No Exchange Online, cadastre o aplicativo com New-ServicePrincipal, usando o Object ID que aparece em Aplicativos empresariais.",
-      "Dê a esse aplicativo acesso à caixa com Add-MailboxPermission e FullAccess.",
-      "Preencha abaixo o endereço do token com o ID do seu diretório, o ID do aplicativo e o segredo do cliente.",
-    ],
+    get steps() { return [
+      t("Na caixa que vai enviar, deixe o SMTP autenticado ligado."),
+      t("No Entra ID, registre um aplicativo com a permissão de aplicativo SMTP.SendAsApp (Office 365 Exchange Online) e dê o consentimento do administrador."),
+      t("No Exchange Online, cadastre o aplicativo com New-ServicePrincipal, usando o Object ID que aparece em Aplicativos empresariais."),
+      t("Dê a esse aplicativo acesso à caixa com Add-MailboxPermission e FullAccess."),
+      t("Preencha abaixo o endereço do token com o ID do seu diretório, o ID do aplicativo e o segredo do cliente."),
+    ]; },
   },
   gmail: {
     label: "Gmail",
-    steps: [
-      "Ligue a verificação em duas etapas na conta que vai enviar.",
-      "Crie uma senha de app na conta Google. Ela tem 16 letras.",
-      "Use o endereço completo como usuário e a senha de app no lugar da senha normal.",
-    ],
+    get steps() { return [
+      t("Ligue a verificação em duas etapas na conta que vai enviar."),
+      t("Crie uma senha de app na conta Google. Ela tem 16 letras."),
+      t("Use o endereço completo como usuário e a senha de app no lugar da senha normal."),
+    ]; },
   },
   other: {
-    label: "Outro servidor",
-    steps: [
-      "Peça ao responsável pelo e-mail o endereço do servidor, a porta e o tipo de segurança.",
-      "Se o servidor libera pelo IP desta máquina, escolha Sem login.",
-    ],
+    get label() { return t("Outro servidor"); },
+    get steps() { return [
+      t("Peça ao responsável pelo e-mail o endereço do servidor, a porta e o tipo de segurança."),
+      t("Se o servidor libera pelo IP desta máquina, escolha Sem login."),
+    ]; },
   },
 };
 
@@ -111,31 +112,31 @@ export type EmailFormErrors = Partial<Record<keyof EmailForm, string>>;
 const outside = (value: string, min: number, max: number) => {
   const number = Number(value);
   return !value.trim() || !Number.isInteger(number) || number < min || number > max
-    ? `Use um número de ${min} a ${max}.` : undefined;
+    ? t("Use um número de {min} a {max}.", { min, max }) : undefined;
 };
 
 /** Só o que dá para dizer sem o servidor, que continua validando tudo. */
 export function validate(form: EmailForm, hasStoredSecret: boolean): EmailFormErrors {
   const errors: EmailFormErrors = {
-    host: form.host.trim() ? undefined : "Informe o servidor.",
+    host: form.host.trim() ? undefined : t("Informe o servidor."),
     port: outside(form.port, 1, 65535),
-    fromAddress: form.fromAddress.trim() ? undefined : "Informe o e-mail do remetente.",
+    fromAddress: form.fromAddress.trim() ? undefined : t("Informe o e-mail do remetente."),
     codeMinutes: outside(form.codeMinutes, 1, 60),
     codeAttempts: outside(form.codeAttempts, 3, 10),
     resendSeconds: outside(form.resendSeconds, 30, 600),
   };
   if (form.authMode !== "none") {
-    if (form.security === "none") errors.security = "Com login, use STARTTLS ou SSL/TLS.";
+    if (form.security === "none") errors.security = t("Com login, use STARTTLS ou SSL/TLS.");
     const fromVault = form.secretSource === "credential";
-    if (fromVault && !form.credentialId) errors.credentialId = "Escolha a credencial.";
-    if (fromVault && form.credentialId && !form.credentialSecretField) errors.credentialSecretField = "Escolha o campo.";
-    if (!(fromVault && form.credentialUsernameField) && !form.username.trim()) errors.username = "Informe o usuário.";
-    if (!fromVault && !form.secret && !hasStoredSecret) errors.secret = "Preencha este campo.";
+    if (fromVault && !form.credentialId) errors.credentialId = t("Escolha a credencial.");
+    if (fromVault && form.credentialId && !form.credentialSecretField) errors.credentialSecretField = t("Escolha o campo.");
+    if (!(fromVault && form.credentialUsernameField) && !form.username.trim()) errors.username = t("Informe o usuário.");
+    if (!fromVault && !form.secret && !hasStoredSecret) errors.secret = t("Preencha este campo.");
   }
   if (form.authMode === "oauth") {
-    if (!form.tokenUrl.trim().toLowerCase().startsWith("https://")) errors.tokenUrl = "Informe um endereço https://.";
-    if (!form.clientId.trim()) errors.clientId = "Informe o ID do aplicativo.";
-    if (!form.scope.trim()) errors.scope = "Informe o escopo.";
+    if (!form.tokenUrl.trim().toLowerCase().startsWith("https://")) errors.tokenUrl = t("Informe um endereço https://.");
+    if (!form.clientId.trim()) errors.clientId = t("Informe o ID do aplicativo.");
+    if (!form.scope.trim()) errors.scope = t("Informe o escopo.");
   }
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message));
 }

@@ -1,3 +1,4 @@
+import { t } from "../../i18n/index.ts";
 export type SavannazMarkTone = "auto" | "light" | "dark" | "monochrome";
 
 export interface SavannazMarkProps {
@@ -21,7 +22,7 @@ export function SavannazMark({ compact = false, tone = "auto", className = "" }:
       {!compact && (
         <span className="brand-wordmark savannaz-wordmark">
           <strong>SAVANNAZ</strong>
-          <small>Ecossistema de automação</small>
+          <small>{t("Ecossistema de automação")}</small>
         </span>
       )}
     </span>

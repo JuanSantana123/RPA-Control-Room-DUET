@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 /**
  * ============================================================
  * FIM DA SESSÃO DO NAVEGADOR
@@ -37,11 +38,11 @@ export function emitSessionEnded(event: SessionEnded): void {
 }
 
 const NOTICES: Record<string, string> = {
-    replaced: "Sua sessão foi encerrada porque você entrou em outro computador.",
-    idle: "Sua sessão expirou por inatividade.",
-    expired: "Sua sessão expirou. Entre novamente.",
+    get replaced() { return t("Sua sessão foi encerrada porque você entrou em outro computador."); },
+    get idle() { return t("Sua sessão expirou por inatividade."); },
+    get expired() { return t("Sua sessão expirou. Entre novamente."); },
 };
 
 export function sessionEndedNotice(reason: string | null): string {
-    return (reason && NOTICES[reason]) || "Sua sessão terminou. Entre novamente.";
+    return (reason && NOTICES[reason]) || t("Sua sessão terminou. Entre novamente.");
 }

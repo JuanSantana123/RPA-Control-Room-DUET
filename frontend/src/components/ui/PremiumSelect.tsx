@@ -14,6 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 type NativeSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size">;
 
@@ -228,7 +229,7 @@ export default function PremiumSelect({
         aria-controls={menuId}
         aria-haspopup="listbox"
         aria-activedescendant={open && activeIndex >= 0 ? `${menuId}-option-${activeIndex}` : undefined}
-        aria-label={nativeProps["aria-label"] ?? "Selecionar opção"}
+        aria-label={nativeProps["aria-label"] ?? t("Selecionar opção")}
         onClick={() => {
           setOpen((current) => !current);
           setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
@@ -236,7 +237,7 @@ export default function PremiumSelect({
         onKeyDown={handleKeyDown}
       >
         <span className={!selectedOption ? "premium-select__placeholder" : undefined}>
-          {selectedOption?.label || placeholder || "Selecione"}
+          {selectedOption?.label || placeholder || t("Selecione")}
         </span>
         <ChevronDown size={16} strokeWidth={1.8} aria-hidden="true" />
       </button>
@@ -247,7 +248,7 @@ export default function PremiumSelect({
           id={menuId}
           className="premium-select__menu"
           role="listbox"
-          aria-label={nativeProps["aria-label"] ?? "Opções"}
+          aria-label={nativeProps["aria-label"] ?? t("Opções")}
           style={{
             left: position.left,
             top: position.top,

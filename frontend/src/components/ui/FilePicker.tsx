@@ -1,6 +1,7 @@
 import { FileArchive, FolderOpen } from "lucide-react";
 import { useId, useRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { Button } from "./Button";
+import { t } from "../../i18n/index.ts";
 
 export interface FilePickerProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "children" | "onChange" | "type" | "value"> {
@@ -24,8 +25,8 @@ export function FilePicker({
   description,
   file,
   onFileChange,
-  buttonLabel = "Escolher arquivo",
-  emptyLabel = "Nenhum arquivo selecionado",
+  buttonLabel = t("Escolher arquivo"),
+  emptyLabel = t("Nenhum arquivo selecionado"),
   error,
   containerClassName,
   disabled,
@@ -42,7 +43,7 @@ export function FilePicker({
     <div className={classes("ui-file-picker ui-field", containerClassName)} data-selected={file ? "true" : undefined}>
       <div className="ui-file-picker__heading">
         <label className="ui-field__label" htmlFor={inputId}>{label}</label>
-        {required && <span className="ui-file-picker__required">Obrigatório</span>}
+        {required && <span className="ui-file-picker__required">{t("Obrigatório")}</span>}
       </div>
       <div className={classes("ui-file-picker__surface", error && "ui-file-picker__surface--error")}>
         <span className="ui-file-picker__file-icon" aria-hidden="true"><FileArchive size={18} /></span>

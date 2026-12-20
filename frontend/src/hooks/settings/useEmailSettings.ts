@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { emailSettingsApi } from "../../services/emailSettingsApi";
 import type { EmailSettings, EmailSettingsRequest } from "../../types/emailSettings";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 /** Configuração do envio de e-mail. Sem polling: é um formulário aberto. */
 export function useEmailSettings() {
@@ -14,7 +15,7 @@ export function useEmailSettings() {
     emailSettingsApi.read(controller.signal)
       .then((data) => { setSettings(data); setLoadError(""); })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) setLoadError(getApiErrorMessage(error, "Não foi possível carregar a configuração de e-mail."));
+        if (!controller.signal.aborted) setLoadError(getApiErrorMessage(error, t("Não foi possível carregar a configuração de e-mail.")));
       });
     return () => controller.abort();
   }, [attempt]);

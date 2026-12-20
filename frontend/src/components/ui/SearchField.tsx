@@ -2,6 +2,7 @@ import { LoaderCircle, Search, X } from "lucide-react";
 import type { InputHTMLAttributes, KeyboardEvent } from "react";
 import { IconButton } from "./Button";
 import { TextField } from "./TextField";
+import { t } from "../../i18n/index.ts";
 
 interface SearchFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> {
   label: string;
@@ -17,7 +18,7 @@ export default function SearchField({
   value,
   onValueChange,
   containerClassName,
-  clearLabel = "Limpar pesquisa",
+  clearLabel = t("Limpar pesquisa"),
   loading = false,
   onKeyDown,
   ...props

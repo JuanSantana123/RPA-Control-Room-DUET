@@ -6,6 +6,7 @@ import { useAuth } from "../../context/useAuth";
 import type { DashboardOverview } from "../../types/dashboard";
 import { capacity, explainCapacity, explainFailures, failureTrend, periodLabel } from "../../utils/dashboardOverview";
 import InfoTip from "../ui/InfoTip";
+import { intlLocale } from "../../i18n/index.ts";
 
 interface DashboardSummaryCardsProps {
   overview: DashboardOverview;
@@ -40,7 +41,7 @@ function Indicator({ label, value, detail, detailTitle, help, trend, icon: Icon,
         <span className="dash-kpi__icon" aria-hidden="true"><Icon size={19} strokeWidth={1.9} /></span>
       </span>
       <span className="dash-kpi__figure">
-        <strong className="dash-kpi__value">{value === undefined ? "—" : value.toLocaleString("pt-BR")}</strong>
+        <strong className="dash-kpi__value">{value === undefined ? "—" : value.toLocaleString(intlLocale())}</strong>
         {trend}
       </span>
       <span className="dash-kpi__detail" title={value === undefined ? undefined : detailTitle ?? detail}>{value === undefined ? "Indisponível agora" : detail}</span>

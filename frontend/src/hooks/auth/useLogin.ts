@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 import type { AccessStep, EmailCodeState, MfaSetup } from "../../context/auth-context";
+import { t } from "../../i18n/index.ts";
 
 export type AccessView = "login" | AccessStep;
 
@@ -26,11 +27,11 @@ export function useLogin() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const passwordRequirements = [
-    { label: "12 ou mais caracteres", met: [...newPassword].length >= 12 },
-    { label: "Maiúscula e minúscula", met: /\p{Uppercase}/u.test(newPassword) && /\p{Lowercase}/u.test(newPassword) },
-    { label: "Número e símbolo", met: /\p{Nd}/u.test(newPassword) && /[^\p{L}\p{N}]/u.test(newPassword) },
-    { label: "Até 72 bytes em UTF-8", met: Boolean(newPassword) && new TextEncoder().encode(newPassword).length <= 72 },
-    { label: "Confirmação idêntica", met: Boolean(confirmation) && newPassword === confirmation },
+    { label: t("12 ou mais caracteres"), met: [...newPassword].length >= 12 },
+    { label: t("Maiúscula e minúscula"), met: /\p{Uppercase}/u.test(newPassword) && /\p{Lowercase}/u.test(newPassword) },
+    { label: t("Número e símbolo"), met: /\p{Nd}/u.test(newPassword) && /[^\p{L}\p{N}]/u.test(newPassword) },
+    { label: t("Até 72 bytes em UTF-8"), met: Boolean(newPassword) && new TextEncoder().encode(newPassword).length <= 72 },
+    { label: t("Confirmação idêntica"), met: Boolean(confirmation) && newPassword === confirmation },
   ];
   const canChangePassword = passwordRequirements.every(({ met }) => met);
 
@@ -38,7 +39,7 @@ export function useLogin() {
     if (view !== "mfa_enrollment_required" || setup) return;
     auth.loadMfaSetup()
       .then(setSetup)
-      .catch(() => setErrorMessage("Não foi possível preparar o autenticador. Entre novamente."));
+      .catch(() => setErrorMessage(t("Não foi possível preparar o autenticador. Entre novamente.")));
   }, [auth, setup, view]);
 
   // Conta pelo relógio, para a espera não atrasar com a aba em segundo plano.

@@ -5,6 +5,7 @@ import {
   Bot, CalendarClock, FileText, History, KeyRound, LayoutDashboard, LayoutTemplate, Library,
   Monitor, PlayCircle, Settings, ShieldCheck, Sparkles, Users, Variable, Workflow, Wrench, type LucideIcon,
 } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 export interface NavigationItem {
   to: string;
@@ -31,36 +32,34 @@ export interface NavigationTree {
   settings: NavigationItem | null;
 }
 
-const AI_GROUP_LABEL = "Inteligência artificial";
-
 const navigationGroups: NavigationGroup[] = [
   { id: "inicio", label: "", items: [
-    { to: "/", label: "Visão geral", permissions: ["Dashboard:view"], icon: LayoutDashboard, end: true },
+    { to: "/", get label() { return t("Visão geral"); }, permissions: ["Dashboard:view"], icon: LayoutDashboard, end: true },
   ]},
-  { id: "automacao", label: "Automação", items: [
-    { to: "/automations", label: "Automações", permissions: ["Development:view", "Robots:view", "Libraries:view"], icon: Workflow, children: [
-      { to: "/automations/build", label: "Desenvolvimento", permissions: ["Development:view"], icon: Wrench },
-      { to: "/automations/catalog/robots", label: "Robôs", permissions: ["Robots:view"], icon: Bot },
-      { to: "/automations/catalog/libraries", label: "Bibliotecas", permissions: ["Libraries:view"], icon: Library },
+  { id: "automacao", get label() { return t("Automação"); }, items: [
+    { to: "/automations", get label() { return t("Automações"); }, permissions: ["Development:view", "Robots:view", "Libraries:view"], icon: Workflow, children: [
+      { to: "/automations/build", get label() { return t("Desenvolvimento"); }, permissions: ["Development:view"], icon: Wrench },
+      { to: "/automations/catalog/robots", get label() { return t("Robôs"); }, permissions: ["Robots:view"], icon: Bot },
+      { to: "/automations/catalog/libraries", get label() { return t("Bibliotecas"); }, permissions: ["Libraries:view"], icon: Library },
     ]},
-    { to: "/templates", label: "Templates", permissions: ["Templates:view"], icon: LayoutTemplate },
-    { to: "/schedules", label: "Agendamentos", permissions: ["Schedules:view"], icon: CalendarClock },
-    { to: "/devices", label: "Dispositivos", permissions: ["Agents:view"], icon: Monitor },
+    { to: "/templates", get label() { return t("Templates"); }, permissions: ["Templates:view"], icon: LayoutTemplate },
+    { to: "/schedules", get label() { return t("Agendamentos"); }, permissions: ["Schedules:view"], icon: CalendarClock },
+    { to: "/devices", get label() { return t("Dispositivos"); }, permissions: ["Agents:view"], icon: Monitor },
   ]},
-  { id: "ia", label: AI_GROUP_LABEL, agentPages: true, items: [
+  { id: "ia", get label() { return t("Inteligência artificial"); }, agentPages: true, items: [
     { to: "/baboon/mcp", label: "MCP", permissions: ["MCP:access", "MCP:manage", "MCP:audit"], icon: Sparkles },
   ]},
-  { id: "monitoramento", label: "Monitoramento", items: [
-    { to: "/executions", label: "Execuções", permissions: ["Executions:view"], icon: PlayCircle },
-    { to: "/history", label: "Histórico", permissions: ["History:view"], icon: History },
-    { to: "/logs", label: "Logs do sistema", permissions: ["Logs:view"], icon: FileText },
+  { id: "monitoramento", get label() { return t("Monitoramento"); }, items: [
+    { to: "/executions", get label() { return t("Execuções"); }, permissions: ["Executions:view"], icon: PlayCircle },
+    { to: "/history", get label() { return t("Histórico"); }, permissions: ["History:view"], icon: History },
+    { to: "/logs", get label() { return t("Logs do sistema"); }, permissions: ["Logs:view"], icon: FileText },
   ]},
-  { id: "administracao", label: "Administração", items: [
-    { to: "/variables", label: "Variáveis", permissions: ["Variables:view"], icon: Variable },
-    { to: "/vault", label: "Credenciais", permissions: ["Vault:view"], icon: KeyRound },
-    { to: "/roles", label: "Perfis de acesso", permissions: ["Roles:view"], icon: ShieldCheck },
-    { to: "/users", label: "Usuários", permissions: ["Users:view"], icon: Users },
-    { to: "/settings", label: "Configurações", permissions: ["Settings:view"], icon: Settings },
+  { id: "administracao", get label() { return t("Administração"); }, items: [
+    { to: "/variables", get label() { return t("Variáveis"); }, permissions: ["Variables:view"], icon: Variable },
+    { to: "/vault", get label() { return t("Credenciais"); }, permissions: ["Vault:view"], icon: KeyRound },
+    { to: "/roles", get label() { return t("Perfis de acesso"); }, permissions: ["Roles:view"], icon: ShieldCheck },
+    { to: "/users", get label() { return t("Usuários"); }, permissions: ["Users:view"], icon: Users },
+    { to: "/settings", get label() { return t("Configurações"); }, permissions: ["Settings:view"], icon: Settings },
   ]},
 ];
 
@@ -95,7 +94,7 @@ export function navigationTrail(tree: NavigationTree, pathname: string): string[
     const child = item.children?.find((entry) => matchesPath(entry, pathname));
     return [group.label, item.label, child?.label ?? ""].filter(Boolean);
   }
-  return tree.settings && matchesPath(tree.settings, pathname) ? [AI_GROUP_LABEL, tree.settings.label] : [];
+  return tree.settings && matchesPath(tree.settings, pathname) ? [t("Inteligência artificial"), tree.settings.label] : [];
 }
 
 export interface PageEntry { item: NavigationItem; group: string }
@@ -106,5 +105,5 @@ export function listPages(tree: NavigationTree): PageEntry[] {
     { item, group: group.label },
     ...(item.children ?? []).map((child) => ({ item: child, group: `${group.label} / ${item.label}` })),
   ]));
-  return tree.settings ? [...pages, { item: tree.settings, group: AI_GROUP_LABEL }] : pages;
+  return tree.settings ? [...pages, { item: tree.settings, group: t("Inteligência artificial") }] : pages;
 }

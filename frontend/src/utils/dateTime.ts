@@ -1,3 +1,5 @@
+import { intlLocale } from "../i18n/index.ts";
+
 // ============================================================
 // UTILITÁRIOS - DATA E HORA
 // ============================================================
@@ -155,6 +157,6 @@ export const formatDeletedAt = (
 
 
     return date.toLocaleString(
-        "pt-BR"
+        intlLocale()
     );
 };

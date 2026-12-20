@@ -66,6 +66,7 @@ import { useInteraction } from "../../context/useInteraction";
 import { Switch } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import type { ExecutionCredentialOption } from "../../hooks/agents/useAgentsData";
+import { intlLocale } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -316,7 +317,7 @@ function AgentCard({
         `${agent.display_width}x${agent.display_height}`;
 
     const heartbeatLabel = agent.last_heartbeat
-        ? new Date(agent.last_heartbeat).toLocaleString("pt-BR")
+        ? new Date(agent.last_heartbeat).toLocaleString(intlLocale())
         : "Ainda não recebido";
     const heartbeatAgeLabel = formatHeartbeatAge(agent.heartbeat_age_seconds);
     const healthLabel = healthLabels[agent.health_state];

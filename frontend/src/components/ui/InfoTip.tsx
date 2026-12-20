@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 interface InfoTipProps {
   /** O que está sendo explicado. Vira o nome do botão: "Entenda: Falhas". */
@@ -49,7 +50,7 @@ export default function InfoTip({ subject, text }: InfoTipProps) {
 
   return (
     <span className="ui-info-tip" onMouseEnter={show} onMouseLeave={hide}>
-      <button ref={button} type="button" className="ui-info-tip__button" aria-label={`Entenda: ${subject}`}
+      <button ref={button} type="button" className="ui-info-tip__button" aria-label={t("Entenda: {subject}", { subject })}
         aria-describedby={open ? id : undefined} onFocus={show} onBlur={hide} onClick={show}>
         <Info size={14} aria-hidden="true" />
       </button>

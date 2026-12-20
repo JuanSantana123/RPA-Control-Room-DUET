@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useDialogFocus } from "../../hooks/ui/useDialogFocus";
 import SearchField from "../ui/SearchField";
 import { listPages, type NavigationTree, type PageEntry } from "./navigationModel";
+import { t } from "../../i18n/index.ts";
 
 const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -43,10 +44,10 @@ export function PageSearchDialog({ tree, onClose }: { tree: NavigationTree; onCl
 
   return createPortal(
     <div className="ui-modal-backdrop page-search-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section ref={dialogRef} className="ui-modal-surface page-search" role="dialog" aria-modal="true" aria-label="Buscar páginas" tabIndex={-1}>
+      <section ref={dialogRef} className="ui-modal-surface page-search" role="dialog" aria-modal="true" aria-label={t("Buscar páginas")} tabIndex={-1}>
         <SearchField
-          label="Buscar páginas"
-          placeholder="Para onde você quer ir?"
+          label={t("Buscar páginas")}
+          placeholder={t("Para onde você quer ir?")}
           autoComplete="off"
           data-autofocus
           role="combobox"
@@ -57,7 +58,7 @@ export function PageSearchDialog({ tree, onClose }: { tree: NavigationTree; onCl
           onValueChange={(value) => { setQuery(value); setActiveIndex(0); }}
           onKeyDown={onKeyDown}
         />
-        <div id="page-search-results" className="page-search__results" role="listbox" aria-label="Páginas">
+        <div id="page-search-results" className="page-search__results" role="listbox" aria-label={t("Páginas")}>
           {results.map((entry, index) => {
             const Icon = entry.item.icon;
             return (
@@ -77,7 +78,7 @@ export function PageSearchDialog({ tree, onClose }: { tree: NavigationTree; onCl
             );
           })}
         </div>
-        {!results.length && <p className="page-search__empty" role="status">Nenhuma página encontrada.</p>}
+        {!results.length && <p className="page-search__empty" role="status">{t("Nenhuma página encontrada.")}</p>}
       </section>
     </div>,
     document.body,

@@ -24,6 +24,7 @@ import {
 import { useDialogFocus } from "../../hooks/ui/useDialogFocus";
 import { Button, IconButton } from "./Button";
 import { TextField } from "./TextField";
+import { t } from "../../i18n/index.ts";
 
 interface PendingConfirmation extends ConfirmationOptions {
   id: number;
@@ -131,7 +132,7 @@ export default function InteractionProvider({ children }: { children: ReactNode 
         />
       )}
       {typeof document !== "undefined" && createPortal(
-        <div className="ui-toast-region" aria-label="Notificações" aria-live="polite">
+        <div className="ui-toast-region" aria-label={t("Notificações")} aria-live="polite">
           {notifications.map((item) => {
             const Icon = notificationIcons[item.tone];
             return (
@@ -143,7 +144,7 @@ export default function InteractionProvider({ children }: { children: ReactNode 
                 </div>
                 <IconButton
                   size="sm"
-                  label="Fechar notificação"
+                  label={t("Fechar notificação")}
                   icon={<X size={15} />}
                   onClick={() => removeNotification(item.id)}
                 />
@@ -197,14 +198,14 @@ function ConfirmationDialog({
           {dangerous ? <ShieldAlert size={22} /> : <Info size={22} />}
         </div>
         <div className="ui-confirmation-dialog__body">
-          <span className="ui-confirmation-dialog__eyebrow">Confirmação necessária</span>
+          <span className="ui-confirmation-dialog__eyebrow">{t("Confirmação necessária")}</span>
           <h2 id={titleId}>{confirmation.title}</h2>
           <p id={descriptionId}>{confirmation.description}</p>
           {confirmation.detail && <div className="ui-confirmation-dialog__detail">{confirmation.detail}</div>}
           {confirmation.requireText && (
             <TextField
               data-autofocus
-              label={confirmation.requireText.label ?? `Digite “${confirmation.requireText.expected}” para confirmar`}
+              label={confirmation.requireText.label ?? t("Digite “{expected}” para confirmar", { expected: confirmation.requireText.expected })}
               value={confirmationText}
               placeholder={confirmation.requireText.placeholder ?? confirmation.requireText.expected}
               autoComplete="off"
@@ -217,10 +218,10 @@ function ConfirmationDialog({
         </div>
         <div className="ui-confirmation-dialog__actions">
           <Button data-autofocus={!confirmation.requireText || undefined} variant="ghost" onClick={onCancel}>
-            {confirmation.cancelLabel ?? "Cancelar"}
+            {confirmation.cancelLabel ?? t("Cancelar")}
           </Button>
           <Button variant={dangerous ? "danger" : "primary"} disabled={!confirmedText} onClick={onConfirm}>
-            {confirmation.confirmLabel ?? "Confirmar"}
+            {confirmation.confirmLabel ?? t("Confirmar")}
           </Button>
         </div>
       </div>

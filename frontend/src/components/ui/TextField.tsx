@@ -4,6 +4,7 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from "react";
+import { t } from "../../i18n/index.ts";
 
 interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   label: ReactNode;
@@ -44,7 +45,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
     <div className={["ui-field", containerClassName].filter(Boolean).join(" ")}>
       <label className={labelHidden ? "sr-only" : "ui-field__label"} htmlFor={id}>
         {label}
-        {required && <span className="ui-field__required">obrigatório</span>}
+        {required && <span className="ui-field__required">{t("obrigatório")}</span>}
       </label>
       {description && (
         <span className="ui-field__description" id={descriptionId}>{description}</span>

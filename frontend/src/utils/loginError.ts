@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 export type LoginFailureCode =
   | "invalid_credentials"
   | "origin_denied"
@@ -13,13 +14,13 @@ export interface LoginFailure {
 }
 
 const LOGIN_FAILURES: Record<LoginFailureCode, string> = {
-  invalid_credentials: "Usuário ou senha não conferem. Verifique os dados e tente novamente.",
-  origin_denied: "Este endereço não está autorizado a acessar o Control Room. Abra o endereço oficial da sua instalação.",
-  rate_limited: "Muitas tentativas foram realizadas. Aguarde um minuto antes de tentar novamente.",
-  timeout: "O Control Room demorou para responder. Verifique a rede e tente novamente.",
-  unavailable: "Não foi possível alcançar o Control Room. Confirme a conexão e o endereço da instalação.",
-  server_error: "O Control Room encontrou uma falha temporária. Tente novamente ou consulte o administrador.",
-  unknown: "Não foi possível concluir o acesso. Tente novamente ou procure o administrador da instalação.",
+  get invalid_credentials() { return t("Usuário ou senha não conferem. Verifique os dados e tente novamente."); },
+  get origin_denied() { return t("Este endereço não está autorizado a acessar o Control Room. Abra o endereço oficial da sua instalação."); },
+  get rate_limited() { return t("Muitas tentativas foram realizadas. Aguarde um minuto antes de tentar novamente."); },
+  get timeout() { return t("O Control Room demorou para responder. Verifique a rede e tente novamente."); },
+  get unavailable() { return t("Não foi possível alcançar o Control Room. Confirme a conexão e o endereço da instalação."); },
+  get server_error() { return t("O Control Room encontrou uma falha temporária. Tente novamente ou consulte o administrador."); },
+  get unknown() { return t("Não foi possível concluir o acesso. Tente novamente ou procure o administrador da instalação."); },
 };
 
 type ErrorLike = {

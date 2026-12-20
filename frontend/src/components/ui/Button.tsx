@@ -1,6 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { buttonClassName, classes } from "./buttonClasses";
+import { t } from "../../i18n/index.ts";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -19,7 +20,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     size = "md",
     busy = false,
     fullWidth = false,
-    loadingLabel = "Processando",
+    loadingLabel = t("Processando"),
     className,
     disabled,
     type,
@@ -71,7 +72,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     size = "md",
     busy = false,
     tooltip,
-    loadingLabel = "Processando",
+    loadingLabel = t("Processando"),
     className,
     disabled,
     type,

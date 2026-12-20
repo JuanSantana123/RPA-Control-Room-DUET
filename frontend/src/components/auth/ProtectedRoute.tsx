@@ -10,6 +10,7 @@ import { Navigate } from "react-router-dom";
 // de autenticação da aplicação.
 import { useAuth } from "../../context/useAuth";
 import { BrandMark } from "../brand/BrandMark";
+import { t } from "../../i18n/index.ts";
 
 // ============================================================
 // COMPONENTE
@@ -37,7 +38,7 @@ export default function ProtectedRoute({
             <div className="session-loading" role="status">
                 <BrandMark />
                 <span className="session-loading-bar" aria-hidden="true" />
-                <span>Validando sessão...</span>
+                <span>{t("Validando sessão...")}</span>
             </div>
         );
     }

@@ -1,3 +1,5 @@
+import { intlLocale } from "../i18n/index.ts";
+
 // ============================================================
 // SAVANNAZ CORE - EXECUTIONS - FORMATTERS
 // ============================================================
@@ -119,7 +121,7 @@ export function formatarData(
     return new Date(
         data
     ).toLocaleString(
-        "pt-BR"
+        intlLocale()
     );
 }
 

@@ -14,6 +14,7 @@ import { Button, IconButton } from "./Button";
 import PremiumSelect from "./PremiumSelect";
 import { TextField } from "./TextField";
 import "./folder-tree.css";
+import { t } from "../../i18n/index.ts";
 
 export interface FolderDestinationOption {
     id: number;
@@ -47,7 +48,7 @@ export function FolderEditorDialog({
     parentId,
     options,
     busy,
-    placeholder = "Ex.: Financeiro",
+    placeholder = t("Ex.: Financeiro"),
     onNameChange,
     onParentChange,
     onSubmit,
@@ -64,11 +65,11 @@ export function FolderEditorDialog({
     const isCreate = mode === "create";
     const isSubfolder = isCreate && parentId !== null;
     const title = isCreate
-        ? isSubfolder ? "Nova subpasta" : "Nova pasta"
-        : "Renomear pasta";
+        ? isSubfolder ? t("Nova subpasta") : t("Nova pasta")
+        : t("Renomear pasta");
     const description = isCreate
-        ? "Defina um nome e escolha exatamente onde ela será criada."
-        : "Atualize o nome sem alterar a localização atual da pasta.";
+        ? t("Defina um nome e escolha exatamente onde ela será criada.")
+        : t("Atualize o nome sem alterar a localização atual da pasta.");
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -103,7 +104,7 @@ export function FolderEditorDialog({
                     </div>
                     <IconButton
                         className="folder-editor-dialog__close"
-                        label="Fechar edição de pasta"
+                        label={t("Fechar edição de pasta")}
                         icon={<X size={17} aria-hidden="true" />}
                         disabled={busy}
                         onClick={onCancel}
@@ -113,7 +114,7 @@ export function FolderEditorDialog({
                 <form className="folder-editor-dialog__form" onSubmit={submit}>
                     <TextField
                         id={`${idPrefix}-name`}
-                        label="Nome da pasta"
+                        label={t("Nome da pasta")}
                         type="text"
                         placeholder={placeholder}
                         value={name}
@@ -126,7 +127,7 @@ export function FolderEditorDialog({
 
                     {isCreate && (
                         <div className="ui-field folder-editor-dialog__destination-field">
-                            <label className="ui-field__label" htmlFor={`${idPrefix}-parent`}>Criar dentro de</label>
+                            <label className="ui-field__label" htmlFor={`${idPrefix}-parent`}>{t("Criar dentro de")}</label>
                             <PremiumSelect
                                 id={`${idPrefix}-parent`}
                                 value={parentId === null ? "root" : String(parentId)}
@@ -147,14 +148,14 @@ export function FolderEditorDialog({
                                 ))}
                             </PremiumSelect>
                             <span className="ui-field__description">
-                                Crie na raiz ou dentro de qualquer pasta existente.
+                                {t("Crie na raiz ou dentro de qualquer pasta existente.")}
                             </span>
                         </div>
                     )}
 
                     {isCreate && (
                         <div className="folder-editor-dialog__path-preview" aria-live="polite">
-                            <span className="folder-editor-dialog__path-label">Destino</span>
+                            <span className="folder-editor-dialog__path-label">{t("Destino")}</span>
                             <div className="folder-editor-dialog__path">
                                 <Folder size={15} aria-hidden="true" />
                                 <span>{rootLabel}</span>
@@ -176,21 +177,21 @@ export function FolderEditorDialog({
 
                     <footer className="folder-editor-dialog__actions ui-modal-footer">
                         <Button variant="ghost" onClick={onCancel} disabled={busy}>
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
                         <Button
                             type="submit"
                             variant="primary"
                             busy={busy}
-                            loadingLabel={isCreate ? "Criando pasta" : "Salvando nome"}
+                            loadingLabel={isCreate ? t("Criando pasta") : t("Salvando nome")}
                             disabled={!name.trim()}
                         >
                             {isCreate
                                 ? <Plus size={16} strokeWidth={2} aria-hidden="true" />
                                 : <Save size={16} strokeWidth={1.8} aria-hidden="true" />}
                             {isCreate
-                                ? isSubfolder ? "Criar subpasta" : "Criar pasta"
-                                : "Salvar nome"}
+                                ? isSubfolder ? t("Criar subpasta") : t("Criar pasta")
+                                : t("Salvar nome")}
                         </Button>
                     </footer>
                 </form>

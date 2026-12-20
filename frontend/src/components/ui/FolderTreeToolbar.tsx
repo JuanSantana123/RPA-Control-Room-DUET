@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Button } from "./Button";
 import SearchField from "./SearchField";
 import "./folder-tree.css";
+import { t } from "../../i18n/index.ts";
 
 interface FolderTreeToolbarProps {
     searchLabel: string;
@@ -47,15 +48,15 @@ export function FolderTreeToolbar({
                 )}
                 <div
                     className="folder-tree-toolbar__actions"
-                    aria-label="Controles da árvore"
+                    aria-label={t("Controles da árvore")}
                 >
                     <Button size="sm" variant="ghost" onClick={onExpandAll}>
                         <ChevronsUpDown size={15} aria-hidden="true" />
-                        Expandir
+                        {t("Expandir")}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={onCollapseAll}>
                         <ChevronsDownUp size={15} aria-hidden="true" />
-                        Recolher
+                        {t("Recolher")}
                     </Button>
                 </div>
             </div>

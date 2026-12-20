@@ -27,6 +27,7 @@ import EmptyState from "../ui/EmptyState";
 import FeedbackBanner from "../ui/FeedbackBanner";
 import { PanelSkeleton } from "../ui/Skeletons";
 import RobotLibrariesSnapshot from "./RobotLibrariesSnapshot";
+import { intlLocale } from "../../i18n/index.ts";
 
 
 interface RobotVersionsDialogProps {
@@ -48,7 +49,7 @@ interface RobotVersionsDialogProps {
 function formatDate(value: string | null) {
     const parsed = parseApiDateTime(value);
     return parsed
-        ? new Intl.DateTimeFormat("pt-BR", {
+        ? new Intl.DateTimeFormat(intlLocale(), {
             dateStyle: "medium",
             timeStyle: "short",
         }).format(parsed)

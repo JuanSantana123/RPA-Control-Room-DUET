@@ -4,6 +4,7 @@ import { History, LockKeyhole, ShieldAlert, LockKeyholeOpen, X } from "lucide-re
 import type { DevelopmentProject } from "../../../types/development";
 import type { ProjectCheckoutHistoryEvent } from "../../../hooks/development/useProjectCheckoutHistory";
 import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
+import { intlLocale } from "../../../i18n/index.ts";
 
 interface ProjectCheckoutHistoryModalProps {
     project: DevelopmentProject | null;
@@ -23,7 +24,7 @@ const formatDateTime = (value: string | null): string => {
         return value;
     }
 
-    return date.toLocaleString("pt-BR");
+    return date.toLocaleString(intlLocale());
 };
 
 const eventPresentation = (

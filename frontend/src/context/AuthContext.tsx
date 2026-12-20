@@ -17,6 +17,8 @@ import type { AccessResult, AccessStep, EmailCodeState, LoginResult, MfaSetup } 
 import { classifyLoginError, invalidCredentialsFailure } from "../utils/loginError";
 import { onSessionEnded, sessionEndedNotice } from "../services/sessionEvents";
 import { useSessionActivity } from "../hooks/auth/useSessionActivity";
+import { currentLocale, rememberedLocale, setLocale, t, type Locale } from "../i18n/index.ts";
+import { localeApi } from "../services/localeApi";
 
 // ============================================================
 // TIPAGEM DO USUÁRIO
@@ -59,6 +61,34 @@ export function AuthProvider({
         setSessionNotice(sessionEndedNotice(reason));
     }), []);
 
+    // Depois de entrar, quem manda no idioma é o servidor: a escolha da
+    // pessoa ou, sem ela, o padrão da empresa.
+    const ownLocale = user?.locale;
+    const companyLocale = user?.default_locale;
+    useEffect(() => {
+        const next = ownLocale ?? companyLocale;
+        // Sem o arquivo do idioma, a tela segue como está.
+        if (next) void setLocale(next, ownLocale ? "user" : "default").catch(() => undefined);
+    }, [ownLocale, companyLocale]);
+
+    const chooseLocale = async (next: Locale): Promise<void> => {
+        const previous = { locale: currentLocale(), source: rememberedLocale().source };
+        await setLocale(next, "user");
+        try {
+            await localeApi.choose(next);
+        } catch (error) {
+            await setLocale(previous.locale, previous.source);
+            throw error;
+        }
+        setUser((current) => current && { ...current, locale: next });
+    };
+
+    const applyDefaultLocale = async (next: Locale): Promise<void> => {
+        // Sem internet para baixar o inglês, o padrão já está salvo e vale na próxima carga.
+        if (!ownLocale) await setLocale(next, "default").catch(() => undefined);
+        setUser((current) => current && { ...current, default_locale: next });
+    };
+
     // Conta como uso só as ações reais da pessoa.
     useSessionActivity(user !== null);
 
@@ -97,7 +127,7 @@ export function AuthProvider({
         const detail = candidate.response?.data?.detail;
         return typeof detail === "string"
             ? detail
-            : "Não foi possível continuar o acesso. Tente novamente.";
+            : t("Não foi possível continuar o acesso. Tente novamente.");
     };
 
     // ========================================================
@@ -163,7 +193,7 @@ export function AuthProvider({
                 return { ok: true };
             }
 
-            return { ok: false, failure: classifyLoginError(new Error("Sessão não confirmada")) };
+            return { ok: false, failure: classifyLoginError(new Error(t("Sessão não confirmada"))) };
 
         } catch (error) {
             // Caso o Backend não esteja disponível
@@ -175,10 +205,10 @@ export function AuthProvider({
     const finishAccess = async (response: { data: Record<string, unknown> }): Promise<AccessResult> => {
         if (response.data.status === "success") {
             if (await refreshCurrentUser()) return { ok: true, authenticated: true };
-            return { ok: false, message: "A sessão foi criada, mas não pôde ser confirmada." };
+            return { ok: false, message: t("A sessão foi criada, mas não pôde ser confirmada.") };
         }
         const nextStep = continuation(response.data.next_step ?? response.data.status);
-        if (!nextStep) return { ok: false, message: "O servidor devolveu uma etapa de acesso desconhecida." };
+        if (!nextStep) return { ok: false, message: t("O servidor devolveu uma etapa de acesso desconhecida.") };
         return {
             ok: true,
             authenticated: false,
@@ -202,10 +232,10 @@ export function AuthProvider({
                 const issues: unknown[] = Array.isArray(response.data?.detail) ? response.data.detail : [];
                 const types = issues.map((issue) => (issue as { type?: string } | null)?.type);
                 const message = types.includes("string_too_short")
-                    ? "A senha deve possuir pelo menos 12 caracteres."
+                    ? t("A senha deve possuir pelo menos 12 caracteres.")
                     : types.includes("string_too_long")
-                        ? "A senha deve possuir no máximo 72 bytes."
-                        : "Revise os requisitos da nova senha e a confirmação.";
+                        ? t("A senha deve possuir no máximo 72 bytes.")
+                        : t("Revise os requisitos da nova senha e a confirmação.");
                 return { ok: false, message };
             }
             return { ok: false, message: accessError(error) };
@@ -324,6 +354,8 @@ export function AuthProvider({
                 resendEmailCode,
                 acknowledgeRecoveryCodes,
                 logout,
+                chooseLocale,
+                applyDefaultLocale,
                 can,
             }}
 

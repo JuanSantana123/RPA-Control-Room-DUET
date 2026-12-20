@@ -556,3 +556,11 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 - **Backend:** rotas `/settings/email*` e `PATCH /auth/users/{id}/sign-in`; quem já usa o aplicativo autenticador não muda nada.
 - **Evidência:** 9 casos visuais de usuários e configurações, o contrato visual do login e os testes `test_email_settings.py`, `test_mail_transport.py` e `test_email_sign_in.py`, com servidor de e-mail falso local.
 - **Falta validar:** envio real por Microsoft 365, Gmail e servidor da empresa; leitor de tela.
+
+## Idiomas: português e inglês
+
+- **Escolha:** Administração › Configurações › Idioma define o padrão da empresa (`Settings:manage`); cada pessoa troca só o dela no menu com o nome. A troca vale na hora, sem recarregar e sem perder o que foi digitado. As outras pessoas veem um padrão novo ao recarregar.
+- **Como funciona:** o texto em português é a chave de `t()`; o inglês mora em `frontend/src/i18n/en`, um arquivo por área, e só é baixado por quem usa inglês.
+- **Login:** usa a última escolha pessoal feita no navegador ou o padrão da empresa (`GET /auth/locale`).
+- **Não muda:** nomes e descrições escritos pelas pessoas e logs dos robôs.
+- **Verificação:** `npm run test:i18n` acusa texto fora de `t()`, sem inglês ou sem uso; os casos visuais `locale-*` acusam português que sobrou na tela em inglês.

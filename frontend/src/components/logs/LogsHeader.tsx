@@ -1,6 +1,7 @@
 import { CircleAlert, Download, RefreshCw, Wifi } from "lucide-react";
 import { Button } from "../ui/Button";
 import PageHeader from "../ui/PageHeader";
+import { intlLocale } from "../../i18n/index.ts";
 
 interface LogsHeaderProps {
   onRefresh: () => void;
@@ -18,7 +19,7 @@ export default function LogsHeader({ onRefresh, refreshing, lastUpdated, hasErro
     : !autoRefresh
       ? "Atualização pausada"
     : lastUpdated
-      ? `Atualizado ${lastUpdated.toLocaleTimeString("pt-BR")}`
+      ? `Atualizado ${lastUpdated.toLocaleTimeString(intlLocale())}`
       : "Conectando";
 
   return (

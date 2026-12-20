@@ -6,6 +6,7 @@ import EmptyState from "../ui/EmptyState";
 import PanelHeader from "../ui/PanelHeader";
 
 import { getLogPresentation } from "./logPresentation";
+import { intlLocale } from "../../i18n/index.ts";
 
 
 function formatTimestamp(value: string) {
@@ -13,7 +14,7 @@ function formatTimestamp(value: string) {
 
     return Number.isNaN(date.getTime())
         ? value || "Horário não informado"
-        : date.toLocaleString("pt-BR");
+        : date.toLocaleString(intlLocale());
 }
 
 

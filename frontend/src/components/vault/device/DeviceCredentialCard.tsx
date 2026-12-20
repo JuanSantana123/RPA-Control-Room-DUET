@@ -41,6 +41,7 @@ import type {
     DeviceCredential,
 } from "../../../types/deviceCredentials";
 import { Button } from "../../ui/Button";
+import { intlLocale } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -157,7 +158,7 @@ const formatDate =
 
 
         return date.toLocaleString(
-            "pt-BR"
+            intlLocale()
         );
     };
 

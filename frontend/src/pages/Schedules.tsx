@@ -61,6 +61,7 @@ import {
 } from "../hooks/schedules/useScheduleForm";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import { useAuth } from "../context/useAuth";
+import { intlLocale } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -211,7 +212,7 @@ function Schedules() {
                 {refreshing
                     ? "Atualizando agendamentos…"
                     : lastUpdated
-                        ? `Sincronizado às ${lastUpdated.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                        ? `Sincronizado às ${lastUpdated.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}`
                         : "Aguardando a primeira sincronização"}
             </div>
 

@@ -85,7 +85,11 @@ table { width: 100%; border-collapse: collapse; }
 .sidebar-user__identity small { color: var(--color-sidebar-text-muted); font-size: var(--font-size-xs); }
 .sidebar-user__chevron { flex: none; }
 .sidebar-user__menu { position: absolute; bottom: calc(100% + 6px); left: 0; width: max(100%, 160px); padding: 6px; }
-.sidebar-user__item { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; font-size: var(--font-size-sm); cursor: pointer; }
+.sidebar-user__item { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 10px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); font-size: var(--font-size-sm); cursor: pointer; }
+.sidebar-user__heading { display: block; padding: 6px 10px 4px; color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.sidebar-user__check { flex: none; visibility: hidden; }
+.sidebar-user__item[aria-checked="true"] .sidebar-user__check { visibility: visible; }
+.sidebar-user__separator { height: 1px; margin: 6px 0; background: var(--color-border); }
 @media (min-width: 1025px) {
   .layout--rail { --sidebar-width: var(--sidebar-width-collapsed); }
   .layout--rail .sidebar-brand { justify-content: center; padding: 0; }

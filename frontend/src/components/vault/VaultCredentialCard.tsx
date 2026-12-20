@@ -23,6 +23,7 @@ import { Clock3, Copy, EyeOff, LockKeyhole } from "lucide-react";
 import { Button, IconButton } from "../ui/Button";
 import { useInteraction } from "../../context/useInteraction";
 import { parseApiDateTime } from "../../utils/dateTime";
+import { intlLocale } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -129,9 +130,9 @@ function VaultCredentialCard({
                     <EyeOff size={14} aria-hidden="true" />
                     {secretCount} {secretCount === 1 ? "campo protegido" : "campos protegidos"}
                 </span>
-                <span title={updatedAt?.toLocaleString("pt-BR") || "Data não registrada"}>
+                <span title={updatedAt?.toLocaleString(intlLocale()) || "Data não registrada"}>
                     <Clock3 size={14} aria-hidden="true" />
-                    {updatedAt ? `Atualizada em ${updatedAt.toLocaleDateString("pt-BR")}` : "Atualização não registrada"}
+                    {updatedAt ? `Atualizada em ${updatedAt.toLocaleDateString(intlLocale())}` : "Atualização não registrada"}
                 </span>
             </div>
 

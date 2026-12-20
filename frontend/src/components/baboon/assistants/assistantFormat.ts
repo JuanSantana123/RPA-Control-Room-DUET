@@ -8,17 +8,18 @@
 
 import type { AssistantRunStatus, AssistantRunStepKind, AssistantRunStepStatus } from "../../../types/baboonAssistants";
 import { parseApiDateTime } from "../../../utils/dateTime";
+import { intlLocale } from "../../../i18n/index.ts";
 
 export function formatAssistantDate(value: string | null): string {
     const date = parseApiDateTime(value);
     if (!date) return "—";
-    return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    return date.toLocaleString(intlLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
 export function formatBytes(value: number): string {
     if (value < 1024) return `${value} B`;
-    if (value < 1024 * 1024) return `${(value / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} KB`;
-    return `${(value / (1024 * 1024)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+    if (value < 1024 * 1024) return `${(value / 1024).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} KB`;
+    return `${(value / (1024 * 1024)).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} MB`;
 }
 
 // Todos os eventos que a auditoria dos Agentes grava (as chaves não mudam).
@@ -112,7 +113,7 @@ export function formatDuration(ms: number | null | undefined): string {
     if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return "—";
     if (ms < 1000) return `${Math.round(ms)} ms`;
     const seconds = ms / 1000;
-    if (seconds < 60) return `${seconds.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s`;
+    if (seconds < 60) return `${seconds.toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} s`;
     const whole = Math.round(seconds);
     return `${Math.floor(whole / 60)} min ${String(whole % 60).padStart(2, "0")} s`;
 }
@@ -120,7 +121,7 @@ export function formatDuration(ms: number | null | undefined): string {
 // Taxa de sucesso de 0 a 1 em porcentagem; sem dado: "—".
 export function formatRate(rate: number | null | undefined): string {
     if (rate === null || rate === undefined || !Number.isFinite(rate)) return "—";
-    return `${(rate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`;
+    return `${(rate * 100).toLocaleString(intlLocale(), { maximumFractionDigits: 0 })}%`;
 }
 
 // Mesmos valores de AuditOutcome na API.

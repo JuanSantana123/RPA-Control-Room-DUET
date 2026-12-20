@@ -5,6 +5,7 @@ import { Button } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import FeedbackBanner from "../ui/FeedbackBanner";
 import { Skeleton } from "../ui/Skeletons";
+import { intlLocale } from "../../i18n/index.ts";
 
 interface AutomationOverviewProps {
   canBuild: boolean;
@@ -18,7 +19,7 @@ function formatUpdatedAt(value: string | null): string {
   if (!value) return "Sem atualização registrada";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return "Atualização registrada";
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(parsed);
+  return new Intl.DateTimeFormat(intlLocale(), { dateStyle: "short", timeStyle: "short" }).format(parsed);
 }
 
 export default function AutomationOverview({ canBuild, canCreateProject, canUseCatalog, canUseLibraries, canViewAgents }: AutomationOverviewProps) {

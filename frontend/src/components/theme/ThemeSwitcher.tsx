@@ -1,5 +1,6 @@
 import { MonitorCog, Moon, Sun } from "lucide-react";
 import { useTheme, type ThemePreference } from "../../context/theme";
+import { t } from "../../i18n/index.ts";
 
 const options: Array<{
   value: ThemePreference;
@@ -7,16 +8,16 @@ const options: Array<{
   shortLabel: string;
   icon: typeof Sun;
 }> = [
-  { value: "light", label: "Usar tema claro", shortLabel: "Claro", icon: Sun },
-  { value: "dark", label: "Usar tema escuro", shortLabel: "Escuro", icon: Moon },
-  { value: "system", label: "Seguir tema do sistema", shortLabel: "Sistema", icon: MonitorCog },
+  { value: "light", get label() { return t("Usar tema claro"); }, get shortLabel() { return t("Claro"); }, icon: Sun },
+  { value: "dark", get label() { return t("Usar tema escuro"); }, get shortLabel() { return t("Escuro"); }, icon: Moon },
+  { value: "system", get label() { return t("Seguir tema do sistema"); }, get shortLabel() { return t("Sistema"); }, icon: MonitorCog },
 ];
 
 export function ThemeSwitcher({ variant = "compact" }: { variant?: "compact" | "labeled" }) {
   const { preference, setPreference } = useTheme();
 
   return (
-    <div className={`theme-switcher theme-switcher--${variant}`} role="group" aria-label="Tema da interface">
+    <div className={`theme-switcher theme-switcher--${variant}`} role="group" aria-label={t("Tema da interface")}>
       {options.map(({ value, label, shortLabel, icon: Icon }) => (
         <button
           key={value}
