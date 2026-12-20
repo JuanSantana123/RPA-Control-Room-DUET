@@ -55,6 +55,8 @@ MOLDE_CLAUDE: dict = {
             "output_config": {"effort": "medium"},
             "fallbacks": "default",
         },
+        # Modo fixo estrito: sem as reservas que o próprio provedor faz.
+        "no_modo_estrito": {"tirar_do_corpo": ["fallbacks"], "tirar_dos_cabecalhos": ["anthropic-beta"]},
         "sem_ferramentas_agora": {"tool_choice": {"type": "none"}},
         # Saída JSON com esquema: entra no corpo só quando o agente pede.
         "saida_json": {"output_config": {"format": {"type": "json_schema", "schema": "{{esquema_saida}}"}}},
@@ -382,7 +384,8 @@ _VARIAVEIS_POR_LUGAR = {
 
 _CHAVES = {
     "": {"pedido", "mensagens", "ferramenta", "resposta", "modelos"},
-    "pedido": {"caminho", "cabecalhos", "corpo", "sem_ferramentas_agora", "saida_json"},
+    "pedido": {"caminho", "cabecalhos", "corpo", "sem_ferramentas_agora", "saida_json", "no_modo_estrito"},
+    "pedido.no_modo_estrito": {"tirar_do_corpo", "tirar_dos_cabecalhos"},
     "modelos": {"caminho", "lista", "id", "nome", "proxima"},
     "modelos.proxima": {"tem_mais", "cursor", "parametro"},
     "mensagens": {
@@ -601,6 +604,21 @@ def _conferir_resposta(resposta: dict) -> None:
         raise MoldeInvalido("resposta.troca_de_modelo.nao_reenviar_antes precisa ser uma lista de textos.")
 
 
+def _conferir_estrito(secao) -> None:
+    """Seção opcional pedido.no_modo_estrito: campos do corpo e cabeçalhos
+    que ligam a troca de modelo do lado do provedor e saem no modo estrito."""
+
+    if secao is None:
+        return
+    if not isinstance(secao, dict):
+        raise MoldeInvalido("pedido.no_modo_estrito precisa ser um objeto.")
+    _conferir_chaves(secao, "pedido.no_modo_estrito")
+    for campo in ("tirar_do_corpo", "tirar_dos_cabecalhos"):
+        valor = secao.get(campo, [])
+        if not isinstance(valor, list) or not all(isinstance(v, str) and v.strip() for v in valor):
+            raise MoldeInvalido(f"pedido.no_modo_estrito.{campo} precisa ser uma lista de textos.")
+
+
 def _conferir_uso(uso) -> None:
     """Seção opcional resposta.uso: onde ler os tokens de cada resposta."""
 
@@ -708,6 +726,7 @@ def validar_molde(molde, *, chave_no_endereco: bool = False) -> dict:
         raise MoldeInvalido("Falta o campo pedido.corpo no molde.")
     if "sem_ferramentas_agora" in pedido and not isinstance(pedido["sem_ferramentas_agora"], dict):
         raise MoldeInvalido("pedido.sem_ferramentas_agora precisa ser um objeto.")
+    _conferir_estrito(pedido.get("no_modo_estrito"))
     if "saida_json" in pedido and not isinstance(pedido["saida_json"], dict):
         raise MoldeInvalido("pedido.saida_json precisa ser um objeto.")
     if "modelos" in molde:

@@ -218,7 +218,7 @@ def _fonte_para(db: Session, usuario: User, fonte) -> SourceItem:
 _CAMPOS_QUE_MANTEM = (
     "model", "creativity", "output_format", "output_schema", "guardrails", "content_filter", "knowledge_base_ids",
     "icon", "owner_user_id", "starter_prompts", "memory_mode", "memory_turns", "fallback_model",
-    "fallback_providers",
+    "fallback_providers", "strict_model",
     "chat_files_mode", "chat_files_base_id", "mcp_servers",
 )
 

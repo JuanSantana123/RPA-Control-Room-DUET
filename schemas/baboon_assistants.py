@@ -280,6 +280,8 @@ class AssistantSave(BaseModel):
     memory_mode: str | None = Field(default=None, max_length=20)
     memory_turns: int | None = None
     fallback_model: str | None = Field(default=None, max_length=200)
+    # Fixo estrito: só o modelo escolhido; reservas e troca do provedor ficam de fora.
+    strict_model: bool | None = None
     # Provedores reserva na ordem. Não vir mantém; [] (ou null) tira todos.
     fallback_providers: list[FallbackProvider] | None = Field(default=None, max_length=20)
     chat_files_mode: str | None = Field(default=None, max_length=20)
@@ -379,6 +381,7 @@ class AssistantAdminItem(BaseModel):
     memory_mode: Literal["none", "turns", "summary"] = "turns"
     memory_turns: int | None = None
     fallback_model: str | None = None
+    strict_model: bool = False
     fallback_providers: list[FallbackProvider] = Field(default_factory=list)
     chat_files_mode: Literal["request", "base"] = "request"
     chat_files_base_id: int | None = None

@@ -23,6 +23,7 @@ do servidor, fora da tela de logs.
 from __future__ import annotations
 
 import ipaddress
+import copy
 import json
 import logging
 import re
@@ -736,6 +737,23 @@ def _resultado_em_texto(resultado: ToolOutcome, todos: list[Excerpt]) -> str:
 # ENTRADA ÚNICA
 # ============================================================
 
+def _sem_troca_do_provedor(molde: dict) -> dict:
+    """Cópia do molde sem o que pedido.no_modo_estrito manda tirar."""
+
+    secao = molde.get("pedido", {}).get("no_modo_estrito") or {}
+    if not secao:
+        return molde
+    copia = copy.deepcopy(molde)
+    pedido = copia["pedido"]
+    for campo in secao.get("tirar_do_corpo") or []:
+        pedido.get("corpo", {}).pop(campo, None)
+    tirar = {str(nome).lower() for nome in secao.get("tirar_dos_cabecalhos") or []}
+    pedido["cabecalhos"] = {
+        nome: valor for nome, valor in (pedido.get("cabecalhos") or {}).items() if nome.lower() not in tirar
+    }
+    return copia
+
+
 def responder(
     *,
     template: dict,
@@ -753,9 +771,14 @@ def responder(
     output_format: str = "text",
     output_schema: dict | None = None,
     guardrails: str | None = None,
+    estrito: bool = False,
 ) -> Answer:
     """
     Pede a resposta à IA, deixando-a chamar as funções das Fontes.
+
+    estrito: modo fixo estrito. Saem do pedido os campos e cabeçalhos que
+    o molde lista em pedido.no_modo_estrito, e resposta de outro modelo
+    (ou com o marcador de troca) vira ProviderError("modelo_trocado").
 
     history: pares (role, texto) das mensagens anteriores, sem os
     trechos (só a pergunta e a resposta de cada vez).
@@ -765,7 +788,7 @@ def responder(
     conserto; errou de novo, ProviderError("saida_json_invalida").
     """
 
-    molde = template
+    molde = _sem_troca_do_provedor(template) if estrito else template
     if tools and not moldes.tem_ferramentas(molde):
         raise ProviderError("molde_incompleto")
     limites = limites or Limites()
@@ -802,6 +825,8 @@ def responder(
         modelo_usado = str(modelo_usado or model)[:80]
         usage.anotar(usos[-1], modelo_pedido=model, modelo_usado=modelo_usado, conserto=consertos > 0,
                      enviado=corpo, recebido=dados)
+        if estrito and (modelo_usado != str(model)[:80] or leitura is not eco):
+            raise ProviderError("modelo_trocado")
 
         if motivo is not None and str(motivo) in regras.get("motivo_recusa", []):
             return Answer(text="", model=modelo_usado, refused=True, tool_calls=controle.chamadas, usos=usos)

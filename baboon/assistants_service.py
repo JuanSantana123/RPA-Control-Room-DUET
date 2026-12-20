@@ -805,6 +805,10 @@ PROVIDER_ERROR_MESSAGES = {
         "A IA não devolveu um JSON válido para o esquema do agente, nem depois de 1 conserto. "
         "Confira o esquema e as instruções do agente."
     ),
+    "modelo_trocado": (
+        "O provedor respondeu com outro modelo e o agente está em modo fixo estrito. "
+        "A resposta foi recusada."
+    ),
 }
 
 
@@ -2592,6 +2596,7 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "memory_mode": assistente.memory_mode or MEMORIA_TURNOS,
         "memory_turns": assistente.memory_turns,
         "fallback_model": assistente.fallback_model,
+        "strict_model": bool(assistente.strict_model),
         "fallback_providers": _reservas_gravadas(assistente),
         "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
         "chat_files_base_id": assistente.chat_files_base_id,
@@ -2926,6 +2931,7 @@ def salvar_assistente(
     memory_turns=_MANTER,
     fallback_model=_MANTER,
     fallback_providers=_MANTER,
+    strict_model=_MANTER,
     chat_files_mode=_MANTER,
     chat_files_base_id=_MANTER,
 ) -> BaboonAssistant:
@@ -3047,6 +3053,10 @@ def salvar_assistente(
     memoria = _modo_de_memoria(_atual("memory_mode") if memory_mode is _MANTER else memory_mode)
     turnos = _atual("memory_turns") if memory_turns is _MANTER else _turnos_de_memoria(memory_turns)
     reserva = _atual("fallback_model") if fallback_model is _MANTER else _modelo_do_agente(fallback_model)
+    ja_estrito = bool(_atual("strict_model", False))
+    if strict_model is not _MANTER and strict_model is not None and not isinstance(strict_model, bool):
+        raise AssistantServiceError(422, "Fixo estrito precisa ser verdadeiro ou falso.")
+    estrito = ja_estrito if strict_model is _MANTER or strict_model is None else strict_model
     provedores_reserva = _provedores_reserva(
         db, _atual("fallback_providers") if fallback_providers is _MANTER else fallback_providers, provedor_escolhido,
     )
@@ -3092,6 +3102,7 @@ def salvar_assistente(
     assistente.memory_turns = turnos
     assistente.fallback_model = reserva
     assistente.fallback_providers = provedores_reserva
+    assistente.strict_model = estrito
     assistente.chat_files_mode = modo_arquivos
     assistente.chat_files_base_id = base_arquivos
     assistente.updated_at = agora
@@ -3128,6 +3139,12 @@ def salvar_assistente(
             f"provedores_reserva={[i['provider_id'] for i in provedores_reserva or []]}; arquivos={modo_arquivos}/{base_arquivos or '-'}"
         ),
     )
+    if estrito != ja_estrito:
+        registrar_auditoria(
+            db, event="assistant.strict_model", outcome="changed",
+            message="Fixo estrito do agente alterado.", actor=actor, assistant_id=assistente.id,
+            detail=f"{nome}; fixo estrito {'ligado' if estrito else 'desligado'} (rascunho)",
+        )
     if pode_agir != ja_age:
         registrar_auditoria(
             db, event="assistant.can_act", outcome="changed",
@@ -3478,7 +3495,7 @@ def duplicar_assistente(db: Session, actor: User, assistant_id: int) -> BaboonAs
         # Só as máquinas que ainda são de IA: uma excluída não trava a cópia.
         ai_device_ids=_maquinas_de_ia_atuais(db, _maquinas_ligadas(db, original.id)),
         model=original.model, creativity=original.creativity,
-        fallback_model=original.fallback_model,
+        fallback_model=original.fallback_model, strict_model=bool(original.strict_model),
         fallback_providers=_reservas_para_a_copia(db, original) if provider_id else [],
         output_format=original.output_format, output_schema=original.output_schema,
         # Só as bases que quem duplica lê.
@@ -4574,6 +4591,7 @@ def _enviar_pergunta(
                     base_url=provedor.base_url, instructions=INSTRUCOES_DO_RESUMO, history=[],
                     question=_pedido_de_resumo(memoria.resumo, memoria.novas), tools=[],
                     executar=_sem_ferramentas, limites=limites, transport=transporte,
+                    estrito=config.strict_model,
                 )
             texto_do_resumo = (feito.text or "").strip()[:MAX_RESUMO_CHARS]
             if texto_do_resumo and not feito.refused:
@@ -4602,6 +4620,7 @@ def _enviar_pergunta(
         limites=limites,
         transport=transporte,
         creativity=config.creativity,
+        estrito=config.strict_model,
         output_format=config.output_format,
         output_schema=config.output_schema,
         guardrails=config.guardrails,
@@ -5833,6 +5852,7 @@ def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
             "memory_mode": assistente.memory_mode or MEMORIA_TURNOS,
             "memory_turns": assistente.memory_turns,
             "fallback_model": assistente.fallback_model,
+            "strict_model": bool(assistente.strict_model),
             "fallback_providers": reservas,
             "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
             "chat_files_base_id": assistente.chat_files_base_id,
@@ -5865,6 +5885,7 @@ _PADROES_DA_COPIA = {
     "memory_mode": "turns",
     "memory_turns": None,
     "fallback_model": None,
+    "strict_model": False,
     "fallback_providers": [],
     "chat_files_mode": "request",
     "chat_files_base_id": None,
@@ -5904,11 +5925,14 @@ class _Config:
     fallback_model: str | None = None
     # Provedores reserva, na ordem: {"model": ..., "provider": cópia}.
     fallback_providers: list[dict] = field(default_factory=list)
+    # Fixo estrito: só o modelo escolhido, sem reservas (nem as do provedor).
+    strict_model: bool = False
     chat_files_mode: str = "request"
     chat_files_base_id: int | None = None
 
 
 def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Config:
+    estrito = snapshot.get("strict_model") is True
     return _Config(
         instructions=snapshot.get("instructions") or "",
         max_tool_calls=snapshot.get("max_tool_calls"),
@@ -5929,8 +5953,12 @@ def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Confi
         starter_prompts=[str(i) for i in snapshot.get("starter_prompts") or []],
         memory_mode=snapshot.get("memory_mode") if snapshot.get("memory_mode") in MODOS_DE_MEMORIA else "turns",
         memory_turns=snapshot.get("memory_turns"),
-        fallback_model=snapshot.get("fallback_model") or None,
-        fallback_providers=[i for i in snapshot.get("fallback_providers") or [] if isinstance(i, dict)],
+        # Fixo estrito ignora o modelo reserva e os provedores reserva.
+        fallback_model=None if estrito else snapshot.get("fallback_model") or None,
+        fallback_providers=[] if estrito else [
+            i for i in snapshot.get("fallback_providers") or [] if isinstance(i, dict)
+        ],
+        strict_model=estrito,
         chat_files_mode=snapshot.get("chat_files_mode") if snapshot.get("chat_files_mode") in MODOS_DOS_ARQUIVOS else "request",
         chat_files_base_id=snapshot.get("chat_files_base_id"),
     )

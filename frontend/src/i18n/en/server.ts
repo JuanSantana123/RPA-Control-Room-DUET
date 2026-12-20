@@ -2036,6 +2036,13 @@ const serverCatalog: Record<string, string> = {
   "Moeda: use o código de 3 letras, como BRL ou USD.": "Currency: use the 3-letter code, such as BRL or USD.",
   "Informe ao menos um preço.": "Enter at least one price.",
   "Preço de modelo de IA criado.": "AI model price created.",
+  "pedido.no_modo_estrito precisa ser um objeto.": "pedido.no_modo_estrito must be an object.",
+  "pedido.no_modo_estrito.{0} precisa ser uma lista de textos.": "pedido.no_modo_estrito.{0} must be a list of texts.",
+  "O provedor respondeu com outro modelo e o agente está em modo fixo estrito. A resposta foi recusada.": "The provider answered with another model and the agent is in strict fixed mode. The answer was refused.",
+  "Fixo estrito precisa ser verdadeiro ou falso.": "Strict fixed must be true or false.",
+  "Fixo estrito do agente alterado.": "Agent strict fixed mode changed.",
+  "{0}; fixo estrito {1} (rascunho)": "{0}; strict fixed {1} (draft)",
+  "ligado": "on",
 };
 
 export default serverCatalog;

@@ -219,12 +219,14 @@ class MoldesExistentesTests(unittest.TestCase):
                 self.assertIn("saida_json", molde["pedido"])
                 molde.pop("modelos")
                 molde["pedido"].pop("saida_json")
+                # pedido.no_modo_estrito (modo fixo estrito) é opcional e nova.
+                molde["pedido"].pop("no_modo_estrito")
             texto = json.dumps(molde, sort_keys=True, ensure_ascii=False)
             self.assertEqual(hashlib.sha256(texto.encode()).hexdigest(), hash_esperado, nome)
         completo = json.dumps(moldes.molde_pronto("claude"), sort_keys=True, ensure_ascii=False)
         self.assertEqual(
             hashlib.sha256(completo.encode()).hexdigest(),
-            "39fe23638cad2d3f1a4e988586730587b086c1bf189e12ebcfd94b90fd0df7d9",  # com resposta.uso
+            "178562a1d43720e50780c648e807a52fd452aac0dc199756388f2df1fc58750b",  # com resposta.uso e pedido.no_modo_estrito
         )
 
     def test_preencher_antigo_nao_espalha_listas(self):
