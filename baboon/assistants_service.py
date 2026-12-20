@@ -45,7 +45,7 @@ from auth.permissions import usuario_tem_permissao
 from baboon import (
     ai_access, ai_provider, ai_remote, assistant_runs, document_provider, document_template, embedding_provider,
     embedding_template, knowledge_extract, pdf_reading, provider_session, provider_template, provider_values,
-    release_devices, source_errors, source_remote, sources,
+    release_devices, source_errors, source_remote, sources, usage, usage_store,
 )
 # "filtros": o nome content_filter é o campo do agente e o argumento de salvar_assistente.
 from baboon import content_filter as filtros
@@ -4275,6 +4275,15 @@ def _reserva_pronta(db: Session, item: dict) -> _ProvedorEmUso | None:
         return None
 
 
+def _gravando_uso(db: Session, assistente: BaboonAssistant, config: "_Config", linha, tipo: str):
+    """Cada chamada à IA dentro do bloco vira uma linha de uso (só números)."""
+
+    release = getattr(config, "release", None)
+    return usage.gravando(usage_store.gravador(
+        db, tipo=tipo, assistente_id=assistente.id, release_id=getattr(release, "id", None), provedor=linha,
+    ))
+
+
 def _responder_com_reservas(
     db: Session, usuario: User, assistente: BaboonAssistant, config: _Config, provedor: _ProvedorEmUso,
     kit: "_Ferramentas", pedido: dict, falha: ai_provider.ProviderError | None,
@@ -4287,12 +4296,13 @@ def _responder_com_reservas(
 
     if falha is None:
         try:
-            return _Respondido(ai_provider.responder(**pedido))
+            with _gravando_uso(db, assistente, config, provedor.linha, "conversa"):
+                return _Respondido(ai_provider.responder(**pedido))
         except ai_provider.ProviderError as erro:
             falha = erro
     ultima = falha
 
-    def tentar(motivo: str, texto: str, rotulo: str, trocas: dict):
+    def tentar(motivo: str, texto: str, rotulo: str, trocas: dict, linha):
         limites = _limites_da_reserva(pedido["limites"], pedido["transport"])
         if limites is None:
             raise falha
@@ -4303,12 +4313,15 @@ def _responder_com_reservas(
         db.commit()
         soltar_banco(db)
         kit.nova_tentativa()
-        return ai_provider.responder(**{**pedido, **trocas, "limites": limites})
+        with _gravando_uso(db, assistente, config, linha, "reserva"):
+            return ai_provider.responder(**{**pedido, **trocas, "limites": limites})
 
     if provedor.reserva and provedor.reserva != provedor.model and ultima.code in CODIGOS_DA_RESERVA:
         rotulo = f"modelo={ai_provider.sem_valores_escondidos(provedor.reserva)}"
         try:
-            return _Respondido(tentar(ultima.code, "Modelo reserva usado.", rotulo, {"model": provedor.reserva}))
+            return _Respondido(tentar(
+                ultima.code, "Modelo reserva usado.", rotulo, {"model": provedor.reserva}, provedor.linha,
+            ))
         except ai_provider.ProviderError as erro:
             if erro is falha or erro.code not in _CODIGOS_PARA_A_PROXIMA:
                 raise
@@ -4335,6 +4348,7 @@ def _responder_com_reservas(
                     "template": usado.template, "api_key": usado.api_key, "model": usado.model,
                     "base_url": usado.base_url,
                 },
+                usado.linha,
             )
             return _Respondido(resposta, nome)
         except ai_provider.ProviderError as erro:
@@ -4554,12 +4568,13 @@ def _enviar_pergunta(
     falha_do_principal = None
     if memoria.novas:
         try:
-            feito = ai_provider.responder(
-                template=provedor.template, api_key=provedor.api_key, model=provedor.model,
-                base_url=provedor.base_url, instructions=INSTRUCOES_DO_RESUMO, history=[],
-                question=_pedido_de_resumo(memoria.resumo, memoria.novas), tools=[],
-                executar=_sem_ferramentas, limites=limites, transport=transporte,
-            )
+            with _gravando_uso(db, assistente, config, provedor.linha, "resumo"):
+                feito = ai_provider.responder(
+                    template=provedor.template, api_key=provedor.api_key, model=provedor.model,
+                    base_url=provedor.base_url, instructions=INSTRUCOES_DO_RESUMO, history=[],
+                    question=_pedido_de_resumo(memoria.resumo, memoria.novas), tools=[],
+                    executar=_sem_ferramentas, limites=limites, transport=transporte,
+                )
             texto_do_resumo = (feito.text or "").strip()[:MAX_RESUMO_CHARS]
             if texto_do_resumo and not feito.refused:
                 resumo, resumo_ate = texto_do_resumo, memoria.ate_id

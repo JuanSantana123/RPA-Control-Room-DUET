@@ -32,6 +32,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -549,6 +550,10 @@ class BaboonAssistant(Base):
     # Modelo deste agente. NULL = o modelo do provedor.
     model = Column(String(80), nullable=True)
 
+    # Fixo estrito: só o modelo escolhido responde. Ignora as reservas
+    # e recusa resposta de outro modelo ("modelo trocado").
+    strict_model = Column(Boolean, nullable=False, default=False, server_default="false")
+
     # Criatividade (0 a 2) enviada só se o molde do provedor tiver
     # {{criatividade}}. NULL = o padrão do provedor.
     creativity = Column(Float, nullable=True)
@@ -641,6 +646,9 @@ class BaboonAssistantRelease(Base):
     version_number = Column(Integer, nullable=False)
 
     snapshot = Column(JSONB, nullable=False)
+
+    # SHA-256 do snapshot como foi publicado (NULL nas versões antigas).
+    snapshot_sha256 = Column(String(64), nullable=True)
 
     published_by_user_id = Column(
         Integer,
@@ -1390,6 +1398,89 @@ class BaboonAssistantRunStep(Base):
         CheckConstraint(
             "status IN (" + ", ".join(f"'{s}'" for s in ASSISTANT_RUN_STEP_STATUSES) + ")",
             name="ck_baboon_assistant_run_steps_status",
+        ),
+    )
+
+
+# ============================================================
+# USO E CUSTO DA IA (só números, nunca texto da conversa)
+# ============================================================
+
+AI_USAGE_KINDS = ("conversa", "reserva", "resumo", "conserto_json", "embeddings", "teste_conexao")
+AI_USAGE_ORIGINS = ("medido", "estimado", "desconhecido")
+
+
+class BaboonAiPrice(Base):
+    """
+    Preço de um modelo de um provedor, por milhão de tokens. Editar cria
+    uma versão nova: o custo já gravado nunca muda. Preço vazio = não
+    informado (custo fica vazio, nunca 0).
+    """
+
+    __tablename__ = "baboon_ai_prices"
+
+    __table_args__ = (
+        UniqueConstraint("provider_id", "model", "version", name="uq_baboon_ai_price_version"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    provider_id = Column(
+        Integer, ForeignKey("baboon_ai_providers.id", ondelete="CASCADE"), nullable=False, index=True,
+    )
+    model = Column(String(80), nullable=False)
+    version = Column(Integer, nullable=False)
+    input_per_million = Column(Numeric(18, 6), nullable=True)
+    output_per_million = Column(Numeric(18, 6), nullable=True)
+    cache_read_per_million = Column(Numeric(18, 6), nullable=True)
+    cache_write_per_million = Column(Numeric(18, 6), nullable=True)
+    currency = Column(String(3), nullable=False)
+    valid_from = Column(DateTime, nullable=False)
+    created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class BaboonAiUsage(Base):
+    """
+    Uma chamada à IA: tokens, origem dos números e custo calculado na
+    hora. Sem chaves estrangeiras (como a Auditoria): apagar agente,
+    execução ou preço não apaga o histórico de custo.
+    """
+
+    __tablename__ = "baboon_ai_usage"
+
+    id = Column(Integer, primary_key=True, index=True)
+    run_id = Column(Integer, nullable=True, index=True)
+    step_id = Column(Integer, nullable=True)
+    assistant_id = Column(Integer, nullable=True, index=True)
+    release_id = Column(Integer, nullable=True)
+    provider_id = Column(Integer, nullable=True, index=True)
+    provider_name = Column(String(80), nullable=True)
+    model_requested = Column(String(80), nullable=True)
+    model_used = Column(String(80), nullable=True)
+    kind = Column(String(20), nullable=False)
+    attempt = Column(Integer, nullable=True)
+    input_tokens = Column(Integer, nullable=True)
+    input_uncached_tokens = Column(Integer, nullable=True)
+    cache_read_tokens = Column(Integer, nullable=True)
+    cache_write_tokens = Column(Integer, nullable=True)
+    output_tokens = Column(Integer, nullable=True)
+    reasoning_tokens = Column(Integer, nullable=True)
+    origin = Column(String(15), nullable=False)
+    # Estratégia de otimização usada (fase 2). NULL = nenhuma.
+    strategy = Column(String(60), nullable=True)
+    price_id = Column(Integer, nullable=True)
+    cost = Column(Numeric(18, 8), nullable=True)
+    currency = Column(String(3), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN (" + ", ".join(f"'{s}'" for s in AI_USAGE_KINDS) + ")",
+            name="ck_baboon_ai_usage_kind",
+        ),
+        CheckConstraint(
+            "origin IN (" + ", ".join(f"'{s}'" for s in AI_USAGE_ORIGINS) + ")",
+            name="ck_baboon_ai_usage_origin",
         ),
     )
 

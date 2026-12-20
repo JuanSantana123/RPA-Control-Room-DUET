@@ -800,6 +800,8 @@ def responder(
         motivo = moldes.ler(leitura, regras["motivo"]) if regras.get("motivo") else None
         modelo_usado = moldes.ler(dados, regras["modelo"]) if regras.get("modelo") else None
         modelo_usado = str(modelo_usado or model)[:80]
+        usage.anotar(usos[-1], modelo_pedido=model, modelo_usado=modelo_usado, conserto=consertos > 0,
+                     enviado=corpo, recebido=dados)
 
         if motivo is not None and str(motivo) in regras.get("motivo_recusa", []):
             return Answer(text="", model=modelo_usado, refused=True, tool_calls=controle.chamadas, usos=usos)

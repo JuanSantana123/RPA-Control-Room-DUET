@@ -1,0 +1,48 @@
+"""Grava cada chamada à IA em baboon_ai_usage.
+
+Só números: tokens, origem, modelo, provedor e ligação com a execução.
+Nunca o texto da conversa. A gravação usa uma sessão própria para não
+depender do commit da pergunta, e nunca derruba a pergunta (quem chama
+é usage.anotar, que engole a falha e registra no log).
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from sqlalchemy.orm import Session
+
+from baboon import assistant_runs, usage
+from models import BaboonAiUsage
+
+
+def _inserir(db: Session, linha: BaboonAiUsage) -> None:
+    with assistant_runs._sessao(db) as sessao:
+        sessao.add(linha)
+
+
+def gravador(
+    db: Session, *, tipo: str, assistente_id: int | None = None, release_id: int | None = None,
+    provedor=None, tentativa: int | None = None,
+) -> Callable[[usage.Medida], None]:
+    """Função que grava cada chamada. `provedor` é a linha BaboonAiProvider."""
+
+    provider_id = getattr(provedor, "id", None)
+    provider_name = (getattr(provedor, "name", None) or None) and str(provedor.name)[:80]
+
+    def gravar(medida: usage.Medida) -> None:
+        atual = assistant_runs.atual()
+        uso = medida.uso
+        _inserir(db, BaboonAiUsage(
+            run_id=atual.id if atual is not None else None,
+            assistant_id=assistente_id, release_id=release_id,
+            provider_id=provider_id, provider_name=provider_name,
+            model_requested=medida.modelo_pedido, model_used=medida.modelo_usado,
+            kind="conserto_json" if medida.conserto else tipo, attempt=tentativa,
+            input_tokens=uso.entrada_total, input_uncached_tokens=uso.entrada_sem_cache,
+            cache_read_tokens=uso.cache_lido, cache_write_tokens=uso.cache_gravado,
+            output_tokens=uso.saida, reasoning_tokens=uso.raciocinio,
+            origin=medida.origem,
+        ))
+
+    return gravar

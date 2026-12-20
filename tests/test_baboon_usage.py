@@ -168,5 +168,67 @@ class RespostaComUsoTests(unittest.TestCase):
         self.assertFalse(resposta.usos[0].conhecido)
 
 
+class MedidaTests(unittest.TestCase):
+    """Origem de cada número: medido, estimado ou desconhecido; nunca misturados."""
+
+    def test_numeros_do_provedor_valem_como_medidos(self):
+        uso = usage.Uso(entrada_total=10, entrada_sem_cache=10, saida=4)
+        medida = usage.medir(uso, caracteres_enviados=4000, caracteres_recebidos=800)
+        self.assertEqual(medida.origem, "medido")
+        self.assertEqual(medida.uso, uso)
+
+    def test_sem_numeros_estima_pelos_caracteres(self):
+        medida = usage.medir(usage.DESCONHECIDO, caracteres_enviados=401, caracteres_recebidos=80)
+        self.assertEqual(medida.origem, "estimado")
+        self.assertEqual((medida.uso.entrada_total, medida.uso.saida), (101, 20))
+        self.assertIsNone(medida.uso.cache_lido)
+        self.assertIsNone(medida.uso.raciocinio)
+
+    def test_sem_numeros_nem_caracteres_fica_desconhecido(self):
+        medida = usage.medir(usage.DESCONHECIDO, caracteres_enviados=0, caracteres_recebidos=0)
+        self.assertEqual(medida.origem, "desconhecido")
+        self.assertFalse(medida.uso.conhecido)
+
+
+class GravadorTests(RespostaComUsoTests):
+    """Cada chamada do ciclo chega a quem grava, sem esperar a resposta final."""
+
+    _PEDIDO = {
+        "id": "m1", "model": "modelo-y", "stop_reason": "tool_use", "usage": USO_CLAUDE,
+        "content": [{"type": "tool_use", "id": "t1", "name": "s1_buscar", "input": {"texto": "x"}}],
+    }
+    _FINAL = {
+        "id": "m2", "model": "modelo-x", "stop_reason": "end_turn",
+        "usage": {"input_tokens": 3, "output_tokens": 2},
+        "content": [{"type": "text", "text": "São 30."}],
+    }
+
+    def test_cada_chamada_chega_ao_gravador(self):
+        anotadas = []
+        with usage.gravando(anotadas.append):
+            self._responder(moldes.MOLDE_CLAUDE, [self._PEDIDO, self._FINAL])
+        self.assertEqual(len(anotadas), 2)
+        self.assertEqual([m.origem for m in anotadas], ["medido", "medido"])
+        self.assertEqual([m.modelo_pedido for m in anotadas], ["modelo-x", "modelo-x"])
+        self.assertEqual([m.modelo_usado for m in anotadas], ["modelo-y", "modelo-x"])
+        self.assertEqual(anotadas[0].uso.saida, 20)
+        self.assertFalse(any(m.conserto for m in anotadas))
+
+    def test_fora_do_gravador_nada_e_anotado(self):
+        anotadas = []
+        with usage.gravando(anotadas.append):
+            pass
+        self._responder(moldes.MOLDE_CLAUDE, [self._PEDIDO, self._FINAL])
+        self.assertEqual(anotadas, [])
+
+    def test_gravador_com_erro_nao_quebra_a_resposta(self):
+        def quebra(_medida):
+            raise RuntimeError("banco fora")
+
+        with usage.gravando(quebra):
+            resposta = self._responder(moldes.MOLDE_CLAUDE, [self._PEDIDO, self._FINAL])
+        self.assertEqual(resposta.text, "São 30.")
+
+
 if __name__ == "__main__":
     unittest.main()

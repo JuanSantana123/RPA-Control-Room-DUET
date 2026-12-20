@@ -57,7 +57,9 @@ from models.auth import (  # noqa: F401
     UserSession,
 )
 from models.assistants import (  # noqa: F401
+    BaboonAiPrice,
     BaboonAiProvider,
+    BaboonAiUsage,
     BaboonAssistant,
     BaboonAssistantAuditEvent,
     BaboonAssistantFolder,
@@ -125,6 +127,8 @@ __all__ = [
     "BaboonAssistantRole",
     "BaboonAssistantRun",
     "BaboonAssistantRunStep",
+    "BaboonAiPrice",
+    "BaboonAiUsage",
     "BaboonAssistantDefaults",
     "BaboonAssistantSettings",
     "BaboonAssistantSource",
