@@ -4,6 +4,7 @@ import { ShieldPlus } from "lucide-react";
 import { Button } from "../ui/Button";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 // SAVANNAZ CORE - ROLES - HEADER
 // ============================================================
 //
@@ -57,11 +58,11 @@ function RolesHeader({
                     onClick={onCreate}
                 >
                     <ShieldPlus size={17} strokeWidth={1.9} aria-hidden="true" />
-                    Novo perfil
+                    {t("Novo perfil")}
                 </Button>}
     </>;
 
-    return <PageHeader eyebrow="CONTROLE DE ACESSO" title="Perfis de acesso" description="Defina responsabilidades e permissões com clareza e rastreabilidade." actions={actions} />;
+    return <PageHeader eyebrow={t("CONTROLE DE ACESSO")} title={t("Perfis de acesso")} description={t("Defina responsabilidades e permissões com clareza e rastreabilidade.")} actions={actions} />;
 }
 
 

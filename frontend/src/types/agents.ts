@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.ts";
 // ============================================================
 // SAVANNAZ CORE - AGENTS - TYPES
 // ============================================================
@@ -51,8 +52,8 @@ export type AgentWorkloadRole =
 
 export const AGENT_WORKLOAD_ROLE_LABELS: Record<AgentWorkloadRole, string> = {
     rpa: "RPA",
-    ai: "IA",
-    rpa_ai: "RPA e IA",
+    get ai() { return t("IA"); },
+    get rpa_ai() { return t("RPA e IA"); },
 };
 
 
@@ -70,8 +71,8 @@ export type AgentAiRunMode =
     | "sessao_aberta";
 
 export const AGENT_AI_RUN_MODE_LABELS: Record<AgentAiRunMode, string> = {
-    sem_tela: "Sem tela",
-    sessao_aberta: "Sessão aberta",
+    get sem_tela() { return t("Sem tela"); },
+    get sessao_aberta() { return t("Sessão aberta"); },
 };
 
 export const AGENT_AI_MAX_CONCURRENT_MIN = 1;

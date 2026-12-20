@@ -35,6 +35,7 @@ import { useAuth } from "../../context/useAuth";
 import type {
     User,
 } from "../../types/users";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -89,7 +90,7 @@ export function useUserRoles({
         ) => {
 
             if (!can("Users:edit")) {
-                setError("Você não possui permissão para editar os perfis deste usuário.");
+                setError(t("Você não possui permissão para editar os perfis deste usuário."));
                 return;
             }
 
@@ -173,7 +174,7 @@ export function useUserRoles({
         async () => {
 
             if (!can("Users:edit")) {
-                setError("Você não possui permissão para editar os perfis deste usuário.");
+                setError(t("Você não possui permissão para editar os perfis deste usuário."));
                 return;
             }
 
@@ -200,7 +201,7 @@ export function useUserRoles({
 
 
                 setSuccess(
-                    "Roles do usuário atualizadas com sucesso."
+                    t("Roles do usuário atualizadas com sucesso.")
                 );
 
 
@@ -223,7 +224,7 @@ export function useUserRoles({
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível atualizar as Roles do usuário."));
+                setError(getApiErrorMessage(err, t("Não foi possível atualizar as Roles do usuário.")));
             }
         };
 

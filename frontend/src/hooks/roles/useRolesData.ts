@@ -42,6 +42,7 @@ import { useAuth } from "../../context/useAuth";
 import type {
     Role,
 } from "../../types/roles";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -149,7 +150,7 @@ export function useRolesData() {
 
 
                     setError(
-                        "Não foi possível carregar as Roles."
+                        t("Não foi possível carregar as Roles.")
                     );
 
                 } finally {
@@ -188,7 +189,7 @@ export function useRolesData() {
     const abrirFormulario = () => {
 
         if (!can("Roles:create")) {
-            setError("Você não possui permissão para criar perfis de acesso.");
+            setError(t("Você não possui permissão para criar perfis de acesso."));
             return;
         }
 
@@ -229,7 +230,7 @@ export function useRolesData() {
         async () => {
 
             if (!can("Roles:create")) {
-                setError("Você não possui permissão para criar perfis de acesso.");
+                setError(t("Você não possui permissão para criar perfis de acesso."));
                 return;
             }
 
@@ -238,7 +239,7 @@ export function useRolesData() {
             ) {
 
                 setError(
-                    "Informe o nome da Role."
+                    t("Informe o nome da Role.")
                 );
 
                 return;
@@ -300,14 +301,14 @@ export function useRolesData() {
 
 
                     setSuccess(
-                        "Role criada com sucesso."
+                        t("Role criada com sucesso.")
                     );
 
                 } else {
 
                     setError(
                         response.data?.message ||
-                        "Não foi possível criar a Role."
+                        t("Não foi possível criar a Role.")
                     );
                 }
 
@@ -319,7 +320,7 @@ export function useRolesData() {
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível criar a Role."));
+                setError(getApiErrorMessage(err, t("Não foi possível criar a Role.")));
 
             } finally {
 
@@ -348,15 +349,15 @@ export function useRolesData() {
         ) => {
 
             if (!can("Roles:delete")) {
-                setError("Você não possui permissão para excluir perfis de acesso.");
+                setError(t("Você não possui permissão para excluir perfis de acesso."));
                 return;
             }
 
             const confirmar = await confirm({
-                title: "Excluir perfil de acesso?",
-                description: "O perfil será removido e deixará de conceder permissões aos usuários associados.",
-                detail: "A operação poderá ser bloqueada se o perfil for estrutural ou ainda possuir vínculos protegidos.",
-                confirmLabel: "Excluir perfil",
+                title: t("Excluir perfil de acesso?"),
+                description: t("O perfil será removido e deixará de conceder permissões aos usuários associados."),
+                detail: t("A operação poderá ser bloqueada se o perfil for estrutural ou ainda possuir vínculos protegidos."),
+                confirmLabel: t("Excluir perfil"),
                 tone: "danger",
             });
 
@@ -389,7 +390,7 @@ export function useRolesData() {
 
 
                 setSuccess(
-                    "Role excluída com sucesso."
+                    t("Role excluída com sucesso.")
                 );
 
             } catch (err) {
@@ -400,7 +401,7 @@ export function useRolesData() {
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível excluir a Role."));
+                setError(getApiErrorMessage(err, t("Não foi possível excluir a Role.")));
             }
         };
 

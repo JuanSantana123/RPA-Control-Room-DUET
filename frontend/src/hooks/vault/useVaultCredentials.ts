@@ -35,6 +35,7 @@ import { useInteraction } from "../../context/useInteraction";
 import type {
     VaultCredential,
 } from "../../types/vault";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -139,8 +140,8 @@ export function useVaultCredentials({
                         getApiErrorMessage(
                             err,
                             isRefresh
-                                ? "Não foi possível atualizar as credenciais. Os dados anteriores foram preservados."
-                                : "Não foi possível carregar as credenciais desta pasta.",
+                                ? t("Não foi possível atualizar as credenciais. Os dados anteriores foram preservados.")
+                                : t("Não foi possível carregar as credenciais desta pasta."),
                         )
                     );
 
@@ -186,10 +187,10 @@ export function useVaultCredentials({
         ) => {
 
             const confirmar = await confirm({
-                title: `Excluir a credencial “${credential.name}”?`,
-                description: "O segredo deixará de estar disponível para novas execuções autorizadas.",
-                detail: "Robôs que dependem desta credencial poderão falhar. Revise os vínculos antes de continuar.",
-                confirmLabel: "Excluir credencial",
+                title: t("Excluir a credencial “{name}”?", { name: credential.name }),
+                description: t("O segredo deixará de estar disponível para novas execuções autorizadas."),
+                detail: t("Robôs que dependem desta credencial poderão falhar. Revise os vínculos antes de continuar."),
+                confirmLabel: t("Excluir credencial"),
                 tone: "danger",
             });
 
@@ -218,7 +219,7 @@ export function useVaultCredentials({
 
                     setError(
                         response.data?.message ||
-                        "Não foi possível excluir a credencial."
+                        t("Não foi possível excluir a credencial.")
                     );
 
                     return;
@@ -226,7 +227,7 @@ export function useVaultCredentials({
 
 
                 setSuccessMessage(
-                    `Credencial "${credential.name}" excluída com sucesso.`
+                    t("Credencial \"{name}\" excluída com sucesso.", { name: credential.name })
                 );
 
 
@@ -248,7 +249,7 @@ export function useVaultCredentials({
                 );
 
 
-                setError(getApiErrorMessage(error, "Erro ao excluir a credencial."));
+                setError(getApiErrorMessage(error, t("Erro ao excluir a credencial.")));
             }
         };
 

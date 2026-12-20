@@ -25,6 +25,7 @@ import type {
     User,
 } from "../../types/users";
 import { Button } from "../ui/Button";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -107,7 +108,7 @@ function UserRow({
                         </span>
 
                         <span className="users-identity-username" title={user.email ?? undefined}>
-                            {user.second_factor === "email" ? "Código por e-mail" : "Autenticador"}
+                            {user.second_factor === "email" ? t("Código por e-mail") : t("Autenticador")}
                             {user.email ? ` · ${user.email}` : ""}
                         </span>
 
@@ -156,7 +157,7 @@ function UserRow({
                 ) : (
 
                     <span className="users-no-role">
-                        Nenhum perfil
+                        {t("Nenhum perfil")}
                     </span>
 
                 )}
@@ -178,8 +179,8 @@ function UserRow({
                     }`}
                 >
                     {user.is_active === 1
-                        ? "Ativo"
-                        : "Inativo"
+                        ? t("Ativo")
+                        : t("Inativo")
                     }
                 </span>
 
@@ -205,7 +206,7 @@ function UserRow({
                                 )
                             }
                         >
-                            Editar perfis
+                            {t("Editar perfis")}
                         </Button>
 
                     )}
@@ -222,7 +223,7 @@ function UserRow({
                                 )
                             }
                         >
-                            Alterar senha
+                            {t("Alterar senha")}
                         </Button>
 
                     )}
@@ -233,7 +234,7 @@ function UserRow({
                             size="sm"
                             onClick={() => onEditSignIn(user)}
                         >
-                            Forma de acesso
+                            {t("Forma de acesso")}
                         </Button>
                     )}
 
@@ -249,7 +250,7 @@ function UserRow({
                                 )
                             }
                         >
-                            Excluir
+                            {t("Excluir")}
                         </Button>
 
                     )}
@@ -267,15 +268,15 @@ function UserRow({
                             }
                         >
                             {user.is_active === 1
-                                ? "Desativar"
-                                : "Ativar"
+                                ? t("Desativar")
+                                : t("Ativar")
                             }
                         </Button>
 
                     )}
 
                     {!canEdit && !canDelete && (
-                        <span className="users-actions-readonly">Consulta</span>
+                        <span className="users-actions-readonly">{t("Consulta")}</span>
                     )}
 
                 </div>

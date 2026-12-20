@@ -73,14 +73,14 @@ export default function ExecutionDetailsModal({
       t("Execução: #{id}", { id: execution.id }),
       t("Status: {status}", { status: execution.status }),
       t("Robô: {robot_name}", { robot_name: execution.robot_name }),
-      `Dispositivo: ${execution.agent_name} (${execution.agent_id})`,
+      t("Dispositivo: {name} ({id})", { name: execution.agent_name, id: execution.agent_id }),
       `PID: ${execution.pid ?? t("não informado")}`,
-      t("Início: {started_at}", { started_at: execution.started_at ?? "não iniciado" }),
-      t("Fim: {finished_at}", { finished_at: execution.finished_at ?? "não concluído" }),
+      t("Início: {started_at}", { started_at: execution.started_at ?? t("não iniciado") }),
+      t("Fim: {finished_at}", { finished_at: execution.finished_at ?? t("não concluído") }),
       execution.schedule_run_id ? t("Ocorrência: {schedule_run_id}", { schedule_run_id: execution.schedule_run_id }) : "",
       execution.status === "queued" ? t("Prioridade: {priority}", { priority: formatarPrioridade(execution.priority) }) : "",
       execution.status === "queued" ? t("Posição no dispositivo: {queue_position}", { queue_position: execution.queue_position ?? "calculando" }) : "",
-      execution.status === "queued" ? t("Entrada na fila: {queued_at}", { queued_at: execution.queued_at ?? "não informada" }) : "",
+      execution.status === "queued" ? t("Entrada na fila: {queued_at}", { queued_at: execution.queued_at ?? t("não informada") }) : "",
     ].filter(Boolean).join("\n");
 
     try {

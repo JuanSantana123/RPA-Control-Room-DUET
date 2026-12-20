@@ -32,6 +32,8 @@ import type {
     LibraryFolderTreeNode,
     LibraryTreeNode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
+import { useLocale } from "../../../i18n/useLocale.ts";
 
 
 interface UseLibraryFolderEditorOptions {
@@ -71,6 +73,7 @@ export function useLibraryFolderEditor({
     carregarBibliotecas,
     closeFolderMenu,
 }: UseLibraryFolderEditorOptions) {
+    const locale = useLocale();
     const [
         mode,
         setMode,
@@ -109,11 +112,11 @@ export function useLibraryFolderEditor({
                 if (
                     destinationId === null
                 ) {
-                    return "Bibliotecas";
+                    return t("Bibliotecas");
                 }
 
                 return [
-                    "Bibliotecas",
+                    t("Bibliotecas"),
                     ...(
                         encontrarCaminhoPasta(
                             libraryTree,
@@ -122,10 +125,9 @@ export function useLibraryFolderEditor({
                     ),
                 ].join(" / ");
             },
-            [
-                libraryTree,
-                destinationId,
-            ]
+            // Os textos saem no idioma atual.
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+            [libraryTree, destinationId, locale]
         );
 
 
@@ -183,7 +185,7 @@ export function useLibraryFolderEditor({
 
         if (!normalizedName) {
             setLibraryError(
-                "Informe um nome para a pasta."
+                t("Informe um nome para a pasta.")
             );
 
             return;
@@ -194,7 +196,7 @@ export function useLibraryFolderEditor({
             !item
         ) {
             setLibraryError(
-                "Não foi possível identificar a pasta selecionada."
+                t("Não foi possível identificar a pasta selecionada.")
             );
 
             return;
@@ -237,7 +239,7 @@ export function useLibraryFolderEditor({
                 }
 
                 setLibrarySuccess(
-                    "Pasta criada com sucesso."
+                    t("Pasta criada com sucesso.")
                 );
 
             } else {
@@ -250,7 +252,7 @@ export function useLibraryFolderEditor({
                 );
 
                 setLibrarySuccess(
-                    "Pasta renomeada com sucesso."
+                    t("Pasta renomeada com sucesso.")
                 );
             }
 
@@ -267,7 +269,7 @@ export function useLibraryFolderEditor({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível salvar a pasta."
+                    t("Não foi possível salvar a pasta.")
                 )
             );
 

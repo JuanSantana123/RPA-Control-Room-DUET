@@ -64,6 +64,7 @@ import type {
 import {
     getApiErrorMessage,
 } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -197,7 +198,7 @@ export const useDeviceCredentials =
 
                             throw new Error(
                                 response.message ||
-                                "Não foi possível carregar as credenciais de dispositivo."
+                                t("Não foi possível carregar as credenciais de dispositivo.")
                             );
                         }
 
@@ -217,7 +218,7 @@ export const useDeviceCredentials =
                         setError(
                             getApiErrorMessage(
                                 error,
-                                "Não foi possível carregar as credenciais de dispositivo."
+                                t("Não foi possível carregar as credenciais de dispositivo.")
                             )
                         );
 
@@ -308,14 +309,14 @@ export const useDeviceCredentials =
 
                         throw new Error(
                             response.message ||
-                            "Não foi possível criar a credencial de dispositivo."
+                            t("Não foi possível criar a credencial de dispositivo.")
                         );
                     }
 
 
                     setSuccessMessage(
                         response.message ||
-                        "Credencial de dispositivo criada com sucesso."
+                        t("Credencial de dispositivo criada com sucesso.")
                     );
 
 
@@ -329,7 +330,7 @@ export const useDeviceCredentials =
                     setError(
                         getApiErrorMessage(
                             error,
-                            "Não foi possível criar a credencial de dispositivo."
+                            t("Não foi possível criar a credencial de dispositivo.")
                         )
                     );
 
@@ -397,14 +398,14 @@ export const useDeviceCredentials =
 
                         throw new Error(
                             response.message ||
-                            "Não foi possível atualizar a credencial de dispositivo."
+                            t("Não foi possível atualizar a credencial de dispositivo.")
                         );
                     }
 
 
                     setSuccessMessage(
                         response.message ||
-                        "Credencial de dispositivo atualizada com sucesso."
+                        t("Credencial de dispositivo atualizada com sucesso.")
                     );
 
 
@@ -418,7 +419,7 @@ export const useDeviceCredentials =
                     setError(
                         getApiErrorMessage(
                             error,
-                            "Não foi possível atualizar a credencial de dispositivo."
+                            t("Não foi possível atualizar a credencial de dispositivo.")
                         )
                     );
 
@@ -479,14 +480,14 @@ export const useDeviceCredentials =
 
                         throw new Error(
                             response.message ||
-                            "Não foi possível excluir a credencial de dispositivo."
+                            t("Não foi possível excluir a credencial de dispositivo.")
                         );
                     }
 
 
                     setSuccessMessage(
                         response.message ||
-                        "Credencial de dispositivo excluída com sucesso."
+                        t("Credencial de dispositivo excluída com sucesso.")
                     );
 
 
@@ -500,7 +501,7 @@ export const useDeviceCredentials =
                     setError(
                         getApiErrorMessage(
                             error,
-                            "Não foi possível excluir a credencial de dispositivo."
+                            t("Não foi possível excluir a credencial de dispositivo.")
                         )
                     );
 

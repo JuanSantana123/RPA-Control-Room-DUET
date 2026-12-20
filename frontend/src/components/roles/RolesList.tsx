@@ -33,6 +33,7 @@ import { useMemo, useState } from "react";
 import SearchField from "../ui/SearchField";
 import { Button } from "../ui/Button";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -92,8 +93,8 @@ function RolesList({
 
             <PanelHeader
                 icon={<UsersRound />}
-                title="Perfis cadastrados"
-                description="Perfis e conjuntos de permissões disponíveis no Control Room."
+                title={t("Perfis cadastrados")}
+                description={t("Perfis e conjuntos de permissões disponíveis no Control Room.")}
                 actions={(
                     <span className="roles-panel-count">
                         {hasFilter ? `${filteredRoles.length}/${roles.length}` : roles.length}
@@ -104,13 +105,13 @@ function RolesList({
             {roles.length > 0 && (
                 <div className="roles-list-toolbar">
                     <SearchField
-                        label="Pesquisar perfis de acesso"
+                        label={t("Pesquisar perfis de acesso")}
                         value={search}
-                        placeholder="Pesquisar por nome, descrição ou ID..."
+                        placeholder={t("Pesquisar por nome, descrição ou ID...")}
                         onValueChange={setSearch}
                     />
                     <Button size="sm" variant="ghost" disabled={!hasFilter} onClick={() => setSearch("")}>
-                        Limpar
+                        {t("Limpar")}
                     </Button>
                 </div>
             )}
@@ -127,17 +128,17 @@ function RolesList({
 
                 <EmptyState
                     icon={<UsersRound />}
-                    title="Nenhum perfil cadastrado"
-                    description="Crie um perfil para organizar permissões e responsabilidades da equipe."
+                    title={t("Nenhum perfil cadastrado")}
+                    description={t("Crie um perfil para organizar permissões e responsabilidades da equipe.")}
                 />
 
             ) : filteredRoles.length === 0 ? (
 
                 <EmptyState
                     icon={<UsersRound />}
-                    title="Nenhum perfil corresponde à pesquisa"
-                    description="Tente outro nome ou descrição, ou remova o filtro atual."
-                    action={<Button size="sm" onClick={() => setSearch("")}>Limpar pesquisa</Button>}
+                    title={t("Nenhum perfil corresponde à pesquisa")}
+                    description={t("Tente outro nome ou descrição, ou remova o filtro atual.")}
+                    action={<Button size="sm" onClick={() => setSearch("")}>{t("Limpar pesquisa")}</Button>}
                 />
 
             ) : (

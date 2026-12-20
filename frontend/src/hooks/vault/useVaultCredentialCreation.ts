@@ -33,6 +33,7 @@ import type {
     NewCredentialField,
     VaultFolder,
 } from "../../types/vault";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -242,7 +243,7 @@ export function useVaultCredentialCreation({
             if (!selectedFolder) {
 
                 setError(
-                    "Selecione uma pasta antes de criar uma credencial."
+                    t("Selecione uma pasta antes de criar uma credencial.")
                 );
 
                 return;
@@ -254,7 +255,7 @@ export function useVaultCredentialCreation({
             ) {
 
                 setError(
-                    "Informe o nome da credencial."
+                    t("Informe o nome da credencial.")
                 );
 
                 return;
@@ -275,7 +276,7 @@ export function useVaultCredentialCreation({
             ) {
 
                 setError(
-                    "Adicione pelo menos um campo à credencial."
+                    t("Adicione pelo menos um campo à credencial.")
                 );
 
                 return;
@@ -293,7 +294,7 @@ export function useVaultCredentialCreation({
             if (campoSemValor) {
 
                 setError(
-                    "Preencha o valor de todos os campos."
+                    t("Preencha o valor de todos os campos.")
                 );
 
                 return;
@@ -341,7 +342,7 @@ export function useVaultCredentialCreation({
 
                     setError(
                         response.data.message ||
-                        "Não foi possível criar a credencial."
+                        t("Não foi possível criar a credencial.")
                     );
 
                     return;
@@ -349,7 +350,7 @@ export function useVaultCredentialCreation({
 
 
                 setSuccessMessage(
-                    `Credencial "${newCredentialName.trim()}" criada com sucesso.`
+                    t("Credencial \"{newCredentialName}\" criada com sucesso.", { newCredentialName: newCredentialName.trim() })
                 );
 
 
@@ -373,7 +374,7 @@ export function useVaultCredentialCreation({
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível criar a credencial."));
+                setError(getApiErrorMessage(err, t("Não foi possível criar a credencial.")));
 
             } finally {
 

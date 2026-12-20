@@ -1,3 +1,4 @@
+import { t } from "../../i18n/index.ts";
 // ============================================================
 // SAVANNAZ CORE - VAULT CREDENTIAL TABS
 // ============================================================
@@ -63,7 +64,7 @@ function VaultCredentialTabs({
         <div
             className="vault-credential-tabs"
             role="tablist"
-            aria-label="Tipos de credenciais do Vault"
+            aria-label={t("Tipos de credenciais do Vault")}
         >
 
             {/* ==================================================
@@ -94,11 +95,11 @@ function VaultCredentialTabs({
             >
 
                 <span className="vault-credential-tab-title">
-                    Credenciais de Automação
+                    {t("Credenciais de Automação")}
                 </span>
 
                 <span className="vault-credential-tab-description">
-                    Segredos utilizados por robôs, sistemas e integrações
+                    {t("Segredos utilizados por robôs, sistemas e integrações")}
                 </span>
 
             </button>
@@ -132,11 +133,11 @@ function VaultCredentialTabs({
             >
 
                 <span className="vault-credential-tab-title">
-                    Credenciais de Dispositivo
+                    {t("Credenciais de Dispositivo")}
                 </span>
 
                 <span className="vault-credential-tab-description">
-                    Identidades Windows utilizadas pelos Devices
+                    {t("Identidades Windows utilizadas pelos Devices")}
                 </span>
 
             </button>

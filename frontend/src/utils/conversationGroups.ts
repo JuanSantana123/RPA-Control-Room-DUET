@@ -1,4 +1,5 @@
 import { parseApiDateTime } from "./dateTime";
+import { t } from "../i18n/index.ts";
 
 export interface ConversationGroup<T> {
     key: "today" | "yesterday" | "week" | "older";
@@ -7,10 +8,10 @@ export interface ConversationGroup<T> {
 }
 
 const LABELS: { key: ConversationGroup<never>["key"]; label: string }[] = [
-    { key: "today", label: "Hoje" },
-    { key: "yesterday", label: "Ontem" },
-    { key: "week", label: "Últimos 7 dias" },
-    { key: "older", label: "Mais antigas" },
+    { key: "today", get label() { return t("Hoje"); } },
+    { key: "yesterday", get label() { return t("Ontem"); } },
+    { key: "week", get label() { return t("Últimos 7 dias"); } },
+    { key: "older", get label() { return t("Mais antigas"); } },
 ];
 
 // Dias de calendário entre a data e hoje, no horário deste navegador.

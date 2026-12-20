@@ -28,6 +28,7 @@ import type {
     LibraryFolderTreeNode,
     LibraryVersionItem,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface UseLibraryDestructiveActionsOptions {
@@ -170,7 +171,7 @@ export function useLibraryDestructiveActions({
                 }
 
                 setLibrarySuccess(
-                    "Pasta excluída com sucesso."
+                    t("Pasta excluída com sucesso.")
                 );
 
             } else {
@@ -190,7 +191,7 @@ export function useLibraryDestructiveActions({
                 }
 
                 setLibrarySuccess(
-                    "Biblioteca desativada com sucesso."
+                    t("Biblioteca desativada com sucesso.")
                 );
             }
 
@@ -207,7 +208,7 @@ export function useLibraryDestructiveActions({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível concluir a operação."
+                    t("Não foi possível concluir a operação.")
                 )
             );
 

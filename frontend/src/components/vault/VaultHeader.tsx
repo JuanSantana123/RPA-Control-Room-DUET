@@ -3,6 +3,7 @@
 import { FolderPlus } from "lucide-react";
 import { Button } from "../ui/Button";
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 // SAVANNAZ CORE - VAULT - HEADER
 // ============================================================
 //
@@ -41,12 +42,12 @@ function VaultHeader({
 }: VaultHeaderProps) {
 
     return <PageHeader
-        eyebrow="GESTÃO DE CREDENCIAIS"
-        title="Vault"
-        description="Organize credenciais protegidas para pessoas, robôs e Devices."
+        eyebrow={t("GESTÃO DE CREDENCIAIS")}
+        title={t("Vault")}
+        description={t("Organize credenciais protegidas para pessoas, robôs e Devices.")}
         actions={canCreateFolders ? <Button onClick={onNewFolder}>
                     <FolderPlus size={17} strokeWidth={1.9} aria-hidden="true" />
-                    Nova pasta
+                    {t("Nova pasta")}
                 </Button> : undefined}
     />;
 }

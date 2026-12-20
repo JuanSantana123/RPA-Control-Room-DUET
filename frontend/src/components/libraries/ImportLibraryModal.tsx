@@ -18,6 +18,7 @@ import type {
 } from "./LibraryFolderPicker";
 
 import "./ImportLibraryModal.css";
+import { t } from "../../i18n/index.ts";
 
 
 export interface ImportLibraryPayload {
@@ -230,9 +231,9 @@ function ImportLibraryModal({
 
     const destinationLabel =
         folderId === null
-            ? "Bibliotecas"
+            ? t("Bibliotecas")
             : [
-                "Bibliotecas",
+                t("Bibliotecas"),
                 ...(folderPath || []),
             ].join(" / ");
 
@@ -297,7 +298,7 @@ function ImportLibraryModal({
             setFile(null);
 
             setLocalError(
-                "Selecione um arquivo ZIP válido."
+                t("Selecione um arquivo ZIP válido.")
             );
 
             return;
@@ -355,28 +356,28 @@ function ImportLibraryModal({
 
         if (!file) {
             setLocalError(
-                "Selecione o ZIP da biblioteca."
+                t("Selecione o ZIP da biblioteca.")
             );
             return;
         }
 
         if (!name.trim()) {
             setLocalError(
-                "Informe o nome da biblioteca."
+                t("Informe o nome da biblioteca.")
             );
             return;
         }
 
         if (!importName.trim()) {
             setLocalError(
-                "Informe o import_name."
+                t("Informe o import_name.")
             );
             return;
         }
 
         if (!version.trim()) {
             setLocalError(
-                "Informe a versão inicial."
+                t("Informe a versão inicial.")
             );
             return;
         }
@@ -428,17 +429,15 @@ function ImportLibraryModal({
                     <div className="library-modal-header">
                         <div>
                             <div className="library-modal-eyebrow">
-                                CATÁLOGO GLOBAL
+                                {t("CATÁLOGO GLOBAL")}
                             </div>
 
                             <h3 id="library-import-title">
-                                Importar biblioteca
+                                {t("Importar biblioteca")}
                             </h3>
 
                             <p>
-                                Adicione uma biblioteca Python já pronta
-                                ao catálogo SAVANNAZ e publique sua primeira
-                                versão sem criar uma Automação.
+                                {t("Adicione uma biblioteca Python já pronta ao catálogo SAVANNAZ e publique sua primeira versão sem criar uma Automação.")}
                             </p>
                         </div>
 
@@ -447,7 +446,7 @@ function ImportLibraryModal({
                             className="library-modal-close"
                             disabled={busy}
                             onClick={onCancel}
-                            aria-label="Fechar"
+                            aria-label={t("Fechar")}
                         >
                             <X size={18} />
                         </button>
@@ -475,11 +474,11 @@ function ImportLibraryModal({
                         <div className="library-modal-field">
                             <div className="library-modal-field-heading">
                                 <label>
-                                    Pacote da biblioteca
+                                    {t("Pacote da biblioteca")}
                                 </label>
 
                                 <span>
-                                    Arquivo .zip
+                                    {t("Arquivo .zip")}
                                 </span>
                             </div>
 
@@ -543,17 +542,16 @@ function ImportLibraryModal({
 
                                     <span className="library-import-dropzone-copy">
                                         <strong>
-                                            Selecione ou arraste o ZIP
+                                            {t("Selecione ou arraste o ZIP")}
                                         </strong>
 
                                         <small>
-                                            O pacote deve conter a pasta do
-                                            import_name e um __init__.py.
+                                            {t("O pacote deve conter a pasta do import_name e um __init__.py.")}
                                         </small>
                                     </span>
 
                                     <span className="library-import-dropzone-action">
-                                        Procurar arquivo
+                                        {t("Procurar arquivo")}
                                     </span>
                                 </button>
                             ) : (
@@ -571,11 +569,7 @@ function ImportLibraryModal({
                                         </strong>
 
                                         <small>
-                                            {formatarTamanhoArquivo(
-                                                file.size
-                                            )}
-                                            {" · "}
-                                            Pacote ZIP selecionado
+                                            {formatarTamanhoArquivo(file.size)} · {t("Pacote ZIP selecionado")}
                                         </small>
                                     </div>
 
@@ -584,8 +578,8 @@ function ImportLibraryModal({
                                         className="library-import-file-remove"
                                         disabled={busy}
                                         onClick={removerArquivo}
-                                        aria-label="Remover arquivo selecionado"
-                                        title="Remover arquivo"
+                                        aria-label={t("Remover arquivo selecionado")}
+                                        title={t("Remover arquivo")}
                                     >
                                         <X size={15} />
                                     </button>
@@ -600,24 +594,24 @@ function ImportLibraryModal({
 
                         <div className="library-import-section">
                             <div className="library-import-section-heading">
-                                <span>Identidade</span>
+                                <span>{t("Identidade")}</span>
 
                                 <small>
-                                    Como a biblioteca aparecerá no catálogo
+                                    {t("Como a biblioteca aparecerá no catálogo")}
                                 </small>
                             </div>
 
                             <div className="library-modal-grid">
                                 <div className="library-modal-field">
                                     <label htmlFor="library-import-name">
-                                        Nome
+                                        {t("Nome")}
                                     </label>
 
                                     <input
                                         id="library-import-name"
                                         type="text"
                                         value={name}
-                                        placeholder="Ex.: Logging Core"
+                                        placeholder={t("Ex.: Logging Core")}
                                         disabled={busy}
                                         onChange={(event) =>
                                             setName(
@@ -636,7 +630,7 @@ function ImportLibraryModal({
                                         id="library-import-import-name"
                                         type="text"
                                         value={importName}
-                                        placeholder="Ex.: logging_core"
+                                        placeholder={t("Ex.: logging_core")}
                                         disabled={busy}
                                         onChange={(event) =>
                                             setImportName(
@@ -646,7 +640,7 @@ function ImportLibraryModal({
                                     />
 
                                     <small>
-                                        Namespace utilizado nos imports Python.
+                                        {t("Namespace utilizado nos imports Python.")}
                                     </small>
                                 </div>
                             </div>
@@ -659,17 +653,17 @@ function ImportLibraryModal({
 
                         <div className="library-import-section">
                             <div className="library-import-section-heading">
-                                <span>Publicação inicial</span>
+                                <span>{t("Publicação inicial")}</span>
 
                                 <small>
-                                    A primeira versão será marcada como Produção
+                                    {t("A primeira versão será marcada como Produção")}
                                 </small>
                             </div>
 
                             <div className="library-modal-grid">
                                 <div className="library-modal-field">
                                     <label htmlFor="library-import-version">
-                                        Versão
+                                        {t("Versão")}
                                     </label>
 
                                     <input
@@ -686,19 +680,19 @@ function ImportLibraryModal({
                                     />
 
                                     <small>
-                                        Utilize versionamento semântico.
+                                        {t("Utilize versionamento semântico.")}
                                     </small>
                                 </div>
 
                                 <div className="library-modal-field">
                                     <label>
-                                        Local no catálogo
+                                        {t("Local no catálogo")}
                                     </label>
 
                                     <div className="library-import-location">
                                         <div className="library-import-location-copy">
                                             <span>
-                                                Destino
+                                                {t("Destino")}
                                             </span>
 
                                             <strong title={destinationLabel}>
@@ -715,7 +709,7 @@ function ImportLibraryModal({
                                             }
                                         >
                                             <Move size={14} />
-                                            Alterar
+                                            {t("Alterar")}
                                         </button>
                                     </div>
                                 </div>
@@ -729,14 +723,14 @@ function ImportLibraryModal({
 
                         <div className="library-modal-field">
                             <label htmlFor="library-import-description">
-                                Descrição
+                                {t("Descrição")}
                             </label>
 
                             <textarea
                                 id="library-import-description"
                                 rows={3}
                                 value={description}
-                                placeholder="Explique a finalidade desta biblioteca..."
+                                placeholder={t("Explique a finalidade desta biblioteca...")}
                                 disabled={busy}
                                 onChange={(event) =>
                                     setDescription(
@@ -759,7 +753,7 @@ function ImportLibraryModal({
                             disabled={busy}
                             onClick={onCancel}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </button>
 
                         <button
@@ -782,8 +776,8 @@ function ImportLibraryModal({
                             />
 
                             {busy
-                                ? "Importando..."
-                                : "Importar biblioteca"}
+                                ? t("Importando...")
+                                : t("Importar biblioteca")}
                         </button>
                     </div>
                 </div>
@@ -796,13 +790,13 @@ function ImportLibraryModal({
 
             <LibraryFolderPicker
                 open={folderPickerOpen}
-                title="Escolha onde importar a biblioteca"
-                description="O local organiza a biblioteca no catálogo e não altera o namespace Python."
+                title={t("Escolha onde importar a biblioteca")}
+                description={t("O local organiza a biblioteca no catálogo e não altera o namespace Python.")}
                 folders={folders}
                 selectedFolderId={folderId}
                 disabledFolderIds={new Set<number>()}
                 busy={busy}
-                confirmLabel="Selecionar"
+                confirmLabel={t("Selecionar")}
                 onChange={setFolderId}
                 onCancel={() =>
                     setFolderPickerOpen(false)

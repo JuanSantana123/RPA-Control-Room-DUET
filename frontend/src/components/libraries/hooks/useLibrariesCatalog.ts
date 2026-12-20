@@ -58,6 +58,7 @@ import type {
     LibraryVersionItem,
     LibraryCatalogView,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 /* ============================================================
@@ -518,7 +519,7 @@ UseLibrariesCatalogResult {
                     setLibraryError(
                         obterMensagemErro(
                             error,
-                            "Não foi possível carregar o catálogo de Bibliotecas."
+                            t("Não foi possível carregar o catálogo de Bibliotecas.")
                         )
                     );
 
@@ -573,7 +574,7 @@ UseLibrariesCatalogResult {
                     setLibraryError(
                         obterMensagemErro(
                             error,
-                            "Não foi possível carregar as versões da Biblioteca."
+                            t("Não foi possível carregar as versões da Biblioteca.")
                         )
                     );
 

@@ -43,6 +43,7 @@ import type {
     EditCredentialField,
     VaultCredential,
 } from "../../types/vault";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -297,7 +298,7 @@ export function useVaultCredentialEditing({
             ) {
 
                 setError(
-                    "A credencial precisa possuir pelo menos um campo."
+                    t("A credencial precisa possuir pelo menos um campo.")
                 );
 
                 return;
@@ -326,7 +327,7 @@ export function useVaultCredentialEditing({
                 ) {
 
                     setError(
-                        `Preencha o valor do campo "${field.name}".`
+                        t("Preencha o valor do campo \"{name}\".", { name: field.name })
                     );
 
                     return;
@@ -375,7 +376,7 @@ export function useVaultCredentialEditing({
 
                     setError(
                         response.data?.message ||
-                        "Não foi possível atualizar a credencial."
+                        t("Não foi possível atualizar a credencial.")
                     );
 
                     return;
@@ -383,7 +384,7 @@ export function useVaultCredentialEditing({
 
 
                 setSuccessMessage(
-                    `Credencial "${editingCredential.name}" alterada com sucesso.`
+                    t("Credencial \"{name}\" alterada com sucesso.", { name: editingCredential.name })
                 );
 
 
@@ -409,7 +410,7 @@ export function useVaultCredentialEditing({
                 );
 
 
-                setError(getApiErrorMessage(error, "Erro ao atualizar a credencial."));
+                setError(getApiErrorMessage(error, t("Erro ao atualizar a credencial.")));
 
             } finally {
 

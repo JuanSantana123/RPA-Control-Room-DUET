@@ -23,6 +23,7 @@ import type {
     LibraryCatalogItem,
     LibraryFolderTreeNode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface UseLibraryImportOptions {
@@ -196,7 +197,7 @@ export function useLibraryImport({
             }
 
             setLibrarySuccess(
-                "Biblioteca importada e publicada com sucesso."
+                t("Biblioteca importada e publicada com sucesso.")
             );
 
         } catch (error) {
@@ -208,7 +209,7 @@ export function useLibraryImport({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível importar a biblioteca."
+                    t("Não foi possível importar a biblioteca.")
                 )
             );
 

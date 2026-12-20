@@ -106,6 +106,7 @@ import type {
     VaultFolder,
 } from "../types/vault";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
+import { t } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -539,9 +540,9 @@ function Vault() {
 
                 <FeedbackBanner
                     tone="error"
-                    title="Não foi possível concluir a operação"
+                    title={t("Não foi possível concluir a operação")}
                     message={error}
-                    hint="Nenhum segredo é removido ou alterado quando uma consulta falha."
+                    hint={t("Nenhum segredo é removido ou alterado quando uma consulta falha.")}
                     onDismiss={() => setError("")}
                 />
 
@@ -556,7 +557,7 @@ function Vault() {
 
                 <FeedbackBanner
                     tone="success"
-                    title="Operação concluída"
+                    title={t("Operação concluída")}
                     message={successMessage}
                     onDismiss={() => setSuccessMessage("")}
                 />
@@ -744,10 +745,9 @@ function Vault() {
                         <section className="device-credentials-panel device-credentials-access-state">
                             <div className="device-credentials-state" role="status">
                                 <LockKeyhole size={26} strokeWidth={1.7} aria-hidden="true" />
-                                <strong>Acesso restrito</strong>
+                                <strong>{t("Acesso restrito")}</strong>
                                 <span>
-                                    Seu perfil não possui permissão para consultar credenciais de dispositivo.
-                                    Solicite a permissão DeviceCredentials:view a um administrador.
+                                    {t("Seu perfil não possui permissão para consultar credenciais de dispositivo. Solicite a permissão DeviceCredentials:view a um administrador.")}
                                 </span>
                             </div>
                         </section>

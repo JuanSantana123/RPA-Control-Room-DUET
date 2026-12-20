@@ -21,6 +21,7 @@ import type {
     GlobalVariableCreateRequest,
     GlobalVariableUpdateRequest,
 } from "../../types/variables";
+import { t } from "../../i18n/index.ts";
 
 const REFRESH_INTERVAL_MS = 60_000;
 
@@ -47,7 +48,7 @@ export function useGlobalVariables() {
             setError("");
         } catch (err) {
             if (signal?.aborted || requestId !== requestSequence.current) return;
-            setError(getApiErrorMessage(err, "Não foi possível carregar as variáveis."));
+            setError(getApiErrorMessage(err, t("Não foi possível carregar as variáveis.")));
         } finally {
             if (!signal?.aborted && requestId === requestSequence.current) {
                 setLoading(false);

@@ -24,6 +24,7 @@ import type {
 } from "../../types/users";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "../ui/Button";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -74,11 +75,11 @@ function UserRolesEditPanel({
                     <div className="ui-panel-header__copy">
 
                         <h2>
-                            Editar perfis do usuário
+                            {t("Editar perfis do usuário")}
                         </h2>
 
                         <p>
-                            Atualize os perfis de acesso associados
+                            {t("Atualize os perfis de acesso associados")}
                         </p>
 
                     </div>
@@ -91,7 +92,7 @@ function UserRolesEditPanel({
             <div className="users-edit-content">
 
                 <p className="users-edit-description">
-                    Selecione os perfis que este usuário deverá possuir.
+                    {t("Selecione os perfis que este usuário deverá possuir.")}
                 </p>
 
 
@@ -136,14 +137,14 @@ function UserRolesEditPanel({
                     <Button
                         onClick={onCancel}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
                     <Button
                         variant="primary"
                         onClick={onSave}
                     >
-                        Salvar perfis
+                        {t("Salvar perfis")}
                     </Button>
 
                 </div>

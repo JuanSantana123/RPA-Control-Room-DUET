@@ -16,6 +16,7 @@ import {
 import type {
     LibraryEditorMode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface LibraryEditorModalProps {
@@ -101,19 +102,19 @@ function LibraryEditorModal({
                 <div className="library-modal-header">
                     <div>
                         <div className="library-modal-eyebrow">
-                            BIBLIOTECA REUTILIZÁVEL
+                            {t("BIBLIOTECA REUTILIZÁVEL")}
                         </div>
 
                         <h3 id="library-editor-title">
                             {creating
-                                ? "Nova biblioteca"
-                                : "Editar biblioteca"}
+                                ? t("Nova biblioteca")
+                                : t("Editar biblioteca")}
                         </h3>
 
                         <p>
                             {creating
-                                ? "Cadastre a identidade da biblioteca. As versões serão publicadas separadamente."
-                                : "Altere os metadados amigáveis. O import_name permanece imutável."}
+                                ? t("Cadastre a identidade da biblioteca. As versões serão publicadas separadamente.")
+                                : t("Altere os metadados amigáveis. O import_name permanece imutável.")}
                         </p>
                     </div>
 
@@ -122,7 +123,7 @@ function LibraryEditorModal({
                         className="library-modal-close"
                         disabled={busy}
                         onClick={onCancel}
-                        aria-label="Fechar"
+                        aria-label={t("Fechar")}
                     >
                         <X size={18} />
                     </button>
@@ -132,14 +133,14 @@ function LibraryEditorModal({
                     <div className="library-modal-grid">
                         <div className="library-modal-field">
                             <label htmlFor="library-name">
-                                Nome
+                                {t("Nome")}
                             </label>
 
                             <input
                                 id="library-name"
                                 type="text"
                                 value={name}
-                                placeholder="Ex.: Financeiro Core"
+                                placeholder={t("Ex.: Financeiro Core")}
                                 disabled={busy}
                                 onChange={(event) =>
                                     onNameChange(
@@ -158,7 +159,7 @@ function LibraryEditorModal({
                                 id="library-import-name"
                                 type="text"
                                 value={importName}
-                                placeholder="Ex.: financeiro_core"
+                                placeholder={t("Ex.: financeiro_core")}
                                 disabled={
                                     busy ||
                                     !creating
@@ -171,21 +172,21 @@ function LibraryEditorModal({
                             />
 
                             <small>
-                                Namespace utilizado nos imports Python.
+                                {t("Namespace utilizado nos imports Python.")}
                             </small>
                         </div>
                     </div>
 
                     <div className="library-modal-field">
                         <label htmlFor="library-description">
-                            Descrição
+                            {t("Descrição")}
                         </label>
 
                         <textarea
                             id="library-description"
                             rows={4}
                             value={description}
-                            placeholder="Explique a finalidade desta biblioteca..."
+                            placeholder={t("Explique a finalidade desta biblioteca...")}
                             disabled={busy}
                             onChange={(event) =>
                                 onDescriptionChange(
@@ -199,7 +200,7 @@ function LibraryEditorModal({
                         <div className="library-modal-location-card">
                             <div>
                                 <span>
-                                    Local
+                                    {t("Local")}
                                 </span>
 
                                 <strong>
@@ -207,7 +208,7 @@ function LibraryEditorModal({
                                 </strong>
 
                                 <small>
-                                    A organização do catálogo é independente da estrutura Python interna.
+                                    {t("A organização do catálogo é independente da estrutura Python interna.")}
                                 </small>
                             </div>
 
@@ -220,7 +221,7 @@ function LibraryEditorModal({
                                 }
                             >
                                 <Move size={15} />
-                                Alterar pasta
+                                {t("Alterar pasta")}
                             </button>
                         </div>
                     )}
@@ -233,7 +234,7 @@ function LibraryEditorModal({
                         disabled={busy}
                         onClick={onCancel}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </button>
 
                     <button
@@ -252,10 +253,10 @@ function LibraryEditorModal({
                         }
                     >
                         {busy
-                            ? "Salvando..."
+                            ? t("Salvando...")
                             : creating
-                                ? "Criar biblioteca"
-                                : "Salvar alterações"}
+                                ? t("Criar biblioteca")
+                                : t("Salvar alterações")}
                     </button>
                 </div>
             </div>

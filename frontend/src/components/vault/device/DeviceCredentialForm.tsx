@@ -42,6 +42,7 @@ import type {
     DeviceCredentialFormData,
 } from "../../../types/deviceCredentials";
 import { Button } from "../../ui/Button";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -125,21 +126,21 @@ function DeviceCredentialForm({
 
     const title =
         isEditing
-            ? "Editar credencial de dispositivo"
-            : "Nova credencial de dispositivo";
+            ? t("Editar credencial de dispositivo")
+            : t("Nova credencial de dispositivo");
 
 
     const submitLabel =
         saving
             ? (
                 isEditing
-                    ? "Salvando..."
-                    : "Criando..."
+                    ? t("Salvando...")
+                    : t("Criando...")
             )
             : (
                 isEditing
-                    ? "Salvar alterações"
-                    : "Criar credencial"
+                    ? t("Salvar alterações")
+                    : t("Criar credencial")
             );
 
 
@@ -188,8 +189,7 @@ function DeviceCredentialForm({
                     </h3>
 
                     <p>
-                        Identidade Windows utilizada para execução
-                        controlada em Devices.
+                        {t("Identidade Windows utilizada para execução controlada em Devices.")}
                     </p>
 
                 </div>
@@ -206,7 +206,7 @@ function DeviceCredentialForm({
                 <label
                     htmlFor="device-credential-name"
                 >
-                    Nome da credencial
+                    {t("Nome da credencial")}
                 </label>
 
                 <input
@@ -221,7 +221,7 @@ function DeviceCredentialForm({
                         isEditing
                     }
                     autoComplete="off"
-                    placeholder="Ex.: Windows - Pilucos"
+                    placeholder={t("Ex.: Windows - Pilucos")}
                     onChange={
                         (event) => onChange(
                             "name",
@@ -233,7 +233,7 @@ function DeviceCredentialForm({
                 {isEditing && (
 
                     <small className="device-credential-field-help">
-                        O nome permanece fixo durante a edição.
+                        {t("O nome permanece fixo durante a edição.")}
                     </small>
 
                 )}
@@ -256,7 +256,7 @@ function DeviceCredentialForm({
                     <label
                         htmlFor="device-credential-domain"
                     >
-                        Domínio
+                        {t("Domínio")}
                     </label>
 
                     <input
@@ -270,7 +270,7 @@ function DeviceCredentialForm({
                             saving
                         }
                         autoComplete="off"
-                        placeholder="Ex.: DESKTOP-7T4IJEQ"
+                        placeholder={t("Ex.: DESKTOP-7T4IJEQ")}
                         onChange={
                             (event) => onChange(
                                 "domain",
@@ -291,7 +291,7 @@ function DeviceCredentialForm({
                     <label
                         htmlFor="device-credential-username"
                     >
-                        Usuário
+                        {t("Usuário")}
                     </label>
 
                     <input
@@ -305,7 +305,7 @@ function DeviceCredentialForm({
                             saving
                         }
                         autoComplete="off"
-                        placeholder="Ex.: Pilucos"
+                        placeholder={t("Ex.: Pilucos")}
                         onChange={
                             (event) => onChange(
                                 "username",
@@ -340,7 +340,7 @@ function DeviceCredentialForm({
                 <label
                     htmlFor="device-credential-password"
                 >
-                    Senha
+                    {t("Senha")}
                 </label>
 
                 <input
@@ -358,10 +358,10 @@ function DeviceCredentialForm({
                         isEditing
                             ? (
                                 hasExistingPassword
-                                    ? "Deixe em branco para manter a senha atual"
-                                    : "Informe uma senha"
+                                    ? t("Deixe em branco para manter a senha atual")
+                                    : t("Informe uma senha")
                             )
-                            : "Informe a senha da conta Windows"
+                            : t("Informe a senha da conta Windows")
                     }
                     onChange={
                         (event) => onChange(
@@ -375,8 +375,7 @@ function DeviceCredentialForm({
                 {isEditing && hasExistingPassword && (
 
                     <small className="device-credential-field-help">
-                        A senha atual permanece protegida no Vault.
-                        Preencha este campo somente para substituí-la.
+                        {t("A senha atual permanece protegida no Vault. Preencha este campo somente para substituí-la.")}
                     </small>
 
                 )}
@@ -394,12 +393,11 @@ function DeviceCredentialForm({
             >
 
                 <strong>
-                    Segurança
+                    {t("Segurança")}
                 </strong>
 
                 <span>
-                    A senha não poderá ser visualizada novamente
-                    depois que a credencial for salva.
+                    {t("A senha não poderá ser visualizada novamente depois que a credencial for salva.")}
                 </span>
 
             </div>
@@ -420,14 +418,14 @@ function DeviceCredentialForm({
                         onCancel
                     }
                 >
-                    Cancelar
+                    {t("Cancelar")}
                 </Button>
 
 
                 <Button
                     type="submit"
                     busy={saving}
-                    loadingLabel="Salvando credencial"
+                    loadingLabel={t("Salvando credencial")}
                 >
                     {submitLabel}
                 </Button>

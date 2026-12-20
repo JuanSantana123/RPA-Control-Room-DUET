@@ -25,6 +25,8 @@ import type {
     LibraryCatalogItem,
     LibraryFolderTreeNode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
+import { useLocale } from "../../../i18n/useLocale.ts";
 
 
 interface UseLibraryFolderPickerOptions {
@@ -99,6 +101,7 @@ export function useLibraryFolderPicker({
     closeFolderMenu,
     closeLibraryMenu,
 }: UseLibraryFolderPickerOptions) {
+    const locale = useLocale();
     const [
         mode,
         setMode,
@@ -152,24 +155,24 @@ export function useLibraryFolderPicker({
         () => {
             switch (mode) {
                 case "folder-create-location":
-                    return "Escolha onde criar a pasta";
+                    return t("Escolha onde criar a pasta");
 
                 case "folder-move":
-                    return "Mover pasta";
+                    return t("Mover pasta");
 
                 case "library-create-location":
-                    return "Escolha onde salvar a biblioteca";
+                    return t("Escolha onde salvar a biblioteca");
 
                 case "library-move":
-                    return "Mover biblioteca";
+                    return t("Mover biblioteca");
 
                 default:
-                    return "Selecionar pasta";
+                    return t("Selecionar pasta");
             }
         },
-        [
-            mode,
-        ]
+        // Os textos saem no idioma atual.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [mode, locale]
     );
 
 
@@ -178,30 +181,28 @@ export function useLibraryFolderPicker({
             () => {
                 switch (mode) {
                     case "folder-create-location":
-                        return "Selecione a pasta pai. A raiz também é um destino válido.";
+                        return t("Selecione a pasta pai. A raiz também é um destino válido.");
 
                     case "folder-move":
                         return folderItem
-                            ? `Escolha o novo local de “${folderItem.name}”.`
-                            : "Escolha o novo local da pasta.";
+                            ? t("Escolha o novo local de “{name}”.", { name: folderItem.name })
+                            : t("Escolha o novo local da pasta.");
 
                     case "library-create-location":
-                        return "Este local organiza a biblioteca no catálogo e não altera o namespace Python.";
+                        return t("Este local organiza a biblioteca no catálogo e não altera o namespace Python.");
 
                     case "library-move":
                         return libraryItem
-                            ? `Escolha o novo local de “${libraryItem.name}”.`
-                            : "Escolha o novo local da biblioteca.";
+                            ? t("Escolha o novo local de “{name}”.", { name: libraryItem.name })
+                            : t("Escolha o novo local da biblioteca.");
 
                     default:
                         return undefined;
                 }
             },
-            [
-                mode,
-                folderItem,
-                libraryItem,
-            ]
+            // Os textos saem no idioma atual.
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+            [mode, folderItem, libraryItem, locale]
         );
 
 
@@ -212,21 +213,21 @@ export function useLibraryFolderPicker({
                     mode ===
                     "folder-move"
                 ) {
-                    return "Mover pasta";
+                    return t("Mover pasta");
                 }
 
                 if (
                     mode ===
                     "library-move"
                 ) {
-                    return "Mover biblioteca";
+                    return t("Mover biblioteca");
                 }
 
-                return "Selecionar";
+                return t("Selecionar");
             },
-            [
-                mode,
-            ]
+            // Os textos saem no idioma atual.
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+            [mode, locale]
         );
 
 
@@ -359,7 +360,7 @@ export function useLibraryFolderPicker({
             ) {
                 if (!folderItem) {
                     throw new Error(
-                        "Pasta não identificada."
+                        t("Pasta não identificada.")
                     );
                 }
 
@@ -394,13 +395,13 @@ export function useLibraryFolderPicker({
                 }
 
                 setLibrarySuccess(
-                    "Pasta movida com sucesso."
+                    t("Pasta movida com sucesso.")
                 );
 
             } else {
                 if (!libraryItem) {
                     throw new Error(
-                        "Biblioteca não identificada."
+                        t("Biblioteca não identificada.")
                     );
                 }
 
@@ -432,7 +433,7 @@ export function useLibraryFolderPicker({
                 }
 
                 setLibrarySuccess(
-                    "Biblioteca movida com sucesso."
+                    t("Biblioteca movida com sucesso.")
                 );
             }
 
@@ -452,7 +453,7 @@ export function useLibraryFolderPicker({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível concluir a movimentação."
+                    t("Não foi possível concluir a movimentação.")
                 )
             );
 

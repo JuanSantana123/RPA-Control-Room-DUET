@@ -11,6 +11,8 @@ import { useDialogFocus } from "../../hooks/ui/useDialogFocus";
 import { createPortal } from "react-dom";
 import { Button, IconButton } from "../ui/Button";
 import SearchField from "../ui/SearchField";
+import { t } from "../../i18n/index.ts";
+import { useLocale } from "../../i18n/useLocale.ts";
 
 // ============================================================
 // TIPO - PASTA UTILIZADA PELO SELETOR
@@ -127,12 +129,13 @@ function LibraryFolderPicker({
     folders,
     selectedFolderId,
     disabledFolderIds = new Set<number>(),
-    confirmLabel = "Selecionar",
+    confirmLabel = t("Selecionar"),
     busy = false,
     onChange,
     onCancel,
     onConfirm,
 }: LibraryFolderPickerProps) {
+    const locale = useLocale();
     const dialogRef = useDialogFocus<HTMLDivElement>({
         open,
         onClose: onCancel,
@@ -166,14 +169,16 @@ function LibraryFolderPicker({
 
     const selectedPath = useMemo(() => {
         if (selectedFolderId === null) {
-            return ["Bibliotecas"];
+            return [t("Bibliotecas")];
         }
 
         return [
-            "Bibliotecas",
+            t("Bibliotecas"),
             ...(encontrarCaminho(folders, selectedFolderId) || []),
         ];
-    }, [folders, selectedFolderId]);
+    // Os textos saem no idioma atual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [folders, selectedFolderId, locale]);
 
     if (!open) {
         return null;
@@ -232,8 +237,8 @@ function LibraryFolderPicker({
                             onClick={() => alternarPasta(folder.id)}
                             aria-label={
                                 expanded
-                                    ? `Recolher ${folder.name}`
-                                    : `Expandir ${folder.name}`
+                                    ? t("Recolher {name}", { name: folder.name })
+                                    : t("Expandir {name}", { name: folder.name })
                             }
                         >
                             {expanded ? (
@@ -260,7 +265,7 @@ function LibraryFolderPicker({
                         <span>{folder.name}</span>
 
                         {disabled && (
-                            <small>destino inválido</small>
+                            <small>{t("destino inválido")}</small>
                         )}
 
                         {selected && !disabled && (
@@ -309,7 +314,7 @@ function LibraryFolderPicker({
                 <div className="library-picker-header ui-modal-header">
                     <div>
                         <div className="library-picker-eyebrow">
-                            ORGANIZAÇÃO
+                            {t("ORGANIZAÇÃO")}
                         </div>
 
                         <h3 id="library-folder-picker-title">
@@ -322,7 +327,7 @@ function LibraryFolderPicker({
                     </div>
 
                     <IconButton
-                        label="Fechar seletor de pasta"
+                        label={t("Fechar seletor de pasta")}
                         icon={<X size={18} aria-hidden="true" />}
                         className="library-picker-close"
                         disabled={busy}
@@ -332,19 +337,19 @@ function LibraryFolderPicker({
 
                 <div className="library-picker-body">
                     <div className="library-picker-current-path">
-                        <span>Destino selecionado</span>
+                        <span>{t("Destino selecionado")}</span>
                         <strong>
                             {selectedPath.join(" / ")}
                         </strong>
                     </div>
 
                     <SearchField
-                        label="Buscar pasta"
+                        label={t("Buscar pasta")}
                         containerClassName="library-picker-search-field"
                         value={search}
-                        placeholder="Buscar pasta por nome"
+                        placeholder={t("Buscar pasta por nome")}
                         disabled={busy}
-                        clearLabel="Limpar busca de pasta"
+                        clearLabel={t("Limpar busca de pasta")}
                         onValueChange={setSearch}
                     />
 
@@ -369,8 +374,8 @@ function LibraryFolderPicker({
                                     strokeWidth={1.8}
                                 />
 
-                                <span>Bibliotecas</span>
-                                <small>Raiz</small>
+                                <span>{t("Bibliotecas")}</span>
+                                <small>{t("Raiz")}</small>
 
                                 {selectedFolderId === null && (
                                     <Check
@@ -384,7 +389,7 @@ function LibraryFolderPicker({
 
                         {visibleFolders.length === 0 ? (
                             <div className="library-picker-empty">
-                                Nenhuma pasta encontrada.
+                                {t("Nenhuma pasta encontrada.")}
                             </div>
                         ) : (
                             visibleFolders.map((folder) =>
@@ -400,13 +405,13 @@ function LibraryFolderPicker({
                         disabled={busy}
                         onClick={onCancel}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
                     <Button
                         variant="primary"
                         busy={busy}
-                        loadingLabel="Salvando seleção"
+                        loadingLabel={t("Salvando seleção")}
                         onClick={onConfirm}
                     >
                         {confirmLabel}

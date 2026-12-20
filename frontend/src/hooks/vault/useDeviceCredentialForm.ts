@@ -38,6 +38,7 @@ import type {
 import type {
     DeviceCredentialFormMode,
 } from "../../components/vault/device/DeviceCredentialForm";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -239,7 +240,7 @@ export const useDeviceCredentialForm =
                 ) {
 
                     setError(
-                        "Informe o nome da credencial."
+                        t("Informe o nome da credencial.")
                     );
 
                     return false;
@@ -251,7 +252,7 @@ export const useDeviceCredentialForm =
                 ) {
 
                     setError(
-                        "Informe o domínio da conta Windows."
+                        t("Informe o domínio da conta Windows.")
                     );
 
                     return false;
@@ -263,7 +264,7 @@ export const useDeviceCredentialForm =
                 ) {
 
                     setError(
-                        "Informe o usuário da conta Windows."
+                        t("Informe o usuário da conta Windows.")
                     );
 
                     return false;
@@ -277,7 +278,7 @@ export const useDeviceCredentialForm =
                 ) {
 
                     setError(
-                        "Informe a senha da conta Windows."
+                        t("Informe a senha da conta Windows.")
                     );
 
                     return false;
@@ -295,7 +296,7 @@ export const useDeviceCredentialForm =
                 ) {
 
                     setError(
-                        "Esta credencial ainda não possui senha. Informe uma senha."
+                        t("Esta credencial ainda não possui senha. Informe uma senha.")
                     );
 
                     return false;
@@ -368,7 +369,7 @@ export const useDeviceCredentialForm =
                 ) {
 
                     setError(
-                        "Não foi possível identificar a credencial em edição."
+                        t("Não foi possível identificar a credencial em edição.")
                     );
 
                     return false;

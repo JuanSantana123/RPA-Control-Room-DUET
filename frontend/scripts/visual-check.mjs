@@ -291,6 +291,8 @@ const allCases = [
   { name: "dashboard-details-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-details" },
 ];
 // Os mesmos casos, trocando para inglês com a tela já aberta: nada pode ficar em português.
+// Nomes de pastas e campos dos dados de exemplo: o que as pessoas escreveram não é traduzido.
+const WRITTEN_BY_PEOPLE = ["Integrações", "Produção", "Senha"];
 const ENGLISH_CASES = [
   "dashboard-full-1440-light", "dashboard-full-390-dark", "dashboard-full-320-light", "dashboard-failures-1440-dark", "dashboard-empty-390-light", "dashboard-down-1440-dark", "dashboard-many-1440-light",
   "executions-1440-light", "executions-queue-details-1440-dark", "executions-queue-details-390-light", "executions-empty-1440-light",
@@ -298,6 +300,9 @@ const ENGLISH_CASES = [
   "agents-1440-light", "agents-390-dark", "agents-health-attention-320-dark", "agents-maintenance-editor-768-dark", "agents-display-editor-390-dark", "agents-ai-settings-320-dark", "agents-ai-settings-1440-light", "agents-provisioning-390-dark", "agents-create-error-persistent-1440-light",
   "automations-overview-390-light", "automations-overview-1440-dark", "robots-390-light", "robots-1440-dark", "robots-folder-create-768-light", "robots-versions-390-dark", "robots-versions-1440-light",
   "schedules-390-light", "schedules-1440-light", "schedules-policy-1440-dark", "schedules-modal-390-dark", "schedules-modal-768-light",
+  "libraries-hierarchy-390-dark", "libraries-hierarchy-1440-light", "templates-390-dark", "templates-1440-light", "templates-create-768-dark",
+  "vault-390-dark", "vault-automation-data-390-light", "vault-automation-data-1440-dark", "variables-320-light", "variables-1440-dark", "variables-hidden-1440-light",
+  "roles-390-light", "roles-1440-dark", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark",
 ];
 for (const name of ENGLISH_CASES) {
   const base = allCases.find((item) => item.name === name);
@@ -2375,7 +2380,7 @@ try {
         while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-toast")) check(texts.currentNode.data);
         for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]")) for (const name of ["aria-label", "title", "placeholder"]) check(element.getAttribute(name));
         return [...found];
-      }, { portuguese: PORTUGUESE_TEXTS, patterns: PORTUGUESE_PATTERNS, english: [...ENGLISH_TEXTS] });
+      }, { portuguese: PORTUGUESE_TEXTS, patterns: PORTUGUESE_PATTERNS, english: [...ENGLISH_TEXTS, ...WRITTEN_BY_PEOPLE] });
       if (await page.evaluate(() => document.documentElement.lang) !== "en") throw new Error("A página não se declarou em inglês.");
       if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) throw new Error("A tela em inglês passou da largura.");
       if (left.length) throw new Error(`Sobrou português na tela em inglês: ${left.slice(0, 12).join(" | ")}`);

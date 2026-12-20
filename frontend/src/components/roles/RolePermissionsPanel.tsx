@@ -34,6 +34,7 @@ import { Button } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import { Switch } from "../ui/Switch";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -100,8 +101,8 @@ function RolePermissionsPanel({
                 <EmptyState
                     fill
                     icon={<ShieldCheck />}
-                    title="Selecione um perfil"
-                    description="Escolha um perfil para consultar e configurar suas permissões."
+                    title={t("Selecione um perfil")}
+                    description={t("Escolha um perfil para consultar e configurar suas permissões.")}
                 />
 
             </section>
@@ -137,8 +138,8 @@ function RolePermissionsPanel({
 
                         <p>
                             {canEdit
-                                ? "Configure as permissões deste perfil"
-                                : "Consulte as permissões efetivas deste perfil"}
+                                ? t("Configure as permissões deste perfil")
+                                : t("Consulte as permissões efetivas deste perfil")}
                         </p>
 
                     </div>
@@ -153,10 +154,10 @@ function RolePermissionsPanel({
                     <Button
                         variant="primary"
                         busy={savingPermissions}
-                        loadingLabel="Salvando permissões"
+                        loadingLabel={t("Salvando permissões")}
                         onClick={onSave}
                     >
-                        Salvar permissões
+                        {t("Salvar permissões")}
                     </Button>
 
                 )}
@@ -176,8 +177,8 @@ function RolePermissionsPanel({
                 <EmptyState
                     fill
                     icon={<LockKeyhole />}
-                    title="Nenhuma permissão disponível"
-                    description="O Control Room não retornou permissões configuráveis para este perfil."
+                    title={t("Nenhuma permissão disponível")}
+                    description={t("O Control Room não retornou permissões configuráveis para este perfil.")}
                 />
 
             ) : (
@@ -208,7 +209,7 @@ function RolePermissionsPanel({
                                     </h3>
 
                                     <span className="permission-resource-count">
-                                        {resourcePermissions.length} permissões
+                                        {resourcePermissions.length === 1 ? t("{n} permissão", { n: 1 }) : t("{n} permissões", { n: resourcePermissions.length })}
                                     </span>
 
                                 </div>

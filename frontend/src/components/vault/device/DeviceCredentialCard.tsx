@@ -42,6 +42,7 @@ import type {
 } from "../../../types/deviceCredentials";
 import { Button } from "../../ui/Button";
 import { intlLocale } from "../../../i18n/index.ts";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -213,7 +214,7 @@ function DeviceCredentialCard({
                         </h3>
 
                         <span>
-                            Credencial Windows
+                            {t("Credencial Windows")}
                         </span>
 
                     </div>
@@ -234,7 +235,7 @@ function DeviceCredentialCard({
                         disabled={
                             deleting
                         }
-                        title={`Editar ${credential.name}`}
+                        title={t("Editar {name}", { name: credential.name })}
                         onClick={
                             () => onEdit(
                                 credential
@@ -246,7 +247,7 @@ function DeviceCredentialCard({
                             size={14}
                         />
 
-                        Editar
+                        {t("Editar")}
 
                     </Button>}
 
@@ -256,8 +257,8 @@ function DeviceCredentialCard({
                         size="sm"
                         className="device-credential-delete-button"
                         busy={deleting}
-                        loadingLabel="Excluindo credencial"
-                        title={`Excluir ${credential.name}`}
+                        loadingLabel={t("Excluindo credencial")}
+                        title={t("Excluir {name}", { name: credential.name })}
                         onClick={
                             () => onDelete(
                                 credential
@@ -269,7 +270,7 @@ function DeviceCredentialCard({
                             size={14}
                         />
 
-                        Excluir
+                        {t("Excluir")}
 
                     </Button>}
 
@@ -285,7 +286,7 @@ function DeviceCredentialCard({
             <div className="device-credential-card-account">
 
                 <span className="device-credential-card-label">
-                    Conta Windows
+                    {t("Conta Windows")}
                 </span>
 
                 <strong>
@@ -332,14 +333,14 @@ function DeviceCredentialCard({
                     <div>
 
                         <span>
-                            Senha
+                            {t("Senha")}
                         </span>
 
                         <strong>
                             {
                                 credential.has_password
-                                    ? "Protegida no Vault"
-                                    : "Não configurada"
+                                    ? t("Protegida no Vault")
+                                    : t("Não configurada")
                             }
                         </strong>
 
@@ -357,7 +358,7 @@ function DeviceCredentialCard({
                     <div>
 
                         <span>
-                            Última atualização
+                            {t("Última atualização")}
                         </span>
 
                         <strong>

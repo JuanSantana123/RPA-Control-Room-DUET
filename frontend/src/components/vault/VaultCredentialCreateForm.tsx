@@ -27,6 +27,7 @@ import type {
 import { Plus } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -89,14 +90,14 @@ function VaultCredentialCreateForm({
         <section className="content-panel vault-form-panel">
 
             <h3>
-                Nova credencial
+                {t("Nova credencial")}
             </h3>
 
 
             <div className="vault-form-group">
 
                 <label htmlFor="vault-new-credential-name">
-                    Nome da credencial
+                    {t("Nome da credencial")}
                 </label>
 
                 <br />
@@ -105,7 +106,7 @@ function VaultCredentialCreateForm({
                     id="vault-new-credential-name"
                     type="text"
                     className="form-input"
-                    placeholder="Ex.: usuario_1"
+                    placeholder={t("Ex.: usuario_1")}
                     value={name}
                     disabled={creating}
                     onChange={(event) =>
@@ -119,7 +120,7 @@ function VaultCredentialCreateForm({
 
 
             <h4>
-                Campos
+                {t("Campos")}
             </h4>
 
 
@@ -133,9 +134,9 @@ function VaultCredentialCreateForm({
 
                         <input
                             type="text"
-                            aria-label={`Nome do campo ${index + 1}`}
+                            aria-label={t("Nome do campo {index}", { index: index + 1 })}
                             className="form-input"
-                            placeholder="Nome do campo"
+                            placeholder={t("Nome do campo")}
                             value={field.name}
                             disabled={creating}
                             onChange={(event) =>
@@ -154,9 +155,9 @@ function VaultCredentialCreateForm({
                                     ? "password"
                                     : "text"
                             }
-                            aria-label={`Valor do campo ${index + 1}`}
+                            aria-label={t("Valor do campo {index}", { index: index + 1 })}
                             className="form-input"
-                            placeholder="Valor"
+                            placeholder={t("Valor")}
                             value={field.value}
                             disabled={creating}
                             onChange={(event) =>
@@ -172,7 +173,7 @@ function VaultCredentialCreateForm({
                         <Switch
                             compact
                             className="vault-secret-label"
-                            label="Secreto"
+                            label={t("Secreto")}
                             checked={field.is_secret}
                             disabled={creating}
                             onChange={(event) =>
@@ -194,7 +195,7 @@ function VaultCredentialCreateForm({
                                 fields.length === 1
                             }
                         >
-                            Remover
+                            {t("Remover")}
                         </Button>
 
                     </div>
@@ -210,7 +211,7 @@ function VaultCredentialCreateForm({
                 disabled={creating}
             >
                 <Plus size={15} strokeWidth={2} aria-hidden="true" />
-                Adicionar campo
+                {t("Adicionar campo")}
             </Button>
 
 
@@ -219,9 +220,9 @@ function VaultCredentialCreateForm({
                 <Button
                     onClick={onSave}
                     busy={creating}
-                    loadingLabel="Salvando credencial"
+                    loadingLabel={t("Salvando credencial")}
                 >
-                    Salvar credencial
+                    {t("Salvar credencial")}
                 </Button>
 
 
@@ -230,7 +231,7 @@ function VaultCredentialCreateForm({
                     onClick={onCancel}
                     disabled={creating}
                 >
-                    Cancelar
+                    {t("Cancelar")}
                 </Button>
 
             </div>

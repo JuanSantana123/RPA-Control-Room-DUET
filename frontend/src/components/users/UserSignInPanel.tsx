@@ -3,6 +3,7 @@ import type { SecondFactor, User } from "../../types/users";
 import { Button } from "../ui/Button";
 import PanelHeader from "../ui/PanelHeader";
 import { SignInFields } from "./SignInFields";
+import { t } from "../../i18n/index.ts";
 
 interface UserSignInPanelProps {
   user: User;
@@ -23,8 +24,8 @@ export default function UserSignInPanel({
     <section className="users-panel users-edit-panel">
       <PanelHeader
         icon={<MailCheck />}
-        title="Forma de acesso"
-        description={`E-mail e segundo passo do login de ${user.name}. Vale na próxima entrada.`}
+        title={t("Forma de acesso")}
+        description={t("E-mail e segundo passo do login de {name}. Vale na próxima entrada.", { name: user.name })}
       />
       <form
         className="users-edit-content"
@@ -45,8 +46,8 @@ export default function UserSignInPanel({
           />
         </div>
         <div className="users-edit-actions users-sign-in-actions">
-          <Button variant="secondary" disabled={saving} onClick={onCancel}>Cancelar</Button>
-          <Button type="submit" variant="primary" busy={saving}>Salvar forma de acesso</Button>
+          <Button variant="secondary" disabled={saving} onClick={onCancel}>{t("Cancelar")}</Button>
+          <Button type="submit" variant="primary" busy={saving}>{t("Salvar forma de acesso")}</Button>
         </div>
       </form>
     </section>

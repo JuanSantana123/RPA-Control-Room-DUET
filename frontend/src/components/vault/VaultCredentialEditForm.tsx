@@ -29,6 +29,7 @@ import type {
 import { Plus } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -87,7 +88,7 @@ function VaultCredentialEditForm({
         <section className="content-panel vault-form-panel">
 
             <h3>
-                Editar credencial
+                {t("Editar credencial")}
             </h3>
 
 
@@ -98,7 +99,7 @@ function VaultCredentialEditForm({
             <div className="vault-form-group">
 
                 <label htmlFor="vault-edit-credential-name">
-                    Nome da credencial
+                    {t("Nome da credencial")}
                 </label>
 
                 <br />
@@ -117,7 +118,7 @@ function VaultCredentialEditForm({
 
 
             <h4>
-                Campos
+                {t("Campos")}
             </h4>
 
 
@@ -134,9 +135,9 @@ function VaultCredentialEditForm({
 
                         <input
                             type="text"
-                            aria-label={`Nome do campo ${index + 1}`}
+                            aria-label={t("Nome do campo {index}", { index: index + 1 })}
                             className="form-input"
-                            placeholder="Nome do campo"
+                            placeholder={t("Nome do campo")}
                             value={field.name}
                             disabled={updating}
                             onChange={(event) =>
@@ -155,13 +156,13 @@ function VaultCredentialEditForm({
                                     ? "password"
                                     : "text"
                             }
-                            aria-label={`Valor do campo ${index + 1}`}
+                            aria-label={t("Valor do campo {index}", { index: index + 1 })}
                             className="form-input"
                             placeholder={
                                 field.is_secret &&
                                 field.keep_existing
-                                    ? "Deixe vazio para manter o atual"
-                                    : "Valor"
+                                    ? t("Deixe vazio para manter o atual")
+                                    : t("Valor")
                             }
                             value={field.value}
                             disabled={updating}
@@ -178,7 +179,7 @@ function VaultCredentialEditForm({
                         <Switch
                             compact
                             className="vault-secret-label"
-                            label="Secreto"
+                            label={t("Secreto")}
                             checked={field.is_secret}
                             disabled={updating}
                             onChange={(event) =>
@@ -200,7 +201,7 @@ function VaultCredentialEditForm({
                                 fields.length === 1
                             }
                         >
-                            Remover
+                            {t("Remover")}
                         </Button>
 
                     </div>
@@ -215,7 +216,7 @@ function VaultCredentialEditForm({
                 onClick={onAddField}
             >
                 <Plus size={15} strokeWidth={2} aria-hidden="true" />
-                Adicionar campo
+                {t("Adicionar campo")}
             </Button>
 
 
@@ -224,9 +225,9 @@ function VaultCredentialEditForm({
                 <Button
                     onClick={onSave}
                     busy={updating}
-                    loadingLabel="Salvando alterações"
+                    loadingLabel={t("Salvando alterações")}
                 >
-                    Salvar alterações
+                    {t("Salvar alterações")}
                 </Button>
 
 
@@ -235,7 +236,7 @@ function VaultCredentialEditForm({
                     onClick={onCancel}
                     disabled={updating}
                 >
-                    Cancelar
+                    {t("Cancelar")}
                 </Button>
 
             </div>

@@ -14,6 +14,7 @@ import type {
     LibraryCatalogItem,
     LibraryVersionItem,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface UseLibraryLifecycleOptions {
@@ -107,7 +108,7 @@ export function useLibraryLifecycle({
             await carregarBibliotecas();
 
             setLibrarySuccess(
-                `Biblioteca "${library.name}" reativada com sucesso.`
+                t("Biblioteca \"{name}\" reativada com sucesso.", { name: library.name })
             );
 
         } catch (error) {
@@ -119,7 +120,7 @@ export function useLibraryLifecycle({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível reativar a biblioteca."
+                    t("Não foi possível reativar a biblioteca.")
                 )
             );
 

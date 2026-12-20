@@ -30,6 +30,7 @@ import { UserRound } from "lucide-react";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
 import { SignInFields } from "./SignInFields";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -112,11 +113,11 @@ function UserCreatePanel({
                     <div className="ui-panel-header__copy">
 
                         <h2>
-                            Novo usuário
+                            {t("Novo usuário")}
                         </h2>
 
                         <p>
-                            Cadastre um novo acesso ao Control Room
+                            {t("Cadastre um novo acesso ao Control Room")}
                         </p>
 
                     </div>
@@ -136,10 +137,10 @@ function UserCreatePanel({
 
                     <TextField
                             id="new-user-username"
-                            label="Nome de usuário"
+                            label={t("Nome de usuário")}
                             type="text"
                             autoComplete="username"
-                            placeholder="Digite o nome de usuário"
+                            placeholder={t("Digite o nome de usuário")}
                             value={username}
                             onChange={(event) =>
                                 setUsername(
@@ -151,10 +152,10 @@ function UserCreatePanel({
 
                     <TextField
                             id="new-user-name"
-                            label="Nome completo"
+                            label={t("Nome completo")}
                             type="text"
                             autoComplete="name"
-                            placeholder="Digite o nome"
+                            placeholder={t("Digite o nome")}
                             value={name}
                             onChange={(event) =>
                                 setName(
@@ -166,10 +167,10 @@ function UserCreatePanel({
 
                     <TextField
                             id="new-user-password"
-                            label="Senha inicial"
+                            label={t("Senha inicial")}
                             type="password"
                             autoComplete="new-password"
-                            placeholder="Digite a senha"
+                            placeholder={t("Digite a senha")}
                             value={password}
                             onChange={(event) =>
                                 setPassword(
@@ -182,7 +183,7 @@ function UserCreatePanel({
                     <div className="users-field-group">
 
                         <label htmlFor="new-user-role">
-                            Perfil inicial
+                            {t("Perfil inicial")}
                         </label>
 
                         <PremiumSelect
@@ -202,7 +203,7 @@ function UserCreatePanel({
                         >
 
                             <option value="">
-                                Sem perfil
+                                {t("Sem perfil")}
                             </option>
 
                             {roles.map(
@@ -240,7 +241,7 @@ function UserCreatePanel({
                         variant="primary"
                         onClick={onCreate}
                     >
-                        Criar usuário
+                        {t("Criar usuário")}
                     </Button>
 
                 </div>

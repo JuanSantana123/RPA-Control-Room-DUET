@@ -31,6 +31,7 @@ import {
 import type {
     TemplateVersionLibraryDependency,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -164,7 +165,7 @@ export function useTemplateVersionLibraries():
                         const message =
                             getApiErrorMessage(
                                 error,
-                                "Não foi possível carregar as Libraries desta versão.",
+                                t("Não foi possível carregar as Libraries desta versão."),
                             );
 
                         setErrorsByVersionId((current) => ({

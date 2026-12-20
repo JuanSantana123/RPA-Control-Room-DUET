@@ -31,8 +31,7 @@ import { useGlobalVariables } from "../hooks/variables/useGlobalVariables";
 import { variablesApi } from "../services/variablesApi";
 import type { GlobalVariable } from "../types/variables";
 import { getApiErrorMessage } from "../utils/apiErrors";
-
-const PAGE_DESCRIPTION = "Valores usados pelas automações. Não guarde senhas aqui — use o Vault.";
+import { t } from "../i18n/index.ts";
 
 type EditorState = { mode: "create" } | { mode: "edit"; variable: GlobalVariable } | null;
 
@@ -73,8 +72,8 @@ export default function Variables() {
         } catch (err) {
             notify({
                 tone: "danger",
-                title: "O valor não foi revelado",
-                message: getApiErrorMessage(err, "Não foi possível revelar o valor."),
+                title: t("O valor não foi revelado"),
+                message: getApiErrorMessage(err, t("Não foi possível revelar o valor.")),
                 timeoutMs: null,
             });
         } finally {
@@ -97,7 +96,7 @@ export default function Variables() {
                 ...(values.value === undefined ? {} : { value: values.value }),
             });
             forget(editor.variable.id);
-            notify({ tone: "success", title: "Variável salva", message: `${editor.variable.name} já vale para as próximas execuções.` });
+            notify({ tone: "success", title: t("Variável salva"), message: t("{name} já vale para as próximas execuções.", { name: editor.variable.name }) });
         } else {
             const created = await create({
                 name: values.name,
@@ -105,7 +104,7 @@ export default function Variables() {
                 comment: values.comment,
                 hidden: values.hidden,
             });
-            notify({ tone: "success", title: "Variável criada", message: `${created.name} está pronta para ser lida pelos robôs.` });
+            notify({ tone: "success", title: t("Variável criada"), message: t("{name} está pronta para ser lida pelos robôs.", { name: created.name }) });
         }
         setEditor(null);
     };
@@ -113,16 +112,16 @@ export default function Variables() {
     const deleteVariable = async (variable: GlobalVariable) => {
         const users = variable.used_by.map(formatUsage);
         const accepted = await confirm({
-            title: `Excluir ${variable.name}?`,
+            title: t("Excluir {name}?", { name: variable.name }),
             description: users.length > 0
-                ? "Os robôs abaixo leem esta variável. Enquanto ela não existir, as execuções deles vão falhar antes de começar."
-                : "Nenhum robô publicado lê esta variável. A exclusão não pode ser desfeita.",
-            detail: users.length > 0 ? `Usada por: ${users.join("; ")}` : undefined,
+                ? t("Os robôs abaixo leem esta variável. Enquanto ela não existir, as execuções deles vão falhar antes de começar.")
+                : t("Nenhum robô publicado lê esta variável. A exclusão não pode ser desfeita."),
+            detail: users.length > 0 ? t("Usada por: {users}", { users: users.join("; ") }) : undefined,
             tone: "danger",
-            confirmLabel: "Excluir variável",
+            confirmLabel: t("Excluir variável"),
             requireText: {
                 expected: variable.name,
-                label: `Digite ${variable.name} para confirmar`,
+                label: t("Digite {name} para confirmar", { name: variable.name }),
                 placeholder: variable.name,
             },
         });
@@ -131,12 +130,12 @@ export default function Variables() {
         try {
             await remove(variable);
             forget(variable.id);
-            notify({ tone: "success", title: "Variável excluída", message: `${variable.name} foi removida.` });
+            notify({ tone: "success", title: t("Variável excluída"), message: t("{name} foi removida.", { name: variable.name }) });
         } catch (err) {
             notify({
                 tone: "danger",
-                title: "A variável não foi excluída",
-                message: getApiErrorMessage(err, "Não foi possível excluir a variável."),
+                title: t("A variável não foi excluída"),
+                message: getApiErrorMessage(err, t("Não foi possível excluir a variável.")),
                 timeoutMs: null,
             });
         } finally {
@@ -149,13 +148,13 @@ export default function Variables() {
     return (
         <div className="variables-page">
             <PageHeader
-                eyebrow="Administração"
-                title="Variáveis"
-                description={PAGE_DESCRIPTION}
+                eyebrow={t("Administração")}
+                title={t("Variáveis")}
+                description={t("Valores usados pelas automações. Não guarde senhas aqui — use o Vault.")}
                 actions={readOnly ? <AccessModeBadge /> : canCreate ? (
                     <Button variant="primary" onClick={() => setEditor({ mode: "create" })}>
                         <Plus size={16} strokeWidth={2} aria-hidden="true" />
-                        Nova variável
+                        {t("Nova variável")}
                     </Button>
                 ) : undefined}
             />
@@ -164,10 +163,10 @@ export default function Variables() {
                 {error && (
                     <FeedbackBanner
                         tone="error"
-                        title={loaded ? "Não foi possível atualizar as variáveis" : "Não foi possível carregar as variáveis"}
+                        title={loaded ? t("Não foi possível atualizar as variáveis") : t("Não foi possível carregar as variáveis")}
                         message={error}
-                        hint={loaded ? "A lista abaixo é a última carregada com sucesso." : undefined}
-                        action={{ label: "Tentar novamente", onClick: () => void reload(), busy: refreshing }}
+                        hint={loaded ? t("A lista abaixo é a última carregada com sucesso.") : undefined}
+                        action={{ label: t("Tentar novamente"), onClick: () => void reload(), busy: refreshing }}
                     />
                 )}
             </div>
@@ -175,8 +174,8 @@ export default function Variables() {
             <section className="variables-panel">
                 <PanelHeader
                     icon={<Variable />}
-                    title="Variáveis globais"
-                    description='Cada robô recebe só as variáveis que lê no código, como os.getenv("nome").'
+                    title={t("Variáveis globais")}
+                    description={t("Cada robô recebe só as variáveis que lê no código, como os.getenv(\"nome\").")}
                     actions={(
                         <span className="variables-panel__count">
                             {hasSearch ? `${filtered.length}/${variables.length}` : variables.length}
@@ -187,9 +186,9 @@ export default function Variables() {
                 {variables.length > 0 && (
                     <div className="variables-toolbar">
                         <SearchField
-                            label="Pesquisar variáveis"
+                            label={t("Pesquisar variáveis")}
                             value={search}
-                            placeholder="Pesquisar por nome ou comentário..."
+                            placeholder={t("Pesquisar por nome ou comentário...")}
                             onValueChange={setSearch}
                         />
                     </div>
@@ -201,12 +200,12 @@ export default function Variables() {
                     loaded ? (
                         <EmptyState
                             icon={<Variable />}
-                            title="Nenhuma variável cadastrada"
-                            description='Crie uma variável e leia no robô com os.getenv("nome").'
+                            title={t("Nenhuma variável cadastrada")}
+                            description={t("Crie uma variável e leia no robô com os.getenv(\"nome\").")}
                             action={canCreate ? (
                                 <Button size="sm" onClick={() => setEditor({ mode: "create" })}>
                                     <Plus size={15} aria-hidden="true" />
-                                    Nova variável
+                                    {t("Nova variável")}
                                 </Button>
                             ) : undefined}
                         />
@@ -214,30 +213,30 @@ export default function Variables() {
                 ) : filtered.length === 0 ? (
                     <EmptyState
                         icon={<Variable />}
-                        title="Nenhuma variável corresponde à pesquisa"
-                        description="Tente outro nome ou trecho do comentário."
-                        action={<Button size="sm" onClick={() => setSearch("")}>Limpar pesquisa</Button>}
+                        title={t("Nenhuma variável corresponde à pesquisa")}
+                        description={t("Tente outro nome ou trecho do comentário.")}
+                        action={<Button size="sm" onClick={() => setSearch("")}>{t("Limpar pesquisa")}</Button>}
                     />
                 ) : (
                     <div className="variables-table-wrapper">
                         <table className="variables-table">
                             <thead>
                                 <tr>
-                                    <th scope="col">Nome</th>
-                                    <th scope="col">Valor</th>
-                                    <th scope="col">Comentário</th>
-                                    <th scope="col">Usada por</th>
-                                    <th scope="col">Alterada</th>
-                                    <th scope="col"><span className="sr-only">Ações</span></th>
+                                    <th scope="col">{t("Nome")}</th>
+                                    <th scope="col">{t("Valor")}</th>
+                                    <th scope="col">{t("Comentário")}</th>
+                                    <th scope="col">{t("Usada por")}</th>
+                                    <th scope="col">{t("Alterada")}</th>
+                                    <th scope="col"><span className="sr-only">{t("Ações")}</span></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {filtered.map((variable) => (
                                     <tr key={variable.id}>
-                                        <td data-label="Nome">
+                                        <td data-label={t("Nome")}>
                                             <code className="variables-table__name">{variable.name}</code>
                                         </td>
-                                        <td data-label="Valor">
+                                        <td data-label={t("Valor")}>
                                             {variable.hidden ? (
                                                 <span className="variables-table__hidden">
                                                     {variable.id in revealed ? (
@@ -245,7 +244,7 @@ export default function Variables() {
                                                             {revealed[variable.id] || "(vazio)"}
                                                         </code>
                                                     ) : (
-                                                        <code className="variables-table__value" aria-label="Valor escondido">
+                                                        <code className="variables-table__value" aria-label={t("Valor escondido")}>
                                                             ••••••
                                                         </code>
                                                     )}
@@ -253,8 +252,8 @@ export default function Variables() {
                                                         <IconButton
                                                             size="sm"
                                                             label={variable.id in revealed
-                                                                ? `Esconder valor de ${variable.name}`
-                                                                : `Revelar valor de ${variable.name}`}
+                                                                ? t("Esconder valor de {name}", { name: variable.name })
+                                                                : t("Revelar valor de {name}", { name: variable.name })}
                                                             icon={variable.id in revealed
                                                                 ? <EyeOff size={15} aria-hidden="true" />
                                                                 : <Eye size={15} aria-hidden="true" />}
@@ -270,21 +269,21 @@ export default function Variables() {
                                                 </code>
                                             )}
                                         </td>
-                                        <td data-label="Comentário">
+                                        <td data-label={t("Comentário")}>
                                             {variable.comment
                                                 ? <span className="variables-table__comment">{variable.comment}</span>
-                                                : <span className="variables-table__muted">Sem comentário</span>}
+                                                : <span className="variables-table__muted">{t("Sem comentário")}</span>}
                                         </td>
-                                        <td data-label="Usada por">
+                                        <td data-label={t("Usada por")}>
                                             {variable.used_by.length > 0 ? (
                                                 <ul className="variables-table__usage">
                                                     {variable.used_by.map((usage) => (
                                                         <li key={usage.robot_id}>{formatUsage(usage)}</li>
                                                     ))}
                                                 </ul>
-                                            ) : <span className="variables-table__muted">Nenhum robô</span>}
+                                            ) : <span className="variables-table__muted">{t("Nenhum robô")}</span>}
                                         </td>
-                                        <td data-label="Alterada">
+                                        <td data-label={t("Alterada")}>
                                             <span className="variables-table__changed">
                                                 <time dateTime={variable.updated_at}>{formatVariableDate(variable.updated_at)}</time>
                                                 <span>{variable.updated_by_username || variable.created_by_username || "—"}</span>
@@ -293,14 +292,14 @@ export default function Variables() {
                                         <td className="variables-table__actions">
                                             <IconButton
                                                 size="sm"
-                                                label={`Ver histórico de ${variable.name}`}
+                                                label={t("Ver histórico de {name}", { name: variable.name })}
                                                 icon={<History size={15} aria-hidden="true" />}
                                                 onClick={() => setHistoryOf(variable)}
                                             />
                                             {canEdit && (
                                                 <IconButton
                                                     size="sm"
-                                                    label={`Editar ${variable.name}`}
+                                                    label={t("Editar {name}", { name: variable.name })}
                                                     icon={<Pencil size={15} aria-hidden="true" />}
                                                     onClick={() => setEditor({ mode: "edit", variable })}
                                                 />
@@ -308,7 +307,7 @@ export default function Variables() {
                                             {canDelete && (
                                                 <IconButton
                                                     size="sm"
-                                                    label={`Excluir ${variable.name}`}
+                                                    label={t("Excluir {name}", { name: variable.name })}
                                                     icon={<Trash2 size={15} aria-hidden="true" />}
                                                     disabled={deletingId === variable.id}
                                                     onClick={() => void deleteVariable(variable)}

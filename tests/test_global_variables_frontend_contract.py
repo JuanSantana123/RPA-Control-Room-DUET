@@ -106,7 +106,7 @@ def test_variables_route_is_registered():
 def test_sidebar_lists_variables_before_credentials():
     source = SIDEBAR_FILE.read_text(encoding="utf-8")
     item = re.search(
-        r'\{\s*to:\s*"/variables",\s*label:\s*"Variáveis",\s*permissions:\s*\["Variables:view"\]',
+        r'\{\s*to:\s*"/variables",\s*(?:label:\s*"Variáveis"|get label\(\) \{ return t\("Variáveis"\); \}),\s*permissions:\s*\["Variables:view"\]',
         source,
     )
     credentials = source.find('to: "/vault"')

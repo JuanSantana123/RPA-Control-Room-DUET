@@ -21,7 +21,7 @@ export default function ExecutionTimeline({ execution }: { execution: Execution 
   const steps: TimelineStep[] = [
     {
       label: t("Solicitação recebida"),
-      description: execution.schedule_id ? `Agendamento #${execution.schedule_id}` : t("Execução manual"),
+      description: execution.schedule_id ? t("Agendamento #{id}", { id: execution.schedule_id }) : t("Execução manual"),
       state: isQueued ? "active" : "complete",
       icon: Clock3,
     },

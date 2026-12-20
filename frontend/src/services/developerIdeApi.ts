@@ -9,6 +9,7 @@
 // ============================================================
 
 import api from "./api";
+import { t } from "../i18n/index.ts";
 
 
 export interface DeveloperIdeLaunchResponse {
@@ -54,7 +55,7 @@ export function openDeveloperIdeProtocol(
 
     if (!server) {
         throw new Error(
-            "A URL do Control Room não está configurada."
+            t("A URL do Control Room não está configurada.")
         );
     }
 

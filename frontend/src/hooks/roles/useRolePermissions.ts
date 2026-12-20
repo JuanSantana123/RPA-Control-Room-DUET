@@ -41,6 +41,7 @@ import type {
     Permission,
     Role,
 } from "../../types/roles";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -150,7 +151,7 @@ export function useRolePermissions({
 
 
                     setError(
-                        "Não foi possível carregar as permissões."
+                        t("Não foi possível carregar as permissões.")
                     );
 
                 } finally {
@@ -234,7 +235,7 @@ export function useRolePermissions({
 
 
                 setError(
-                    "Não foi possível carregar as permissões da Role."
+                    t("Não foi possível carregar as permissões da Role.")
                 );
             }
         };
@@ -287,14 +288,14 @@ export function useRolePermissions({
         async () => {
 
             if (!can("Roles:edit")) {
-                setError("Você não possui permissão para alterar este perfil de acesso.");
+                setError(t("Você não possui permissão para alterar este perfil de acesso."));
                 return;
             }
 
             if (!selectedRole) {
 
                 setError(
-                    "Selecione uma Role."
+                    t("Selecione uma Role.")
                 );
 
                 return;
@@ -330,7 +331,7 @@ export function useRolePermissions({
                 ) {
 
                     setSuccess(
-                        "Permissões salvas com sucesso."
+                        t("Permissões salvas com sucesso.")
                     );
 
 
@@ -360,7 +361,7 @@ export function useRolePermissions({
 
                     setError(
                         response.data?.message ||
-                        "Não foi possível salvar as permissões."
+                        t("Não foi possível salvar as permissões.")
                     );
                 }
 
@@ -372,7 +373,7 @@ export function useRolePermissions({
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível salvar as permissões."));
+                setError(getApiErrorMessage(err, t("Não foi possível salvar as permissões.")));
             } finally {
 
                 setSavingPermissions(false);

@@ -19,6 +19,7 @@ import { Button, IconButton } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import FeedbackBanner from "../ui/FeedbackBanner";
 import { formatVariableDate } from "./variableFormat";
+import { t } from "../../i18n/index.ts";
 
 interface VariableHistoryDialogProps {
     variable: GlobalVariable;
@@ -28,10 +29,10 @@ interface VariableHistoryDialogProps {
 const ID_PREFIX = "variable-history";
 
 const ACTION_LABELS: Record<GlobalVariableAction, string> = {
-    created: "Criada",
-    updated: "Alterada",
-    deleted: "Excluída",
-    revealed: "Valor revelado",
+    get created() { return t("Criada"); },
+    get updated() { return t("Alterada"); },
+    get deleted() { return t("Excluída"); },
+    get revealed() { return t("Valor revelado"); },
 };
 
 function ChangeLine({ label, before, after }: { label: string; before: string | null; after: string | null }) {
@@ -63,7 +64,7 @@ export default function VariableHistoryDialog({ variable, onClose }: VariableHis
             })
             .catch((err: unknown) => {
                 if (controller.signal.aborted) return;
-                setError(getApiErrorMessage(err, "Não foi possível carregar o histórico."));
+                setError(getApiErrorMessage(err, t("Não foi possível carregar o histórico.")));
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);
@@ -98,12 +99,12 @@ export default function VariableHistoryDialog({ variable, onClose }: VariableHis
                         <History size={20} strokeWidth={1.8} />
                     </span>
                     <div className="variable-dialog__heading">
-                        <h2 id={`${ID_PREFIX}-title`}>Histórico de {variable.name}</h2>
-                        <p id={`${ID_PREFIX}-description`}>Quem criou e mudou esta variável, do mais recente ao mais antigo.</p>
+                        <h2 id={`${ID_PREFIX}-title`}>{t("Histórico de {name}", { name: variable.name })}</h2>
+                        <p id={`${ID_PREFIX}-description`}>{t("Quem criou e mudou esta variável, do mais recente ao mais antigo.")}</p>
                     </div>
                     <IconButton
                         className="variable-dialog__close"
-                        label="Fechar histórico"
+                        label={t("Fechar histórico")}
                         icon={<X size={17} aria-hidden="true" />}
                         onClick={onClose}
                     />
@@ -113,18 +114,18 @@ export default function VariableHistoryDialog({ variable, onClose }: VariableHis
                     {error ? (
                         <FeedbackBanner
                             tone="error"
-                            title="Histórico indisponível"
+                            title={t("Histórico indisponível")}
                             message={error}
-                            action={{ label: "Tentar novamente", onClick: retry, busy: loading }}
+                            action={{ label: t("Tentar novamente"), onClick: retry, busy: loading }}
                         />
                     ) : loading ? (
-                        <p className="variable-history__loading" role="status">Carregando histórico...</p>
+                        <p className="variable-history__loading" role="status">{t("Carregando histórico...")}</p>
                     ) : events.length === 0 ? (
                         <EmptyState
                             compact
                             icon={<History />}
-                            title="Sem registros"
-                            description="Nenhuma mudança foi registrada para esta variável."
+                            title={t("Sem registros")}
+                            description={t("Nenhuma mudança foi registrada para esta variável.")}
                         />
                     ) : (
                         <ol className="variable-history__list">
@@ -132,20 +133,20 @@ export default function VariableHistoryDialog({ variable, onClose }: VariableHis
                                 <li key={`${event.created_at}-${index}`} className="variable-history__item">
                                     <div className="variable-history__meta">
                                         <strong>{ACTION_LABELS[event.action]}</strong>
-                                        <span>{event.username || "Usuário não identificado"}</span>
+                                        <span>{event.username || t("Usuário não identificado")}</span>
                                         <time dateTime={event.created_at}>{formatVariableDate(event.created_at)}</time>
                                     </div>
                                     {event.hidden ? (
                                         event.action !== "revealed" && (
                                             <div className="variable-history__change">
-                                                <span className="variable-history__change-label">Valor</span>
-                                                <span className="variable-history__hidden">•••••• escondido</span>
+                                                <span className="variable-history__change-label">{t("Valor")}</span>
+                                                <span className="variable-history__hidden">{t("•••••• escondido")}</span>
                                             </div>
                                         )
                                     ) : (
-                                        <ChangeLine label="Valor" before={event.old_value} after={event.new_value} />
+                                        <ChangeLine label={t("Valor")} before={event.old_value} after={event.new_value} />
                                     )}
-                                    <ChangeLine label="Comentário" before={event.old_comment} after={event.new_comment} />
+                                    <ChangeLine label={t("Comentário")} before={event.old_comment} after={event.new_comment} />
                                 </li>
                             ))}
                         </ol>
@@ -156,10 +157,10 @@ export default function VariableHistoryDialog({ variable, onClose }: VariableHis
                     {!loading && !error && (
                         <Button variant="ghost" onClick={retry}>
                             <RefreshCw size={15} aria-hidden="true" />
-                            Atualizar
+                            {t("Atualizar")}
                         </Button>
                     )}
-                    <Button variant="secondary" onClick={onClose}>Fechar</Button>
+                    <Button variant="secondary" onClick={onClose}>{t("Fechar")}</Button>
                 </footer>
             </div>
         </div>,

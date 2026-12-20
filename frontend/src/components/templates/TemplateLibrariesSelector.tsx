@@ -41,6 +41,7 @@ import type {
     LibraryCatalogItem,
     LibraryVersionItem,
 } from "../libraries/types/libraries";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -103,8 +104,8 @@ export function TemplateLibrariesSelector({
     onChange,
     disabled = false,
     onValidationChange,
-    title = "Libraries do Template",
-    description = "Selecione dependências reutilizáveis e fixe a versão que fará parte deste snapshot.",
+    title = t("Libraries do Template"),
+    description = t("Selecione dependências reutilizáveis e fixe a versão que fará parte deste snapshot."),
 }: TemplateLibrariesSelectorProps) {
 
     const {
@@ -281,7 +282,7 @@ export function TemplateLibrariesSelector({
 
         if (!library.is_active) {
             setSelectionError(
-                `A Library "${library.name}" está arquivada e não pode ser adicionada a uma nova versão.`
+                t("A Library \"{name}\" está arquivada e não pode ser adicionada a uma nova versão.", { name: library.name })
             );
             return;
         }
@@ -299,7 +300,7 @@ export function TemplateLibrariesSelector({
 
             if (!productionVersion) {
                 setSelectionError(
-                    `A Library "${library.name}" não possui uma versão ativa marcada como Produção.`
+                    t("A Library \"{name}\" não possui uma versão ativa marcada como Produção.", { name: library.name })
                 );
                 return;
             }
@@ -316,7 +317,7 @@ export function TemplateLibrariesSelector({
 
         } catch {
             setSelectionError(
-                `Não foi possível carregar as versões de "${library.name}".`
+                t("Não foi possível carregar as versões de \"{name}\".", { name: library.name })
             );
         }
     };
@@ -367,7 +368,7 @@ export function TemplateLibrariesSelector({
                 </div>
 
                 <span className="template-libraries-selector__count">
-                    {value.length} selecionada(s)
+                    {value.length === 1 ? t("{n} selecionada", { n: 1 }) : t("{n} selecionadas", { n: value.length })}
                 </span>
             </div>
 
@@ -377,7 +378,7 @@ export function TemplateLibrariesSelector({
                     type="search"
                     value={search}
                     disabled={disabled || loadingCatalog}
-                    placeholder="Buscar por nome ou import..."
+                    placeholder={t("Buscar por nome ou import...")}
                     onChange={(event) =>
                         setSearch(event.target.value)
                     }
@@ -398,7 +399,7 @@ export function TemplateLibrariesSelector({
                         {
                             selectionError ||
                             catalogError ||
-                            "A composição possui uma Library ou versão indisponível. Remova o vínculo ou selecione uma versão ativa antes de publicar."
+                            t("A composição possui uma Library ou versão indisponível. Remova o vínculo ou selecione uma versão ativa antes de publicar.")
                         }
                     </span>
                 </div>
@@ -412,11 +413,11 @@ export function TemplateLibrariesSelector({
                             size={17}
                             aria-hidden="true"
                         />
-                        Carregando catálogo de Libraries...
+                        {t("Carregando catálogo de Libraries...")}
                     </div>
                 ) : visibleLibraries.length === 0 ? (
                     <div className="template-libraries-selector__state">
-                        Nenhuma Library encontrada.
+                        {t("Nenhuma Library encontrada.")}
                     </div>
                 ) : (
                     visibleLibraries.map((library) => {
@@ -489,7 +490,7 @@ export function TemplateLibrariesSelector({
                                                     size={14}
                                                     aria-hidden="true"
                                                 />
-                                                Carregando versões
+                                                {t("Carregando versões")}
                                             </span>
                                         ) : (
                                             <>
@@ -501,7 +502,7 @@ export function TemplateLibrariesSelector({
                                                         disabled ||
                                                         loadingVersions
                                                     }
-                                                    aria-label={`Versão da Library ${library.name}`}
+                                                    aria-label={t("Versão da Library {name}", { name: library.name })}
                                                     onChange={(event) =>
                                                         changeVersion(
                                                             library.id,
@@ -517,9 +518,9 @@ export function TemplateLibrariesSelector({
                                                         >
                                                             {version.version}
                                                             {version.is_production
-                                                                ? " · Produção"
+                                                                ? ` ${t("· Produção")}`
                                                                 : version.is_active
-                                                                    ? " · Versão anterior"
+                                                                    ? ` ${t("· Versão anterior")}`
                                                                     : " · Inativa"}
                                                         </option>
                                                     ))}
@@ -528,22 +529,22 @@ export function TemplateLibrariesSelector({
                                                         <option
                                                             value={selection.library_version_id}
                                                         >
-                                                            Versão #{selection.library_version_id}
+                                                            {t("Versão #{library_version_id}", { library_version_id: selection.library_version_id })}
                                                         </option>
                                                     )}
                                                 </select>
 
                                                 {selectedVersion?.is_production ? (
                                                     <span className="template-library-version-status template-library-version-status--production">
-                                                        Produção
+                                                        {t("Produção")}
                                                     </span>
                                                 ) : selectedVersion?.is_active ? (
                                                     <span className="template-library-version-status template-library-version-status--previous">
-                                                        Versão anterior
+                                                        {t("Versão anterior")}
                                                     </span>
                                                 ) : selectedVersion ? (
                                                     <span className="template-library-version-status template-library-version-status--inactive">
-                                                        Inativa
+                                                        {t("Inativa")}
                                                     </span>
                                                 ) : null}
                                             </>

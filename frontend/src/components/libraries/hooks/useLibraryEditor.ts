@@ -33,6 +33,8 @@ import type {
     LibraryFolderTreeNode,
     LibraryTreeNode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
+import { useLocale } from "../../../i18n/useLocale.ts";
 
 
 interface UseLibraryEditorOptions {
@@ -92,6 +94,7 @@ export function useLibraryEditor({
     closeFolderMenu,
     closeLibraryMenu,
 }: UseLibraryEditorOptions) {
+    const locale = useLocale();
     const [
         mode,
         setMode,
@@ -140,11 +143,11 @@ export function useLibraryEditor({
                 if (
                     destinationId === null
                 ) {
-                    return "Bibliotecas";
+                    return t("Bibliotecas");
                 }
 
                 return [
-                    "Bibliotecas",
+                    t("Bibliotecas"),
                     ...(
                         encontrarCaminhoPasta(
                             libraryTree,
@@ -153,10 +156,9 @@ export function useLibraryEditor({
                     ),
                 ].join(" / ");
             },
-            [
-                libraryTree,
-                destinationId,
-            ]
+            // Os textos saem no idioma atual.
+            // eslint-disable-next-line react-hooks/exhaustive-deps
+            [libraryTree, destinationId, locale]
         );
 
 
@@ -228,7 +230,7 @@ export function useLibraryEditor({
 
         if (!normalizedName) {
             setLibraryError(
-                "Informe o nome da biblioteca."
+                t("Informe o nome da biblioteca.")
             );
 
             return;
@@ -239,7 +241,7 @@ export function useLibraryEditor({
             !normalizedImportName
         ) {
             setLibraryError(
-                "Informe o import_name da biblioteca."
+                t("Informe o import_name da biblioteca.")
             );
 
             return;
@@ -250,7 +252,7 @@ export function useLibraryEditor({
             !item
         ) {
             setLibraryError(
-                "Não foi possível identificar a biblioteca selecionada."
+                t("Não foi possível identificar a biblioteca selecionada.")
             );
 
             return;
@@ -315,7 +317,7 @@ export function useLibraryEditor({
                 }
 
                 setLibrarySuccess(
-                    "Biblioteca criada com sucesso."
+                    t("Biblioteca criada com sucesso.")
                 );
 
             } else {
@@ -332,7 +334,7 @@ export function useLibraryEditor({
                 );
 
                 setLibrarySuccess(
-                    "Biblioteca atualizada com sucesso."
+                    t("Biblioteca atualizada com sucesso.")
                 );
             }
 
@@ -349,7 +351,7 @@ export function useLibraryEditor({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível salvar a biblioteca."
+                    t("Não foi possível salvar a biblioteca.")
                 )
             );
 

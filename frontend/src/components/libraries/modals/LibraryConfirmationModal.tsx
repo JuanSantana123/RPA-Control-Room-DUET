@@ -16,6 +16,7 @@ import {
 import type {
     LibraryConfirmationState,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface LibraryConfirmationModalProps {
@@ -76,19 +77,19 @@ function LibraryConfirmationModal({
 
                 <div className="library-confirm-content">
                     <div className="library-modal-eyebrow">
-                        CONFIRMAÇÃO
+                        {t("CONFIRMAÇÃO")}
                     </div>
 
                     <h3 id="library-confirm-title">
                         {deletingFolder
-                            ? "Excluir pasta?"
-                            : "Desativar biblioteca?"}
+                            ? t("Excluir pasta?")
+                            : t("Desativar biblioteca?")}
                     </h3>
 
                     <p>
                         {deletingFolder
-                            ? `A pasta “${confirmation.folder.name}” só poderá ser excluída se estiver vazia.`
-                            : `A biblioteca “${confirmation.library.name}” deixará de aparecer para novos vínculos. O histórico publicado não será apagado.`}
+                            ? t("A pasta “{name}” só poderá ser excluída se estiver vazia.", { name: confirmation.folder.name })
+                            : t("A biblioteca “{name}” deixará de aparecer para novos vínculos. O histórico publicado não será apagado.", { name: confirmation.library.name })}
                     </p>
                 </div>
 
@@ -99,7 +100,7 @@ function LibraryConfirmationModal({
                         disabled={busy}
                         onClick={onCancel}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </button>
 
                     <button
@@ -111,10 +112,10 @@ function LibraryConfirmationModal({
                         }
                     >
                         {busy
-                            ? "Processando..."
+                            ? t("Processando...")
                             : deletingFolder
-                                ? "Excluir pasta"
-                                : "Desativar biblioteca"}
+                                ? t("Excluir pasta")
+                                : t("Desativar biblioteca")}
                     </button>
                 </div>
             </div>

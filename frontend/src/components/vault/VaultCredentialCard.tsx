@@ -24,6 +24,7 @@ import { Button, IconButton } from "../ui/Button";
 import { useInteraction } from "../../context/useInteraction";
 import { parseApiDateTime } from "../../utils/dateTime";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -68,14 +69,14 @@ function VaultCredentialCard({
             await navigator.clipboard.writeText(value);
             notify({
                 tone: "success",
-                title: "Valor copiado",
-                message: `O campo não secreto “${fieldName}” foi copiado.`,
+                title: t("Valor copiado"),
+                message: t("O campo não secreto “{fieldName}” foi copiado.", { fieldName }),
             });
         } catch {
             notify({
                 tone: "danger",
-                title: "Não foi possível copiar",
-                message: "O navegador bloqueou o acesso à área de transferência.",
+                title: t("Não foi possível copiar"),
+                message: t("O navegador bloqueou o acesso à área de transferência."),
             });
         }
     };
@@ -104,7 +105,7 @@ function VaultCredentialCard({
                             )
                         }
                     >
-                        Editar
+                        {t("Editar")}
                     </Button>}
 
 
@@ -117,7 +118,7 @@ function VaultCredentialCard({
                             )
                         }
                     >
-                        Excluir
+                        {t("Excluir")}
                     </Button>}
 
                 </div>}
@@ -128,11 +129,11 @@ function VaultCredentialCard({
             <div className="vault-credential-security-summary">
                 <span>
                     <EyeOff size={14} aria-hidden="true" />
-                    {secretCount} {secretCount === 1 ? "campo protegido" : "campos protegidos"}
+                    {secretCount} {secretCount === 1 ? t("campo protegido") : t("campos protegidos")}
                 </span>
-                <span title={updatedAt?.toLocaleString(intlLocale()) || "Data não registrada"}>
+                <span title={updatedAt?.toLocaleString(intlLocale()) || t("Data não registrada")}>
                     <Clock3 size={14} aria-hidden="true" />
-                    {updatedAt ? `Atualizada em ${updatedAt.toLocaleDateString(intlLocale())}` : "Atualização não registrada"}
+                    {updatedAt ? t("Atualizada em {updatedAt}", { updatedAt: updatedAt.toLocaleDateString(intlLocale()) }) : t("Atualização não registrada")}
                 </span>
             </div>
 
@@ -141,14 +142,14 @@ function VaultCredentialCard({
                     <div key={field.id ?? field.name} className="vault-credential-field">
                         <dt>{field.name}</dt>
                         <dd className={field.is_secret ? "vault-credential-secret-value" : undefined}>
-                            <span title={field.is_secret ? "Valor protegido" : field.value}>
+                            <span title={field.is_secret ? t("Valor protegido") : field.value}>
                                 {field.is_secret ? "••••••••" : field.value || "—"}
                             </span>
                             {!field.is_secret && field.value && (
                                 <IconButton
                                     size="sm"
-                                    label={`Copiar ${field.name}`}
-                                    tooltip={`Copiar valor não secreto de ${field.name}`}
+                                    label={t("Copiar {name}", { name: field.name })}
+                                    tooltip={t("Copiar valor não secreto de {name}", { name: field.name })}
                                     icon={<Copy size={14} aria-hidden="true" />}
                                     onClick={() => void copyPublicValue(field.name, field.value)}
                                 />

@@ -36,6 +36,7 @@ import type {
     LibraryTreeNode,
 } from "../types/libraries";
 import { moveTreeFocus } from "../../ui/tree/buildTreeView";
+import { t } from "../../../i18n/index.ts";
 
 
 interface LibraryCatalogTreeProps {
@@ -178,7 +179,7 @@ function LibraryCatalogTree({
                             type="button"
                             className="library-catalog-main-button"
                             data-tree-select="true"
-                            aria-label={`${node.name}, biblioteca`}
+                            aria-label={t("{name}, biblioteca", { name: node.name })}
                             aria-pressed={selected}
                             onClick={(event) => {
                                 event.stopPropagation();
@@ -213,8 +214,8 @@ function LibraryCatalogTree({
                             <button
                                 type="button"
                                 className="library-catalog-menu-button"
-                                aria-label={`Ações de ${node.name}`}
-                                title="Ações da biblioteca"
+                                aria-label={t("Ações de {name}", { name: node.name })}
+                                title={t("Ações da biblioteca")}
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     onOpenFolderMenu(null);
@@ -252,7 +253,7 @@ function LibraryCatalogTree({
                                     >
                                         <FileCode2 size={15} />
                                         <span>
-                                            Ver detalhes
+                                            {t("Ver detalhes")}
                                         </span>
                                     </button>
 
@@ -273,7 +274,7 @@ function LibraryCatalogTree({
                                             >
                                                 <Pencil size={15} />
                                                 <span>
-                                                    Editar metadados
+                                                    {t("Editar metadados")}
                                                 </span>
                                             </button>}
 
@@ -292,7 +293,7 @@ function LibraryCatalogTree({
                                             >
                                                 <Move size={15} />
                                                 <span>
-                                                    Mover para pasta
+                                                    {t("Mover para pasta")}
                                                 </span>
                                             </button>}
 
@@ -312,7 +313,7 @@ function LibraryCatalogTree({
                                             >
                                                 <Trash2 size={15} />
                                                 <span>
-                                                    Desativar
+                                                    {t("Desativar")}
                                                 </span>
                                             </button>}
                                         </>
@@ -332,7 +333,7 @@ function LibraryCatalogTree({
                                         >
                                             <RotateCcw size={15} />
                                             <span>
-                                                Reativar
+                                                {t("Reativar")}
                                             </span>
                                         </button>
                                     ) : null}
@@ -391,8 +392,8 @@ function LibraryCatalogTree({
                             }}
                             aria-label={
                                 expanded
-                                    ? `Recolher ${node.name}`
-                                    : `Expandir ${node.name}`
+                                    ? t("Recolher {name}", { name: node.name })
+                                    : t("Expandir {name}", { name: node.name })
                             }
                         >
                             {expanded ? (
@@ -407,7 +408,7 @@ function LibraryCatalogTree({
                         type="button"
                         className="library-catalog-main-button"
                         data-tree-select="true"
-                        aria-label={`${node.name}, pasta`}
+                        aria-label={t("{name}, pasta", { name: node.name })}
                         aria-pressed={selected}
                         onClick={(event) => {
                             event.stopPropagation();
@@ -441,7 +442,7 @@ function LibraryCatalogTree({
                             </strong>
 
                             <small className="library-catalog-child-count">
-                                {node.children.length} itens
+                                {node.children.length === 1 ? t("{n} item", { n: node.children.length }) : t("{n} itens", { n: node.children.length })}
                             </small>
                         </span>
                     </button>
@@ -450,8 +451,8 @@ function LibraryCatalogTree({
                         <button
                             type="button"
                             className="library-catalog-menu-button"
-                            aria-label={`Ações da pasta ${node.name}`}
-                            title="Ações da pasta"
+                            aria-label={t("Ações da pasta {name}", { name: node.name })}
+                            title={t("Ações da pasta")}
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onOpenLibraryMenu(null);
@@ -484,7 +485,7 @@ function LibraryCatalogTree({
                                     }
                                 >
                                     <FolderPlus size={15} />
-                                    <span>Criar subpasta</span>
+                                    <span>{t("Criar subpasta")}</span>
                                 </button>}
 
                                 {canCreate && <button
@@ -495,7 +496,7 @@ function LibraryCatalogTree({
                                     }
                                 >
                                     <Plus size={15} />
-                                    <span>Nova biblioteca aqui</span>
+                                    <span>{t("Nova biblioteca aqui")}</span>
                                 </button>}
 
                                 {canEdit && <button
@@ -506,7 +507,7 @@ function LibraryCatalogTree({
                                     }
                                 >
                                     <Pencil size={15} />
-                                    <span>Renomear</span>
+                                    <span>{t("Renomear")}</span>
                                 </button>}
 
                                 {canEdit && <button
@@ -517,7 +518,7 @@ function LibraryCatalogTree({
                                     }
                                 >
                                     <Move size={15} />
-                                    <span>Mover pasta</span>
+                                    <span>{t("Mover pasta")}</span>
                                 </button>}
 
                                 {canDelete && <button
@@ -529,7 +530,7 @@ function LibraryCatalogTree({
                                     }
                                 >
                                     <Trash2 size={15} />
-                                    <span>Excluir pasta</span>
+                                    <span>{t("Excluir pasta")}</span>
                                 </button>}
                             </div>
                         )}

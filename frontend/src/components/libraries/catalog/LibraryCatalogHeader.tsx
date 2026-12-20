@@ -26,6 +26,7 @@ import type {
 } from "../types/libraries";
 import AccessModeBadge from "../../ui/AccessModeBadge";
 import { Button, IconButton } from "../../ui/Button";
+import { t } from "../../../i18n/index.ts";
 
 interface LibraryCatalogHeaderProps {
     readOnly: boolean;
@@ -85,14 +86,13 @@ function LibraryCatalogHeader({
 
                     <div>
                         <div className="libraries-catalog-eyebrow">
-                            REUSABLE COMPONENTS
+                            {t("REUSABLE COMPONENTS")}
                         </div>
 
-                        <h2>Bibliotecas</h2>
+                        <h2>{t("Bibliotecas")}</h2>
 
                         <p>
-                            Organize componentes reutilizáveis em pastas e
-                            controle exatamente quais versões estão publicadas.
+                            {t("Organize componentes reutilizáveis em pastas e controle exatamente quais versões estão publicadas.")}
                         </p>
                     </div>
                 </div>
@@ -116,7 +116,7 @@ function LibraryCatalogHeader({
                             strokeWidth={1.9}
                         />
 
-                        Ativas
+                        {t("Ativas")}
                     </Button>
 
                     <Button
@@ -136,14 +136,14 @@ function LibraryCatalogHeader({
                             strokeWidth={1.9}
                         />
 
-                        Arquivadas
+                        {t("Arquivadas")}
                     </Button>
 
                     <IconButton
                         size="sm"
                         variant="secondary"
-                        label="Atualizar catálogo"
-                        tooltip="Atualizar catálogo"
+                        label={t("Atualizar catálogo")}
+                        tooltip={t("Atualizar catálogo")}
                         busy={loading}
                         icon={<RefreshCw size={15} strokeWidth={1.9} />}
                         onClick={(event) => {
@@ -166,7 +166,7 @@ function LibraryCatalogHeader({
                                     size={15}
                                     strokeWidth={1.9}
                                 />
-                                Nova pasta
+                                {t("Nova pasta")}
                             </Button>
 
                             <Button
@@ -181,7 +181,7 @@ function LibraryCatalogHeader({
                                     size={15}
                                     strokeWidth={1.9}
                                 />
-                                Importar biblioteca
+                                {t("Importar biblioteca")}
                             </Button>
 
                             <Button
@@ -196,7 +196,7 @@ function LibraryCatalogHeader({
                                     size={15}
                                     strokeWidth={2}
                                 />
-                                Nova biblioteca
+                                {t("Nova biblioteca")}
                             </Button>
                         </>
                     )}
@@ -213,7 +213,7 @@ function LibraryCatalogHeader({
                                 size="sm"
                                 variant="ghost"
                                 onClick={onClearError}
-                                label="Fechar mensagem de erro"
+                                label={t("Fechar mensagem de erro")}
                                 icon={<X size={15} />}
                             />
                         </div>
@@ -227,7 +227,7 @@ function LibraryCatalogHeader({
                                 size="sm"
                                 variant="ghost"
                                 onClick={onClearSuccess}
-                                label="Fechar mensagem de sucesso"
+                                label={t("Fechar mensagem de sucesso")}
                                 icon={<X size={15} />}
                             />
                         </div>

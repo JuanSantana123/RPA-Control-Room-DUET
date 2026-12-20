@@ -33,6 +33,7 @@ import FeedbackBanner from "../ui/FeedbackBanner";
 import { Switch } from "../ui/Switch";
 import { TextAreaField } from "../ui/TextAreaField";
 import { TextField } from "../ui/TextField";
+import { t } from "../../i18n/index.ts";
 
 export interface VariableEditorValues {
     name: string;
@@ -72,7 +73,7 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
 
     const trimmedName = name.trim();
     const nameError = isCreate && nameTouched && trimmedName && !VARIABLE_NAME_PATTERN.test(trimmedName)
-        ? "Comece com uma letra e use só letras sem acento, números e _ (até 64 caracteres)."
+        ? t("Comece com uma letra e use só letras sem acento, números e _ (até 64 caracteres).")
         : undefined;
     const canSubmit = !busy && Boolean(trimmedName) && !nameError;
 
@@ -86,7 +87,7 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
             const keepValue = wasHidden && value === "";
             await onSubmit({ name: trimmedName, value: keepValue ? undefined : value, comment, hidden });
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível salvar a variável."));
+            setError(getApiErrorMessage(err, t("Não foi possível salvar a variável.")));
             setBusy(false);
         }
     };
@@ -113,16 +114,16 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
                         <Variable size={20} strokeWidth={1.8} />
                     </span>
                     <div className="variable-dialog__heading">
-                        <h2 id={`${ID_PREFIX}-title`}>{isCreate ? "Nova variável" : "Editar variável"}</h2>
+                        <h2 id={`${ID_PREFIX}-title`}>{isCreate ? t("Nova variável") : t("Editar variável")}</h2>
                         <p id={`${ID_PREFIX}-description`}>
                             {isCreate
-                                ? 'O nome é o mesmo que o robô lê no código: os.getenv("nome").'
-                                : "A mudança vale para as próximas execuções de todos os robôs que usam esta variável."}
+                                ? t("O nome é o mesmo que o robô lê no código: os.getenv(\"nome\").")
+                                : t("A mudança vale para as próximas execuções de todos os robôs que usam esta variável.")}
                         </p>
                     </div>
                     <IconButton
                         className="variable-dialog__close"
-                        label="Fechar edição de variável"
+                        label={t("Fechar edição de variável")}
                         icon={<X size={17} aria-hidden="true" />}
                         disabled={busy}
                         onClick={onCancel}
@@ -131,12 +132,12 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
 
                 <form className="variable-dialog__form" onSubmit={(event) => void submit(event)}>
                     <div className="variable-dialog__body">
-                        {error && <FeedbackBanner tone="error" title="A variável não foi salva" message={error} />}
+                        {error && <FeedbackBanner tone="error" title={t("A variável não foi salva")} message={error} />}
 
                         <TextField
                             id={`${ID_PREFIX}-name`}
-                            label="Nome"
-                            description={isCreate ? "Ex.: Financeiro_Email. O nome não pode ser mudado depois." : "O nome não muda: os robôs o declaram no código."}
+                            label={t("Nome")}
+                            description={isCreate ? t("Ex.: Financeiro_Email. O nome não pode ser mudado depois.") : t("O nome não muda: os robôs o declaram no código.")}
                             value={name}
                             required={isCreate}
                             disabled={!isCreate || busy}
@@ -152,10 +153,10 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
 
                         <TextField
                             id={`${ID_PREFIX}-value`}
-                            label="Valor"
+                            label={t("Valor")}
                             description={wasHidden
-                                ? "O valor atual está escondido. Deixe em branco para mantê-lo ou digite um valor novo."
-                                : "Não guarde senhas aqui — use o Vault."}
+                                ? t("O valor atual está escondido. Deixe em branco para mantê-lo ou digite um valor novo.")
+                                : t("Não guarde senhas aqui — use o Vault.")}
                             placeholder={wasHidden ? "••••••" : undefined}
                             value={value}
                             disabled={busy}
@@ -169,10 +170,10 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
 
                         <Switch
                             id={`${ID_PREFIX}-hidden`}
-                            label="Esconder valor"
+                            label={t("Esconder valor")}
                             description={wasHidden && !canReveal
-                                ? "Só quem pode revelar valores pode mostrar esta variável de novo."
-                                : "A lista mostra •••••• e o valor fica criptografado. Os robôs recebem o valor normal."}
+                                ? t("Só quem pode revelar valores pode mostrar esta variável de novo.")
+                                : t("A lista mostra •••••• e o valor fica criptografado. Os robôs recebem o valor normal.")}
                             checked={hidden}
                             disabled={busy || (wasHidden && !canReveal)}
                             onChange={(event) => setHidden(event.target.checked)}
@@ -180,8 +181,8 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
 
                         <TextAreaField
                             id={`${ID_PREFIX}-comment`}
-                            label="Comentário"
-                            description="Para que serve esta variável?"
+                            label={t("Comentário")}
+                            description={t("Para que serve esta variável?")}
                             value={comment}
                             disabled={busy}
                             rows={3}
@@ -193,19 +194,19 @@ export default function VariableEditorDialog({ variable, canReveal, onSubmit, on
 
                     <footer className="variable-dialog__actions ui-modal-footer">
                         <Button variant="ghost" onClick={onCancel} disabled={busy}>
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
                         <Button
                             type="submit"
                             variant="primary"
                             busy={busy}
-                            loadingLabel={isCreate ? "Criando variável" : "Salvando variável"}
+                            loadingLabel={isCreate ? t("Criando variável") : t("Salvando variável")}
                             disabled={!canSubmit}
                         >
                             {isCreate
                                 ? <Plus size={16} strokeWidth={2} aria-hidden="true" />
                                 : <Save size={16} strokeWidth={1.8} aria-hidden="true" />}
-                            {isCreate ? "Criar variável" : "Salvar"}
+                            {isCreate ? t("Criar variável") : t("Salvar")}
                         </Button>
                     </footer>
                 </form>

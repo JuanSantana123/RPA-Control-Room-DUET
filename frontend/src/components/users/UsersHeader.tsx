@@ -19,6 +19,7 @@
 
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 
 // ============================================================
 // COMPONENTE
@@ -26,7 +27,7 @@ import PageHeader from "../ui/PageHeader";
 
 function UsersHeader({ readOnly }: { readOnly: boolean }) {
 
-    return <PageHeader eyebrow="GESTÃO DE USUÁRIOS" title="Usuários" description="Gerencie contas, perfis de acesso e credenciais de autenticação." actions={readOnly ? <AccessModeBadge /> : undefined} />;
+    return <PageHeader eyebrow={t("GESTÃO DE USUÁRIOS")} title={t("Usuários")} description={t("Gerencie contas, perfis de acesso e credenciais de autenticação.")} actions={readOnly ? <AccessModeBadge /> : undefined} />;
 }
 
 

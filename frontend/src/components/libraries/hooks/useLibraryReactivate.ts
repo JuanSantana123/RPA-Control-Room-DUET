@@ -31,6 +31,7 @@ import type {
     LibraryCatalogItem,
     LibraryFolderTreeNode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface UseLibraryReactivateOptions {
@@ -124,7 +125,7 @@ export function useLibraryReactivate({
              */
             if (!response.library) {
                 throw new Error(
-                    "A API não retornou a biblioteca reativada."
+                    t("A API não retornou a biblioteca reativada.")
                 );
             }
 
@@ -159,7 +160,7 @@ export function useLibraryReactivate({
             );
 
             setLibrarySuccess(
-                "Biblioteca reativada com sucesso."
+                t("Biblioteca reativada com sucesso.")
             );
 
         } catch (error) {
@@ -171,7 +172,7 @@ export function useLibraryReactivate({
             setLibraryError(
                 obterMensagemErro(
                     error,
-                    "Não foi possível reativar a biblioteca."
+                    t("Não foi possível reativar a biblioteca.")
                 )
             );
 

@@ -27,6 +27,7 @@ import type {
 import PremiumSelect from "../ui/PremiumSelect";
 import { Button } from "../ui/Button";
 import { Folder } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -132,16 +133,16 @@ function VaultFolderCreatePanel({
 
             <h2>
                 <Folder size={18} strokeWidth={1.8} aria-hidden="true" />
-                Nova pasta
+                {t("Nova pasta")}
             </h2>
 
 
             <input
                 id="vault-new-folder-name"
                 type="text"
-                aria-label="Nome da nova pasta"
+                aria-label={t("Nome da nova pasta")}
                 className="form-input"
-                placeholder="Nome da pasta"
+                placeholder={t("Nome da pasta")}
                 value={newFolderName}
                 disabled={creatingFolder}
                 onChange={(event) =>
@@ -154,7 +155,7 @@ function VaultFolderCreatePanel({
 
             <PremiumSelect
                 id="vault-new-folder-parent"
-                aria-label="Pasta superior"
+                aria-label={t("Pasta superior")}
                 className="form-input"
                 value={
                     newFolderParentId === null
@@ -176,7 +177,7 @@ function VaultFolderCreatePanel({
             >
 
                 <option value="">
-                    Raiz do Vault
+                    {t("Raiz do Vault")}
                 </option>
 
                 {renderizarOpcoesPastas(
@@ -189,9 +190,9 @@ function VaultFolderCreatePanel({
             <Button
                 onClick={onCreate}
                 busy={creatingFolder}
-                loadingLabel="Criando pasta"
+                loadingLabel={t("Criando pasta")}
             >
-                Criar pasta
+                {t("Criar pasta")}
             </Button>
 
 
@@ -200,7 +201,7 @@ function VaultFolderCreatePanel({
                 onClick={onCancel}
                 disabled={creatingFolder}
             >
-                Cancelar
+                {t("Cancelar")}
             </Button>
 
         </section>

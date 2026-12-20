@@ -21,6 +21,7 @@ import type {
     VaultFolder,
 } from "../../types/vault";
 import { Folder, FolderPlus } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -101,7 +102,7 @@ function VaultFolderNode({
                         onClick={() => onNewSubfolder(folder)}
                     >
                         <FolderPlus size={14} strokeWidth={1.9} aria-hidden="true" />
-                        Subpasta
+                        {t("Subpasta")}
                     </button>
                 )}
 
@@ -112,7 +113,7 @@ function VaultFolderNode({
                         className="vault-folder-action-button"
                         onClick={() => onDelete(folder)}
                     >
-                        Excluir
+                        {t("Excluir")}
                     </button>
                 )}
 

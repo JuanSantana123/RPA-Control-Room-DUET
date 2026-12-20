@@ -42,6 +42,7 @@ import type {
     AutomationTemplateVersion,
     TemplateLibrarySelection,
 } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -174,7 +175,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
                 setError(
                     getApiErrorMessage(
                         err,
-                        "Não foi possível carregar os Templates.",
+                        t("Não foi possível carregar os Templates."),
                     )
                 );
 
@@ -231,7 +232,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             );
 
             setSuccess(
-                `Template "${created.name}" criado com a versão v${created.current_version ?? 1}.`
+                t("Template \"{name}\" criado com a versão v{version}.", { name: created.name, version: created.current_version ?? 1 })
             );
 
             return true;
@@ -240,7 +241,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível criar o Template.",
+                    t("Não foi possível criar o Template."),
                 )
             );
 
@@ -279,7 +280,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             replaceTemplate(updated);
 
             setSuccess(
-                `Nova versão v${updated.current_version} publicada e definida como atual.`
+                t("Nova versão v{version} publicada e definida como atual.", { version: updated.current_version })
             );
 
             return true;
@@ -288,7 +289,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível publicar a nova versão.",
+                    t("Não foi possível publicar a nova versão."),
                 )
             );
 
@@ -328,7 +329,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
                 );
 
             replaceTemplate(updated);
-            setSuccess("Template atualizado com sucesso.");
+            setSuccess(t("Template atualizado com sucesso."));
 
             return true;
 
@@ -336,7 +337,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível atualizar o Template.",
+                    t("Não foi possível atualizar o Template."),
                 )
             );
 
@@ -372,8 +373,8 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
 
             setSuccess(
                 active
-                    ? "Template reativado."
-                    : "Template desativado para novos projetos."
+                    ? t("Template reativado.")
+                    : t("Template desativado para novos projetos.")
             );
 
             return true;
@@ -382,7 +383,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível alterar o status do Template.",
+                    t("Não foi possível alterar o status do Template."),
                 )
             );
 
@@ -417,7 +418,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             replaceTemplate(updated);
 
             setSuccess(
-                `A versão v${updated.current_version} agora é a versão atual do Template.`
+                t("A versão v{version} agora é a versão atual do Template.", { version: updated.current_version })
             );
 
             return true;
@@ -426,7 +427,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível definir a versão atual.",
+                    t("Não foi possível definir a versão atual."),
                 )
             );
 
@@ -484,7 +485,7 @@ export function useTemplatesAdmin(): UseTemplatesAdminResult {
             setError(
                 getApiErrorMessage(
                     err,
-                    "Não foi possível baixar a versão do Template.",
+                    t("Não foi possível baixar a versão do Template."),
                 )
             );
 

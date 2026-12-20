@@ -77,6 +77,7 @@ import EmptyState from "../../ui/EmptyState";
 import AccessModeBadge from "../../ui/AccessModeBadge";
 import PanelHeader from "../../ui/PanelHeader";
 import { useInteraction } from "../../../context/useInteraction";
+import { t } from "../../../i18n/index.ts";
 
 
 // ============================================================
@@ -296,10 +297,10 @@ function DeviceCredentialsPanel({
         ) => {
 
             const confirmed = await confirm({
-                title: "Excluir credencial do dispositivo?",
-                description: `A credencial “${credential.name}” deixará de estar disponível para novas execuções.`,
-                detail: "Esta ação não pode ser desfeita.",
-                confirmLabel: "Excluir credencial",
+                title: t("Excluir credencial do dispositivo?"),
+                description: t("A credencial “{name}” deixará de estar disponível para novas execuções.", { name: credential.name }),
+                detail: t("Esta ação não pode ser desfeita."),
+                confirmLabel: t("Excluir credencial"),
                 tone: "danger",
             });
 
@@ -347,12 +348,12 @@ function DeviceCredentialsPanel({
 
             <PanelHeader
                 icon={<ShieldCheck />}
-                title="Credenciais de Dispositivo"
-                description="Identidades Windows protegidas para execução controlada nos Devices."
+                title={t("Credenciais de Dispositivo")}
+                description={t("Identidades Windows protegidas para execução controlada nos Devices.")}
                 actions={canCreate ? (
                     <Button disabled={creatingCredential} onClick={openCreateForm}>
                         <Plus size={16} aria-hidden="true" />
-                        Nova credencial
+                        {t("Nova credencial")}
                     </Button>
                 ) : <AccessModeBadge />}
             />
@@ -400,11 +401,11 @@ function DeviceCredentialsPanel({
             <div className="device-credentials-toolbar">
 
                 <SearchField
-                    label="Buscar credenciais de dispositivo"
+                    label={t("Buscar credenciais de dispositivo")}
                     containerClassName="device-credentials-search"
                     value={searchTerm}
-                    placeholder="Buscar por nome, domínio ou usuário..."
-                    clearLabel="Limpar busca de credenciais"
+                    placeholder={t("Buscar por nome, domínio ou usuário...")}
+                    clearLabel={t("Limpar busca de credenciais")}
                     onValueChange={setSearchTerm}
                 />
 
@@ -427,7 +428,7 @@ function DeviceCredentialsPanel({
                         aria-hidden="true"
                     />
 
-                    Atualizar
+                    {t("Atualizar")}
 
                 </Button>
 
@@ -446,12 +447,12 @@ function DeviceCredentialsPanel({
                 <EmptyState
                     fill
                     icon={<ShieldCheck />}
-                    title="Nenhuma credencial de dispositivo"
-                    description="Crie a primeira identidade Windows para utilização controlada pelos dispositivos."
+                    title={t("Nenhuma credencial de dispositivo")}
+                    description={t("Crie a primeira identidade Windows para utilização controlada pelos dispositivos.")}
                     action={(
                         canCreate ? <Button onClick={openCreateForm}>
                             <Plus size={16} aria-hidden="true" />
-                            Criar credencial
+                            {t("Criar credencial")}
                         </Button> : undefined
                     )}
                 />
@@ -461,9 +462,9 @@ function DeviceCredentialsPanel({
                 <EmptyState
                     fill
                     icon={<Search />}
-                    title="Nenhuma credencial encontrada"
-                    description="Ajuste o termo informado ou limpe a busca para visualizar todas as credenciais."
-                    action={<Button size="sm" onClick={() => setSearchTerm("")}>Limpar busca</Button>}
+                    title={t("Nenhuma credencial encontrada")}
+                    description={t("Ajuste o termo informado ou limpe a busca para visualizar todas as credenciais.")}
+                    action={<Button size="sm" onClick={() => setSearchTerm("")}>{t("Limpar busca")}</Button>}
                 />
 
             ) : (

@@ -40,6 +40,7 @@ import { useInteraction } from "../../context/useInteraction";
 import type {
     VaultFolder,
 } from "../../types/vault";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -162,7 +163,7 @@ export function useVaultFolders({
 
 
                     setError(
-                        "Não foi possível carregar as pastas do Vault."
+                        t("Não foi possível carregar as pastas do Vault.")
                     );
 
                 } finally {
@@ -252,7 +253,7 @@ export function useVaultFolders({
             ) {
 
                 setError(
-                    "Informe o nome da pasta."
+                    t("Informe o nome da pasta.")
                 );
 
                 return;
@@ -285,7 +286,7 @@ export function useVaultFolders({
 
                     setError(
                         response.data.message ||
-                        "Não foi possível criar a pasta."
+                        t("Não foi possível criar a pasta.")
                     );
 
                     return;
@@ -293,7 +294,7 @@ export function useVaultFolders({
 
 
                 setSuccessMessage(
-                    `Pasta "${newFolderName.trim()}" criada com sucesso.`
+                    t("Pasta \"{newFolderName}\" criada com sucesso.", { newFolderName: newFolderName.trim() })
                 );
 
 
@@ -312,7 +313,7 @@ export function useVaultFolders({
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível criar a pasta."));
+                setError(getApiErrorMessage(err, t("Não foi possível criar a pasta.")));
 
             } finally {
 
@@ -355,10 +356,10 @@ export function useVaultFolders({
         ) => {
 
             const confirmar = await confirm({
-                title: `Excluir a pasta “${folder.name}”?`,
-                description: "A pasta será removida da organização do Vault.",
-                detail: "Credenciais ou subpastas existentes podem bloquear esta operação para proteger dados sensíveis.",
-                confirmLabel: "Excluir pasta",
+                title: t("Excluir a pasta “{name}”?", { name: folder.name }),
+                description: t("A pasta será removida da organização do Vault."),
+                detail: t("Credenciais ou subpastas existentes podem bloquear esta operação para proteger dados sensíveis."),
+                confirmLabel: t("Excluir pasta"),
                 tone: "danger",
             });
 
@@ -387,7 +388,7 @@ export function useVaultFolders({
 
                     setError(
                         response.data?.message ||
-                        "Não foi possível excluir a pasta."
+                        t("Não foi possível excluir a pasta.")
                     );
 
                     return;
@@ -395,7 +396,7 @@ export function useVaultFolders({
 
 
                 setSuccessMessage(
-                    `Pasta "${folder.name}" excluída com sucesso.`
+                    t("Pasta \"{name}\" excluída com sucesso.", { name: folder.name })
                 );
 
 
@@ -422,7 +423,7 @@ export function useVaultFolders({
                 );
 
 
-                setError(getApiErrorMessage(error, "Erro ao excluir a pasta."));
+                setError(getApiErrorMessage(error, t("Erro ao excluir a pasta.")));
             }
         };
 

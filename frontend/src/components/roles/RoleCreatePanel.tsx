@@ -22,6 +22,7 @@
 import { UserRound } from "lucide-react";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -80,11 +81,11 @@ function RoleCreatePanel({
                 <div>
 
                     <h2>
-                        Criar novo perfil
+                        {t("Criar novo perfil")}
                     </h2>
 
                     <p>
-                        Defina um nome e uma descrição para o novo perfil.
+                        {t("Defina um nome e uma descrição para o novo perfil.")}
                     </p>
 
                 </div>
@@ -100,9 +101,9 @@ function RoleCreatePanel({
 
                 <TextField
                         id="new-role-name"
-                        label="Nome do perfil"
+                        label={t("Nome do perfil")}
                         type="text"
-                        placeholder="Ex.: Administrador"
+                        placeholder={t("Ex.: Administrador")}
                         value={roleName}
                         disabled={creatingRole}
                         onChange={(event) =>
@@ -115,9 +116,9 @@ function RoleCreatePanel({
 
                 <TextField
                         id="new-role-description"
-                        label="Descrição"
+                        label={t("Descrição")}
                         type="text"
-                        placeholder="Descreva a finalidade deste perfil"
+                        placeholder={t("Descreva a finalidade deste perfil")}
                         value={roleDescription}
                         disabled={creatingRole}
                         onChange={(event) =>
@@ -140,7 +141,7 @@ function RoleCreatePanel({
                     onClick={onCancel}
                     disabled={creatingRole}
                 >
-                    Cancelar
+                    {t("Cancelar")}
                 </Button>
 
 
@@ -148,9 +149,9 @@ function RoleCreatePanel({
                     variant="primary"
                     onClick={onCreate}
                     busy={creatingRole}
-                    loadingLabel="Criando perfil"
+                    loadingLabel={t("Criando perfil")}
                 >
-                    Criar perfil
+                    {t("Criar perfil")}
                 </Button>
 
             </div>

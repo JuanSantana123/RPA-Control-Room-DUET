@@ -24,6 +24,7 @@ import type {
 } from "../../types/roles";
 import { UserRound } from "lucide-react";
 import { Button } from "../ui/Button";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -84,7 +85,7 @@ function RoleCard({
 
                 <p className="role-card-description">
                     {role.description ||
-                        "Sem descrição cadastrada"}
+                        t("Sem descrição cadastrada")}
                 </p>
 
             </div>
@@ -103,7 +104,7 @@ function RoleCard({
                         onConfigure(role)
                     }
                 >
-                    {canEdit ? "Configurar" : "Consultar"}
+                    {canEdit ? t("Configurar") : t("Consultar")}
                 </Button>
 
                 {canDelete && <Button
@@ -113,7 +114,7 @@ function RoleCard({
                         onDelete(role.id)
                     }
                 >
-                    Excluir
+                    {t("Excluir")}
                 </Button>}
 
             </div>

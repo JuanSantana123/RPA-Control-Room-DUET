@@ -51,6 +51,7 @@ import type {
     VaultFolder,
 } from "../../types/vault";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -238,17 +239,17 @@ function VaultCredentialsPanel({
 
             <PanelHeader
                 icon={<KeyRound />}
-                title={selectedFolder ? `Credenciais — ${selectedFolder.name}` : "Credenciais"}
+                title={selectedFolder ? t("Credenciais — {name}", { name: selectedFolder.name }) : t("Credenciais")}
                 description={selectedFolder && !loadingCredentials
-                    ? `${credentials.length} ${credentials.length === 1 ? "credencial" : "credenciais"} · ${secretFieldCount} ${secretFieldCount === 1 ? "segredo protegido" : "segredos protegidos"}`
-                    : "Selecione uma pasta para consultar suas credenciais."}
+                    ? `${credentials.length} ${credentials.length === 1 ? t("credencial") : t("credenciais")} · ${secretFieldCount} ${secretFieldCount === 1 ? t("segredo protegido") : t("segredos protegidos")}`
+                    : t("Selecione uma pasta para consultar suas credenciais.")}
                 actions={(
                     <>
                         {!canCreate && !canEdit && !canDelete && <AccessModeBadge />}
                         {canCreate && selectedFolder && selectedFolder.parent_id !== null && (
                             <Button onClick={onOpenCreate}>
                                 <KeyRound size={15} strokeWidth={1.9} aria-hidden="true" />
-                                Nova credencial
+                                {t("Nova credencial")}
                             </Button>
                         )}
                     </>
@@ -258,29 +259,29 @@ function VaultCredentialsPanel({
             {selectedFolder && (
                 <div className="vault-credentials-toolbar">
                     <SearchField
-                        label="Buscar credenciais de automação"
+                        label={t("Buscar credenciais de automação")}
                         containerClassName="vault-credentials-search"
                         value={query}
-                        placeholder="Buscar por nome ou campo não secreto..."
-                        clearLabel="Limpar busca de credenciais"
+                        placeholder={t("Buscar por nome ou campo não secreto...")}
+                        clearLabel={t("Limpar busca de credenciais")}
                         onValueChange={setQuery}
                     />
                     <div className="vault-credentials-refresh">
                         {lastUpdatedAt && (
                             <span title={lastUpdatedAt.toLocaleString(intlLocale())}>
-                                Atualizado às {lastUpdatedAt.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" })}
+                                {t("Atualizado às {hora}", { hora: lastUpdatedAt.toLocaleTimeString(intlLocale(), { hour: "2-digit", minute: "2-digit" }) })}
                             </span>
                         )}
                         <Button
                             variant="secondary"
                             size="sm"
                             busy={refreshingCredentials}
-                            loadingLabel="Atualizando credenciais"
+                            loadingLabel={t("Atualizando credenciais")}
                             disabled={loadingCredentials}
                             onClick={() => void onRefresh()}
                         >
                             <RefreshCw size={15} aria-hidden="true" />
-                            Atualizar
+                            {t("Atualizar")}
                         </Button>
                     </div>
                 </div>
@@ -372,8 +373,8 @@ function VaultCredentialsPanel({
                     compact
                     fill
                     icon={<MousePointer2 />}
-                    title="Selecione uma pasta"
-                    description="Escolha uma pasta ao lado para visualizar e administrar suas credenciais."
+                    title={t("Selecione uma pasta")}
+                    description={t("Escolha uma pasta ao lado para visualizar e administrar suas credenciais.")}
                 />
 
             ) : loadingCredentials ? (
@@ -385,11 +386,11 @@ function VaultCredentialsPanel({
                     compact
                     fill
                     icon={<KeyRound />}
-                    title="Nenhuma credencial nesta pasta"
+                    title={t("Nenhuma credencial nesta pasta")}
                     description={canCreate
-                        ? "Adicione a primeira credencial para disponibilizá-la às automações autorizadas."
-                        : "Esta pasta ainda não possui credenciais. Seu perfil tem acesso somente para consulta."}
-                    action={canCreate ? <Button size="sm" onClick={onOpenCreate}>Nova credencial</Button> : undefined}
+                        ? t("Adicione a primeira credencial para disponibilizá-la às automações autorizadas.")
+                        : t("Esta pasta ainda não possui credenciais. Seu perfil tem acesso somente para consulta.")}
+                    action={canCreate ? <Button size="sm" onClick={onOpenCreate}>{t("Nova credencial")}</Button> : undefined}
                 />
 
             ) : filteredCredentials.length === 0 ? (
@@ -398,9 +399,9 @@ function VaultCredentialsPanel({
                     compact
                     fill
                     icon={<Search />}
-                    title="Nenhuma credencial encontrada"
-                    description="A busca considera o nome e apenas campos não secretos desta pasta."
-                    action={<Button size="sm" onClick={() => setQuery("")}>Limpar busca</Button>}
+                    title={t("Nenhuma credencial encontrada")}
+                    description={t("A busca considera o nome e apenas campos não secretos desta pasta.")}
+                    action={<Button size="sm" onClick={() => setQuery("")}>{t("Limpar busca")}</Button>}
                 />
 
             ) : (

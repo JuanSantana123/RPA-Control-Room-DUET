@@ -3,6 +3,7 @@ import { useAuth } from "../../context/useAuth";
 import api from "../../services/api";
 import type { SecondFactor, User } from "../../types/users";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 interface UseUserSignInProps {
   setError: (message: string) => void;
@@ -45,7 +46,7 @@ export function useUserSignIn({ setError, setSuccess, reloadUsers }: UseUserSign
     setError("");
     setSuccess("");
     if (secondFactor === "email" && !email.trim()) {
-      setError("Informe o e-mail que vai receber o código.");
+      setError(t("Informe o e-mail que vai receber o código."));
       return;
     }
     setSaving(true);
@@ -56,9 +57,9 @@ export function useUserSignIn({ setError, setSuccess, reloadUsers }: UseUserSign
       });
       setSignInUser(null);
       await reloadUsers();
-      setSuccess(`Forma de acesso de ${signInUser.name} atualizada.`);
+      setSuccess(t("Forma de acesso de {name} atualizada.", { name: signInUser.name }));
     } catch (error) {
-      setError(getApiErrorMessage(error, "Não foi possível alterar a forma de acesso."));
+      setError(getApiErrorMessage(error, t("Não foi possível alterar a forma de acesso.")));
     } finally {
       setSaving(false);
     }

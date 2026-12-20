@@ -36,6 +36,7 @@ import SearchField from "../ui/SearchField";
 import PremiumSelect from "../ui/PremiumSelect";
 import { Button } from "../ui/Button";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -119,8 +120,8 @@ function UsersTable({
 
             <PanelHeader
                 icon={<UsersRound />}
-                title="Usuários cadastrados"
-                description="Usuários disponíveis no Control Room"
+                title={t("Usuários cadastrados")}
+                description={t("Usuários disponíveis no Control Room")}
                 actions={(
                     <div className="users-panel-meta">
                         {!canEdit && !canDelete && <AccessModeBadge />}
@@ -132,25 +133,25 @@ function UsersTable({
             />
 
             {users.length > 0 && (
-                <div className="users-list-toolbar" aria-label="Filtros de usuários">
+                <div className="users-list-toolbar" aria-label={t("Filtros de usuários")}>
                     <SearchField
-                        label="Pesquisar usuários"
+                        label={t("Pesquisar usuários")}
                         value={search}
-                        placeholder="Pesquisar por nome, usuário, ID ou perfil..."
+                        placeholder={t("Pesquisar por nome, usuário, ID ou perfil...")}
                         onValueChange={setSearch}
                         containerClassName="users-list-search"
                     />
                     <PremiumSelect
                         value={status}
-                        aria-label="Filtrar usuários por situação"
+                        aria-label={t("Filtrar usuários por situação")}
                         onChange={(event) => setStatus(event.target.value as "all" | "active" | "inactive")}
                     >
-                        <option value="all">Todas as situações</option>
-                        <option value="active">Ativos</option>
-                        <option value="inactive">Inativos</option>
+                        <option value="all">{t("Todas as situações")}</option>
+                        <option value="active">{t("Ativos")}</option>
+                        <option value="inactive">{t("Inativos")}</option>
                     </PremiumSelect>
                     <Button size="sm" variant="ghost" disabled={!hasFilters} onClick={clearFilters}>
-                        Limpar filtros
+                        {t("Limpar filtros")}
                     </Button>
                 </div>
             )}
@@ -167,17 +168,17 @@ function UsersTable({
 
                 <EmptyState
                     icon={<UsersRound />}
-                    title="Nenhum usuário cadastrado"
-                    description="As contas autorizadas a acessar o Control Room aparecerão aqui."
+                    title={t("Nenhum usuário cadastrado")}
+                    description={t("As contas autorizadas a acessar o Control Room aparecerão aqui.")}
                 />
 
             ) : filteredUsers.length === 0 ? (
 
                 <EmptyState
                     icon={<UsersRound />}
-                    title="Nenhum usuário corresponde aos filtros"
-                    description="Tente pesquisar outro nome, usuário ou perfil, ou limpe os filtros atuais."
-                    action={<Button size="sm" onClick={clearFilters}>Limpar filtros</Button>}
+                    title={t("Nenhum usuário corresponde aos filtros")}
+                    description={t("Tente pesquisar outro nome, usuário ou perfil, ou limpe os filtros atuais.")}
+                    action={<Button size="sm" onClick={clearFilters}>{t("Limpar filtros")}</Button>}
                 />
 
             ) : (
@@ -191,23 +192,23 @@ function UsersTable({
                             <tr>
 
                                 <th>
-                                    Usuário
+                                    {t("Usuário")}
                                 </th>
 
                                 <th>
-                                    ID
+                                    {t("ID")}
                                 </th>
 
                                 <th>
-                                    Perfis
+                                    {t("Perfis")}
                                 </th>
 
                                 <th>
-                                    Situação
+                                    {t("Situação")}
                                 </th>
 
                                 <th>
-                                    Ações
+                                    {t("Ações")}
                                 </th>
 
                             </tr>

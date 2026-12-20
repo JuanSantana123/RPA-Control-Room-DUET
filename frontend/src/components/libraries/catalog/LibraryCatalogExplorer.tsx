@@ -23,6 +23,7 @@ import type {
     LibraryFolderTreeNode,
     LibraryTreeNode,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface LibraryCatalogExplorerProps {
@@ -153,11 +154,11 @@ function LibraryCatalogExplorer({
     return (
         <aside className="libraries-explorer">
             <FolderTreeToolbar
-                searchLabel="Buscar no catálogo de bibliotecas"
-                searchPlaceholder="Buscar pastas e bibliotecas..."
+                searchLabel={t("Buscar no catálogo de bibliotecas")}
+                searchPlaceholder={t("Buscar pastas e bibliotecas...")}
                 searchValue={searchValue}
-                clearLabel="Limpar busca no catálogo"
-                summary={<span>{folderCount} pastas · {libraryCount} bibliotecas</span>}
+                clearLabel={t("Limpar busca no catálogo")}
+                summary={<span>{folderCount === 1 ? t("{n} pasta", { n: folderCount }) : t("{n} pastas", { n: folderCount })} · {libraryCount === 1 ? t("{n} biblioteca", { n: libraryCount }) : t("{n} bibliotecas", { n: libraryCount })}</span>}
                 onSearchChange={onSearchChange}
                 onExpandAll={onExpandAll}
                 onCollapseAll={onCollapseAll}
@@ -169,13 +170,13 @@ function LibraryCatalogExplorer({
                         size={16}
                         strokeWidth={1.8}
                     />
-                    <span>Bibliotecas</span>
+                    <span>{t("Bibliotecas")}</span>
                 </div>
 
-                <div className="libraries-tree-content" role="tree" aria-label="Pastas e bibliotecas">
+                <div className="libraries-tree-content" role="tree" aria-label={t("Pastas e bibliotecas")}>
                     {loading ? (
                         <div className="libraries-tree-state">
-                            Carregando catálogo...
+                            {t("Carregando catálogo...")}
                         </div>
                     ) : nodes.length === 0 ? (
                         <div className="libraries-tree-empty">
@@ -188,14 +189,14 @@ function LibraryCatalogExplorer({
 
                             <strong>
                                 {searchValue
-                                    ? "Nenhum resultado"
-                                    : "Catálogo vazio"}
+                                    ? t("Nenhum resultado")
+                                    : t("Catálogo vazio")}
                             </strong>
 
                             <span>
                                 {searchValue
-                                    ? "Tente outro termo de busca."
-                                    : "Crie uma pasta ou a primeira biblioteca."}
+                                    ? t("Tente outro termo de busca.")
+                                    : t("Crie uma pasta ou a primeira biblioteca.")}
                             </span>
                         </div>
                     ) : (

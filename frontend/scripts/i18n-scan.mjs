@@ -136,11 +136,12 @@ export function findTexts(program) {
       const words = node.quasis.map((quasi) => quasi.value.cooked).join(" ");
       const solid = words.trim();
       // Caminho da API ou nome de arquivo.
-      if (/^\/[^\s]*$/.test(text) || /^\S+\.(?:exe|zip|csv)$/.test(text)) return undefined;
+      if (/^(?:\{0\})?\/[^\s]*$/.test(text) || /^\S+\.(?:exe|zip|csv)$/.test(text)) return undefined;
       if (solid && (looksLikeText(solid) || /(?:^|\s)\p{L}{3,}(?:\s|$)/u.test(solid)) && !/^[\w./:?&=%-]*$/.test(solid.replace(/\s/g, "")) === false && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
       // `${n} falhas`, `${a} de ${b}`: palavra comum solta entre valores.
       else if (/(?:^|\s)(?!(?:ms|min)(?:\s|$))(?:[aeo]|[a-zà-ú]{2,})(?:\s|$)/.test(words) && !/[/<>=]|--|px|var\(|\w:\s*$/.test(words) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
-      else if (looksLikeText(solid) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
+      // `Credenciais — ${nome}`: palavra com inicial maiúscula junto de um valor.
+      else if ((looksLikeText(solid) || /(?:^|[\s(“"—])\p{Lu}\p{Ll}{3,}(?:[\s:,.)”"—]|$)/u.test(words)) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
     }
     return undefined;
   }

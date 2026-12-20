@@ -32,6 +32,7 @@ import type {
     LibraryFolderTreeNode,
     LibraryVersionItem,
 } from "../types/libraries";
+import { t } from "../../../i18n/index.ts";
 
 
 interface LibraryDetailsPanelProps {
@@ -109,7 +110,7 @@ function LibraryDetailsPanel({
 
                             <div>
                                 <div className="library-breadcrumb">
-                                    <span>Bibliotecas</span>
+                                    <span>{t("Bibliotecas")}</span>
 
                                     {selectedLibraryPath.map(
                                         (
@@ -148,7 +149,7 @@ function LibraryDetailsPanel({
                                     }
                                 >
                                     <Move size={15} />
-                                    Mover
+                                    {t("Mover")}
                                 </button>
 
                                 <button
@@ -161,7 +162,7 @@ function LibraryDetailsPanel({
                                     }
                                 >
                                     <Pencil size={15} />
-                                    Editar
+                                    {t("Editar")}
                                 </button>
                             </div>
                         )}
@@ -170,23 +171,23 @@ function LibraryDetailsPanel({
                     <div className="library-detail-summary">
                         <div className="library-detail-description">
                             <span className="library-detail-label">
-                                Descrição
+                                {t("Descrição")}
                             </span>
 
                             <p>
                                 {selectedLibrary.description ||
-                                    "Nenhuma descrição cadastrada."}
+                                    t("Nenhuma descrição cadastrada.")}
                             </p>
                         </div>
 
                         <div className="library-detail-location">
                             <span className="library-detail-label">
-                                Local no catálogo
+                                {t("Local no catálogo")}
                             </span>
 
                             <strong>
                                 {[
-                                    "Bibliotecas",
+                                    t("Bibliotecas"),
                                     ...selectedLibraryPath,
                                 ].join(" / ")}
                             </strong>
@@ -197,11 +198,11 @@ function LibraryDetailsPanel({
                         <div className="library-versions-header">
                             <div>
                                 <h4>
-                                    Versões publicadas
+                                    {t("Versões publicadas")}
                                 </h4>
 
                                 <p>
-                                    Cada versão é um snapshot imutável da biblioteca.
+                                    {t("Cada versão é um snapshot imutável da biblioteca.")}
                                 </p>
                             </div>
 
@@ -212,7 +213,7 @@ function LibraryDetailsPanel({
 
                         {loadingVersions ? (
                             <div className="library-versions-state">
-                                Carregando versões...
+                                {t("Carregando versões...")}
                             </div>
                         ) : versions.length === 0 ? (
                             <div className="library-versions-empty">
@@ -220,11 +221,11 @@ function LibraryDetailsPanel({
 
                                 <div>
                                     <strong>
-                                        Nenhuma versão publicada
+                                        {t("Nenhuma versão publicada")}
                                     </strong>
 
                                     <span>
-                                        A identidade da biblioteca já existe, mas ainda não possui release.
+                                        {t("A identidade da biblioteca já existe, mas ainda não possui release.")}
                                     </span>
                                 </div>
                             </div>
@@ -249,10 +250,7 @@ function LibraryDetailsPanel({
                                                     </strong>
 
                                                     <small>
-                                                        Publicada em{" "}
-                                                        {formatarData(
-                                                            version.published_at
-                                                        )}
+                                                        {t("Publicada em {data}", { data: formatarData(version.published_at) })}
                                                     </small>
                                                 </div>
                                             </div>
@@ -265,8 +263,8 @@ function LibraryDetailsPanel({
                                                 }`}
                                             >
                                                 {version.is_active
-                                                    ? "Ativa"
-                                                    : "Inativa"}
+                                                    ? t("Ativa")
+                                                    : t("Inativa")}
                                             </span>
                                         </div>
                                     )
@@ -288,7 +286,7 @@ function LibraryDetailsPanel({
 
                             <div>
                                 <div className="library-breadcrumb">
-                                    <span>Bibliotecas</span>
+                                    <span>{t("Bibliotecas")}</span>
 
                                     {selectedFolderPath
                                         .slice(0, -1)
@@ -312,7 +310,7 @@ function LibraryDetailsPanel({
                                 </h3>
 
                                 <p>
-                                    Pasta organizacional
+                                    {t("Pasta organizacional")}
                                 </p>
                             </div>
                         </div>
@@ -328,7 +326,7 @@ function LibraryDetailsPanel({
                                 }
                             >
                                 <FolderPlus size={15} />
-                                Subpasta
+                                {t("Subpasta")}
                             </button>
 
                             <button
@@ -341,7 +339,7 @@ function LibraryDetailsPanel({
                                 }
                             >
                                 <Upload size={15} />
-                                Importar aqui
+                                {t("Importar aqui")}
                             </button>
 
                             <button
@@ -354,18 +352,18 @@ function LibraryDetailsPanel({
                                 }
                             >
                                 <Plus size={15} />
-                                Nova biblioteca
+                                {t("Nova biblioteca")}
                             </button>
                         </div>}
                     </div>
 
                     <div className="library-folder-overview">
                         <div className="library-folder-overview-card">
-                            <span>Local</span>
+                            <span>{t("Local")}</span>
 
                             <strong>
                                 {[
-                                    "Bibliotecas",
+                                    t("Bibliotecas"),
                                     ...selectedFolderPath,
                                 ].join(" / ")}
                             </strong>
@@ -373,7 +371,7 @@ function LibraryDetailsPanel({
 
                         <div className="library-folder-overview-card">
                             <span>
-                                Itens diretos
+                                {t("Itens diretos")}
                             </span>
 
                             <strong>
@@ -392,12 +390,11 @@ function LibraryDetailsPanel({
                     </div>
 
                     <h3>
-                        Catálogo de Bibliotecas
+                        {t("Catálogo de Bibliotecas")}
                     </h3>
 
                     <p>
-                        Selecione uma pasta ou biblioteca no explorador
-                        para visualizar detalhes e ações.
+                        {t("Selecione uma pasta ou biblioteca no explorador para visualizar detalhes e ações.")}
                     </p>
 
                     <div className="libraries-details-empty-actions">
@@ -409,7 +406,7 @@ function LibraryDetailsPanel({
                             }
                         >
                             <FolderPlus size={15} />
-                            Criar pasta
+                            {t("Criar pasta")}
                         </button>
 
                         <button
@@ -420,7 +417,7 @@ function LibraryDetailsPanel({
                             }
                         >
                             <Plus size={15} />
-                            Nova biblioteca
+                            {t("Nova biblioteca")}
                         </button>
                     </div>
                 </div>

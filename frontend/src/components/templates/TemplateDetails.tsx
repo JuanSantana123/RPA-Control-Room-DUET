@@ -1,6 +1,7 @@
 import { FileArchive } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AutomationTemplate } from "../../types/development";
+import { t } from "../../i18n/index.ts";
 
 interface TemplateDetailsProps {
   template: AutomationTemplate;
@@ -20,16 +21,16 @@ export default function TemplateDetails({ template, actions, children }: Templat
             <div className="template-card__title-row">
               <h3>{template.name}</h3>
               <span className={`template-status template-status--${template.is_active ? "active" : "inactive"}`}>
-                {template.is_active ? "Ativo" : "Inativo"}
+                {template.is_active ? t("Ativo") : t("Inativo")}
               </span>
             </div>
-            <p>{template.description || "Sem descrição cadastrada."}</p>
+            <p>{template.description || t("Sem descrição cadastrada.")}</p>
           </div>
         </div>
         <div className="template-card__version-summary">
-          <span>Versão atual</span>
+          <span>{t("Versão atual")}</span>
           <strong>{currentVersion ? `v${currentVersion.version}` : "—"}</strong>
-          <small>{template.versions.length} versão(ões)</small>
+          <small>{template.versions.length === 1 ? t("{n} versão", { n: 1 }) : t("{n} versões", { n: template.versions.length })}</small>
         </div>
       </div>
       <div className="template-card__actions">{actions}</div>

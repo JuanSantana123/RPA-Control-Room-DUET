@@ -46,6 +46,7 @@ import type {
     User,
     UserAvailableRole,
 } from "../../types/users";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -170,7 +171,7 @@ export function useUsersData() {
 
 
                     setError(
-                        "Não foi possível carregar os usuários."
+                        t("Não foi possível carregar os usuários.")
                     );
 
                 } finally {
@@ -211,7 +212,7 @@ export function useUsersData() {
 
 
                     setError(
-                        "Não foi possível carregar as Roles."
+                        t("Não foi possível carregar as Roles.")
                     );
                 }
             },
@@ -266,7 +267,7 @@ export function useUsersData() {
         async () => {
 
             if (!canCreateUsers) {
-                setError("Você não possui permissão para criar usuários.");
+                setError(t("Você não possui permissão para criar usuários."));
                 return;
             }
 
@@ -277,7 +278,7 @@ export function useUsersData() {
             if (!username.trim()) {
 
                 setError(
-                    "Informe o username."
+                    t("Informe o username.")
                 );
 
                 return;
@@ -287,7 +288,7 @@ export function useUsersData() {
             if (!name.trim()) {
 
                 setError(
-                    "Informe o nome."
+                    t("Informe o nome.")
                 );
 
                 return;
@@ -297,14 +298,14 @@ export function useUsersData() {
             if (!password) {
 
                 setError(
-                    "Informe a senha."
+                    t("Informe a senha.")
                 );
 
                 return;
             }
 
             if (secondFactor === "email" && !email.trim()) {
-                setError("Informe o e-mail que vai receber o código.");
+                setError(t("Informe o e-mail que vai receber o código."));
                 return;
             }
 
@@ -342,7 +343,7 @@ export function useUsersData() {
                 ) {
 
                     setSuccess(
-                        "Usuário criado com sucesso."
+                        t("Usuário criado com sucesso.")
                     );
 
 
@@ -359,7 +360,7 @@ export function useUsersData() {
 
                     setError(
                         response.data?.message ||
-                        "Não foi possível criar o usuário."
+                        t("Não foi possível criar o usuário.")
                     );
                 }
 
@@ -371,7 +372,7 @@ export function useUsersData() {
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível criar o usuário."));
+                setError(getApiErrorMessage(err, t("Não foi possível criar o usuário.")));
             }
         };
 
@@ -389,14 +390,14 @@ export function useUsersData() {
         ) => {
 
             if (!canDeleteUsers) {
-                setError("Você não possui permissão para excluir usuários.");
+                setError(t("Você não possui permissão para excluir usuários."));
                 return;
             }
 
             const confirmar = await confirm({
-                title: "Excluir usuário?",
-                description: "O acesso será removido, mas registros históricos devem continuar identificando o autor das operações.",
-                confirmLabel: "Excluir usuário",
+                title: t("Excluir usuário?"),
+                description: t("O acesso será removido, mas registros históricos devem continuar identificando o autor das operações."),
+                confirmLabel: t("Excluir usuário"),
                 tone: "danger",
             });
 
@@ -418,7 +419,7 @@ export function useUsersData() {
 
 
                 setSuccess(
-                    "Usuário excluído com sucesso."
+                    t("Usuário excluído com sucesso.")
                 );
 
 
@@ -442,7 +443,7 @@ export function useUsersData() {
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível excluir o usuário."));
+                setError(getApiErrorMessage(err, t("Não foi possível excluir o usuário.")));
             }
         };
 
@@ -457,7 +458,7 @@ export function useUsersData() {
         ) => {
 
             if (!canEditUsers) {
-                setError("Você não possui permissão para alterar o status de usuários.");
+                setError(t("Você não possui permissão para alterar o status de usuários."));
                 return;
             }
 
@@ -466,11 +467,11 @@ export function useUsersData() {
 
 
             const confirmar = await confirm({
-                title: `${novoStatus ? "Ativar" : "Desativar"} “${user.name}”?`,
+                title: `${novoStatus ? t("Ativar") : t("Desativar")} “${user.name}”?`,
                 description: novoStatus
-                    ? "O usuário poderá voltar a iniciar sessão conforme seus perfis de acesso."
-                    : "As sessões e novos acessos deste usuário serão restringidos conforme a política do Control Room.",
-                confirmLabel: novoStatus ? "Ativar usuário" : "Desativar usuário",
+                    ? t("O usuário poderá voltar a iniciar sessão conforme seus perfis de acesso.")
+                    : t("As sessões e novos acessos deste usuário serão restringidos conforme a política do Control Room."),
+                confirmLabel: novoStatus ? t("Ativar usuário") : t("Desativar usuário"),
                 tone: novoStatus ? "default" : "danger",
             });
 
@@ -497,8 +498,8 @@ export function useUsersData() {
 
                 setSuccess(
                     novoStatus
-                        ? "Usuário ativado com sucesso."
-                        : "Usuário desativado com sucesso."
+                        ? t("Usuário ativado com sucesso.")
+                        : t("Usuário desativado com sucesso.")
                 );
 
 
@@ -512,7 +513,7 @@ export function useUsersData() {
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível alterar o status do usuário."));
+                setError(getApiErrorMessage(err, t("Não foi possível alterar o status do usuário.")));
             }
         };
 

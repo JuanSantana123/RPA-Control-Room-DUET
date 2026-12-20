@@ -33,6 +33,7 @@ import { useAuth } from "../../context/useAuth";
 import type {
     User,
 } from "../../types/users";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -89,7 +90,7 @@ export function useUserPassword({
         ) => {
 
             if (!can("Users:edit")) {
-                setError("Você não possui permissão para alterar a senha deste usuário.");
+                setError(t("Você não possui permissão para alterar a senha deste usuário."));
                 return;
             }
 
@@ -129,7 +130,7 @@ export function useUserPassword({
         async () => {
 
             if (!can("Users:edit")) {
-                setError("Você não possui permissão para alterar a senha deste usuário.");
+                setError(t("Você não possui permissão para alterar a senha deste usuário."));
                 return;
             }
 
@@ -148,7 +149,7 @@ export function useUserPassword({
             if (!newPassword) {
 
                 setError(
-                    "Informe a nova senha."
+                    t("Informe a nova senha.")
                 );
 
                 return;
@@ -158,7 +159,7 @@ export function useUserPassword({
             if (!confirmNewPassword) {
 
                 setError(
-                    "Confirme a nova senha."
+                    t("Confirme a nova senha.")
                 );
 
                 return;
@@ -171,7 +172,7 @@ export function useUserPassword({
             ) {
 
                 setError(
-                    "As senhas não coincidem."
+                    t("As senhas não coincidem.")
                 );
 
                 return;
@@ -192,14 +193,14 @@ export function useUserPassword({
                 if (response.data?.status !== "success") {
                     setError(
                         response.data?.message ||
-                        "Não foi possível alterar a senha do usuário."
+                        t("Não foi possível alterar a senha do usuário.")
                     );
 
                     return;
                 }
 
                 setSuccess(
-                    "Senha do usuário alterada com sucesso."
+                    t("Senha do usuário alterada com sucesso.")
                 );
 
 
@@ -218,7 +219,7 @@ export function useUserPassword({
                 );
 
 
-                setError(getApiErrorMessage(err, "Não foi possível alterar a senha do usuário."));
+                setError(getApiErrorMessage(err, t("Não foi possível alterar a senha do usuário.")));
             }
         };
 

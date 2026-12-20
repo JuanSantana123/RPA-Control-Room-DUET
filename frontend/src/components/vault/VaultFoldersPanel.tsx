@@ -29,6 +29,7 @@ import { FolderOpen } from "lucide-react";
 import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -80,8 +81,8 @@ function VaultFoldersPanel({
 
             <PanelHeader
                 icon={<FolderOpen />}
-                title="Pastas"
-                description="Organize credenciais por contexto de automação."
+                title={t("Pastas")}
+                description={t("Organize credenciais por contexto de automação.")}
                 actions={!canCreate && !canDelete ? <AccessModeBadge /> : undefined}
             />
 
@@ -94,8 +95,8 @@ function VaultFoldersPanel({
                 <EmptyState
                     compact
                     icon={<FolderOpen />}
-                    title="Nenhuma pasta cadastrada"
-                    description="Crie uma pasta para organizar credenciais por processo ou equipe."
+                    title={t("Nenhuma pasta cadastrada")}
+                    description={t("Crie uma pasta para organizar credenciais por processo ou equipe.")}
                 />
 
             ) : (

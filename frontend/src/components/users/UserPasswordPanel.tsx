@@ -22,6 +22,7 @@
 import { KeyRound } from "lucide-react";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -76,11 +77,11 @@ function UserPasswordPanel({
                     <div className="ui-panel-header__copy">
 
                         <h2>
-                            Alterar senha
+                            {t("Alterar senha")}
                         </h2>
 
                         <p>
-                            Defina uma nova senha para o usuário selecionado
+                            {t("Defina uma nova senha para o usuário selecionado")}
                         </p>
 
                     </div>
@@ -96,10 +97,10 @@ function UserPasswordPanel({
 
                     <TextField
                             id="new-user-password-value"
-                            label="Nova senha"
+                            label={t("Nova senha")}
                             type="password"
                             autoComplete="new-password"
-                            placeholder="Digite a nova senha"
+                            placeholder={t("Digite a nova senha")}
                             value={newPassword}
                             onChange={(event) =>
                                 setNewPassword(
@@ -111,10 +112,10 @@ function UserPasswordPanel({
 
                     <TextField
                             id="confirm-user-password-value"
-                            label="Confirmar senha"
+                            label={t("Confirmar senha")}
                             type="password"
                             autoComplete="new-password"
-                            placeholder="Confirme a nova senha"
+                            placeholder={t("Confirme a nova senha")}
                             value={confirmNewPassword}
                             onChange={(event) =>
                                 setConfirmNewPassword(
@@ -131,14 +132,14 @@ function UserPasswordPanel({
                     <Button
                         onClick={onCancel}
                     >
-                        Cancelar
+                        {t("Cancelar")}
                     </Button>
 
                     <Button
                         variant="primary"
                         onClick={onSave}
                     >
-                        Salvar nova senha
+                        {t("Salvar nova senha")}
                     </Button>
 
                 </div>

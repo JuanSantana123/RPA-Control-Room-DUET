@@ -34,6 +34,7 @@ import type {
 } from "./types/libraries";
 
 import "./LibrariesPanel.css";
+import { t } from "../../i18n/index.ts";
 
 function collectFolderIds(nodes: LibraryTreeNode[]): Set<number> {
     const ids = new Set<number>();
@@ -522,13 +523,13 @@ function LibrariesPanel() {
                 <FolderEditorDialog
                     idPrefix="library-folder-editor"
                     mode={folderEditor.mode}
-                    eyebrow="Organização do catálogo"
-                    rootLabel="Bibliotecas"
+                    eyebrow={t("Organização do catálogo")}
+                    rootLabel={t("Bibliotecas")}
                     name={folderEditor.name}
                     parentId={folderEditor.destinationId}
                     options={flattenFolderOptions(folderOptions)}
                     busy={folderEditor.saving}
-                    placeholder="Ex.: Integrações"
+                    placeholder={t("Ex.: Integrações")}
                     onNameChange={folderEditor.setName}
                     onParentChange={folderEditor.setDestinationId}
                     onCancel={folderEditor.close}

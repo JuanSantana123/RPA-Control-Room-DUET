@@ -38,6 +38,7 @@ import type {
 import {
     getApiErrorMessage,
 } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -158,7 +159,7 @@ export function useTemplateLibraryCatalog():
                 setCatalogError(
                     getApiErrorMessage(
                         error,
-                        "Não foi possível carregar o catálogo de Libraries.",
+                        t("Não foi possível carregar o catálogo de Libraries."),
                     )
                 );
 

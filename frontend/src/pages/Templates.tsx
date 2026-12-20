@@ -61,6 +61,7 @@ import type {
 
 import "../styles/templates.css";
 import { intlLocale } from "../i18n/index.ts";
+import { t } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -334,7 +335,7 @@ function Templates() {
 
         if (!currentVersion) {
             setVersionPreparationError(
-                "O Template não possui uma versão atual para servir como base da nova publicação."
+                t("O Template não possui uma versão atual para servir como base da nova publicação.")
             );
             return;
         }
@@ -353,7 +354,7 @@ function Templates() {
             if (dependencies === null) {
                 setVersionPreparationError(
                     errorsByVersionId[currentVersion.id] ||
-                    "Não foi possível carregar as Libraries da versão atual do Template."
+                    t("Não foi possível carregar as Libraries da versão atual do Template.")
                 );
                 return;
             }
@@ -489,7 +490,7 @@ function Templates() {
                                             ) : (
                                                 <ChevronDown size={15} aria-hidden="true" />
                                             )}
-                                            Histórico
+                                            {t("Histórico")}
                                         </Button>
 
                                         {canEdit && (
@@ -502,7 +503,7 @@ function Templates() {
                                                 }
                                             >
                                                 <Pencil size={15} aria-hidden="true" />
-                                                Editar
+                                                {t("Editar")}
                                             </Button>
                                         )}
 
@@ -514,7 +515,7 @@ function Templates() {
                                                     preparingVersionTemplateId ===
                                                     template.id
                                                 }
-                                                loadingLabel="Preparando"
+                                                loadingLabel={t("Preparando")}
                                                 disabled={
                                                     busyAction !== null ||
                                                     (
@@ -527,7 +528,7 @@ function Templates() {
                                                 }
                                             >
                                                 <Upload size={15} aria-hidden="true" />
-                                                Nova versão
+                                                {t("Nova versão")}
                                             </Button>
                                         )}
 
@@ -552,8 +553,8 @@ function Templates() {
                                                 }
                                             >
                                                 {template.is_active
-                                                    ? "Desativar"
-                                                    : "Reativar"}
+                                                    ? t("Desativar")
+                                                    : t("Reativar")}
                                             </Button>
                                         )}
                                     </>}>
@@ -567,7 +568,7 @@ function Templates() {
                                         <div className="template-inline-editor">
                                             <div className="templates-form-grid">
                                                 <label className="templates-field">
-                                                    <span>Nome</span>
+                                                    <span>{t("Nome")}</span>
                                                     <input
                                                         type="text"
                                                         value={editName}
@@ -582,7 +583,7 @@ function Templates() {
                                                 </label>
 
                                                 <label className="templates-field templates-field--wide">
-                                                    <span>Descrição</span>
+                                                    <span>{t("Descrição")}</span>
                                                     <textarea
                                                         rows={3}
                                                         value={editDescription}
@@ -607,7 +608,7 @@ function Templates() {
                                                     }
                                                     onClick={cancelEdit}
                                                 >
-                                                    Cancelar
+                                                    {t("Cancelar")}
                                                 </Button>
 
                                                 <Button
@@ -617,7 +618,7 @@ function Templates() {
                                                         busyAction ===
                                                         `metadata:${template.id}`
                                                     }
-                                                    loadingLabel="Salvando"
+                                                    loadingLabel={t("Salvando")}
                                                     disabled={!editName.trim()}
                                                     onClick={() =>
                                                         void handleSaveMetadata(
@@ -626,7 +627,7 @@ function Templates() {
                                                     }
                                                 >
                                                     <Check size={15} aria-hidden="true" />
-                                                    Salvar
+                                                    {t("Salvar")}
                                                 </Button>
                                             </div>
                                         </div>
@@ -641,17 +642,17 @@ function Templates() {
                                         <div className="template-inline-editor">
                                             <div className="template-version-upload-copy">
                                                 <strong>
-                                                    Publicar nova versão de {template.name}
+                                                    {t("Publicar nova versão de {name}", { name: template.name })}
                                                 </strong>
                                                 <span>
-                                                    O próximo número será gerado automaticamente e esta versão passará a ser a Atual.
+                                                    {t("O próximo número será gerado automaticamente e esta versão passará a ser a Atual.")}
                                                 </span>
                                             </div>
 
                                             <FilePicker
                                                 key={versionFileKey}
-                                                label="Novo projeto-base (.zip)"
-                                                description="Selecione o pacote completo desta versão."
+                                                label={t("Novo projeto-base (.zip)")}
+                                                description={t("Selecione o pacote completo desta versão.")}
                                                 file={versionFile}
                                                 accept=".zip,application/zip"
                                                 disabled={busyAction === `publish:${template.id}`}
@@ -667,8 +668,8 @@ function Templates() {
                                                     busyAction ===
                                                     `publish:${template.id}`
                                                 }
-                                                title="Libraries desta nova versão"
-                                                description="A composição começa igual à versão Atual. Você pode adicionar, remover ou trocar versões antes de publicar; tudo será salvo no mesmo snapshot imutável."
+                                                title={t("Libraries desta nova versão")}
+                                                description={t("A composição começa igual à versão Atual. Você pode adicionar, remover ou trocar versões antes de publicar; tudo será salvo no mesmo snapshot imutável.")}
                                             />
 
                                             <div className="templates-editor-actions">
@@ -681,7 +682,7 @@ function Templates() {
                                                     }
                                                     onClick={cancelNewVersion}
                                                 >
-                                                    Cancelar
+                                                    {t("Cancelar")}
                                                 </Button>
 
                                                 <Button
@@ -691,7 +692,7 @@ function Templates() {
                                                         busyAction ===
                                                         `publish:${template.id}`
                                                     }
-                                                    loadingLabel="Publicando"
+                                                    loadingLabel={t("Publicando")}
                                                     disabled={
                                                         !versionFile ||
                                                         !versionLibrariesValid
@@ -703,7 +704,7 @@ function Templates() {
                                                     }
                                                 >
                                                     <Upload size={15} aria-hidden="true" />
-                                                    Publicar versão
+                                                    {t("Publicar versão")}
                                                 </Button>
                                             </div>
                                         </div>
@@ -717,9 +718,9 @@ function Templates() {
                                     {expanded && (
                                         <div className="template-version-history">
                                             <div className="template-version-history__heading">
-                                                <strong>Histórico de versões</strong>
+                                                <strong>{t("Histórico de versões")}</strong>
                                                 <span>
-                                                    Versões anteriores permanecem imutáveis.
+                                                    {t("Versões anteriores permanecem imutáveis.")}
                                                 </span>
                                             </div>
 
@@ -736,7 +737,7 @@ function Templates() {
                                                         <div className="template-version-row__content">
                                                             <div className="template-version-row__identity">
                                                                 <span className="template-version-number">
-                                                                    v{version.version}
+                                                                    {`v${version.version}`}
                                                                 </span>
 
                                                                 <div>
@@ -748,7 +749,7 @@ function Templates() {
                                                                             ? new Date(
                                                                                 version.published_at
                                                                             ).toLocaleString(intlLocale())
-                                                                            : "Data não disponível"}
+                                                                            : t("Data não disponível")}
                                                                     </small>
                                                                 </div>
                                                             </div>
@@ -756,7 +757,7 @@ function Templates() {
                                                             <div className="template-version-libraries">
                                                                 {isLoadingVersionLibraries(version.id) ? (
                                                                     <span className="template-version-libraries__state">
-                                                                        Carregando Libraries...
+                                                                        {t("Carregando Libraries...")}
                                                                     </span>
                                                                 ) : errorsByVersionId[version.id] ? (
                                                                     <span className="template-version-libraries__state template-version-libraries__state--error">
@@ -764,7 +765,7 @@ function Templates() {
                                                                     </span>
                                                                 ) : (librariesByVersionId[version.id] || []).length === 0 ? (
                                                                     <span className="template-version-libraries__state">
-                                                                        Nenhuma Library
+                                                                        {t("Nenhuma Library")}
                                                                     </span>
                                                                 ) : (
                                                                     <div className="template-version-libraries__chips">
@@ -772,7 +773,7 @@ function Templates() {
                                                                             <span
                                                                                 className="template-version-library-chip"
                                                                                 key={dependency.dependency_id}
-                                                                                title={`${dependency.import_name} · versão ${dependency.version}`}
+                                                                                title={t("{import_name} · versão {version}", { import_name: dependency.import_name, version: dependency.version })}
                                                                             >
                                                                                 <strong>{dependency.name}</strong>
                                                                                 <span>{dependency.version}</span>
@@ -786,7 +787,7 @@ function Templates() {
                                                         <div className="template-version-row__actions">
                                                             {version.is_current && (
                                                                 <span className="template-current-badge">
-                                                                    Atual
+                                                                    {t("Atual")}
                                                                 </span>
                                                             )}
                                                             {canDownload && (
@@ -810,7 +811,7 @@ function Templates() {
                                                                     }
                                                                 >
                                                                     <Download size={14} aria-hidden="true" />
-                                                                    Baixar
+                                                                    {t("Baixar")}
                                                                 </Button>
                                                             )}
 
@@ -830,7 +831,7 @@ function Templates() {
                                                                         )
                                                                     }
                                                                 >
-                                                                    Definir como atual
+                                                                    {t("Definir como atual")}
                                                                 </Button>
                                                             )}
                                                         </div>

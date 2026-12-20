@@ -8,6 +8,7 @@ import { TextField } from "../ui/TextField";
 import { FilePicker } from "../ui/FilePicker";
 import { TemplateLibrariesSelector } from "./TemplateLibrariesSelector";
 import { PRODUCTS } from "../../brand/registry";
+import { t } from "../../i18n/index.ts";
 
 interface TemplateEditorDialogProps {
   open: boolean;
@@ -52,37 +53,37 @@ export default function TemplateEditorDialog(props: TemplateEditorDialogProps) {
         <header className="ui-modal-header templates-editor-dialog__header">
           <div>
             <span className="page-eyebrow">{PRODUCTS.elephant.name}</span>
-            <h2 id="template-editor-title">Novo template</h2>
-            <p id="template-editor-description">Publique uma base versionada e reutilizável para novos projetos.</p>
+            <h2 id="template-editor-title">{t("Novo template")}</h2>
+            <p id="template-editor-description">{t("Publique uma base versionada e reutilizável para novos projetos.")}</p>
           </div>
-          <IconButton label="Fechar criação de template" icon={<X size={18} aria-hidden="true" />} disabled={props.busy} onClick={props.onClose} />
+          <IconButton label={t("Fechar criação de template")} icon={<X size={18} aria-hidden="true" />} disabled={props.busy} onClick={props.onClose} />
         </header>
 
         <div className="ui-modal-body templates-editor-dialog__body">
           <div className="templates-form-grid">
             <TextField
-              label="Nome"
+              label={t("Nome")}
               value={props.name}
               disabled={props.busy}
-              placeholder="Ex.: Base de conciliação"
+              placeholder={t("Ex.: Base de conciliação")}
               autoComplete="off"
               required
               data-autofocus
               onChange={(event) => props.onNameChange(event.target.value)}
             />
             <TextAreaField
-              label="Descrição"
+              label={t("Descrição")}
               value={props.description}
               disabled={props.busy}
               rows={3}
-              placeholder="Explique quando este template deve ser utilizado."
+              placeholder={t("Explique quando este template deve ser utilizado.")}
               containerClassName="templates-field--wide"
               onChange={(event) => props.onDescriptionChange(event.target.value)}
             />
             <FilePicker
               key={props.fileKey}
-              label="Projeto-base (.zip)"
-              description="O ZIP deve representar o projeto completo e conter o arquivo de entrada na raiz lógica."
+              label={t("Projeto-base (.zip)")}
+              description={t("O ZIP deve representar o projeto completo e conter o arquivo de entrada na raiz lógica.")}
               file={props.file}
               accept=".zip,application/zip"
               disabled={props.busy}
@@ -97,22 +98,22 @@ export default function TemplateEditorDialog(props: TemplateEditorDialogProps) {
             onChange={props.onLibrariesChange}
             onValidationChange={props.onLibrariesValidationChange}
             disabled={props.busy}
-            title="Bibliotecas da primeira versão"
-            description="Opcional. Cada versão selecionada ficará fixada no snapshot v1."
+            title={t("Bibliotecas da primeira versão")}
+            description={t("Opcional. Cada versão selecionada ficará fixada no snapshot v1.")}
           />
         </div>
 
         <footer className="ui-modal-footer templates-editor-actions">
-          <Button variant="ghost" disabled={props.busy} onClick={props.onClose}>Cancelar</Button>
+          <Button variant="ghost" disabled={props.busy} onClick={props.onClose}>{t("Cancelar")}</Button>
           <Button
             variant="primary"
             busy={props.busy}
-            loadingLabel="Criando template"
+            loadingLabel={t("Criando template")}
             disabled={!props.name.trim() || !props.file || !props.librariesValid}
             onClick={props.onSubmit}
           >
             <Upload size={16} aria-hidden="true" />
-            Criar template
+            {t("Criar template")}
           </Button>
         </footer>
       </div>
