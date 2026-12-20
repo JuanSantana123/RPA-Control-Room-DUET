@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 import { baboonAssistantsApi } from "../../services/baboonAssistantsApi";
 import type { ChatAttachmentItem } from "../../types/baboonAssistants";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 export interface ChatAttachmentsState {
     items: ChatAttachmentItem[];
@@ -53,7 +54,7 @@ export function useChatAttachments(assistantId: number | null, draft: boolean, e
                     const saved = await baboonAssistantsApi.uploadAttachment(assistantId, draft, file);
                     setItems((current) => [...current, saved]);
                 } catch (err) {
-                    setError(`${file.name}: ${getApiErrorMessage(err, "Não foi possível anexar o arquivo.")}`);
+                    setError(`${file.name}: ${getApiErrorMessage(err, t("Não foi possível anexar o arquivo."))}`);
                     break;
                 }
             }
@@ -68,7 +69,7 @@ export function useChatAttachments(assistantId: number | null, draft: boolean, e
             await baboonAssistantsApi.removeAttachment(id);
             setItems((current) => current.filter((item) => item.id !== id));
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível tirar o anexo."));
+            setError(getApiErrorMessage(err, t("Não foi possível tirar o anexo.")));
         }
     }, []);
 

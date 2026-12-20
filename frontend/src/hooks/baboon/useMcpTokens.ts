@@ -16,15 +16,16 @@ import { useCallback } from "react";
 import { baboonApi } from "../../services/baboonApi";
 import type { McpTokenCreate, McpTokenCreated } from "../../types/baboon";
 import { useMcpResource } from "./useMcpResource";
+import { t } from "../../i18n/index.ts";
 
 export function useMcpTokens({ canManage }: { canManage: boolean }) {
     const mine = useMcpResource(baboonApi.listMyTokens, {
         enabled: true,
-        errorMessage: "Não foi possível carregar seus tokens MCP.",
+        errorMessage: t("Não foi possível carregar seus tokens MCP."),
     });
     const all = useMcpResource(baboonApi.listAllTokens, {
         enabled: canManage,
-        errorMessage: "Não foi possível carregar os tokens de todas as pessoas.",
+        errorMessage: t("Não foi possível carregar os tokens de todas as pessoas."),
     });
     const reloadMine = mine.reload;
     const reloadAll = all.reload;

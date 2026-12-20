@@ -17,36 +17,37 @@ import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
 import { Button } from "../../ui/Button";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import { formatAssistantDate } from "./assistantFormat";
+import { t } from "../../../i18n/index.ts";
 
 function SourceErrorText({ stepId }: { stepId: number }) {
     const load = useCallback((signal: AbortSignal) => baboonAssistantsApi.getSourceError(stepId, signal), [stepId]);
-    const detail = useMcpResource(load, { enabled: true, errorMessage: "Não foi possível buscar os detalhes na máquina." });
+    const detail = useMcpResource(load, { enabled: true, errorMessage: t("Não foi possível buscar os detalhes na máquina.") });
 
     if (detail.error) {
         return (
             <FeedbackBanner
                 tone="error"
-                title="Detalhes indisponíveis"
+                title={t("Detalhes indisponíveis")}
                 message={detail.error}
-                action={{ label: "Tentar de novo", onClick: detail.reload, busy: detail.loading }}
+                action={{ label: t("Tentar de novo"), onClick: detail.reload, busy: detail.loading }}
             />
         );
     }
-    if (!detail.data) return <p className="assistant-run-steps__empty" role="status">Buscando na máquina…</p>;
+    if (!detail.data) return <p className="assistant-run-steps__empty" role="status">{t("Buscando na máquina…")}</p>;
     if (detail.data.items.length === 0) {
-        return <p className="assistant-run-steps__empty">A máquina não tem mais os detalhes deste erro.</p>;
+        return <p className="assistant-run-steps__empty">{t("A máquina não tem mais os detalhes deste erro.")}</p>;
     }
     return (
         <>
             <p className="assistant-run-steps__empty">
-                Escrito pelo código da Fonte. Pode conter dados do sistema consultado.
+                {t("Escrito pelo código da Fonte. Pode conter dados do sistema consultado.")}
             </p>
             {detail.data.items.map((item, index) => (
                 <div key={index} className="source-error__item">
                     <span className="source-error__when">
                         {[item.when && formatAssistantDate(item.when), item.operation, item.result].filter(Boolean).join(" · ")}
                     </span>
-                    <pre tabIndex={0} aria-label="Texto do erro">{item.text}</pre>
+                    <pre tabIndex={0} aria-label={t("Texto do erro")}>{item.text}</pre>
                 </div>
             ))}
         </>
@@ -61,7 +62,7 @@ export default function SourceErrorDetails({ stepId }: { stepId: number }) {
         <div className="source-error">
             <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={contentId} onClick={() => setOpen(!open)}>
                 {open ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
-                {open ? "Esconder detalhes do erro" : "Ver detalhes do erro"}
+                {open ? t("Esconder detalhes do erro") : t("Ver detalhes do erro")}
             </Button>
             <div id={contentId} className="source-error__content" hidden={!open}>
                 {open && <SourceErrorText stepId={stepId} />}

@@ -18,6 +18,7 @@ import { useDialogFocus } from "../../../hooks/ui/useDialogFocus";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
 import { Button, IconButton } from "../../ui/Button";
 import FeedbackBanner from "../../ui/FeedbackBanner";
+import { t } from "../../../i18n/index.ts";
 
 interface AssistantFormDialogProps {
     idPrefix: string;
@@ -68,7 +69,7 @@ export default function AssistantFormDialog({
         try {
             await run();
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível salvar."));
+            setError(getApiErrorMessage(err, t("Não foi possível salvar.")));
         } finally {
             setBusy(false);
         }
@@ -102,7 +103,7 @@ export default function AssistantFormDialog({
                     </div>
                     <IconButton
                         className="mcp-dialog__close"
-                        label="Fechar"
+                        label={t("Fechar")}
                         icon={<X size={17} aria-hidden="true" />}
                         disabled={busy}
                         onClick={onClose}
@@ -110,10 +111,10 @@ export default function AssistantFormDialog({
                 </header>
                 {onSubmit ? (
                     <form className="mcp-dialog__body" onSubmit={(event) => void submit(event)}>
-                        {error && <FeedbackBanner tone="error" title={errorTitle ?? "Não salvo"} message={error} onDismiss={() => setError("")} />}
+                        {error && <FeedbackBanner tone="error" title={errorTitle ?? t("Não salvo")} message={error} onDismiss={() => setError("")} />}
                         {children}
                         <footer className="mcp-dialog__actions ui-modal-footer">
-                            <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
+                            <Button variant="ghost" onClick={onClose} disabled={busy}>{t("Cancelar")}</Button>
                             {secondarySubmit && (
                                 <Button
                                     variant="secondary"
@@ -127,7 +128,7 @@ export default function AssistantFormDialog({
                                     {secondarySubmit.label}
                                 </Button>
                             )}
-                            <Button type="submit" variant="primary" busy={busy} loadingLabel="Salvando" disabled={submitDisabled}>
+                            <Button type="submit" variant="primary" busy={busy} loadingLabel={t("Salvando")} disabled={submitDisabled}>
                                 {submitLabel}
                             </Button>
                         </footer>

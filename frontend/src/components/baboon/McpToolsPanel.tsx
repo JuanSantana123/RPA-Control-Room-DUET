@@ -26,6 +26,7 @@ import { Switch } from "../ui/Switch";
 import { TextField } from "../ui/TextField";
 import McpChangeDialog from "./McpChangeDialog";
 import { formatMcpDate, RISK_LABELS } from "./mcpFormat";
+import { t } from "../../i18n/index.ts";
 
 function SettingsDialog({
     current,
@@ -41,17 +42,17 @@ function SettingsDialog({
     const [executionsPerHour, setExecutionsPerHour] = useState(String(current.executions_per_hour));
     const calls = Number(callsPerMinute);
     const executions = Number(executionsPerHour);
-    const callsError = Number.isInteger(calls) && calls >= 1 && calls <= 600 ? "" : "Use um número de 1 a 600.";
-    const executionsError = Number.isInteger(executions) && executions >= 1 && executions <= 500 ? "" : "Use um número de 1 a 500.";
+    const callsError = Number.isInteger(calls) && calls >= 1 && calls <= 600 ? "" : t("Use um número de 1 a 600.");
+    const executionsError = Number.isInteger(executions) && executions >= 1 && executions <= 500 ? "" : t("Use um número de 1 a 500.");
     const turningOn = enabled && !current.enabled;
 
     return (
         <McpChangeDialog
             idPrefix="mcp-settings"
-            eyebrow="Configuração geral"
-            title="Alterar o MCP"
-            description="O interruptor geral desliga todas as ferramentas de uma vez, sem perder a escolha de cada uma."
-            submitLabel={turningOn ? "Ligar MCP e salvar" : "Salvar configuração"}
+            eyebrow={t("Configuração geral")}
+            title={t("Alterar o MCP")}
+            description={t("O interruptor geral desliga todas as ferramentas de uma vez, sem perder a escolha de cada uma.")}
+            submitLabel={turningOn ? t("Ligar MCP e salvar") : t("Salvar configuração")}
             onClose={onClose}
             submitDisabled={Boolean(callsError || executionsError)}
             onSubmit={async (reason) => {
@@ -59,23 +60,23 @@ function SettingsDialog({
             }}
         >
             <Switch
-                label="MCP ligado"
-                description="Desligado, nenhum cliente de IA consegue usar ferramentas."
+                label={t("MCP ligado")}
+                description={t("Desligado, nenhum cliente de IA consegue usar ferramentas.")}
                 checked={enabled}
                 onChange={(event) => setEnabled(event.target.checked)}
             />
             {turningOn && (
                 <FeedbackBanner
                     tone="warning"
-                    title="Você vai ligar o MCP"
-                    message="Clientes de IA com token válido poderão usar as ferramentas ligadas, conforme o perfil de cada pessoa."
+                    title={t("Você vai ligar o MCP")}
+                    message={t("Clientes de IA com token válido poderão usar as ferramentas ligadas, conforme o perfil de cada pessoa.")}
                 />
             )}
             <div className="mcp-form-grid">
                 <TextField
                     id="mcp-settings-calls"
-                    label="Chamadas por minuto"
-                    description="Limite por pessoa."
+                    label={t("Chamadas por minuto")}
+                    description={t("Limite por pessoa.")}
                     type="number"
                     inputMode="numeric"
                     min={1}
@@ -86,8 +87,8 @@ function SettingsDialog({
                 />
                 <TextField
                     id="mcp-settings-executions"
-                    label="Execuções por hora"
-                    description="Limite por pessoa."
+                    label={t("Execuções por hora")}
+                    description={t("Limite por pessoa.")}
                     type="number"
                     inputMode="numeric"
                     min={1}
@@ -121,26 +122,26 @@ function ToolDialog({
     return (
         <McpChangeDialog
             idPrefix="mcp-tool"
-            eyebrow={`Ferramenta · ${RISK_LABELS[tool.risk]}`}
+            eyebrow={t("Ferramenta · {RISK_LABELS}", { RISK_LABELS: RISK_LABELS[tool.risk] })}
             title={tool.title}
             description={tool.description}
-            submitLabel="Salvar ferramenta"
+            submitLabel={t("Salvar ferramenta")}
             onClose={onClose}
             onSubmit={(reason) => onSave(enabled, roleIds, reason)}
         >
             <Switch
-                label="Ferramenta ligada"
-                description="Só funciona com o MCP ligado e para os perfis marcados abaixo."
+                label={t("Ferramenta ligada")}
+                description={t("Só funciona com o MCP ligado e para os perfis marcados abaixo.")}
                 checked={enabled}
                 onChange={(event) => setEnabled(event.target.checked)}
             />
             <fieldset className="mcp-role-picker">
-                <legend>Perfis que podem usar</legend>
+                <legend>{t("Perfis que podem usar")}</legend>
                 <p className="mcp-role-picker__hint">
-                    {`A pessoa também precisa de: ${tool.required_permissions.join(", ")}.`}
+                    {t("A pessoa também precisa de: {required_permissions}.", { required_permissions: tool.required_permissions.join(", ") })}
                 </p>
                 {roles.length === 0 ? (
-                    <p className="mcp-role-picker__hint">Nenhum perfil de acesso cadastrado.</p>
+                    <p className="mcp-role-picker__hint">{t("Nenhum perfil de acesso cadastrado.")}</p>
                 ) : (
                     <div className="mcp-role-picker__options">
                         {roles.map((role) => (
@@ -157,7 +158,7 @@ function ToolDialog({
                 )}
                 {enabled && roleIds.length === 0 && (
                     <p className="mcp-role-picker__warning" role="status">
-                        Ligada sem perfis, ninguém consegue usar esta ferramenta.
+                        {t("Ligada sem perfis, ninguém consegue usar esta ferramenta.")}
                     </p>
                 )}
             </fieldset>
@@ -180,32 +181,32 @@ export default function McpToolsPanel() {
             <section className="mcp-panel" aria-labelledby="mcp-settings-title">
                 <PanelHeader
                     titleId="mcp-settings-title"
-                    title="Configuração geral"
-                    description="Interruptor do MCP e limites de uso por pessoa."
+                    title={t("Configuração geral")}
+                    description={t("Interruptor do MCP e limites de uso por pessoa.")}
                     icon={<Power size={18} strokeWidth={1.8} />}
                     actions={(
                         <Button variant="secondary" size="sm" disabled={!current} onClick={() => setEditingSettings(true)}>
-                            Alterar
+                            {t("Alterar")}
                         </Button>
                     )}
                 />
                 {settings.error && (
                     <FeedbackBanner
                         tone="error"
-                        title="Configuração desatualizada"
+                        title={t("Configuração desatualizada")}
                         message={settings.error}
-                        action={{ label: "Tentar de novo", onClick: settings.reload, busy: settings.loading }}
+                        action={{ label: t("Tentar de novo"), onClick: settings.reload, busy: settings.loading }}
                     />
                 )}
                 {current && (
                     <dl className="mcp-settings-facts">
                         <div>
-                            <dt>MCP</dt>
-                            <dd><span className={`mcp-status mcp-status--${current.enabled ? "active" : "off"}`}>{current.enabled ? "Ligado" : "Desligado"}</span></dd>
+                            <dt>{t("MCP")}</dt>
+                            <dd><span className={`mcp-status mcp-status--${current.enabled ? "active" : "off"}`}>{current.enabled ? t("Ligado") : t("Desligado")}</span></dd>
                         </div>
-                        <div><dt>Chamadas por minuto</dt><dd>{current.calls_per_minute}</dd></div>
-                        <div><dt>Execuções por hora</dt><dd>{current.executions_per_hour}</dd></div>
-                        <div><dt>Última mudança</dt><dd>{current.updated_at ? formatMcpDate(current.updated_at) : "Nunca alterado"}</dd></div>
+                        <div><dt>{t("Chamadas por minuto")}</dt><dd>{current.calls_per_minute}</dd></div>
+                        <div><dt>{t("Execuções por hora")}</dt><dd>{current.executions_per_hour}</dd></div>
+                        <div><dt>{t("Última mudança")}</dt><dd>{current.updated_at ? formatMcpDate(current.updated_at) : t("Nunca alterado")}</dd></div>
                     </dl>
                 )}
             </section>
@@ -213,31 +214,31 @@ export default function McpToolsPanel() {
             <section className="mcp-panel" aria-labelledby="mcp-tools-title">
                 <PanelHeader
                     titleId="mcp-tools-title"
-                    title="Ferramentas"
-                    description="O que um cliente de IA pode fazer no Lion. Ligue só o necessário."
+                    title={t("Ferramentas")}
+                    description={t("O que um cliente de IA pode fazer no Lion. Ligue só o necessário.")}
                     icon={<Wrench size={18} strokeWidth={1.8} />}
                     actions={(
                         <Button
                             variant="ghost"
                             size="sm"
                             busy={tools.loading || roles.loading}
-                            loadingLabel="Atualizando"
+                            loadingLabel={t("Atualizando")}
                             onClick={() => { void tools.reload(); void roles.reload(); }}
                         >
-                            <RefreshCw size={15} aria-hidden="true" />Atualizar
+                            <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                         </Button>
                     )}
                 />
                 {(tools.error || roles.error) && (
                     <FeedbackBanner
                         tone="error"
-                        title="Ferramentas desatualizadas"
+                        title={t("Ferramentas desatualizadas")}
                         message={tools.error || roles.error}
-                        action={{ label: "Tentar de novo", onClick: async () => { await Promise.all([tools.reload(), roles.reload()]); } }}
+                        action={{ label: t("Tentar de novo"), onClick: async () => { await Promise.all([tools.reload(), roles.reload()]); } }}
                     />
                 )}
                 {!tools.loading && !tools.error && toolList.length === 0 ? (
-                    <EmptyState compact icon={<Wrench size={20} strokeWidth={1.8} />} title="Nenhuma ferramenta" description="O catálogo de ferramentas está vazio." />
+                    <EmptyState compact icon={<Wrench size={20} strokeWidth={1.8} />} title={t("Nenhuma ferramenta")} description={t("O catálogo de ferramentas está vazio.")} />
                 ) : (
                     <ul className="mcp-tool-list" aria-busy={tools.loading}>
                         {toolList.map((tool) => (
@@ -252,14 +253,14 @@ export default function McpToolsPanel() {
                                     <span className="mcp-tool-row__roles">
                                         <ShieldCheck size={14} aria-hidden="true" />
                                         {tool.role_ids.length
-                                            ? tool.role_ids.map((id) => roleNames.get(id) ?? `Perfil #${id}`).join(", ")
-                                            : "Nenhum perfil"}
+                                            ? tool.role_ids.map((id) => roleNames.get(id) ?? t("Perfil #{id}", { id })).join(", ")
+                                            : t("Nenhum perfil")}
                                     </span>
                                 </div>
                                 <div className="mcp-tool-row__actions">
-                                    <span className={`mcp-status mcp-status--${tool.enabled ? "active" : "off"}`}>{tool.enabled ? "Ligada" : "Desligada"}</span>
+                                    <span className={`mcp-status mcp-status--${tool.enabled ? "active" : "off"}`}>{tool.enabled ? t("Ligada") : t("Desligada")}</span>
                                     <Button variant="secondary" size="sm" disabled={!roles.data} onClick={() => setEditingTool(tool)}>
-                                        Alterar
+                                        {t("Alterar")}
                                     </Button>
                                 </div>
                             </li>
@@ -275,7 +276,7 @@ export default function McpToolsPanel() {
                     onSave={async (next, reason) => {
                         await updateSettings({ ...next, reason });
                         setEditingSettings(false);
-                        notify({ title: "Configuração do MCP salva", tone: "success" });
+                        notify({ title: t("Configuração do MCP salva"), tone: "success" });
                     }}
                 />
             )}
@@ -288,7 +289,7 @@ export default function McpToolsPanel() {
                     onSave={async (enabled, roleIds, reason) => {
                         await updateTool(editingTool.name, { enabled, role_ids: roleIds, reason });
                         setEditingTool(null);
-                        notify({ title: "Ferramenta salva", message: editingTool.title, tone: "success" });
+                        notify({ title: t("Ferramenta salva"), message: editingTool.title, tone: "success" });
                     }}
                 />
             )}

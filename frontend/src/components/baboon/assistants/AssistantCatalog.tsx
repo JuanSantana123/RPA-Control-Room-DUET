@@ -61,6 +61,7 @@ import {
 } from "./agentUi";
 import { folderPath, formatFolderPath } from "./assistantFolders";
 import { SOURCE_MODE_LABELS, formatAssistantDate, formatDuration, formatRate } from "./assistantFormat";
+import { intlLocale, t } from "../../../i18n/index.ts";
 
 type TabId = "all" | "published" | "drafts" | "favorites";
 type AnswerFilter = "all" | "lion" | "responder";
@@ -88,33 +89,33 @@ export function AssistantSummary({ items }: { items: AssistantAdminItem[] }) {
 
     return (
         <AgentMetrics
-            label="Resumo de todos os agentes"
+            label={t("Resumo de todos os agentes")}
             metrics={[
                 {
-                    label: "Agentes",
+                    label: t("Agentes"),
                     icon: <Bot size={15} aria-hidden="true" />,
                     value: summary.total,
-                    hint: `${plural(summary.published, "publicado", "publicados")}`,
+                    hint: `${plural(summary.published, t("publicado"), t("publicados"))}`,
                 },
                 {
-                    label: "Execuções hoje",
+                    label: t("Execuções hoje"),
                     icon: <Activity size={15} aria-hidden="true" />,
                     value: summary.runsToday,
-                    hint: "Desde 0h, no horário do Lion",
+                    hint: t("Desde 0h, no horário do Lion"),
                 },
                 {
-                    label: "Rascunhos com mudanças",
+                    label: t("Rascunhos com mudanças"),
                     icon: <FilePen size={15} aria-hidden="true" />,
                     value: summary.changed,
-                    hint: `${plural(summary.unpublished, "agente não publicado", "agentes não publicados")}`,
+                    hint: `${plural(summary.unpublished, t("agente não publicado"), t("agentes não publicados"))}`,
                 },
                 {
-                    label: "Podem agir",
+                    label: t("Podem agir"),
                     icon: <Zap size={15} aria-hidden="true" />,
                     value: summary.canAct,
                     hint: summary.withoutDevice
-                        ? `${plural(summary.withoutDevice, "publicado sem máquina de IA", "publicados sem máquina de IA")}`
-                        : "Pedem aprovação antes de agir",
+                        ? `${plural(summary.withoutDevice, t("publicado sem máquina de IA"), t("publicados sem máquina de IA"))}`
+                        : t("Pedem aprovação antes de agir"),
                 },
             ]}
         />
@@ -201,7 +202,7 @@ export default function AssistantCatalog({
             if (onlyChanged && !item.draft_changed) return false;
             return true;
         });
-        const byName = (a: AssistantAdminItem, b: AssistantAdminItem) => a.name.localeCompare(b.name, "pt-BR");
+        const byName = (a: AssistantAdminItem, b: AssistantAdminItem) => a.name.localeCompare(b.name, intlLocale());
         return [...filtered].sort((a, b) => {
             if (sort === "updated") return (b.updated_at ?? "").localeCompare(a.updated_at ?? "") || byName(a, b);
             if (sort === "runs_today") return (b.stats?.runs_today ?? 0) - (a.stats?.runs_today ?? 0) || byName(a, b);
@@ -219,70 +220,70 @@ export default function AssistantCatalog({
     const menuItems = (item: AssistantAdminItem): AgentMenuItem[] => {
         const entries: AgentMenuItem[] = [];
         if (item.can_edit) {
-            entries.push({ label: "Versões", icon: <History size={15} aria-hidden="true" />, onSelect: () => onReleases(item) });
+            entries.push({ label: t("Versões"), icon: <History size={15} aria-hidden="true" />, onSelect: () => onReleases(item) });
             if (item.published || item.pending_version) {
-                entries.push({ label: "Máquinas", icon: <Server size={15} aria-hidden="true" />, onSelect: () => onDevices(item) });
+                entries.push({ label: t("Máquinas"), icon: <Server size={15} aria-hidden="true" />, onSelect: () => onDevices(item) });
             }
         }
-        entries.push({ label: "Duplicar", icon: <Copy size={15} aria-hidden="true" />, onSelect: () => onDuplicate(item) });
+        entries.push({ label: t("Duplicar"), icon: <Copy size={15} aria-hidden="true" />, onSelect: () => onDuplicate(item) });
         if (canManage) {
             if ((item.published || item.pending_version) && item.draft_changed) {
                 entries.push({
-                    label: `Publicar v${item.next_version} do rascunho`,
+                    label: t("Publicar v{next_version} do rascunho", { next_version: item.next_version }),
                     icon: <Send size={15} aria-hidden="true" />,
                     onSelect: () => onPublish(item),
                 });
             }
             if (item.pending_version) {
                 entries.push({
-                    label: `Cancelar publicação da v${item.pending_version}`,
+                    label: t("Cancelar publicação da v{pending_version}", { pending_version: item.pending_version }),
                     icon: <Undo2 size={15} aria-hidden="true" />,
                     onSelect: () => onCancelPublication(item),
                 });
             }
             if (item.published) {
-                entries.push({ label: "Retirar publicação", icon: <Undo2 size={15} aria-hidden="true" />, onSelect: () => onUnpublish(item) });
+                entries.push({ label: t("Retirar publicação"), icon: <Undo2 size={15} aria-hidden="true" />, onSelect: () => onUnpublish(item) });
             } else if (!item.pending_version) {
-                entries.push({ label: `Publicar v${item.next_version}`, icon: <Send size={15} aria-hidden="true" />, onSelect: () => onPublish(item) });
+                entries.push({ label: t("Publicar v{next_version}", { next_version: item.next_version }), icon: <Send size={15} aria-hidden="true" />, onSelect: () => onPublish(item) });
             }
-            entries.push({ label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => onRemove(item) });
+            entries.push({ label: t("Excluir"), icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => onRemove(item) });
         }
         return entries;
     };
 
     const statusOf = (item: AssistantAdminItem): AgentBadge => (item.published
-        ? { label: `Publicado${item.published_version ? ` · v${item.published_version}` : ""}`, tone: "success" }
-        : { label: "Rascunho", tone: "neutral" });
+        ? { label: item.published_version ? t("Publicado · v{published_version}", { published_version: item.published_version }) : t("Publicado"), tone: "success" }
+        : { label: t("Rascunho"), tone: "neutral" });
 
     const flagsOf = (item: AssistantAdminItem): AgentBadge[] => {
         const flags: AgentBadge[] = [];
-        if (item.pending_version) flags.push({ label: `Preparando v${item.pending_version}`, tone: "warning" });
-        if ((item.published || item.pending_version) && item.draft_changed) flags.push({ label: "Rascunho com mudanças", tone: "warning" });
-        if (item.live_without_ai_devices) flags.push({ label: "Publicado sem máquina de IA", tone: "danger" });
-        if (item.can_act) flags.push({ label: "Pode agir", tone: "warning" });
+        if (item.pending_version) flags.push({ label: t("Preparando v{pending_version}", { pending_version: item.pending_version }), tone: "warning" });
+        if ((item.published || item.pending_version) && item.draft_changed) flags.push({ label: t("Rascunho com mudanças"), tone: "warning" });
+        if (item.live_without_ai_devices) flags.push({ label: t("Publicado sem máquina de IA"), tone: "danger" });
+        if (item.can_act) flags.push({ label: t("Pode agir"), tone: "warning" });
         return flags;
     };
 
     const answerOf = (item: AssistantAdminItem): string => {
-        if (item.mode === "responder") return `A própria fonte responde (${SOURCE_MODE_LABELS.responder})`;
-        const provider = item.provider_id ? providerNames.get(item.provider_id) ?? `Provedor #${item.provider_id}` : "Sem provedor";
+        if (item.mode === "responder") return t("A própria fonte responde ({responder})", { responder: SOURCE_MODE_LABELS.responder });
+        const provider = item.provider_id ? providerNames.get(item.provider_id) ?? t("Provedor #{provider_id}", { provider_id: item.provider_id }) : t("Sem provedor");
         return item.model ? `${provider} · ${item.model}` : provider;
     };
 
     return (
         <div className="assistant-catalog">
             <AgentCatalogBar<TabId>
-                tabsLabel="Filtrar por situação"
+                tabsLabel={t("Filtrar por situação")}
                 tabs={[
-                    { id: "all", label: "Todos", count: counts.all },
-                    { id: "published", label: "Publicados", count: counts.published },
-                    { id: "drafts", label: "Rascunhos", count: counts.drafts },
-                    { id: "favorites", label: "Favoritos", count: counts.favorites, icon: <Star size={14} aria-hidden="true" /> },
+                    { id: "all", label: t("Todos"), count: counts.all },
+                    { id: "published", label: t("Publicados"), count: counts.published },
+                    { id: "drafts", label: t("Rascunhos"), count: counts.drafts },
+                    { id: "favorites", label: t("Favoritos"), count: counts.favorites, icon: <Star size={14} aria-hidden="true" /> },
                 ]}
                 activeTab={tab}
                 onTabChange={setTab}
-                searchLabel="Buscar agente"
-                searchPlaceholder="Pesquisar agentes..."
+                searchLabel={t("Buscar agente")}
+                searchPlaceholder={t("Pesquisar agentes...")}
                 query={query}
                 onQueryChange={setQuery}
                 filtersActive={extraFilters}
@@ -294,35 +295,35 @@ export default function AssistantCatalog({
             />
 
             {filtersOpen && (
-                <div className="agent-filters" id={filtersId} role="group" aria-label="Mais filtros">
+                <div className="agent-filters" id={filtersId} role="group" aria-label={t("Mais filtros")}>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor={`${filtersId}-answer`}>Quem responde</label>
+                        <label className="ui-field__label" htmlFor={`${filtersId}-answer`}>{t("Quem responde")}</label>
                         <PremiumSelect
                             id={`${filtersId}-answer`}
-                            aria-label="Quem responde"
+                            aria-label={t("Quem responde")}
                             value={answer}
                             onChange={(event) => setAnswer(event.target.value as AnswerFilter)}
                         >
-                            <option value="all">Todos</option>
-                            <option value="lion">A IA do Lion</option>
-                            <option value="responder">A própria fonte</option>
+                            <option value="all">{t("Todos")}</option>
+                            <option value="lion">{t("A IA do Lion")}</option>
+                            <option value="responder">{t("A própria fonte")}</option>
                         </PremiumSelect>
                     </div>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor={`${filtersId}-sort`}>Ordenar por</label>
+                        <label className="ui-field__label" htmlFor={`${filtersId}-sort`}>{t("Ordenar por")}</label>
                         <PremiumSelect
                             id={`${filtersId}-sort`}
-                            aria-label="Ordenar por"
+                            aria-label={t("Ordenar por")}
                             value={sort}
                             onChange={(event) => setSort(event.target.value as SortKey)}
                         >
-                            <option value="name">Nome</option>
-                            <option value="updated">Atualizado recentemente</option>
-                            <option value="runs_today">Execuções hoje</option>
+                            <option value="name">{t("Nome")}</option>
+                            <option value="updated">{t("Atualizado recentemente")}</option>
+                            <option value="runs_today">{t("Execuções hoje")}</option>
                         </PremiumSelect>
                     </div>
                     <Switch
-                        label="Só com mudanças no rascunho"
+                        label={t("Só com mudanças no rascunho")}
                         checked={onlyChanged}
                         onChange={(event) => setOnlyChanged(event.target.checked)}
                     />
@@ -331,8 +332,8 @@ export default function AssistantCatalog({
 
             <p className="assistant-catalog__count" role="status" aria-live="polite">
                 {visible.length === items.length
-                    ? plural(items.length, "agente", "agentes")
-                    : `${visible.length} de ${plural(items.length, "agente", "agentes")}`}
+                    ? plural(items.length, t("agente"), t("agentes"))
+                    : t("{total} de {total2}", { total: visible.length, total2: plural(items.length, t("agente"), t("agentes")) })}
             </p>
 
             {!loading && visible.length === 0 ? (
@@ -340,22 +341,22 @@ export default function AssistantCatalog({
                     <EmptyState
                         compact
                         icon={<Bot size={20} strokeWidth={1.8} />}
-                        title="Nenhum agente com esses filtros"
-                        description="Mude a busca, a aba ou os filtros para ver mais agentes."
-                        action={<Button variant="secondary" size="sm" onClick={clearFilters}>Limpar filtros</Button>}
+                        title={t("Nenhum agente com esses filtros")}
+                        description={t("Mude a busca, a aba ou os filtros para ver mais agentes.")}
+                        action={<Button variant="secondary" size="sm" onClick={clearFilters}>{t("Limpar filtros")}</Button>}
                     />
                 ) : (
                     <EmptyState
                         compact
                         icon={<Bot size={20} strokeWidth={1.8} />}
-                        title={inFolder ? "Nenhum agente nesta pasta" : "Nenhum agente"}
+                        title={inFolder ? t("Nenhum agente nesta pasta") : t("Nenhum agente")}
                         description={inFolder
-                            ? "Crie um agente aqui ou mova um agente para esta pasta pelo botão Editar."
-                            : "Crie o primeiro agente com Novo agente."}
+                            ? t("Crie um agente aqui ou mova um agente para esta pasta pelo botão Editar.")
+                            : t("Crie o primeiro agente com Novo agente.")}
                     />
                 )
             ) : (
-                <ul className={`agent-grid agent-grid--${view}`} aria-busy={loading} aria-label="Agentes">
+                <ul className={`agent-grid agent-grid--${view}`} aria-busy={loading} aria-label={t("Agentes")}>
                     {visible.map((item) => {
                         const busy = busyId === item.id;
                         return (
@@ -368,50 +369,50 @@ export default function AssistantCatalog({
                                 description={item.description}
                                 status={statusOf(item)}
                                 flags={flagsOf(item)}
-                                menu={<AgentActionMenu label={`Mais ações de ${item.name}`} items={menuItems(item)} disabled={busy} />}
+                                menu={<AgentActionMenu label={t("Mais ações de {name}", { name: item.name })} items={menuItems(item)} disabled={busy} />}
                                 details={(
                                     <>
                                         <span className="agent-entity__model"><Sparkles size={14} aria-hidden="true" /><span>{answerOf(item)}</span></span>
                                         <span className="agent-entity__chips">
-                                            <AgentChip icon={<Database size={13} aria-hidden="true" />} title={item.source_ids.map((id) => sourceNames.get(id) ?? `Fonte #${id}`).join(", ") || undefined}>
-                                                {plural(item.source_ids.length, "fonte", "fontes")}
+                                            <AgentChip icon={<Database size={13} aria-hidden="true" />} title={item.source_ids.map((id) => sourceNames.get(id) ?? t("Fonte #{id}", { id })).join(", ") || undefined}>
+                                                {plural(item.source_ids.length, t("fonte"), t("fontes"))}
                                             </AgentChip>
                                             {(item.knowledge_base_ids ?? []).length > 0 && (
                                                 <AgentChip icon={<Library size={13} aria-hidden="true" />}>
-                                                    {plural((item.knowledge_base_ids ?? []).length, "base", "bases")}
+                                                    {plural((item.knowledge_base_ids ?? []).length, t("base"), t("bases"))}
                                                 </AgentChip>
                                             )}
                                             {(item.mcp_servers ?? []).length > 0 && (
                                                 <AgentChip icon={<Zap size={13} aria-hidden="true" />}>
-                                                    {plural((item.mcp_servers ?? []).length, "servidor MCP", "servidores MCP")}
+                                                    {plural((item.mcp_servers ?? []).length, t("servidor MCP"), t("servidores MCP"))}
                                                 </AgentChip>
                                             )}
                                             {item.output_format === "json" && (
-                                                <AgentChip icon={<Braces size={13} aria-hidden="true" />}>Saída em JSON</AgentChip>
+                                                <AgentChip icon={<Braces size={13} aria-hidden="true" />}>{t("Saída em JSON")}</AgentChip>
                                             )}
                                             <AgentChip icon={<Server size={13} aria-hidden="true" />} title={item.ai_device_ids.map((id) => aiDeviceNames.get(id) ?? id).join(", ") || undefined}>
-                                                {item.ai_device_ids.length ? plural(item.ai_device_ids.length, "máquina", "máquinas") : "Sem máquina de IA"}
+                                                {item.ai_device_ids.length ? plural(item.ai_device_ids.length, t("máquina"), t("máquinas")) : t("Sem máquina de IA")}
                                             </AgentChip>
                                         </span>
                                     </>
                                 )}
                                 extra={view === "list" ? (
                                     <dl className="agent-entity__facts">
-                                        <div><dt>Execuções hoje</dt><dd>{item.stats?.runs_today ?? 0}</dd></div>
-                                        <div><dt>Sucesso (7 dias)</dt><dd>{formatRate(item.stats?.success_rate ?? null)}</dd></div>
-                                        <div><dt>Tempo médio (7 dias)</dt><dd>{formatDuration(item.stats?.avg_duration_ms ?? null)}</dd></div>
-                                        <div><dt><Folder size={13} aria-hidden="true" />Pasta</dt><dd>{formatFolderPath(folderPath(folders, item.folder_id))}</dd></div>
-                                        <div><dt><UserRound size={13} aria-hidden="true" />Responsável</dt><dd>{item.owner_name ?? "Sem responsável"}</dd></div>
+                                        <div><dt>{t("Execuções hoje")}</dt><dd>{item.stats?.runs_today ?? 0}</dd></div>
+                                        <div><dt>{t("Sucesso (7 dias)")}</dt><dd>{formatRate(item.stats?.success_rate ?? null)}</dd></div>
+                                        <div><dt>{t("Tempo médio (7 dias)")}</dt><dd>{formatDuration(item.stats?.avg_duration_ms ?? null)}</dd></div>
+                                        <div><dt><Folder size={13} aria-hidden="true" />{t("Pasta")}</dt><dd>{formatFolderPath(folderPath(folders, item.folder_id))}</dd></div>
+                                        <div><dt><UserRound size={13} aria-hidden="true" />{t("Responsável")}</dt><dd>{item.owner_name ?? t("Sem responsável")}</dd></div>
                                         <div>
-                                            <dt><ShieldCheck size={13} aria-hidden="true" />Perfis</dt>
-                                            <dd>{item.role_ids.length ? item.role_ids.map((id) => roleNames.get(id) ?? `Perfil #${id}`).join(", ") : "Nenhum perfil"}</dd>
+                                            <dt><ShieldCheck size={13} aria-hidden="true" />{t("Perfis")}</dt>
+                                            <dd>{item.role_ids.length ? item.role_ids.map((id) => roleNames.get(id) ?? t("Perfil #{id}", { id })).join(", ") : t("Nenhum perfil")}</dd>
                                         </div>
-                                        <div><dt>Atualizado</dt><dd>{formatAssistantDate(item.updated_at)}</dd></div>
+                                        <div><dt>{t("Atualizado")}</dt><dd>{formatAssistantDate(item.updated_at)}</dd></div>
                                     </dl>
                                 ) : null}
                                 primary={item.can_edit ? (
                                     <Button variant="secondary" size="sm" className="agent-entity__start" disabled={busy} onClick={() => onTest(item)}>
-                                        <FlaskConical size={15} aria-hidden="true" />Testar rascunho
+                                        <FlaskConical size={15} aria-hidden="true" />{t("Testar rascunho")}
                                     </Button>
                                 ) : null}
                                 actions={(
@@ -419,8 +420,8 @@ export default function AssistantCatalog({
                                         {item.can_edit && (
                                             <IconButton
                                                 size="sm"
-                                                label={`Editar ${item.name}`}
-                                                tooltip="Editar"
+                                                label={t("Editar {name}", { name: item.name })}
+                                                tooltip={t("Editar")}
                                                 icon={<Pencil size={15} aria-hidden="true" />}
                                                 disabled={!optionsReady || busy}
                                                 onClick={() => onEdit(item)}
@@ -428,8 +429,8 @@ export default function AssistantCatalog({
                                         )}
                                         <IconButton
                                             size="sm"
-                                            label={item.is_favorite ? `Tirar ${item.name} dos favoritos` : `Marcar ${item.name} como favorito`}
-                                            tooltip={item.is_favorite ? "Tirar dos favoritos" : "Marcar como favorito"}
+                                            label={item.is_favorite ? t("Tirar {name} dos favoritos", { name: item.name }) : t("Marcar {name} como favorito", { name: item.name })}
+                                            tooltip={item.is_favorite ? t("Tirar dos favoritos") : t("Marcar como favorito")}
                                             icon={<Star size={15} aria-hidden="true" className={item.is_favorite ? "assistant-card__star--on" : undefined} />}
                                             aria-pressed={item.is_favorite}
                                             busy={favoriteBusyId === item.id}

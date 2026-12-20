@@ -12,6 +12,7 @@ import { useCallback } from "react";
 
 import { baboonAssistantsApi } from "../../services/baboonAssistantsApi";
 import { useMcpResource } from "./useMcpResource";
+import { t } from "../../i18n/index.ts";
 
 export interface AgentScreensState {
     newScreens: boolean;
@@ -22,7 +23,7 @@ export interface AgentScreensState {
 export function useAgentScreens(enabled: boolean): AgentScreensState {
     const flags = useMcpResource(baboonAssistantsApi.uiFlags, {
         enabled,
-        errorMessage: "Não foi possível ler a chave das telas dos Agentes.",
+        errorMessage: t("Não foi possível ler a chave das telas dos Agentes."),
     });
     const { replace } = flags;
 

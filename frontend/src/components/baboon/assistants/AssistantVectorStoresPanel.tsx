@@ -46,17 +46,18 @@ import AssistantFormDialog from "./AssistantFormDialog";
 import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActions } from "./agentUi";
 import { ProviderKeyFields } from "./ProviderFieldSources";
 import { initialKeyChoice, keyChoiceIncomplete } from "./providerKeyChoice";
-import { formatTemplate, KEY_IN_URL_CONFIRMATION, parseTemplate, type TemplateObject } from "./templateJson";
+import { formatTemplate, KEY_IN_URL_CONFIRMATION, keyInUrlWord, parseTemplate, type TemplateObject } from "./templateJson";
+import { intlLocale, t } from "../../../i18n/index.ts";
 
 const KIND_LABELS: Record<VectorStoreKind, string> = {
-    lion: "Banco do Lion (pgvector)",
-    postgres: "PostgreSQL (pgvector)",
-    http: "Serviço HTTP",
+    get lion() { return t("Banco do Lion (pgvector)"); },
+    get postgres() { return t("PostgreSQL (pgvector)"); },
+    get http() { return t("Serviço HTTP"); },
 };
 
 const CALL_VIA_LABELS: Record<VectorStoreCallVia, string> = {
-    lion: "O Lion chama",
-    maquinas_ia: "As máquinas de IA chamam",
+    get lion() { return t("O Lion chama"); },
+    get maquinas_ia() { return t("As máquinas de IA chamam"); },
 };
 
 const POSTGRES_PLACEHOLDER = "postgresql://usuario@servidor:5432/banco";
@@ -89,28 +90,26 @@ const HTTP_SKELETON: TemplateObject = {
     },
 };
 
-const TEMPLATE_HELP = "Obrigatórias em operacoes: testar, gravar (com ponto e lote_maximo), buscar (com resultado.lista e resultado.id) "
-    + "e apagar_documento. Opcionais: criar_colecao e apagar_colecao. Marcadores: {{colecao}}, {{pontos}}, {{id}}, {{vetor}}, "
-    + "{{documento_id}}, {{limite}} e {chave}.";
+const templateHelp = () => t("Obrigatórias em operacoes: testar, gravar (com ponto e lote_maximo), buscar (com resultado.lista e resultado.id) e apagar_documento. Opcionais: criar_colecao e apagar_colecao. Marcadores: {{colecao}}, {{pontos}}, {{id}}, {{vetor}}, {{documento_id}}, {{limite}} e {chave}.");
 
 function postgresAddressError(address: string): string {
     const text = address.trim();
     if (!text) return "";
-    if (!/^postgres(ql)?:\/\/[^\s]+$/i.test(text)) return `Use um endereço como ${POSTGRES_PLACEHOLDER}.`;
-    if (/^postgres(ql)?:\/\/[^/@]*:[^/@]*@/i.test(text)) return "Tire a senha do endereço e informe no campo Senha.";
+    if (!/^postgres(ql)?:\/\/[^\s]+$/i.test(text)) return t("Use um endereço como {POSTGRES_PLACEHOLDER}.", { POSTGRES_PLACEHOLDER });
+    if (/^postgres(ql)?:\/\/[^/@]*:[^/@]*@/i.test(text)) return t("Tire a senha do endereço e informe no campo Senha.");
     return "";
 }
 
 function httpAddressError(address: string): string {
     const text = address.trim();
     if (!text || /^https?:\/\/[^\s]+$/i.test(text)) return "";
-    return "Use um endereço que comece com http:// ou https://.";
+    return t("Use um endereço que comece com http:// ou https://.");
 }
 
 function keyLabel(item: VectorStoreItem): string {
-    const secret = item.kind === "postgres" ? "Senha" : "Chave";
-    if (item.vault_field_name) return `${secret}: credencial ${item.vault_credential_name ?? "excluída"}, campo ${item.vault_field_name}`;
-    return item.has_api_key ? `${secret} salva` : `Sem ${secret.toLocaleLowerCase("pt-BR")}`;
+    const secret = item.kind === "postgres" ? t("Senha") : t("Chave");
+    if (item.vault_field_name) return t("{secret}: credencial {vault_credential_name}, campo {vault_field_name}", { secret, vault_credential_name: item.vault_credential_name ?? t("excluída"), vault_field_name: item.vault_field_name });
+    return item.has_api_key ? t("{secret} salva", { secret }) : t("Sem {secret}", { secret: secret.toLocaleLowerCase() });
 }
 
 function VectorStoreDialog({
@@ -146,7 +145,7 @@ function VectorStoreDialog({
     // A chave salva é de outro tipo: trocar o tipo pede a nova.
     const keyOwner = current && current.kind === kind ? current : null;
     const unlocking = http && keyInUrl && !(current?.kind === "http" && current.key_in_url);
-    const keyInUrlConfirmed = !unlocking || keyInUrlConfirmation.trim() === KEY_IN_URL_CONFIRMATION;
+    const keyInUrlConfirmed = !unlocking || keyInUrlConfirmation.trim() === keyInUrlWord();
     const urlError = http ? httpAddressError(baseUrl) : postgresAddressError(baseUrl);
     const parsed = parseTemplate(templateText);
     const incomplete = lion
@@ -185,7 +184,7 @@ function VectorStoreDialog({
             base_url: baseUrl.trim(),
             template: parsed.template ?? {},
             key_in_url: keyInUrl,
-            confirmation: unlocking ? keyInUrlConfirmation.trim() : null,
+            confirmation: unlocking ? KEY_IN_URL_CONFIRMATION : null,
             call_via: callVia,
             ...key,
         };
@@ -194,25 +193,25 @@ function VectorStoreDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-vector-store"
-            eyebrow={current ? "Editar banco de vetores" : "Novo banco de vetores"}
-            title={current ? current.name : "Cadastrar banco de vetores"}
+            eyebrow={current ? t("Editar banco de vetores") : t("Novo banco de vetores")}
+            title={current ? current.name : t("Cadastrar banco de vetores")}
             description={lion
-                ? "O banco do Lion é o pgvector instalado com o servidor. Só o nome pode mudar."
-                : "A senha ou chave fica criptografada no Lion e nunca aparece de novo nesta tela."}
-            submitLabel={current ? "Salvar banco" : "Cadastrar banco"}
-            errorTitle="Banco de vetores não salvo"
+                ? t("O banco do Lion é o pgvector instalado com o servidor. Só o nome pode mudar.")
+                : t("A senha ou chave fica criptografada no Lion e nunca aparece de novo nesta tela.")}
+            submitLabel={current ? t("Salvar banco") : t("Cadastrar banco")}
+            errorTitle={t("Banco de vetores não salvo")}
             submitDisabled={incomplete}
             onClose={onClose}
             onSubmit={() => onSave(payload())}
         >
-            <TextField id="assistant-vector-store-name" label="Nome" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
+            <TextField id="assistant-vector-store-name" label={t("Nome")} maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
             {!lion && (
                 <>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-vector-store-kind">Tipo</label>
+                        <label className="ui-field__label" htmlFor="assistant-vector-store-kind">{t("Tipo")}</label>
                         <PremiumSelect
                             id="assistant-vector-store-kind"
-                            aria-label="Tipo"
+                            aria-label={t("Tipo")}
                             value={kind}
                             onChange={(event) => changeKind(event.target.value === "http" ? "http" : "postgres")}
                         >
@@ -221,23 +220,23 @@ function VectorStoreDialog({
                         </PremiumSelect>
                         <p className="ui-field__description">
                             {http
-                                ? "Qualquer serviço de vetores com API HTTP. O molde abaixo diz como gravar, buscar e apagar."
-                                : "Outro servidor PostgreSQL. O banco precisa ter a extensão vector (pgvector) instalada."}
+                                ? t("Qualquer serviço de vetores com API HTTP. O molde abaixo diz como gravar, buscar e apagar.")
+                                : t("Outro servidor PostgreSQL. O banco precisa ter a extensão vector (pgvector) instalada.")}
                         </p>
                     </div>
                     {current && current.bases.length > 0 && kind !== current.kind && (
                         <FeedbackBanner
                             tone="warning"
-                            title="Banco em uso"
-                            message="Não dá para trocar o tipo de um banco que tem bases. Tire o banco das bases antes."
+                            title={t("Banco em uso")}
+                            message={t("Não dá para trocar o tipo de um banco que tem bases. Tire o banco das bases antes.")}
                         />
                     )}
                     <TextField
                         id="assistant-vector-store-url"
-                        label={http ? "Endereço base" : "Endereço"}
+                        label={http ? t("Endereço base") : t("Endereço")}
                         description={http
-                            ? "Endereço do serviço. O caminho de cada operação fica no molde."
-                            : "Sem senha no endereço. A senha vai no campo Senha, abaixo."}
+                            ? t("Endereço do serviço. O caminho de cada operação fica no molde.")
+                            : t("Sem senha no endereço. A senha vai no campo Senha, abaixo.")}
                         placeholder={http ? "https://servidor:6333" : POSTGRES_PLACEHOLDER}
                         maxLength={300}
                         required
@@ -253,21 +252,21 @@ function VectorStoreDialog({
                         credentials={credentials}
                         credentialsError={credentialsError}
                         onChange={setKeyChoice}
-                        secretLabel={http ? "Chave de API" : "Senha"}
+                        secretLabel={http ? t("Chave de API") : t("Senha")}
                         typedHint={http
-                            ? "Só se o serviço pedir. No molde, ela entra onde estiver escrito {chave}."
-                            : "Senha do usuário do endereço. Deixe vazio se o servidor não pede senha."}
+                            ? t("Só se o serviço pedir. No molde, ela entra onde estiver escrito {chave}.")
+                            : t("Senha do usuário do endereço. Deixe vazio se o servidor não pede senha.")}
                         fieldHint={http
-                            ? "No molde, a chave entra onde estiver escrito {chave}."
-                            : "O Lion usa o valor desse campo como senha do usuário do endereço."}
+                            ? t("No molde, a chave entra onde estiver escrito {chave}.")
+                            : t("O Lion usa o valor desse campo como senha do usuário do endereço.")}
                     />
                     {http && (
                         <>
                             <div className="ui-field">
-                                <label className="ui-field__label" htmlFor="assistant-vector-store-call-via">Quem chama o serviço</label>
+                                <label className="ui-field__label" htmlFor="assistant-vector-store-call-via">{t("Quem chama o serviço")}</label>
                                 <PremiumSelect
                                     id="assistant-vector-store-call-via"
-                                    aria-label="Quem chama o serviço"
+                                    aria-label={t("Quem chama o serviço")}
                                     value={callVia}
                                     onChange={(event) => setCallVia(event.target.value === "maquinas_ia" ? "maquinas_ia" : "lion")}
                                 >
@@ -275,36 +274,36 @@ function VectorStoreDialog({
                                     <option value="maquinas_ia">{CALL_VIA_LABELS.maquinas_ia}</option>
                                 </PremiumSelect>
                                 <p className="ui-field__description">
-                                    Escolha as máquinas de IA quando só elas alcançam o serviço (por exemplo, um serviço na nuvem e o Lion sem internet).
+                                    {t("Escolha as máquinas de IA quando só elas alcançam o serviço (por exemplo, um serviço na nuvem e o Lion sem internet).")}
                                 </p>
                             </div>
                             <div className="ui-field">
-                                <span className="ui-field__label" id="assistant-vector-store-presets-label">Molde pronto</span>
+                                <span className="ui-field__label" id="assistant-vector-store-presets-label">{t("Molde pronto")}</span>
                                 {presetsError ? (
                                     <p className="ui-field__description">{presetsError}</p>
                                 ) : presets.length === 0 ? (
                                     <p className="ui-field__description">
-                                        Ainda não há molde pronto. Comece pelo esqueleto e ajuste caminhos e campos conforme a documentação do serviço.
+                                        {t("Ainda não há molde pronto. Comece pelo esqueleto e ajuste caminhos e campos conforme a documentação do serviço.")}
                                     </p>
                                 ) : (
-                                    <p className="ui-field__description">Troca o molde abaixo por um ponto de partida editável.</p>
+                                    <p className="ui-field__description">{t("Troca o molde abaixo por um ponto de partida editável.")}</p>
                                 )}
                                 <div role="group" aria-labelledby="assistant-vector-store-presets-label" className="assistant-provider-presets">
                                     {presets.map((preset) => (
                                         <Button key={preset.id} variant="secondary" size="sm" onClick={() => applyPreset(preset)}>
-                                            {`Usar molde ${preset.name}`}
+                                            {t("Usar molde {name}", { name: preset.name })}
                                         </Button>
                                     ))}
                                     <Button variant="secondary" size="sm" onClick={() => setTemplateText(formatTemplate(HTTP_SKELETON))}>
-                                        Usar esqueleto
+                                        {t("Usar esqueleto")}
                                     </Button>
                                 </div>
                             </div>
                             <TextAreaField
                                 id="assistant-vector-store-template"
                                 containerClassName="assistant-provider-template"
-                                label="Molde (JSON)"
-                                description={TEMPLATE_HELP}
+                                label={t("Molde (JSON)")}
+                                description={templateHelp()}
                                 required
                                 rows={18}
                                 spellCheck={false}
@@ -314,8 +313,8 @@ function VectorStoreDialog({
                                 onChange={(event) => setTemplateText(event.target.value)}
                             />
                             <Switch
-                                label="Permitir chave no endereço"
-                                description="Só para serviços que não aceitam a chave em cabeçalho. Deixe desligado sempre que possível."
+                                label={t("Permitir chave no endereço")}
+                                description={t("Só para serviços que não aceitam a chave em cabeçalho. Deixe desligado sempre que possível.")}
                                 checked={keyInUrl}
                                 onChange={(event) => {
                                     setKeyInUrl(event.target.checked);
@@ -326,12 +325,12 @@ function VectorStoreDialog({
                                 <>
                                     <FeedbackBanner
                                         tone="warning"
-                                        title="A chave pode ficar gravada em logs e proxies"
-                                        message="No endereço, a chave pode aparecer em logs de proxies, firewalls e do próprio serviço. O Lion esconde a chave nos logs dele, mas não controla os outros. A liberação fica registrada na auditoria."
+                                        title={t("A chave pode ficar gravada em logs e proxies")}
+                                        message={t("No endereço, a chave pode aparecer em logs de proxies, firewalls e do próprio serviço. O Lion esconde a chave nos logs dele, mas não controla os outros. A liberação fica registrada na auditoria.")}
                                     />
                                     <TextField
                                         id="assistant-vector-store-key-in-url-confirmation"
-                                        label={`Digite ${KEY_IN_URL_CONFIRMATION} para confirmar`}
+                                        label={t("Digite {word} para confirmar", { word: keyInUrlWord() })}
                                         autoComplete="off"
                                         spellCheck={false}
                                         maxLength={40}
@@ -358,15 +357,15 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
     const [query, setQuery] = useState("");
     const stores = useMcpResource(baboonAssistantsApi.listVectorStores, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os bancos de vetores.",
+        errorMessage: t("Não foi possível carregar os bancos de vetores."),
     });
     const presets = useMcpResource(baboonAssistantsApi.vectorStoreTemplates, {
         enabled: canManage,
-        errorMessage: "Não foi possível carregar os moldes prontos.",
+        errorMessage: t("Não foi possível carregar os moldes prontos."),
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
         enabled: canManage,
-        errorMessage: "Não foi possível carregar as credenciais do Cofre.",
+        errorMessage: t("Não foi possível carregar as credenciais do Cofre."),
     });
     const list = stores.data ?? [];
 
@@ -381,12 +380,12 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
         try {
             const result = await baboonAssistantsApi.testVectorStore(item.id);
             if (String(result.status) === "error") {
-                setActionError(result.message || "O banco de vetores não respondeu como esperado.");
+                setActionError(result.message || t("O banco de vetores não respondeu como esperado."));
             } else {
-                notify({ title: "Banco de vetores funcionando", message: result.message, tone: "success" });
+                notify({ title: t("Banco de vetores funcionando"), message: result.message, tone: "success" });
             }
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível testar o banco de vetores."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível testar o banco de vetores.")));
         } finally {
             setTestingId(null);
         }
@@ -394,69 +393,69 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
 
     const remove = async (item: VectorStoreItem) => {
         if (item.bases.length > 0) {
-            setActionError(`Tire o banco destas bases antes de excluir: ${item.bases.join(", ")}.`);
+            setActionError(t("Tire o banco destas bases antes de excluir: {bases}.", { bases: item.bases.join(", ") }));
             return;
         }
         const accepted = await confirm({
-            title: "Excluir banco de vetores?",
-            description: "O cadastro e a senha ou chave salva serão apagados. Os vetores guardados no próprio banco não são apagados por esta ação.",
+            title: t("Excluir banco de vetores?"),
+            description: t("O cadastro e a senha ou chave salva serão apagados. Os vetores guardados no próprio banco não são apagados por esta ação."),
             detail: item.name,
-            confirmLabel: "Excluir banco",
+            confirmLabel: t("Excluir banco"),
             tone: "danger",
-            requireText: { expected: item.name, label: "Digite o nome do banco para confirmar" },
+            requireText: { expected: item.name, label: t("Digite o nome do banco para confirmar") },
         });
         if (!accepted) return;
         setActionError("");
         try {
             await baboonAssistantsApi.deleteVectorStore(item.id);
             stores.replace((current) => (current ?? []).filter((entry) => entry.id !== item.id));
-            notify({ title: "Banco de vetores excluído", message: item.name, tone: "success" });
+            notify({ title: t("Banco de vetores excluído"), message: item.name, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível excluir o banco de vetores."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível excluir o banco de vetores.")));
         }
     };
 
     const tabs = [
-        { id: "all" as const, label: "Todos", count: list.length },
-        { id: "available" as const, label: "Disponíveis", count: list.filter((item) => item.available).length },
-        { id: "unavailable" as const, label: "Indisponíveis", count: list.filter((item) => !item.available).length },
+        { id: "all" as const, label: t("Todos"), count: list.length },
+        { id: "available" as const, label: t("Disponíveis"), count: list.filter((item) => item.available).length },
+        { id: "unavailable" as const, label: t("Indisponíveis"), count: list.filter((item) => !item.available).length },
     ];
-    const term = query.trim().toLocaleLowerCase("pt-BR");
+    const term = query.trim().toLocaleLowerCase();
     const visible = list.filter((item) => {
         if (tab === "available" && !item.available) return false;
         if (tab === "unavailable" && item.available) return false;
-        return !term || `${item.name} ${item.base_url ?? ""} ${KIND_LABELS[item.kind]}`.toLocaleLowerCase("pt-BR").includes(term);
+        return !term || `${item.name} ${item.base_url ?? ""} ${KIND_LABELS[item.kind]}`.toLocaleLowerCase().includes(term);
     });
 
     return (
-        <section className="agent-page-section" aria-label="Bancos de vetores">
+        <section className="agent-page-section" aria-label={t("Bancos de vetores")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" busy={stores.loading} loadingLabel="Atualizando" onClick={() => void stores.reload()}>
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" busy={stores.loading} loadingLabel={t("Atualizando")} onClick={() => void stores.reload()}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
                 {canManage && (
                     <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
-                        <Plus size={15} aria-hidden="true" />Novo banco
+                        <Plus size={15} aria-hidden="true" />{t("Novo banco")}
                     </Button>
                 )}
             </AgentHeaderActions>
-            <p className="agent-page-lead">Onde as bases de conhecimento guardam os vetores da busca por significado. Cada base escolhe o seu banco.</p>
+            <p className="agent-page-lead">{t("Onde as bases de conhecimento guardam os vetores da busca por significado. Cada base escolhe o seu banco.")}</p>
             {stores.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Bancos de vetores desatualizados"
+                    title={t("Bancos de vetores desatualizados")}
                     message={stores.error}
-                    action={{ label: "Tentar de novo", onClick: stores.reload, busy: stores.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: stores.reload, busy: stores.loading }}
                 />
             )}
-            {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
+            {actionError && <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />}
             <AgentCatalogBar
-                tabsLabel="Situação do banco"
+                tabsLabel={t("Situação do banco")}
                 tabs={tabs}
                 activeTab={tab}
                 onTabChange={setTab}
-                searchLabel="Buscar banco"
-                searchPlaceholder="Nome, tipo ou endereço"
+                searchLabel={t("Buscar banco")}
+                searchPlaceholder={t("Nome, tipo ou endereço")}
                 query={query}
                 onQueryChange={setQuery}
             />
@@ -465,11 +464,11 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
                 <EmptyState
                     compact
                     icon={<Layers size={20} strokeWidth={1.8} />}
-                    title="Nenhum banco de vetores"
-                    description={canManage ? "Cadastre um banco para ligar a busca por significado nas bases." : "Ninguém cadastrou um banco de vetores ainda."}
+                    title={t("Nenhum banco de vetores")}
+                    description={canManage ? t("Cadastre um banco para ligar a busca por significado nas bases.") : t("Ninguém cadastrou um banco de vetores ainda.")}
                     action={canManage ? (
                         <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
-                            <Plus size={15} aria-hidden="true" />Novo banco
+                            <Plus size={15} aria-hidden="true" />{t("Novo banco")}
                         </Button>
                     ) : undefined}
                 />
@@ -477,12 +476,12 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
                 <EmptyState
                     compact
                     icon={<Layers size={20} strokeWidth={1.8} />}
-                    title="Nenhum banco encontrado"
-                    description="Tente outro nome ou outra aba."
-                    action={<Button variant="secondary" size="sm" onClick={() => { setQuery(""); setTab("all"); }}>Limpar filtros</Button>}
+                    title={t("Nenhum banco encontrado")}
+                    description={t("Tente outro nome ou outra aba.")}
+                    action={<Button variant="secondary" size="sm" onClick={() => { setQuery(""); setTab("all"); }}>{t("Limpar filtros")}</Button>}
                 />
             ) : (
-                <ul className="agent-grid agent-grid--grid" aria-busy={stores.loading} aria-label="Bancos de vetores">
+                <ul className="agent-grid agent-grid--grid" aria-busy={stores.loading} aria-label={t("Bancos de vetores")}>
                     {visible.map((item) => (
                         <AgentCard
                             key={item.id}
@@ -492,15 +491,15 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
                             title={item.name}
                             description={!item.available && item.unavailable_reason
                                 ? item.unavailable_reason
-                                : item.base_url || "Instalado com o Lion. Não precisa de endereço nem senha."}
+                                : item.base_url || t("Instalado com o Lion. Não precisa de endereço nem senha.")}
                             status={item.available
-                                ? { label: "Disponível", tone: "success" }
-                                : { label: "Indisponível", tone: "warning" }}
-                            flags={item.key_in_url ? [{ label: "Chave no endereço", tone: "warning" }] : undefined}
+                                ? { label: t("Disponível"), tone: "success" }
+                                : { label: t("Indisponível"), tone: "warning" }}
+                            flags={item.key_in_url ? [{ label: t("Chave no endereço"), tone: "warning" }] : undefined}
                             menu={canManage && item.kind !== "lion" ? (
                                 <AgentActionMenu
-                                    label={`Mais ações de ${item.name}`}
-                                    items={[{ label: "Excluir banco", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) }]}
+                                    label={t("Mais ações de {name}", { name: item.name })}
+                                    items={[{ label: t("Excluir banco"), icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) }]}
                                 />
                             ) : undefined}
                             details={(
@@ -509,20 +508,20 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
                                     {item.kind === "http" && <AgentChip icon={<Server size={13} aria-hidden="true" />}>{CALL_VIA_LABELS[item.call_via]}</AgentChip>}
                                     {item.kind !== "lion" && <AgentChip icon={<KeyRound size={13} aria-hidden="true" />}>{keyLabel(item)}</AgentChip>}
                                     <AgentChip icon={<BookOpen size={13} aria-hidden="true" />} title={item.bases.join(", ") || undefined}>
-                                        {item.bases.length > 0 ? `${item.bases.length} base(s)` : "Nenhuma base usa"}
+                                        {item.bases.length > 0 ? (item.bases.length === 1 ? t("{n} base", { n: item.bases.length }) : t("{n} bases", { n: item.bases.length })) : t("Nenhuma base usa")}
                                     </AgentChip>
                                 </div>
                             )}
                             primary={canManage ? (
-                                <Button variant="secondary" size="sm" busy={testingId === item.id} loadingLabel="Testando" onClick={() => void test(item)}>
-                                    <Plug size={15} aria-hidden="true" />Testar conexão
+                                <Button variant="secondary" size="sm" busy={testingId === item.id} loadingLabel={t("Testando")} onClick={() => void test(item)}>
+                                    <Plug size={15} aria-hidden="true" />{t("Testar conexão")}
                                 </Button>
                             ) : undefined}
                             actions={canManage ? (
                                 <IconButton
                                     size="sm"
-                                    label={`Editar ${item.name}`}
-                                    tooltip="Editar"
+                                    label={t("Editar {name}", { name: item.name })}
+                                    tooltip={t("Editar")}
                                     icon={<Pencil size={15} aria-hidden="true" />}
                                     onClick={() => openDialog(item)}
                                 />
@@ -548,11 +547,11 @@ export default function AssistantVectorStoresPanel({ canManage }: { canManage: b
                             const others = (current ?? []).filter((entry) => entry.id !== saved.id);
                             return [...others, saved].sort((a, b) => {
                                 if (a.kind === "lion" || b.kind === "lion") return a.kind === "lion" ? -1 : 1;
-                                return a.name.localeCompare(b.name, "pt-BR");
+                                return a.name.localeCompare(b.name, intlLocale());
                             });
                         });
                         setEditing(null);
-                        notify({ title: editing === "new" ? "Banco de vetores cadastrado" : "Banco de vetores salvo", message: saved.name, tone: "success" });
+                        notify({ title: editing === "new" ? t("Banco de vetores cadastrado") : t("Banco de vetores salvo"), message: saved.name, tone: "success" });
                     }}
                 />
             )}

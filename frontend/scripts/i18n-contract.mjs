@@ -7,10 +7,6 @@ import { findTexts, parse, sourceFiles, walk } from "./i18n-scan.mjs";
 
 /** Pastas ainda sem conversão. Vazio quando o produto inteiro estiver nos dois idiomas. */
 const PENDING = [
-  "src/components/baboon",
-  "src/hooks/baboon",
-  "src/pages/Baboon",
-  "src/pages/ComponentLab",
 ];
 /** Textos que ficam iguais de propósito: { "arquivo": ["texto"] }. */
 const { ALLOWED } = await import("./i18n-allowed.mjs");

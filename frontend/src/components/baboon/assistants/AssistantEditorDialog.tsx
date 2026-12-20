@@ -61,9 +61,10 @@ import { folderOptions, folderPath, formatFolderPath } from "./assistantFolders"
 import {
     AI_ROLE_LABELS,
     CAN_ACT_CONFIRMATION,
+    canActWord,
     CREATIVITY_MAX,
     CREATIVITY_MIN,
-    DATA_WARNING,
+    dataWarning,
     GUARDRAILS_MAX_CHARS,
     MEMORY_TURNS_DEFAULT,
     MEMORY_TURNS_MAX,
@@ -83,17 +84,18 @@ import AssistantFormDialog from "./AssistantFormDialog";
 import { CheckList } from "./AssistantFormParts";
 import { SOURCE_MODE_LABELS } from "./assistantFormat";
 import McpToolPicker from "./McpToolPicker";
+import { t } from "../../../i18n/index.ts";
 
 const OTHER_MODEL = "__other__";
 
 const SECTIONS = [
-    { key: "identity", title: "Identidade" },
-    { key: "instructions", title: "Instruções" },
-    { key: "model", title: "Modelo e saída" },
-    { key: "knowledge", title: "Conhecimento" },
-    { key: "tools", title: "Ferramentas" },
-    { key: "devices", title: "Dispositivos" },
-    { key: "protections", title: "Proteções" },
+    { key: "identity", get title() { return t("Identidade"); } },
+    { key: "instructions", get title() { return t("Instruções"); } },
+    { key: "model", get title() { return t("Modelo e saída"); } },
+    { key: "knowledge", get title() { return t("Conhecimento"); } },
+    { key: "tools", get title() { return t("Ferramentas"); } },
+    { key: "devices", get title() { return t("Dispositivos"); } },
+    { key: "protections", get title() { return t("Proteções"); } },
 ] as const;
 
 type SectionKey = (typeof SECTIONS)[number]["key"];
@@ -206,11 +208,11 @@ export default function AssistantEditorDialog({
 
     // Só pede a confirmação ao ligar; quem já age ou vai desligar não digita nada.
     const turningOn = acting && !wasActing;
-    const actingConfirmed = !turningOn || actingConfirmation.trim() === CAN_ACT_CONFIRMATION;
+    const actingConfirmed = !turningOn || actingConfirmation.trim() === canActWord();
     const maxToolCallsError = optionalNumberError(maxToolCalls, 1);
     const deadlineError = optionalNumberError(deadline, 10);
     const provider = providers.find((item) => item.id === providerId) ?? null;
-    const nameError = name.trim() ? "" : "Informe o nome.";
+    const nameError = name.trim() ? "" : t("Informe o nome.");
     const sourcesById = new Map(sources.map((source) => [source.id, source]));
     const selectedSources = sourceIds.map((id) => sourcesById.get(id)).filter((source): source is SourceItem => Boolean(source));
     const responderSource = selectedSources.find(sourceAnswersAlone) ?? null;
@@ -228,14 +230,14 @@ export default function AssistantEditorDialog({
     const creativityParsed = parseCreativity(creativity);
     const schemaParsed = outputFormat === "json" ? parseOutputSchema(schemaText) : { value: null, error: "" };
     const jsonBlocked = outputFormat === "json" && sessionProvider && !responderSource;
-    const modelOtherError = modelChoice.select === OTHER_MODEL && !modelChoice.other.trim() ? "Digite o nome do modelo, ou escolha outra opção." : "";
+    const modelOtherError = modelChoice.select === OTHER_MODEL && !modelChoice.other.trim() ? t("Digite o nome do modelo, ou escolha outra opção.") : "";
     const effectiveModel = modelChoice.select === ""
         ? null
         : modelChoice.select === OTHER_MODEL ? modelChoice.other.trim() || null : modelChoice.select;
     const guardrailsEditable = canManage && defaultGuardrails !== null;
     const guardrailsIsDefault = defaultGuardrails !== null && guardrailsPayload(guardrails, defaultGuardrails) === null;
-    const guardrailsError = guardrails.trim().length > GUARDRAILS_MAX_CHARS ? `Use no máximo ${GUARDRAILS_MAX_CHARS} caracteres.` : "";
-    const fallbackOtherError = fallbackChoice.select === OTHER_MODEL && !fallbackChoice.other.trim() ? "Digite o nome do modelo reserva, ou escolha outra opção." : "";
+    const guardrailsError = guardrails.trim().length > GUARDRAILS_MAX_CHARS ? t("Use no máximo {GUARDRAILS_MAX_CHARS} caracteres.", { GUARDRAILS_MAX_CHARS }) : "";
+    const fallbackOtherError = fallbackChoice.select === OTHER_MODEL && !fallbackChoice.other.trim() ? t("Digite o nome do modelo reserva, ou escolha outra opção.") : "";
     const effectiveFallback = fallbackChoice.select === ""
         ? null
         : fallbackChoice.select === OTHER_MODEL ? fallbackChoice.other.trim() || null : fallbackChoice.select;
@@ -249,14 +251,14 @@ export default function AssistantEditorDialog({
     const hiddenKnowledgeIds = knowledgeIds.filter((id) => !basesById.has(id));
     const knowledgeItems = [
         ...knowledgeBases.map((base) => ({ id: base.id, name: base.name })),
-        ...hiddenKnowledgeIds.map((id) => ({ id, name: `Base nº ${id}` })),
+        ...hiddenKnowledgeIds.map((id) => ({ id, name: t("Base nº {id}", { id }) })),
     ];
     // Base que recebe arquivos: precisa poder contribuir; a já escolhida fica na lista.
     const fileBases = knowledgeBases.filter(
         (base) => base.my_level === "contribuir" || base.my_level === "promover" || base.id === current?.chat_files_base_id,
     );
     const chatFilesBaseMissing = chatFilesBaseId !== null && !fileBases.some((base) => base.id === chatFilesBaseId);
-    const chatFilesError = chatFilesMode === "base" && chatFilesBaseId === null ? "Escolha a base que recebe os arquivos." : "";
+    const chatFilesError = chatFilesMode === "base" && chatFilesBaseId === null ? t("Escolha a base que recebe os arquivos.") : "";
     const mcpKnown = new Set((mcpServers ?? []).map((server) => server.id));
     const mcpMissing = mcpServers !== null && mcpLinks.some((link) => !mcpKnown.has(link.server_id));
     const ownerKnown = ownerId === null || (owners ?? []).some((owner) => owner.id === ownerId);
@@ -297,7 +299,7 @@ export default function AssistantEditorDialog({
             max_tool_calls: optionalNumber(maxToolCalls),
             answer_deadline_seconds: optionalNumber(deadline),
             can_act: acting,
-            confirmation: turningOn ? actingConfirmation.trim() : null,
+            confirmation: turningOn ? CAN_ACT_CONFIRMATION : null,
             ai_device_ids: aiDeviceIds,
             // Fonte que responde sozinha não usa modelo nem formato do Lion.
             model: responderSource ? null : effectiveModel,
@@ -334,18 +336,18 @@ export default function AssistantEditorDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-editor"
-            eyebrow={current ? "Editar agente" : "Novo agente"}
-            title={current ? current.name : "Criar agente"}
-            description="Preencha as 7 seções. Salvar muda só o rascunho; para quem conversa usar, publique no catálogo."
-            submitLabel={current ? "Salvar agente" : "Criar agente"}
-            errorTitle="Agente não salvo"
+            eyebrow={current ? t("Editar agente") : t("Novo agente")}
+            title={current ? current.name : t("Criar agente")}
+            description={t("Preencha as 7 seções. Salvar muda só o rascunho; para quem conversa usar, publique no catálogo.")}
+            submitLabel={current ? t("Salvar agente") : t("Criar agente")}
+            errorTitle={t("Agente não salvo")}
             submitDisabled={blocked}
             wide
             onClose={onClose}
             onSubmit={() => onSave(payload(), { thenTest: false })}
-            secondarySubmit={{ label: "Salvar e testar", onSubmit: () => onSave(payload(), { thenTest: true }) }}
+            secondarySubmit={{ label: t("Salvar e testar"), onSubmit: () => onSave(payload(), { thenTest: true }) }}
         >
-            <nav className="assistant-editor__nav" aria-label="Seções do agente">
+            <nav className="assistant-editor__nav" aria-label={t("Seções do agente")}>
                 {SECTIONS.map((section, index) => (
                     <Button key={section.key} variant="ghost" size="sm" onClick={() => goTo(section.key)}>
                         {`${index + 1}. ${section.title}`}
@@ -353,10 +355,10 @@ export default function AssistantEditorDialog({
                 ))}
             </nav>
             <div className="assistant-editor__sections">
-                <EditorSection sectionKey="identity" number={1} hint="Como o agente aparece, onde fica e quem pode usar.">
+                <EditorSection sectionKey="identity" number={1} hint={t("Como o agente aparece, onde fica e quem pode usar.")}>
                     <TextField
                         id="assistant-editor-name"
-                        label="Nome"
+                        label={t("Nome")}
                         maxLength={80}
                         required
                         value={name}
@@ -365,15 +367,15 @@ export default function AssistantEditorDialog({
                     />
                     <TextField
                         id="assistant-editor-description"
-                        label="Descrição"
-                        description="Aparece para quem conversa com o agente."
+                        label={t("Descrição")}
+                        description={t("Aparece para quem conversa com o agente.")}
                         maxLength={500}
                         value={description}
                         onChange={(event) => setDescription(event.target.value)}
                     />
                     <fieldset className="agent-icon-picker">
-                        <legend>Ícone</legend>
-                        <p className="mcp-role-picker__hint">Aparece no catálogo e no chat.</p>
+                        <legend>{t("Ícone")}</legend>
+                        <p className="mcp-role-picker__hint">{t("Aparece no catálogo e no chat.")}</p>
                         <div className="agent-icon-picker__grid">
                             {AGENT_ICONS.map(({ name: iconName, label, Icon }) => (
                                 <label key={iconName} className="agent-icon-picker__option" title={label}>
@@ -393,44 +395,44 @@ export default function AssistantEditorDialog({
                         </div>
                     </fieldset>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-editor-owner">Responsável</label>
+                        <label className="ui-field__label" htmlFor="assistant-editor-owner">{t("Responsável")}</label>
                         {owners === null ? (
                             <p className="ui-field__description" id="assistant-editor-owner">
-                                {`${current?.owner_name ?? "Sem responsável"}. A lista de usuários não carregou; o responsável fica como está.`}
+                                {t("{owner_name}. A lista de usuários não carregou; o responsável fica como está.", { owner_name: current?.owner_name ?? "Sem responsável" })}
                             </p>
                         ) : (
                             <>
                                 <PremiumSelect
                                     id="assistant-editor-owner"
-                                    aria-label="Responsável"
+                                    aria-label={t("Responsável")}
                                     aria-describedby="assistant-editor-owner-hint"
                                     value={ownerId === null ? "" : String(ownerId)}
                                     onChange={(event) => setOwnerId(event.target.value ? Number(event.target.value) : null)}
                                 >
-                                    <option value="">{current ? "Sem responsável" : "Eu (quem cria)"}</option>
+                                    <option value="">{current ? t("Sem responsável") : t("Eu (quem cria)")}</option>
                                     {!ownerKnown && ownerId !== null && (
-                                        <option value={ownerId}>{`${current?.owner_name ?? `Usuário nº ${ownerId}`} (inativo)`}</option>
+                                        <option value={ownerId}>{t("{name} (inativo)", { name: current?.owner_name ?? t("Usuário nº {ownerId}", { ownerId }) })}</option>
                                     )}
                                     {owners.map((owner) => (
                                         <option key={owner.id} value={owner.id}>{owner.name}</option>
                                     ))}
                                 </PremiumSelect>
                                 <p className="ui-field__description" id="assistant-editor-owner-hint">
-                                    Quem responde pelo agente. Aparece no catálogo e na auditoria.
+                                    {t("Quem responde pelo agente. Aparece no catálogo e na auditoria.")}
                                 </p>
                             </>
                         )}
                     </div>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-editor-folder">Pasta</label>
+                        <label className="ui-field__label" htmlFor="assistant-editor-folder">{t("Pasta")}</label>
                         <PremiumSelect
                             id="assistant-editor-folder"
-                            aria-label="Pasta"
+                            aria-label={t("Pasta")}
                             aria-describedby="assistant-editor-folder-path"
                             value={folderId === null ? "" : String(folderId)}
                             onChange={(event) => setFolderId(event.target.value ? Number(event.target.value) : null)}
                         >
-                            <option value="">Sem pasta</option>
+                            <option value="">{t("Sem pasta")}</option>
                             {options.map((option) => (
                                 <option key={option.id} value={option.id}>
                                     {`${"— ".repeat(Math.min(option.depth, 4))}${option.name}`}
@@ -438,32 +440,32 @@ export default function AssistantEditorDialog({
                             ))}
                         </PremiumSelect>
                         <p className="ui-field__description" id="assistant-editor-folder-path">
-                            {`Fica em: ${formatFolderPath(folderPath(folders, folderId))}`}
+                            {t("Fica em: {formatFolderPath}", { formatFolderPath: formatFolderPath(folderPath(folders, folderId)) })}
                         </p>
                     </div>
                     <CheckList
-                        legend="Perfis que podem usar"
-                        hint="A pessoa também precisa da permissão Assistants:use."
-                        empty="Nenhum perfil de acesso cadastrado."
+                        legend={t("Perfis que podem usar")}
+                        hint={t("A pessoa também precisa da permissão Assistants:use.")}
+                        empty={t("Nenhum perfil de acesso cadastrado.")}
                         items={roles}
                         selected={roleIds}
                         onChange={setRoleIds}
                     />
                     {roleIds.length === 0 && (
-                        <p className="mcp-role-picker__warning" role="status">Sem perfis, ninguém consegue usar este agente.</p>
+                        <p className="mcp-role-picker__warning" role="status">{t("Sem perfis, ninguém consegue usar este agente.")}</p>
                     )}
                 </EditorSection>
 
                 <EditorSection sectionKey="instructions" number={2}>
                     {responderSource ? (
                         <p className="assistant-step__hint">
-                            {`Numa fonte do tipo "${SOURCE_MODE_LABELS.responder}", o jeito de responder fica no código da fonte. Para mudar, a TI publica uma versão nova do ZIP.`}
+                            {t("Numa fonte do tipo \"{responder}\", o jeito de responder fica no código da fonte. Para mudar, a TI publica uma versão nova do ZIP.", { responder: SOURCE_MODE_LABELS.responder })}
                         </p>
                     ) : (
                         <TextAreaField
                             id="assistant-editor-instructions"
-                            label="Instruções"
-                            description="Regras deste agente. Ex.: Responda só com o que estiver nos documentos. Se não encontrar, diga que não encontrou e indique o contato do RH. Sem uma regra assim, a IA pode completar com conhecimento geral, avisando que não é regra da empresa."
+                            label={t("Instruções")}
+                            description={t("Regras deste agente. Ex.: Responda só com o que estiver nos documentos. Se não encontrar, diga que não encontrou e indique o contato do RH. Sem uma regra assim, a IA pode completar com conhecimento geral, avisando que não é regra da empresa.")}
                             rows={6}
                             maxLength={8000}
                             value={instructions}
@@ -471,28 +473,28 @@ export default function AssistantEditorDialog({
                         />
                     )}
                     <fieldset className="mcp-role-picker agent-prompts">
-                        <legend>Perguntas prontas</legend>
+                        <legend>{t("Perguntas prontas")}</legend>
                         <p className="mcp-role-picker__hint">
-                            {`Botões que aparecem no começo da conversa. Até ${STARTER_PROMPTS_MAX}, com até ${STARTER_PROMPT_MAX_CHARS} caracteres cada.`}
+                            {t("Botões que aparecem no começo da conversa. Até {STARTER_PROMPTS_MAX}, com até {STARTER_PROMPT_MAX_CHARS} caracteres cada.", { STARTER_PROMPTS_MAX, STARTER_PROMPT_MAX_CHARS })}
                         </p>
-                        {starterPrompts.length === 0 && <p className="assistant-step__hint">Nenhuma pergunta pronta.</p>}
+                        {starterPrompts.length === 0 && <p className="assistant-step__hint">{t("Nenhuma pergunta pronta.")}</p>}
                         {starterPrompts.map((prompt, index) => (
                             <div key={index} className="agent-prompts__row">
                                 <TextField
                                     id={`assistant-editor-prompt-${index}`}
-                                    label={`Pergunta ${index + 1}`}
+                                    label={t("Pergunta {index}", { index: index + 1 })}
                                     maxLength={STARTER_PROMPT_MAX_CHARS + 20}
                                     value={prompt}
-                                    error={prompt.trim().length > STARTER_PROMPT_MAX_CHARS ? `Use até ${STARTER_PROMPT_MAX_CHARS} caracteres.` : ""}
+                                    error={prompt.trim().length > STARTER_PROMPT_MAX_CHARS ? t("Use até {STARTER_PROMPT_MAX_CHARS} caracteres.", { STARTER_PROMPT_MAX_CHARS }) : ""}
                                     onChange={(event) => setStarterPrompts(starterPrompts.map((item, i) => (i === index ? event.target.value : item)))}
                                 />
                                 <Button
                                     variant="ghost"
                                     size="sm"
-                                    aria-label={`Remover pergunta ${index + 1}`}
+                                    aria-label={t("Remover pergunta {index}", { index: index + 1 })}
                                     onClick={() => setStarterPrompts(starterPrompts.filter((_, i) => i !== index))}
                                 >
-                                    Remover
+                                    {t("Remover")}
                                 </Button>
                             </div>
                         ))}
@@ -503,38 +505,38 @@ export default function AssistantEditorDialog({
                                 disabled={starterPrompts.length >= STARTER_PROMPTS_MAX}
                                 onClick={() => setStarterPrompts([...starterPrompts, ""])}
                             >
-                                Adicionar pergunta
+                                {t("Adicionar pergunta")}
                             </Button>
                         </div>
                         {promptsError && <p className="mcp-role-picker__warning" role="status">{promptsError}</p>}
                     </fieldset>
                 </EditorSection>
 
-                <EditorSection sectionKey="model" number={3} hint="Quem escreve a resposta, com qual modelo e em qual formato.">
+                <EditorSection sectionKey="model" number={3} hint={t("Quem escreve a resposta, com qual modelo e em qual formato.")}>
                     {responderSource ? (
                         <>
                             <div className="assistant-mode" role="status" aria-live="polite">
-                                <strong>{`A fonte "${responderSource.name}" responde sozinha`}</strong>
-                                <p>O código dela escreve a resposta com a IA dele. Provedor, modelo e formato do Lion não são usados.</p>
+                                <strong>{t("A fonte \"{name}\" responde sozinha", { name: responderSource.name })}</strong>
+                                <p>{t("O código dela escreve a resposta com a IA dele. Provedor, modelo e formato do Lion não são usados.")}</p>
                                 <p>
                                     {responderSource.vault_credential_name
-                                        ? `A chave que o código usa fica no Cofre, na credencial "${responderSource.vault_credential_name}".`
-                                        : "A fonte não tem credencial do Cofre. Se o código precisa de chave, ligue uma em Fontes de conhecimento > Editar."}
+                                        ? t("A chave que o código usa fica no Cofre, na credencial \"{vault_credential_name}\".", { vault_credential_name: responderSource.vault_credential_name })
+                                        : t("A fonte não tem credencial do Cofre. Se o código precisa de chave, ligue uma em Fontes de conhecimento > Editar.")}
                                 </p>
                             </div>
-                            <FeedbackBanner tone="warning" title="Dados enviados pelo código da fonte" message={DATA_WARNING} />
+                            <FeedbackBanner tone="warning" title={t("Dados enviados pelo código da fonte")} message={dataWarning()} />
                         </>
                     ) : (
                         <>
                             <div className="ui-field">
-                                <label className="ui-field__label" htmlFor="assistant-editor-provider">Provedor de IA</label>
+                                <label className="ui-field__label" htmlFor="assistant-editor-provider">{t("Provedor de IA")}</label>
                                 <PremiumSelect
                                     id="assistant-editor-provider"
-                                    aria-label="Provedor de IA"
+                                    aria-label={t("Provedor de IA")}
                                     value={providerId === null ? "" : String(providerId)}
                                     onChange={(event) => changeProvider(event.target.value ? Number(event.target.value) : null)}
                                 >
-                                    <option value="">Nenhum (não pode ser publicado)</option>
+                                    <option value="">{t("Nenhum (não pode ser publicado)")}</option>
                                     {providers.map((item) => (
                                         <option key={item.id} value={item.id}>{`${item.name} · ${item.model}`}</option>
                                     ))}
@@ -543,36 +545,36 @@ export default function AssistantEditorDialog({
                             {provider?.runs_in_cloud && (
                                 <FeedbackBanner
                                     tone="warning"
-                                    title="Este provedor roda na nuvem"
-                                    message={`Trechos dos arquivos das fontes e as perguntas serão enviados a ${provider.name} para gerar as respostas.`}
+                                    title={t("Este provedor roda na nuvem")}
+                                    message={t("Trechos dos arquivos das fontes e as perguntas serão enviados a {name} para gerar as respostas.", { name: provider.name })}
                                 />
                             )}
                             <div className="assistant-limits">
                                 <div className="ui-field">
-                                    <label className="ui-field__label" htmlFor="assistant-editor-model">Modelo</label>
+                                    <label className="ui-field__label" htmlFor="assistant-editor-model">{t("Modelo")}</label>
                                     <PremiumSelect
                                         id="assistant-editor-model"
-                                        aria-label="Modelo"
+                                        aria-label={t("Modelo")}
                                         aria-describedby="assistant-editor-model-hint"
                                         value={modelChoice.select}
                                         onChange={(event) => setModelChoice({ select: event.target.value, other: modelChoice.other })}
                                     >
-                                        <option value="">{provider ? `Do provedor (${provider.model})` : "Do provedor"}</option>
+                                        <option value="">{provider ? t("Do provedor ({model})", { model: provider.model }) : t("Do provedor")}</option>
                                         {(provider?.model_options ?? []).map((option) => (
                                             <option key={option} value={option}>{option}</option>
                                         ))}
-                                        <option value={OTHER_MODEL}>Outro (digitar)</option>
+                                        <option value={OTHER_MODEL}>{t("Outro (digitar)")}</option>
                                     </PremiumSelect>
                                     <p className="ui-field__description" id="assistant-editor-model-hint">
                                         {provider && provider.model_options.length === 0
-                                            ? "Este provedor não tem lista de modelos. Quem configura provedores pode montar a lista na página Provedores de IA."
-                                            : "A lista vem do cadastro do provedor."}
+                                            ? t("Este provedor não tem lista de modelos. Quem configura provedores pode montar a lista na página Provedores de IA.")
+                                            : t("A lista vem do cadastro do provedor.")}
                                     </p>
                                 </div>
                                 <TextField
                                     id="assistant-editor-creativity"
-                                    label="Criatividade (opcional)"
-                                    description={`De ${CREATIVITY_MIN} a ${CREATIVITY_MAX}. Menor: respostas mais previsíveis. Vazio: o provedor decide.`}
+                                    label={t("Criatividade (opcional)")}
+                                    description={t("De {CREATIVITY_MIN} a {CREATIVITY_MAX}. Menor: respostas mais previsíveis. Vazio: o provedor decide.", { CREATIVITY_MIN, CREATIVITY_MAX })}
                                     inputMode="decimal"
                                     maxLength={4}
                                     value={creativity}
@@ -583,8 +585,8 @@ export default function AssistantEditorDialog({
                             {modelChoice.select === OTHER_MODEL && (
                                 <TextField
                                     id="assistant-editor-model-other"
-                                    label="Nome do modelo"
-                                    description="Exatamente como o provedor chama. Ex.: claude-opus-5-5, gpt-5, llama3.1"
+                                    label={t("Nome do modelo")}
+                                    description={t("Exatamente como o provedor chama. Ex.: claude-opus-5-5, gpt-5, llama3.1")}
                                     maxLength={200}
                                     spellCheck={false}
                                     autoComplete="off"
@@ -595,32 +597,32 @@ export default function AssistantEditorDialog({
                             )}
                             {creativity.trim() && provider && !usesCreativity(provider) && (
                                 <p className="mcp-role-picker__warning" role="status">
-                                    {`O molde do provedor "${provider.name}" não usa {{criatividade}}: o valor fica salvo, mas não muda a resposta.`}
+                                    {t("O molde do provedor \"{name}\" não usa {{criatividade}}: o valor fica salvo, mas não muda a resposta.", { name: provider.name })}
                                 </p>
                             )}
                             <div className="ui-field">
-                                <label className="ui-field__label" htmlFor="assistant-editor-fallback">Modelo reserva (opcional)</label>
+                                <label className="ui-field__label" htmlFor="assistant-editor-fallback">{t("Modelo reserva (opcional)")}</label>
                                 <PremiumSelect
                                     id="assistant-editor-fallback"
-                                    aria-label="Modelo reserva"
+                                    aria-label={t("Modelo reserva")}
                                     aria-describedby="assistant-editor-fallback-hint"
                                     value={fallbackChoice.select}
                                     onChange={(event) => setFallbackChoice({ select: event.target.value, other: fallbackChoice.other })}
                                 >
-                                    <option value="">Sem reserva</option>
+                                    <option value="">{t("Sem reserva")}</option>
                                     {(provider?.model_options ?? []).map((option) => (
                                         <option key={option} value={option}>{option}</option>
                                     ))}
-                                    <option value={OTHER_MODEL}>Outro (digitar)</option>
+                                    <option value={OTHER_MODEL}>{t("Outro (digitar)")}</option>
                                 </PremiumSelect>
                                 <p className="ui-field__description" id="assistant-editor-fallback-hint">
-                                    Se o modelo principal estourar o tempo, bater no limite do provedor ou ficar fora do ar, o Lion tenta 1 vez com este, no tempo que sobrar. Chave errada ou resposta inválida não trocam de modelo.
+                                    {t("Se o modelo principal estourar o tempo, bater no limite do provedor ou ficar fora do ar, o Lion tenta 1 vez com este, no tempo que sobrar. Chave errada ou resposta inválida não trocam de modelo.")}
                                 </p>
                             </div>
                             {fallbackChoice.select === OTHER_MODEL && (
                                 <TextField
                                     id="assistant-editor-fallback-other"
-                                    label="Nome do modelo reserva"
+                                    label={t("Nome do modelo reserva")}
                                     maxLength={200}
                                     spellCheck={false}
                                     autoComplete="off"
@@ -631,7 +633,7 @@ export default function AssistantEditorDialog({
                             )}
                             {sessionProvider ? (
                                 <p className="assistant-step__hint">
-                                    Este provedor trabalha em sessão: a conversa fica nele, então não há provedores reserva.
+                                    {t("Este provedor trabalha em sessão: a conversa fica nele, então não há provedores reserva.")}
                                 </p>
                             ) : (
                                 <AssistantFallbackProviders
@@ -642,7 +644,7 @@ export default function AssistantEditorDialog({
                                 />
                             )}
                             <fieldset className="assistant-editor__choice">
-                                <legend>Formato da resposta</legend>
+                                <legend>{t("Formato da resposta")}</legend>
                                 <label className="mcp-role-option">
                                     <input
                                         type="radio"
@@ -650,7 +652,7 @@ export default function AssistantEditorDialog({
                                         checked={outputFormat === "text"}
                                         onChange={() => setOutputFormat("text")}
                                     />
-                                    <span>Texto livre</span>
+                                    <span>{t("Texto livre")}</span>
                                 </label>
                                 <label className="mcp-role-option">
                                     <input
@@ -661,25 +663,25 @@ export default function AssistantEditorDialog({
                                         onChange={() => setOutputFormat("json")}
                                     />
                                     <span>
-                                        JSON
+                                        {t("JSON")}
                                         <small className="assistant-option-note">
                                             {sessionProvider
-                                                ? "Indisponível: este provedor trabalha em sessão e não devolve JSON conferido."
-                                                : "O Lion confere a resposta e, se vier errada, pede 1 conserto à IA."}
+                                                ? t("Indisponível: este provedor trabalha em sessão e não devolve JSON conferido.")
+                                                : t("O Lion confere a resposta e, se vier errada, pede 1 conserto à IA.")}
                                         </small>
                                     </span>
                                 </label>
                             </fieldset>
                             {jsonBlocked && (
                                 <p className="mcp-role-picker__warning" role="status">
-                                    Este provedor trabalha em sessão e não devolve JSON conferido. Use texto livre ou escolha outro provedor.
+                                    {t("Este provedor trabalha em sessão e não devolve JSON conferido. Use texto livre ou escolha outro provedor.")}
                                 </p>
                             )}
                             {outputFormat === "json" && (
                                 <TextAreaField
                                     id="assistant-editor-schema"
-                                    label="Esquema da resposta (opcional)"
-                                    description='JSON Schema com "type": "object". Vazio: aceita qualquer objeto JSON. Até 16 KB.'
+                                    label={t("Esquema da resposta (opcional)")}
+                                    description={t("JSON Schema com \"type\": \"object\". Vazio: aceita qualquer objeto JSON. Até 16 KB.")}
                                     className="assistant-code-input"
                                     rows={6}
                                     spellCheck={false}
@@ -691,11 +693,11 @@ export default function AssistantEditorDialog({
                         </>
                     )}
                     <fieldset className="assistant-editor__choice">
-                        <legend>Memória da conversa</legend>
+                        <legend>{t("Memória da conversa")}</legend>
                         {([
-                            ["none", "Sem memória", "Cada pergunta vai sozinha. A IA não vê as mensagens anteriores."],
-                            ["turns", "Últimas mensagens", "A IA vê as últimas perguntas e respostas da conversa."],
-                            ["summary", "Resumo", "A IA vê as últimas mensagens e um resumo do que veio antes. Fazer o resumo gasta uma chamada à IA."],
+                            ["none", t("Sem memória"), t("Cada pergunta vai sozinha. A IA não vê as mensagens anteriores.")],
+                            ["turns", t("Últimas mensagens"), t("A IA vê as últimas perguntas e respostas da conversa.")],
+                            ["summary", t("Resumo"), t("A IA vê as últimas mensagens e um resumo do que veio antes. Fazer o resumo gasta uma chamada à IA.")],
                         ] as const).map(([value, label, note]) => (
                             <label key={value} className="mcp-role-option">
                                 <input
@@ -714,8 +716,8 @@ export default function AssistantEditorDialog({
                     {memoryMode !== "none" && (
                         <TextField
                             id="assistant-editor-memory-turns"
-                            label="Mensagens lembradas (opcional)"
-                            description={`Pares de pergunta e resposta, de 1 a ${MEMORY_TURNS_MAX}. Vazio: ${MEMORY_TURNS_DEFAULT}.`}
+                            label={t("Mensagens lembradas (opcional)")}
+                            description={t("Pares de pergunta e resposta, de 1 a {MEMORY_TURNS_MAX}. Vazio: {MEMORY_TURNS_DEFAULT}.", { MEMORY_TURNS_MAX, MEMORY_TURNS_DEFAULT })}
                             inputMode="numeric"
                             maxLength={2}
                             value={memoryTurns}
@@ -725,23 +727,23 @@ export default function AssistantEditorDialog({
                     )}
                 </EditorSection>
 
-                <EditorSection sectionKey="knowledge" number={4} hint="Bases de documentos que o Lion busca e fontes (código Python) que o agente consulta.">
+                <EditorSection sectionKey="knowledge" number={4} hint={t("Bases de documentos que o Lion busca e fontes (código Python) que o agente consulta.")}>
                     <CheckList
-                        legend="Bases de conhecimento"
-                        hint="O Lion busca os trechos das bases marcadas e manda junto com a pergunta. A resposta cita o documento e a página."
-                        empty="Nenhuma base que você possa ler. Crie uma na página Conhecimento."
+                        legend={t("Bases de conhecimento")}
+                        hint={t("O Lion busca os trechos das bases marcadas e manda junto com a pergunta. A resposta cita o documento e a página.")}
+                        empty={t("Nenhuma base que você possa ler. Crie uma na página Conhecimento.")}
                         items={knowledgeItems}
                         selected={knowledgeIds}
                         onChange={setKnowledgeIds}
                         noteFor={(item) => {
                             const base = basesById.get(item.id);
-                            if (!base) return "Você não lê esta base, ou ela foi apagada. Continua ligada até alguém desmarcar.";
+                            if (!base) return t("Você não lê esta base, ou ela foi apagada. Continua ligada até alguém desmarcar.");
                             const ready = base.documents.pronta ?? 0;
-                            return `${ready} ${ready === 1 ? "documento pronto" : "documentos prontos"}.`;
+                            return `${ready} ${ready === 1 ? t("documento pronto") : t("documentos prontos")}.`;
                         }}
                     />
                     <fieldset className="assistant-editor__choice">
-                        <legend>Arquivos anexados no chat</legend>
+                        <legend>{t("Arquivos anexados no chat")}</legend>
                         <label className="mcp-role-option">
                             <input
                                 type="radio"
@@ -750,8 +752,8 @@ export default function AssistantEditorDialog({
                                 onChange={() => setChatFilesMode("request")}
                             />
                             <span>
-                                Só no pedido
-                                <small className="assistant-option-note">O arquivo vale só para a conversa de quem anexou e vence no prazo das Configurações.</small>
+                                {t("Só no pedido")}
+                                <small className="assistant-option-note">{t("O arquivo vale só para a conversa de quem anexou e vence no prazo das Configurações.")}</small>
                             </span>
                         </label>
                         <label className="mcp-role-option">
@@ -763,26 +765,26 @@ export default function AssistantEditorDialog({
                                 onChange={() => setChatFilesMode("base")}
                             />
                             <span>
-                                Guardar numa base
+                                {t("Guardar numa base")}
                                 <small className="assistant-option-note">
                                     {fileBases.length === 0
-                                        ? "Indisponível: você não pode contribuir em nenhuma base."
-                                        : "Todo arquivo anexado também entra na base escolhida e fica visível para quem lê a base."}
+                                        ? t("Indisponível: você não pode contribuir em nenhuma base.")
+                                        : t("Todo arquivo anexado também entra na base escolhida e fica visível para quem lê a base.")}
                                 </small>
                             </span>
                         </label>
                     </fieldset>
                     {chatFilesMode === "base" && (
                         <div className="ui-field">
-                            <label className="ui-field__label" htmlFor="assistant-editor-chat-files-base">Base que recebe os arquivos</label>
+                            <label className="ui-field__label" htmlFor="assistant-editor-chat-files-base">{t("Base que recebe os arquivos")}</label>
                             <PremiumSelect
                                 id="assistant-editor-chat-files-base"
-                                aria-label="Base que recebe os arquivos"
+                                aria-label={t("Base que recebe os arquivos")}
                                 value={chatFilesBaseId === null ? "" : String(chatFilesBaseId)}
                                 onChange={(event) => setChatFilesBaseId(event.target.value ? Number(event.target.value) : null)}
                             >
-                                <option value="">Escolha uma base</option>
-                                {chatFilesBaseMissing && <option value={chatFilesBaseId}>{`Base nº ${chatFilesBaseId}`}</option>}
+                                <option value="">{t("Escolha uma base")}</option>
+                                {chatFilesBaseMissing && <option value={chatFilesBaseId}>{t("Base nº {chatFilesBaseId}", { chatFilesBaseId })}</option>}
                                 {fileBases.map((base) => (
                                     <option key={base.id} value={base.id}>{base.name}</option>
                                 ))}
@@ -793,31 +795,31 @@ export default function AssistantEditorDialog({
                     {chatFilesMode === "base" && (
                         <FeedbackBanner
                             tone="warning"
-                            title="Arquivos do chat ficam na base"
-                            message="Quem conversa vê este aviso antes de anexar. O arquivo deixa de ser privado de quem anexou."
+                            title={t("Arquivos do chat ficam na base")}
+                            message={t("Quem conversa vê este aviso antes de anexar. O arquivo deixa de ser privado de quem anexou.")}
                         />
                     )}
                     <CheckList
-                        legend="Fontes de conhecimento"
-                        hint={`Uma fonte do tipo "${SOURCE_MODE_LABELS.responder}" precisa ficar sozinha no agente.`}
-                        empty="Nenhuma fonte cadastrada. Quem administra cadastra em Ferramentas, na área Fontes Python."
+                        legend={t("Fontes de conhecimento")}
+                        hint={t("Uma fonte do tipo \"{responder}\" precisa ficar sozinha no agente.", { responder: SOURCE_MODE_LABELS.responder })}
+                        empty={t("Nenhuma fonte cadastrada. Quem administra cadastra em Ferramentas, na área Fontes Python.")}
                         items={sources}
                         selected={sourceIds}
                         onChange={setSourceIds}
                         isDisabled={(source) => (responderSource ? true : sourceIds.length > 0 && sourceAnswersAlone(source))}
                         noteFor={(source) => {
-                            if (!source.current_version) return "Sem versão: envie o ZIP antes de publicar o agente.";
-                            if (sourceAnswersAlone(source)) return `${SOURCE_MODE_LABELS.responder}: o código escreve a resposta com a IA dele.`;
+                            if (!source.current_version) return t("Sem versão: envie o ZIP antes de publicar o agente.");
+                            if (sourceAnswersAlone(source)) return t("{responder}: o código escreve a resposta com a IA dele.", { responder: SOURCE_MODE_LABELS.responder });
                             return `${SOURCE_MODE_LABELS.tools}.`;
                         }}
                     />
                 </EditorSection>
 
-                <EditorSection sectionKey="tools" number={5} hint="Funções que a IA pode chamar e se o agente pode mudar algo nos sistemas.">
+                <EditorSection sectionKey="tools" number={5} hint={t("Funções que a IA pode chamar e se o agente pode mudar algo nos sistemas.")}>
                     {responderSource ? (
-                        <p className="assistant-step__hint">A fonte que responde sozinha não expõe funções para a IA do Lion.</p>
+                        <p className="assistant-step__hint">{t("A fonte que responde sozinha não expõe funções para a IA do Lion.")}</p>
                     ) : selectedSources.length === 0 ? (
-                        <p className="assistant-step__hint">Nenhuma fonte marcada em Conhecimento: sem funções de fontes.</p>
+                        <p className="assistant-step__hint">{t("Nenhuma fonte marcada em Conhecimento: sem funções de fontes.")}</p>
                     ) : (
                         <ul className="assistant-editor__tools">
                             {selectedSources.map((source) => (
@@ -826,7 +828,7 @@ export default function AssistantEditorDialog({
                                     <span>
                                         {source.current_version?.tools.length
                                             ? source.current_version.tools.map((tool) => tool.name).join(", ")
-                                            : "Sem funções na versão atual."}
+                                            : t("Sem funções na versão atual.")}
                                     </span>
                                 </li>
                             ))}
@@ -834,17 +836,17 @@ export default function AssistantEditorDialog({
                     )}
                     {!responderSource && mcpServers === null && (
                         <p className="mcp-role-picker__warning" role="status">
-                            Não foi possível carregar os servidores MCP. As ferramentas MCP deste agente ficam como estão.
+                            {t("Não foi possível carregar os servidores MCP. As ferramentas MCP deste agente ficam como estão.")}
                         </p>
                     )}
                     {!responderSource && mcpServers !== null && (
                         <McpToolPicker servers={mcpServers} links={mcpLinks} canAct={acting} onChange={setMcpLinks} />
                     )}
                     <Switch
-                        label="Pode agir"
+                        label={t("Pode agir")}
                         description={canAct || wasActing
-                            ? "Desligado: o agente só consulta e responde. Ligado: ele pode pedir para agir, e cada ação espera Aprovar ou Negar de quem conversa."
-                            : "Para ligar, é preciso a permissão Agir dos Agentes. Peça a quem administra o Lion."}
+                            ? t("Desligado: o agente só consulta e responde. Ligado: ele pode pedir para agir, e cada ação espera Aprovar ou Negar de quem conversa.")
+                            : t("Para ligar, é preciso a permissão Agir dos Agentes. Peça a quem administra o Lion.")}
                         checked={acting}
                         disabled={!acting && !canAct}
                         onChange={(event) => {
@@ -856,12 +858,12 @@ export default function AssistantEditorDialog({
                         <>
                             <FeedbackBanner
                                 tone="warning"
-                                title="O agente poderá mudar coisas nos sistemas"
-                                message="Cada ação aparece no chat e só acontece depois de Aprovar. Sem resposta no prazo, a ação é negada. A mudança fica na auditoria."
+                                title={t("O agente poderá mudar coisas nos sistemas")}
+                                message={t("Cada ação aparece no chat e só acontece depois de Aprovar. Sem resposta no prazo, a ação é negada. A mudança fica na auditoria.")}
                             />
                             <TextField
                                 id="assistant-editor-can-act-confirmation"
-                                label={`Digite ${CAN_ACT_CONFIRMATION} para confirmar`}
+                                label={t("Digite {word} para confirmar", { word: canActWord() })}
                                 autoComplete="off"
                                 spellCheck={false}
                                 maxLength={40}
@@ -873,7 +875,7 @@ export default function AssistantEditorDialog({
                     )}
                     {!acting && !responderSource && provider?.acts && (
                         <p className="mcp-role-picker__warning" role="status">
-                            {`O provedor "${provider.name}" age. Ligue Pode agir ou escolha outro provedor; sem isso, o Lion não salva.`}
+                            {t("O provedor \"{name}\" age. Ligue Pode agir ou escolha outro provedor; sem isso, o Lion não salva.", { name: provider.name })}
                         </p>
                     )}
                 </EditorSection>
@@ -881,20 +883,20 @@ export default function AssistantEditorDialog({
                 <EditorSection
                     sectionKey="devices"
                     number={6}
-                    hint="O chat e as fontes deste agente rodam só nas máquinas marcadas. Máquina nova não entra sozinha: marque aqui."
+                    hint={t("O chat e as fontes deste agente rodam só nas máquinas marcadas. Máquina nova não entra sozinha: marque aqui.")}
                 >
                     <CheckList
-                        legend="Máquinas de IA"
-                        hint="Só aparecem Devices com Função IA ou RPA e IA. Com mais de uma marcada, o Lion usa a menos ocupada."
-                        empty="Nenhum Device com Função IA ou RPA e IA. Quem administra muda a Função em Devices."
+                        legend={t("Máquinas de IA")}
+                        hint={t("Só aparecem Devices com Função IA ou RPA e IA. Com mais de uma marcada, o Lion usa a menos ocupada.")}
+                        empty={t("Nenhum Device com Função IA ou RPA e IA. Quem administra muda a Função em Devices.")}
                         items={aiDeviceItems}
                         selected={aiDeviceIds}
                         onChange={setAiDeviceIds}
                         noteFor={(item) => {
                             const device = aiDevicesById.get(item.id);
-                            if (!device) return "Não é mais máquina de IA ou foi excluída. Desmarque para salvar.";
+                            if (!device) return t("Não é mais máquina de IA ou foi excluída. Desmarque para salvar.");
                             const role = AI_ROLE_LABELS[device.workload_role];
-                            return device.available ? `${role} · disponível agora.` : `${role} · fora do ar agora: não atende até voltar.`;
+                            return device.available ? t("{role} · disponível agora.", { role }) : t("{role} · fora do ar agora: não atende até voltar.", { role });
                         }}
                     />
                     {aiDevices.length > 0 && (
@@ -905,22 +907,22 @@ export default function AssistantEditorDialog({
                                 disabled={allAiDevicesMarked}
                                 onClick={() => setAiDeviceIds([...missingAiDeviceIds.filter((id) => aiDeviceIds.includes(id)), ...aiDevices.map((device) => device.agent_id)])}
                             >
-                                Marcar todas
+                                {t("Marcar todas")}
                             </Button>
                         </div>
                     )}
                     {aiDeviceIds.length === 0 && (
-                        <p className="mcp-role-picker__warning" role="status">Sem máquina marcada, o agente não pode ser testado nem publicado.</p>
+                        <p className="mcp-role-picker__warning" role="status">{t("Sem máquina marcada, o agente não pode ser testado nem publicado.")}</p>
                     )}
                 </EditorSection>
 
-                <EditorSection sectionKey="protections" number={7} hint="Limites de cada pergunta e as regras fixas que a IA sempre segue.">
+                <EditorSection sectionKey="protections" number={7} hint={t("Limites de cada pergunta e as regras fixas que a IA sempre segue.")}>
                     {!responderSource && (
                         <div className="assistant-limits">
                             <TextField
                                 id="assistant-editor-max-tool-calls"
-                                label="Consultas às fontes por pergunta (opcional)"
-                                description={`Vazio: usa o valor da página Configurações.${current ? ` Hoje vale ${current.effective_max_tool_calls}.` : ""}`}
+                                label={t("Consultas às fontes por pergunta (opcional)")}
+                                description={current ? t("Vazio: usa o valor da página Configurações. Hoje vale {effective_max_tool_calls}.", { effective_max_tool_calls: current.effective_max_tool_calls }) : t("Vazio: usa o valor da página Configurações.")}
                                 inputMode="numeric"
                                 maxLength={4}
                                 value={maxToolCalls}
@@ -929,8 +931,8 @@ export default function AssistantEditorDialog({
                             />
                             <TextField
                                 id="assistant-editor-deadline"
-                                label="Tempo total da pergunta, em segundos (opcional)"
-                                description={`Vazio: usa o valor da página Configurações.${current ? ` Hoje vale ${current.effective_answer_deadline_seconds} s.` : ""}`}
+                                label={t("Tempo total da pergunta, em segundos (opcional)")}
+                                description={current ? t("Vazio: usa o valor da página Configurações. Hoje vale {effective_answer_deadline_seconds} s.", { effective_answer_deadline_seconds: current.effective_answer_deadline_seconds }) : t("Vazio: usa o valor da página Configurações.")}
                                 inputMode="numeric"
                                 maxLength={5}
                                 value={deadline}
@@ -940,17 +942,17 @@ export default function AssistantEditorDialog({
                         </div>
                     )}
                     {responderSource ? (
-                        <p className="assistant-step__hint">A fonte que responde sozinha segue as regras do código dela.</p>
+                        <p className="assistant-step__hint">{t("A fonte que responde sozinha segue as regras do código dela.")}</p>
                     ) : defaultGuardrails === null ? (
-                        <p className="assistant-step__hint">Não foi possível carregar as proteções padrão. As proteções deste agente ficam como estão.</p>
+                        <p className="assistant-step__hint">{t("Não foi possível carregar as proteções padrão. As proteções deste agente ficam como estão.")}</p>
                     ) : (
                         <>
                             <TextAreaField
                                 id="assistant-editor-guardrails"
-                                label="Proteções"
+                                label={t("Proteções")}
                                 description={canManage
-                                    ? "Regras fixas enviadas à IA em toda pergunta. {limite} vira o número de consultas às fontes. Vazio ou igual ao padrão: usa o padrão."
-                                    : "Regras fixas enviadas à IA em toda pergunta. Só quem gerencia os Agentes muda."}
+                                    ? t("Regras fixas enviadas à IA em toda pergunta. {limite} vira o número de consultas às fontes. Vazio ou igual ao padrão: usa o padrão.")
+                                    : t("Regras fixas enviadas à IA em toda pergunta. Só quem gerencia os Agentes muda.")}
                                 className="assistant-code-input"
                                 rows={8}
                                 maxLength={GUARDRAILS_MAX_CHARS}
@@ -961,7 +963,7 @@ export default function AssistantEditorDialog({
                             />
                             <div className="assistant-editor__row">
                                 <span className={`mcp-status mcp-status--${guardrailsIsDefault ? "active" : "warning"}`}>
-                                    {guardrailsIsDefault ? "Usa o padrão" : "Proteções próprias"}
+                                    {guardrailsIsDefault ? t("Usa o padrão") : t("Proteções próprias")}
                                 </span>
                                 {canManage && (
                                     <Button
@@ -970,17 +972,17 @@ export default function AssistantEditorDialog({
                                         disabled={guardrailsIsDefault && guardrails === defaultGuardrails}
                                         onClick={() => setGuardrails(defaultGuardrails)}
                                     >
-                                        Restaurar padrão
+                                        {t("Restaurar padrão")}
                                     </Button>
                                 )}
                             </div>
                         </>
                     )}
                     <div className="content-filter-block">
-                        <h4 className="content-filter-block__title">Filtro de conteúdo</h4>
+                        <h4 className="content-filter-block__title">{t("Filtro de conteúdo")}</h4>
                         <p className="assistant-step__hint">
-                            Conferido por código, sem depender da IA. As regras da empresa, na página Configurações, sempre valem; aqui você só soma regras deste agente.
-                            {!canManage && " Só quem gerencia os Agentes muda."}
+                            {t("Conferido por código, sem depender da IA. As regras da empresa, na página Configurações, sempre valem; aqui você só soma regras deste agente.")}
+                            {!canManage && ` ${t("Só quem gerencia os Agentes muda.")}`}
                         </p>
                         <ContentFilterFields idPrefix="assistant-editor-filter" scope="agent" draft={filter} readOnly={!canManage} onChange={setFilter} />
                     </div>

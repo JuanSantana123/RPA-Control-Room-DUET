@@ -10,6 +10,7 @@ import { useCallback, useState } from "react";
 
 import { baboonApi } from "../../services/baboonApi";
 import { useMcpResource } from "./useMcpResource";
+import { t } from "../../i18n/index.ts";
 
 export const MCP_AUDIT_PAGE_SIZE = 50;
 
@@ -34,7 +35,7 @@ export function useMcpAudit({ enabled }: { enabled: boolean }) {
 
     const page = useMcpResource(load, {
         enabled,
-        errorMessage: "Não foi possível carregar a auditoria do MCP.",
+        errorMessage: t("Não foi possível carregar a auditoria do MCP."),
     });
     const setFilters = useCallback((next: McpAuditFilters) => {
         setFiltersState(next);

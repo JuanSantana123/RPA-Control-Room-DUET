@@ -19,6 +19,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { FolderTreeToolbar } from "../../ui/FolderTreeToolbar";
 import { buildTreeView, moveTreeFocus } from "../../ui/tree/buildTreeView";
 import type { TreeItem, TreeViewNode } from "../../ui/tree/types";
+import { t } from "../../../i18n/index.ts";
 
 export type AssistantTreeItem = TreeItem<string>;
 
@@ -96,7 +97,7 @@ export default function AssistantFolderTree({
                         <button
                             type="button"
                             className="assistant-tree__toggle"
-                            aria-label={open ? `Recolher ${item.name}` : `Expandir ${item.name}`}
+                            aria-label={open ? t("Recolher {name}", { name: item.name }) : t("Expandir {name}", { name: item.name })}
                             disabled={searching}
                             onClick={() => toggle(item.id)}
                         >
@@ -127,7 +128,7 @@ export default function AssistantFolderTree({
                         {node.selected ? <FolderOpen size={16} aria-hidden="true" /> : <Folder size={16} aria-hidden="true" />}
                         <span className="assistant-tree__name">{item.name}</span>
                         {typeof item.count === "number" && (
-                            <small className="assistant-tree__count" aria-label={`${item.count} agentes`}>{item.count}</small>
+                            <small className="assistant-tree__count" aria-label={t("{count} agentes", { count: item.count })}>{item.count}</small>
                         )}
                     </button>
                 </div>
@@ -143,11 +144,11 @@ export default function AssistantFolderTree({
     return (
         <div className="assistant-tree">
             <FolderTreeToolbar
-                searchLabel={`Buscar em ${label.toLocaleLowerCase("pt-BR")}`}
-                searchPlaceholder="Nome da pasta"
+                searchLabel={t("Buscar em {label}", { label: label.toLocaleLowerCase() })}
+                searchPlaceholder={t("Nome da pasta")}
                 searchValue={query}
-                clearLabel="Limpar busca de pastas"
-                summary={searching ? `${view.matchedIds.size} pasta(s) encontrada(s)` : undefined}
+                clearLabel={t("Limpar busca de pastas")}
+                summary={searching ? (view.matchedIds.size === 1 ? t("{n} pasta encontrada", { n: view.matchedIds.size }) : t("{n} pastas encontradas", { n: view.matchedIds.size })) : undefined}
                 onSearchChange={setQuery}
                 onExpandAll={() => setExpanded(new Set(items.map((item) => item.id)))}
                 onCollapseAll={() => setExpanded(new Set())}
@@ -170,18 +171,18 @@ export default function AssistantFolderTree({
                         >
                             <Layers size={16} aria-hidden="true" />
                             <span className="assistant-tree__name">{rootLabel}</span>
-                            <small className="assistant-tree__count" aria-label={`${rootCount} agentes`}>{rootCount}</small>
+                            <small className="assistant-tree__count" aria-label={t("{rootCount} agentes", { rootCount })}>{rootCount}</small>
                         </button>
                     </div>
                 </li>
                 {view.roots.map(renderNode)}
             </ul>
             {searching && view.matchedIds.size === 0 && (
-                <p className="assistant-tree__hint" role="status">Nenhuma pasta com esse nome.</p>
+                <p className="assistant-tree__hint" role="status">{t("Nenhuma pasta com esse nome.")}</p>
             )}
             {selectedId !== null && (
                 <p className="assistant-tree__path" aria-live="polite">
-                    <span>Pasta selecionada:</span> <strong>{selectedPath.join(" / ")}</strong>
+                    <span>{t("Pasta selecionada:")}</span> <strong>{selectedPath.join(" / ")}</strong>
                 </p>
             )}
             {footer}

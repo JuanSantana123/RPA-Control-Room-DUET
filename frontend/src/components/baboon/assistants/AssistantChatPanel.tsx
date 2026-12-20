@@ -50,6 +50,7 @@ import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
 import McpServerIcon from "./McpServerIcon";
 import { readRecentAssistants, rememberRecentAssistant } from "./assistantRecents";
 import { chatSuggestions, toolChoices, type ChatSuggestion } from "./chatSuggestions";
+import { t } from "../../../i18n/index.ts";
 
 const QUESTION_LIMIT = 4000;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -67,7 +68,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
     const { confirm, notify } = useInteraction();
     const assistants = useMcpResource(baboonAssistantsApi.listAvailable, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os agentes.",
+        errorMessage: t("Não foi possível carregar os agentes."),
     });
     const [assistantId, setAssistantId] = useState<number | null>(null);
     const [recentIds, setRecentIds] = useState<number[]>(readRecentAssistants);
@@ -87,7 +88,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
     );
     const conversations = useMcpResource(loadConversations, {
         enabled: selectedId !== null,
-        errorMessage: "Não foi possível carregar as conversas.",
+        errorMessage: t("Não foi possível carregar as conversas."),
     });
 
     const [conversation, setConversation] = useState<ConversationDetail | null>(null);
@@ -158,7 +159,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             setAskError("");
             setDecisionError("");
         } catch (err) {
-            setConversationError(getApiErrorMessage(err, "Não foi possível abrir a conversa."));
+            setConversationError(getApiErrorMessage(err, t("Não foi possível abrir a conversa.")));
         } finally {
             setOpeningId(null);
         }
@@ -170,14 +171,14 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
         conversations.replace((current) => (current ?? []).map((item) => (item.id === saved.id ? { ...item, title: saved.title } : item)));
         setConversation((current) => (current?.id === saved.id ? { ...current, title: saved.title } : current));
         setRenaming(null);
-        notify({ title: "Conversa renomeada", tone: "success" });
+        notify({ title: t("Conversa renomeada"), tone: "success" });
     };
 
     const removeConversation = async (conversationId: number, title: string) => {
         const accepted = await confirm({
-            title: "Apagar conversa?",
-            description: `A conversa "${title}" e as respostas dela serão apagadas. Não há como recuperar.`,
-            confirmLabel: "Apagar conversa",
+            title: t("Apagar conversa?"),
+            description: t("A conversa \"{title}\" e as respostas dela serão apagadas. Não há como recuperar.", { title }),
+            confirmLabel: t("Apagar conversa"),
             tone: "danger",
         });
         if (!accepted) return;
@@ -185,9 +186,9 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             await baboonAssistantsApi.deleteConversation(conversationId);
             conversations.replace((current) => (current ?? []).filter((item) => item.id !== conversationId));
             if (conversation?.id === conversationId) setConversation(null);
-            notify({ title: "Conversa apagada", tone: "success" });
+            notify({ title: t("Conversa apagada"), tone: "success" });
         } catch (err) {
-            notify({ title: "Conversa não apagada", message: getApiErrorMessage(err, "Tente de novo."), tone: "danger" });
+            notify({ title: t("Conversa não apagada"), message: getApiErrorMessage(err, t("Tente de novo.")), tone: "danger" });
         }
     };
 
@@ -218,9 +219,9 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             });
         } catch (err) {
             if (run.finish() && getApiErrorStatus(err) === 409) {
-                notify({ title: "Pergunta cancelada", message: "O texto continua na caixa, se quiser enviar de novo.", tone: "info" });
+                notify({ title: t("Pergunta cancelada"), message: t("O texto continua na caixa, se quiser enviar de novo."), tone: "info" });
             } else {
-                setAskError(getApiErrorMessage(err, "Não foi possível obter a resposta."));
+                setAskError(getApiErrorMessage(err, t("Não foi possível obter a resposta.")));
             }
         } finally {
             run.finish();
@@ -242,7 +243,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                 return [result.conversation, ...others];
             });
         } catch (err) {
-            setDecisionError(getApiErrorMessage(err, "Não foi possível registrar a decisão."));
+            setDecisionError(getApiErrorMessage(err, t("Não foi possível registrar a decisão.")));
             // 409: a ação já venceu ou já foi decidida. Mostra o estado do servidor.
             if (getApiErrorStatus(err) === 409) {
                 try {
@@ -301,7 +302,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             const result = await baboonAssistantsApi.downloadFile(file.id, file.name);
             downloadBlob(result.blob, result.name);
         } catch (err) {
-            setDownloadError(getApiErrorMessage(err, "Não foi possível baixar o arquivo."));
+            setDownloadError(getApiErrorMessage(err, t("Não foi possível baixar o arquivo.")));
         } finally {
             setDownloading(null);
         }
@@ -313,7 +314,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             const result = await baboonAssistantsApi.downloadAttachment(attachment.id, attachment.name);
             downloadBlob(result.blob, result.name);
         } catch (err) {
-            setDownloadError(getApiErrorMessage(err, "Não foi possível baixar o anexo."));
+            setDownloadError(getApiErrorMessage(err, t("Não foi possível baixar o anexo.")));
         }
     };
 
@@ -322,17 +323,17 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             <section className="mcp-panel" aria-labelledby="assistant-chat-empty-title">
                 <PanelHeader
                     titleId="assistant-chat-empty-title"
-                    title="Conversar"
+                    title={t("Conversar")}
                     icon={<MessagesSquare size={18} strokeWidth={1.8} />}
                 />
                 <EmptyState
                     compact
                     icon={<MessagesSquare size={20} strokeWidth={1.8} />}
-                    title="Nenhum agente disponível"
-                    description="Ainda não há agente publicado para o seu perfil. Fale com o administrador do Lion."
+                    title={t("Nenhum agente disponível")}
+                    description={t("Ainda não há agente publicado para o seu perfil. Fale com o administrador do Lion.")}
                     action={(
                         <Button variant="secondary" size="sm" onClick={() => void assistants.reload()}>
-                            <RefreshCw size={15} aria-hidden="true" />Atualizar
+                            <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                         </Button>
                     )}
                 />
@@ -364,7 +365,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             <section className="mcp-panel assistant-chat__main" aria-labelledby="assistant-chat-title">
                 <PanelHeader
                     titleId="assistant-chat-title"
-                    title={conversation?.title ?? "Nova conversa"}
+                    title={conversation?.title ?? t("Nova conversa")}
                     description={selected?.name}
                     actions={(
                         <Button
@@ -374,7 +375,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                             aria-controls={detailsOpen ? DETAILS_ID : undefined}
                             onClick={() => setDetailsOpen((value) => !value)}
                         >
-                            <PanelRight size={16} aria-hidden="true" />Detalhes
+                            <PanelRight size={16} aria-hidden="true" />{t("Detalhes")}
                         </Button>
                     )}
                 />
@@ -382,19 +383,19 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                 {detailsOpen && <AssistantChatDetails id={DETAILS_ID} agent={selected} conversation={conversation} />}
                 <div className="assistant-chat__conversation">
                 {conversationError && (
-                    <FeedbackBanner tone="error" title="Conversa não aberta" message={conversationError} onDismiss={() => setConversationError("")} />
+                    <FeedbackBanner tone="error" title={t("Conversa não aberta")} message={conversationError} onDismiss={() => setConversationError("")} />
                 )}
                 {downloadError && (
-                    <FeedbackBanner tone="error" title="Download não concluído" message={downloadError} onDismiss={() => setDownloadError("")} />
+                    <FeedbackBanner tone="error" title={t("Download não concluído")} message={downloadError} onDismiss={() => setDownloadError("")} />
                 )}
 
                 <div className="assistant-chat__messages" aria-live="polite" aria-busy={sending || openingId !== null}>
                     {messages.length === 0 && !pendingQuestion ? (
                         <div className="assistant-chat-welcome">
                             <ProductMark product="lion" size={72} />
-                            <h3>Como posso ajudar hoje?</h3>
-                            <p>Escolha uma sugestão ou escreva sua pergunta.</p>
-                            <ul className="assistant-starters" aria-label="Sugestões">
+                            <h3>{t("Como posso ajudar hoje?")}</h3>
+                            <p>{t("Escolha uma sugestão ou escreva sua pergunta.")}</p>
+                            <ul className="assistant-starters" aria-label={t("Sugestões")}>
                                 {chatSuggestions(selected, newScreens).map((item) => (
                                     <li key={item.title}>
                                         <button type="button" disabled={blocked} onClick={() => fillQuestion(item.text)}>
@@ -420,13 +421,13 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                             {pendingQuestion && (
                                 <>
                                     <li className="assistant-message assistant-message--user">
-                                        <span className="assistant-message__author">Você</span>
+                                        <span className="assistant-message__author">{t("Você")}</span>
                                         <p className="assistant-message__content">{pendingQuestion}</p>
                                     </li>
                                     <li className="assistant-message assistant-message--assistant assistant-message--pending" role="status">
-                                        <span className="assistant-message__author">Agente</span>
+                                        <span className="assistant-message__author">{t("Agente")}</span>
                                         <p className="assistant-message__content">
-                                            {selected?.answered_by === "source_code" ? "A fonte está preparando a resposta…" : "Buscando nas fontes e escrevendo a resposta…"}
+                                            {selected?.answered_by === "source_code" ? t("A fonte está preparando a resposta…") : t("Buscando nas fontes e escrevendo a resposta…")}
                                         </p>
                                     </li>
                                 </>
@@ -440,15 +441,15 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                 </div>
 
                 {decisionError && (
-                    <FeedbackBanner tone="error" title="Decisão não registrada" message={decisionError} onDismiss={() => setDecisionError("")} />
+                    <FeedbackBanner tone="error" title={t("Decisão não registrada")} message={decisionError} onDismiss={() => setDecisionError("")} />
                 )}
 
                 {askError && (
                     <FeedbackBanner
                         tone="error"
-                        title="Pergunta sem resposta"
+                        title={t("Pergunta sem resposta")}
                         message={askError}
-                        action={{ label: "Tentar de novo", onClick: () => void ask(), busy: sending }}
+                        action={{ label: t("Tentar de novo"), onClick: () => void ask(), busy: sending }}
                         onDismiss={() => setAskError("")}
                     />
                 )}
@@ -458,12 +459,12 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                     <TextAreaField
                         ref={questionRef}
                         id="assistant-chat-question"
-                        label="Sua pergunta"
+                        label={t("Sua pergunta")}
                         labelHidden
                         aria-describedby="assistant-chat-keys"
                         placeholder={pendingAction
-                            ? "Aprove ou negue a ação acima para continuar."
-                            : "Escreva sua mensagem…"}
+                            ? t("Aprove ou negue a ação acima para continuar.")
+                            : t("Escreva sua mensagem…")}
                         rows={2}
                         maxLength={QUESTION_LIMIT}
                         value={question}
@@ -482,8 +483,8 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                         )}
                         {tools.length > 0 && (
                             <AgentActionMenu
-                                label="Ferramentas do agente"
-                                trigger={<><Wrench size={16} aria-hidden="true" />Ferramentas<ChevronDown size={15} aria-hidden="true" /></>}
+                                label={t("Ferramentas do agente")}
+                                trigger={<><Wrench size={16} aria-hidden="true" />{t("Ferramentas")}<ChevronDown size={15} aria-hidden="true" /></>}
                                 disabled={blocked}
                                 items={tools.map((item) => ({
                                     label: item.title,
@@ -497,25 +498,25 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                         )}
                         <span className="assistant-chat__composer-space" />
                         {newScreens && sending && (
-                            <Button variant="danger" size="sm" busy={run.canceling} loadingLabel="Cancelando" onClick={() => void run.cancel()}>
-                                <Square size={14} aria-hidden="true" />Cancelar
+                            <Button variant="danger" size="sm" busy={run.canceling} loadingLabel={t("Cancelando")} onClick={() => void run.cancel()}>
+                                <Square size={14} aria-hidden="true" />{t("Cancelar")}
                             </Button>
                         )}
                         <Button
                             type="submit"
                             variant="primary"
                             className="assistant-chat__send"
-                            aria-label="Enviar"
-                            title="Enviar"
+                            aria-label={t("Enviar")}
+                            title={t("Enviar")}
                             busy={sending}
-                            loadingLabel="Enviando"
+                            loadingLabel={t("Enviando")}
                             disabled={!question.trim() || attachments.uploading || blocked}
                         >
                             <ArrowUp size={19} aria-hidden="true" />
                         </Button>
                     </div>
                 </form>
-                <p id="assistant-chat-keys" className="assistant-chat__keys">Enter para enviar · Shift + Enter para quebrar linha</p>
+                <p id="assistant-chat-keys" className="assistant-chat__keys">{t("Enter para enviar · Shift + Enter para quebrar linha")}</p>
                 </div>
                 </div>
             </section>
@@ -526,7 +527,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                     onClose={() => setIncorporating(null)}
                     onDone={(baseName) => {
                         setIncorporating(null);
-                        notify({ title: "Anexo guardado", message: `Ele entra na base "${baseName}" depois de processado.`, tone: "success" });
+                        notify({ title: t("Anexo guardado"), message: t("Ele entra na base \"{baseName}\" depois de processado.", { baseName }), tone: "success" });
                     }}
                 />
             )}
@@ -534,19 +535,19 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
             {renaming && (
                 <AssistantFormDialog
                     idPrefix="conversation-rename"
-                    eyebrow="Conversa"
-                    title="Renomear conversa"
-                    description="Só você vê suas conversas. O nome novo aparece na lista ao lado."
+                    eyebrow={t("Conversa")}
+                    title={t("Renomear conversa")}
+                    description={t("Só você vê suas conversas. O nome novo aparece na lista ao lado.")}
                     icon={<PencilLine size={20} strokeWidth={1.8} />}
-                    submitLabel="Salvar nome"
-                    errorTitle="Nome não salvo"
+                    submitLabel={t("Salvar nome")}
+                    errorTitle={t("Nome não salvo")}
                     submitDisabled={!renaming.title.trim()}
                     onSubmit={saveConversationTitle}
                     onClose={() => setRenaming(null)}
                 >
                     <TextField
                         id="conversation-rename-title"
-                        label="Nome da conversa"
+                        label={t("Nome da conversa")}
                         maxLength={120}
                         required
                         autoFocus

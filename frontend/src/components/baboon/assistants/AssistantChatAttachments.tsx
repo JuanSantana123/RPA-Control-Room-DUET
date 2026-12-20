@@ -25,6 +25,7 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import PremiumSelect from "../../ui/PremiumSelect";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { formatBytes } from "./assistantFormat";
+import { t } from "../../../i18n/index.ts";
 
 export function AttachButton({
     id,
@@ -47,10 +48,10 @@ export function AttachButton({
         <>
             <input ref={inputRef} id={id} type="file" multiple hidden tabIndex={-1} onChange={choose} />
             <IconButton
-                label="Anexar arquivo a este pedido"
+                label={t("Anexar arquivo a este pedido")}
                 icon={<Paperclip size={16} aria-hidden="true" />}
                 busy={uploading}
-                loadingLabel="Anexando"
+                loadingLabel={t("Anexando")}
                 disabled={disabled}
                 onClick={() => inputRef.current?.click()}
             />
@@ -69,16 +70,16 @@ export function PendingAttachments({
     return (
         <div className="assistant-attachments">
             {state.items.length > 0 && (
-                <ul className="assistant-attachments__list" aria-label="Anexos deste pedido">
+                <ul className="assistant-attachments__list" aria-label={t("Anexos deste pedido")}>
                     {state.items.map((item) => (
                         <li key={item.id} className="assistant-attachment">
                             {item.status === "sem_texto" && <FileWarning size={14} aria-hidden="true" />}
                             <span className="assistant-attachment__name" title={item.name}>{item.name}</span>
                             <small>
-                                {item.status === "sem_texto" ? "sem texto legível" : formatBytes(item.size_bytes)}
+                                {item.status === "sem_texto" ? t("sem texto legível") : formatBytes(item.size_bytes)}
                             </small>
                             <IconButton
-                                label={`Tirar o anexo ${item.name}`}
+                                label={t("Tirar o anexo {name}", { name: item.name })}
                                 icon={<X size={14} aria-hidden="true" />}
                                 disabled={disabled}
                                 onClick={() => void state.remove(item.id)}
@@ -88,7 +89,7 @@ export function PendingAttachments({
                 </ul>
             )}
             {state.error && (
-                <FeedbackBanner tone="error" title="Anexo não enviado" message={state.error} onDismiss={state.clearError} />
+                <FeedbackBanner tone="error" title={t("Anexo não enviado")} message={state.error} onDismiss={state.clearError} />
             )}
         </div>
     );
@@ -113,7 +114,7 @@ export function IncorporateDialog({
         baboonAssistantsApi.listKnowledgeBases(controller.signal)
             .then((list) => setBases(list))
             .catch((err) => {
-                if (!controller.signal.aborted) setLoadError(getApiErrorMessage(err, "Não foi possível carregar as bases."));
+                if (!controller.signal.aborted) setLoadError(getApiErrorMessage(err, t("Não foi possível carregar as bases.")));
             });
         return () => controller.abort();
     }, []);
@@ -133,35 +134,35 @@ export function IncorporateDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-incorporate"
-            eyebrow="Anexo"
-            title="Guardar numa base"
-            description={`O arquivo "${attachment.name}" vira um documento da base escolhida.`}
+            eyebrow={t("Anexo")}
+            title={t("Guardar numa base")}
+            description={t("O arquivo \"{name}\" vira um documento da base escolhida.", { name: attachment.name })}
             icon={<BookPlus size={20} strokeWidth={1.8} />}
-            submitLabel="Guardar na base"
-            errorTitle="Anexo não guardado"
+            submitLabel={t("Guardar na base")}
+            errorTitle={t("Anexo não guardado")}
             submitDisabled={!chosen}
             onSubmit={save}
             onClose={onClose}
         >
-            {loadError && <FeedbackBanner tone="error" title="Bases não carregadas" message={loadError} />}
+            {loadError && <FeedbackBanner tone="error" title={t("Bases não carregadas")} message={loadError} />}
             {bases !== null && writable.length === 0 && (
-                <p className="assistant-chat__hint">Você não tem o nível contribuir em nenhuma base.</p>
+                <p className="assistant-chat__hint">{t("Você não tem o nível contribuir em nenhuma base.")}</p>
             )}
             {writable.length > 0 && (
                 <>
-                    <label className="ui-field__label" htmlFor="assistant-incorporate-base">Base de conhecimento</label>
+                    <label className="ui-field__label" htmlFor="assistant-incorporate-base">{t("Base de conhecimento")}</label>
                     <PremiumSelect
                         id="assistant-incorporate-base"
                         value={baseId === null ? "" : String(baseId)}
                         onChange={(event) => setBaseId(event.target.value ? Number(event.target.value) : null)}
                     >
-                        <option value="">Escolha a base</option>
+                        <option value="">{t("Escolha a base")}</option>
                         {writable.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </PremiumSelect>
                     <FeedbackBanner
                         tone="warning"
-                        title="O arquivo deixa de ser privado"
-                        message="Quem lê a base passa a ver este arquivo e os agentes ligados a ela podem citá-lo."
+                        title={t("O arquivo deixa de ser privado")}
+                        message={t("Quem lê a base passa a ver este arquivo e os agentes ligados a ela podem citá-lo.")}
                     />
                 </>
             )}

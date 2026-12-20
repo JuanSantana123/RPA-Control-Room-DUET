@@ -17,6 +17,7 @@ import { getApiErrorMessage } from "../../utils/apiErrors";
 import { Button, IconButton } from "../ui/Button";
 import FeedbackBanner from "../ui/FeedbackBanner";
 import { TextAreaField } from "../ui/TextAreaField";
+import { t } from "../../i18n/index.ts";
 
 interface McpChangeDialogProps {
     idPrefix: string;
@@ -56,7 +57,7 @@ export default function McpChangeDialog({
         try {
             await onSubmit(reason.trim());
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível salvar a mudança."));
+            setError(getApiErrorMessage(err, t("Não foi possível salvar a mudança.")));
         } finally {
             setBusy(false);
         }
@@ -90,19 +91,19 @@ export default function McpChangeDialog({
                     </div>
                     <IconButton
                         className="mcp-dialog__close"
-                        label="Fechar"
+                        label={t("Fechar")}
                         icon={<X size={17} aria-hidden="true" />}
                         disabled={busy}
                         onClick={onClose}
                     />
                 </header>
                 <form className="mcp-dialog__body" onSubmit={(event) => void submit(event)}>
-                    {error && <FeedbackBanner tone="error" title="Mudança não salva" message={error} onDismiss={() => setError("")} />}
+                    {error && <FeedbackBanner tone="error" title={t("Mudança não salva")} message={error} onDismiss={() => setError("")} />}
                     {children}
                     <TextAreaField
                         id={`${idPrefix}-reason`}
-                        label="Motivo da mudança"
-                        description="Obrigatório. Fica registrado na auditoria."
+                        label={t("Motivo da mudança")}
+                        description={t("Obrigatório. Fica registrado na auditoria.")}
                         value={reason}
                         maxLength={500}
                         rows={3}
@@ -111,8 +112,8 @@ export default function McpChangeDialog({
                         onChange={(event) => setReason(event.target.value)}
                     />
                     <footer className="mcp-dialog__actions ui-modal-footer">
-                        <Button variant="ghost" onClick={onClose} disabled={busy}>Cancelar</Button>
-                        <Button type="submit" variant="primary" busy={busy} loadingLabel="Salvando" disabled={!reasonOk || submitDisabled}>
+                        <Button variant="ghost" onClick={onClose} disabled={busy}>{t("Cancelar")}</Button>
+                        <Button type="submit" variant="primary" busy={busy} loadingLabel={t("Salvando")} disabled={!reasonOk || submitDisabled}>
                             {submitLabel}
                         </Button>
                     </footer>

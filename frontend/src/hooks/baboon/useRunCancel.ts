@@ -16,6 +16,7 @@ import { useCallback, useRef, useState } from "react";
 import { useInteraction } from "../../context/useInteraction";
 import { baboonAssistantsApi } from "../../services/baboonAssistantsApi";
 import { getApiErrorMessage, getApiErrorStatus } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 const RETRIES = 4;
 const RETRY_MS = 700;
@@ -73,7 +74,7 @@ export function useRunCancel() {
                 }
                 // 409: a pergunta terminou antes; a resposta chega normalmente.
                 if (getApiErrorStatus(err) !== 409) {
-                    notify({ title: "Não foi possível cancelar", message: getApiErrorMessage(err, "Tente de novo."), tone: "danger" });
+                    notify({ title: t("Não foi possível cancelar"), message: getApiErrorMessage(err, t("Tente de novo.")), tone: "danger" });
                 }
                 requestedRef.current = false;
                 setCanceling(false);

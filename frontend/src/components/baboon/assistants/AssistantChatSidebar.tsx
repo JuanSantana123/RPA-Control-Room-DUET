@@ -14,6 +14,7 @@ import { AgentActionMenu } from "./agentUi";
 import { AgentIcon } from "./agentIcons";
 import { formatAssistantDate } from "./assistantFormat";
 import AssistantPicker from "./AssistantPicker";
+import { t } from "../../../i18n/index.ts";
 
 interface ListState {
     loading: boolean;
@@ -38,7 +39,7 @@ interface AssistantChatSidebarProps {
     onRemove: (item: ConversationSummary) => void;
 }
 
-const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
 export default function AssistantChatSidebar({
     agents,
@@ -66,48 +67,48 @@ export default function AssistantChatSidebar({
     );
 
     return (
-        <aside className="mcp-panel assistant-chat__sidebar" aria-label="Agentes e conversas">
+        <aside className="mcp-panel assistant-chat__sidebar" aria-label={t("Agentes e conversas")}>
             {agentsState.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Agentes desatualizados"
+                    title={t("Agentes desatualizados")}
                     message={agentsState.error}
-                    action={{ label: "Tentar de novo", onClick: agentsState.reload, busy: agentsState.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: agentsState.reload, busy: agentsState.loading }}
                 />
             )}
             <div className="assistant-chat__agent">
-                <label className="assistant-chat__label" htmlFor="assistant-chat-agent">Agente</label>
+                <label className="assistant-chat__label" htmlFor="assistant-chat-agent">{t("Agente")}</label>
                 <div className="assistant-chat__agent-row">
                     <AgentIcon name={selected?.icon} size={18} />
                     <PremiumSelect
                         id="assistant-chat-agent"
-                        aria-label="Agente"
+                        aria-label={t("Agente")}
                         value={selected ? String(selected.id) : ""}
                         disabled={busy || agents.length === 0}
                         onChange={(event) => onSelectAgent(Number(event.target.value))}
                     >
-                        {!selected && <option value="">{agentsState.loading ? "Carregando…" : "Escolha um agente"}</option>}
+                        {!selected && <option value="">{agentsState.loading ? t("Carregando…") : t("Escolha um agente")}</option>}
                         {agents.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </PremiumSelect>
                 </div>
             </div>
             <Button variant="primary" disabled={!selected || busy} onClick={onNew}>
-                <Plus size={17} aria-hidden="true" />Nova conversa
+                <Plus size={17} aria-hidden="true" />{t("Nova conversa")}
             </Button>
-            <SearchField label="Buscar conversas" placeholder="Buscar conversas" value={search} onValueChange={setSearch} />
+            <SearchField label={t("Buscar conversas")} placeholder={t("Buscar conversas")} value={search} onValueChange={setSearch} />
 
             {conversationsState.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Conversas desatualizadas"
+                    title={t("Conversas desatualizadas")}
                     message={conversationsState.error}
-                    action={{ label: "Tentar de novo", onClick: conversationsState.reload, busy: conversationsState.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: conversationsState.reload, busy: conversationsState.loading }}
                 />
             )}
             <div className="assistant-chat__history" aria-busy={conversationsState.loading}>
                 {groups.length === 0 && !conversationsState.loading && !conversationsState.error && (
                     <p className="assistant-chat__hint">
-                        {conversations.length ? "Nenhuma conversa com esse nome." : "Nenhuma conversa ainda. Faça a primeira pergunta."}
+                        {conversations.length ? t("Nenhuma conversa com esse nome.") : t("Nenhuma conversa ainda. Faça a primeira pergunta.")}
                     </p>
                 )}
                 {groups.map((group) => (
@@ -131,11 +132,11 @@ export default function AssistantChatSidebar({
                                         </span>
                                     </button>
                                     <AgentActionMenu
-                                        label={`Ações da conversa ${item.title}`}
+                                        label={t("Ações da conversa {title}", { title: item.title })}
                                         disabled={busy}
                                         items={[
-                                            { label: "Renomear", icon: <PencilLine size={15} aria-hidden="true" />, onSelect: () => onRename(item) },
-                                            { label: "Apagar", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => onRemove(item) },
+                                            { label: t("Renomear"), icon: <PencilLine size={15} aria-hidden="true" />, onSelect: () => onRename(item) },
+                                            { label: t("Apagar"), icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => onRemove(item) },
                                         ]}
                                     />
                                 </li>
@@ -155,7 +156,7 @@ export default function AssistantChatSidebar({
                         onClick={() => setFoldersOpen((value) => !value)}
                     >
                         <Folder size={17} aria-hidden="true" />
-                        <span>Pastas de agentes</span>
+                        <span>{t("Pastas de agentes")}</span>
                         <ChevronRight size={16} aria-hidden="true" />
                     </button>
                     <div id={foldersId} hidden={!foldersOpen}>

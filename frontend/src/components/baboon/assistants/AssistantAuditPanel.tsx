@@ -31,6 +31,7 @@ import {
     formatDuration,
 } from "./assistantFormat";
 import { AgentHeaderActions } from "./agentUi";
+import { t } from "../../../i18n/index.ts";
 
 const PAGE_SIZE = 50;
 
@@ -77,17 +78,17 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
         (signal: AbortSignal) => baboonAssistantsApi.listAudit({ limit: PAGE_SIZE, offset, ...toFilters(applied) }, signal),
         [offset, applied],
     );
-    const page = useMcpResource(load, { enabled: true, errorMessage: "Não foi possível carregar a auditoria." });
+    const page = useMcpResource(load, { enabled: true, errorMessage: t("Não foi possível carregar a auditoria.") });
     const agents = useMcpResource(baboonAssistantsApi.listAuditAssistants, {
         enabled: true,
-        errorMessage: "Não foi possível carregar a lista de agentes do filtro.",
+        errorMessage: t("Não foi possível carregar a lista de agentes do filtro."),
     });
     const items = page.data?.items ?? [];
     const total = page.data?.total ?? 0;
     const firstItem = total === 0 ? 0 : offset + 1;
     const lastItem = Math.min(offset + PAGE_SIZE, total);
 
-    const periodError = draft.from && draft.to && draft.from > draft.to ? "A data final vem antes da inicial." : "";
+    const periodError = draft.from && draft.to && draft.from > draft.to ? t("A data final vem antes da inicial.") : "";
     const changed = JSON.stringify(draft) !== JSON.stringify(applied);
     const hasFilters = JSON.stringify(applied) !== JSON.stringify(EMPTY_DRAFT);
 
@@ -111,26 +112,26 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
         try {
             const file = await baboonAssistantsApi.exportAudit(toFilters(applied));
             downloadBlob(file.blob, file.name);
-            notify({ title: "CSV baixado", message: "A exportação também ficou registrada na auditoria.", tone: "success" });
+            notify({ title: t("CSV baixado"), message: t("A exportação também ficou registrada na auditoria."), tone: "success" });
         } catch (err) {
-            notify({ title: "CSV não baixado", message: getApiErrorMessage(err, "Tente de novo."), tone: "danger" });
+            notify({ title: t("CSV não baixado"), message: getApiErrorMessage(err, t("Tente de novo.")), tone: "danger" });
         } finally {
             setExporting(false);
         }
     };
 
     return (
-        <section className="agent-page-section agent-log-page" aria-label="Auditoria dos Agentes">
+        <section className="agent-page-section agent-log-page" aria-label={t("Auditoria dos Agentes")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel="Atualizando">
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel={t("Atualizando")}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
-                <Button variant="primary" size="sm" onClick={() => void exportCsv()} busy={exporting} loadingLabel="Exportando" disabled={total === 0 || changed}>
-                    <Download size={15} aria-hidden="true" />Exportar CSV
+                <Button variant="primary" size="sm" onClick={() => void exportCsv()} busy={exporting} loadingLabel={t("Exportando")} disabled={total === 0 || changed}>
+                    <Download size={15} aria-hidden="true" />{t("Exportar CSV")}
                 </Button>
             </AgentHeaderActions>
 
-            <form className="mcp-audit-filters agent-log-filters" aria-label="Filtros da auditoria" onSubmit={applyFilters}>
+            <form className="mcp-audit-filters agent-log-filters" aria-label={t("Filtros da auditoria")} onSubmit={applyFilters}>
                 <TextField
                     id="assistant-audit-from"
                     label="De"
@@ -141,7 +142,7 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                 />
                 <TextField
                     id="assistant-audit-to"
-                    label="Até (dia incluído)"
+                    label={t("Até (dia incluído)")}
                     type="date"
                     value={draft.to}
                     min={draft.from || undefined}
@@ -149,14 +150,14 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                     onChange={(change) => set("to")(change.target.value)}
                 />
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-audit-agent">Agente</label>
+                    <label className="ui-field__label" htmlFor="assistant-audit-agent">{t("Agente")}</label>
                     <PremiumSelect
                         id="assistant-audit-agent"
-                        aria-label="Agente"
+                        aria-label={t("Agente")}
                         value={draft.assistantId}
                         onChange={(change) => set("assistantId")(change.target.value)}
                     >
-                        <option value="">Todos os agentes</option>
+                        <option value="">{t("Todos os agentes")}</option>
                         {(agents.data ?? []).map((agent) => (
                             <option key={agent.id} value={String(agent.id)}>{agent.name}</option>
                         ))}
@@ -164,35 +165,35 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                 </div>
                 <TextField
                     id="assistant-audit-actor"
-                    label="Pessoa (parte do login)"
+                    label={t("Pessoa (parte do login)")}
                     maxLength={150}
                     autoComplete="off"
                     value={draft.actor}
                     onChange={(change) => set("actor")(change.target.value)}
                 />
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-audit-outcome">Resultado</label>
+                    <label className="ui-field__label" htmlFor="assistant-audit-outcome">{t("Resultado")}</label>
                     <PremiumSelect
                         id="assistant-audit-outcome"
-                        aria-label="Resultado"
+                        aria-label={t("Resultado")}
                         value={draft.outcome}
                         onChange={(change) => set("outcome")(change.target.value)}
                     >
-                        <option value="">Todos os resultados</option>
+                        <option value="">{t("Todos os resultados")}</option>
                         {Object.entries(ASSISTANT_AUDIT_OUTCOME_LABELS).map(([value, label]) => (
                             <option key={value} value={value}>{label}</option>
                         ))}
                     </PremiumSelect>
                 </div>
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-audit-event">Evento</label>
+                    <label className="ui-field__label" htmlFor="assistant-audit-event">{t("Evento")}</label>
                     <PremiumSelect
                         id="assistant-audit-event"
-                        aria-label="Evento"
+                        aria-label={t("Evento")}
                         value={draft.event}
                         onChange={(change) => set("event")(change.target.value)}
                     >
-                        <option value="">Todos os eventos</option>
+                        <option value="">{t("Todos os eventos")}</option>
                         {Object.entries(ASSISTANT_AUDIT_EVENT_LABELS).map(([value, label]) => (
                             <option key={value} value={value}>{label}</option>
                         ))}
@@ -200,37 +201,37 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                 </div>
                 <div className="mcp-audit-filters__actions">
                     <Button type="submit" variant="primary" size="sm" disabled={Boolean(periodError) || !changed}>
-                        <Filter size={15} aria-hidden="true" />Filtrar
+                        <Filter size={15} aria-hidden="true" />{t("Filtrar")}
                     </Button>
                     <Button variant="ghost" size="sm" disabled={!hasFilters && !changed} onClick={clearFilters}>
-                        Limpar
+                        {t("Limpar")}
                     </Button>
                 </div>
             </form>
             {changed && !periodError && (
-                <p className="mcp-audit-filters__hint" role="status">Filtros mudados. Clique em Filtrar para ver e exportar.</p>
+                <p className="mcp-audit-filters__hint" role="status">{t("Filtros mudados. Clique em Filtrar para ver e exportar.")}</p>
             )}
 
             {agents.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Lista de agentes indisponível"
+                    title={t("Lista de agentes indisponível")}
                     message={agents.error}
-                    action={{ label: "Tentar de novo", onClick: agents.reload, busy: agents.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: agents.reload, busy: agents.loading }}
                 />
             )}
 
             {page.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Auditoria desatualizada"
+                    title={t("Auditoria desatualizada")}
                     message={page.error}
-                    action={{ label: "Tentar de novo", onClick: page.reload, busy: page.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: page.reload, busy: page.loading }}
                 />
             )}
 
             {!page.loading && !page.error && items.length === 0 ? (
-                <EmptyState compact icon={<ScrollText size={20} strokeWidth={1.8} />} title="Nenhum evento" description="Nada foi registrado com este filtro." />
+                <EmptyState compact icon={<ScrollText size={20} strokeWidth={1.8} />} title={t("Nenhum evento")} description={t("Nada foi registrado com este filtro.")} />
             ) : (
                 <ol className="mcp-audit-list" aria-busy={page.loading}>
                     {items.map((item) => (
@@ -243,17 +244,17 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                                 <time dateTime={item.created_at}>{formatAssistantDate(item.created_at)}</time>
                             </div>
                             <dl className="mcp-audit-row__facts">
-                                <div><dt>Quem</dt><dd>{item.actor_username ?? "—"}</dd></div>
+                                <div><dt>{t("Quem")}</dt><dd>{item.actor_username ?? "—"}</dd></div>
                                 {item.assistant_id !== null && (
-                                    <div><dt>Agente</dt><dd>{item.assistant_name ?? `#${item.assistant_id} (excluído)`}</dd></div>
+                                    <div><dt>{t("Agente")}</dt><dd>{item.assistant_name ?? t("#{assistant_id} (excluído)", { assistant_id: item.assistant_id })}</dd></div>
                                 )}
                                 {item.source_id !== null && (
-                                    <div><dt>Fonte</dt><dd>{item.source_name ?? `#${item.source_id} (excluída)`}</dd></div>
+                                    <div><dt>{t("Fonte")}</dt><dd>{item.source_name ?? t("#{source_id} (excluída)", { source_id: item.source_id })}</dd></div>
                                 )}
-                                {item.detail && <div><dt>Detalhe</dt><dd>{item.detail}</dd></div>}
-                                {item.client_ip && <div><dt>IP</dt><dd>{item.client_ip}</dd></div>}
+                                {item.detail && <div><dt>{t("Detalhe")}</dt><dd>{item.detail}</dd></div>}
+                                {item.client_ip && <div><dt>{t("IP")}</dt><dd>{item.client_ip}</dd></div>}
                                 {showDuration && item.event === "chat.ask" && (
-                                    <div><dt>Duração</dt><dd>{formatDuration(item.duration_ms)}</dd></div>
+                                    <div><dt>{t("Duração")}</dt><dd>{formatDuration(item.duration_ms)}</dd></div>
                                 )}
                             </dl>
                         </li>
@@ -262,13 +263,13 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
             )}
 
             {total > 0 && (
-                <nav className="mcp-pagination" aria-label="Páginas da auditoria dos Agentes">
-                    <span>{`${firstItem}–${lastItem} de ${total}`}</span>
+                <nav className="mcp-pagination" aria-label={t("Páginas da auditoria dos Agentes")}>
+                    <span>{t("{firstItem}–{lastItem} de {total}", { firstItem, lastItem, total })}</span>
                     <Button variant="ghost" size="sm" disabled={offset === 0 || page.loading} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
-                        <ChevronLeft size={15} aria-hidden="true" />Anterior
+                        <ChevronLeft size={15} aria-hidden="true" />{t("Anterior")}
                     </Button>
                     <Button variant="ghost" size="sm" disabled={lastItem >= total || page.loading} onClick={() => setOffset(offset + PAGE_SIZE)}>
-                        Próxima<ChevronRight size={15} aria-hidden="true" />
+                        {t("Próxima")}<ChevronRight size={15} aria-hidden="true" />
                     </Button>
                 </nav>
             )}

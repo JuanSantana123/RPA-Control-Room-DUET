@@ -14,6 +14,7 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import PremiumSelect from "../../ui/PremiumSelect";
 import { TextField } from "../../ui/TextField";
 import { canBeFallback, FALLBACK_PROVIDERS_MAX, fallbackProvidersError } from "./fallbackProviders";
+import { t } from "../../../i18n/index.ts";
 
 const ID = "assistant-editor-fallback-provider";
 
@@ -44,25 +45,25 @@ export default function AssistantFallbackProviders({
 
     return (
         <fieldset className="mcp-role-picker agent-prompts">
-            <legend>Provedores reserva (opcional)</legend>
+            <legend>{t("Provedores reserva (opcional)")}</legend>
             <p className="mcp-role-picker__hint">
-                Se o provedor principal estiver no limite, sem crédito, fora do ar ou demorar demais, o Lion tenta estes, nesta ordem, no tempo que sobrar. Chave errada ou pedido recusado no principal não trocam de provedor.
+                {t("Se o provedor principal estiver no limite, sem crédito, fora do ar ou demorar demais, o Lion tenta estes, nesta ordem, no tempo que sobrar. Chave errada ou pedido recusado no principal não trocam de provedor.")}
             </p>
-            {value.length === 0 && <p className="assistant-step__hint">Nenhum provedor reserva.</p>}
+            {value.length === 0 && <p className="assistant-step__hint">{t("Nenhum provedor reserva.")}</p>}
             {value.map((item, index) => {
                 const current = providers.find((provider) => provider.id === item.provider_id) ?? null;
                 const options = providers.filter((provider) => provider.id === item.provider_id || free.includes(provider));
                 return (
-                    <div key={item.provider_id} className="agent-fallback__row" role="group" aria-label={`Reserva ${index + 1}`}>
+                    <div key={item.provider_id} className="agent-fallback__row" role="group" aria-label={t("Reserva {index}", { index: index + 1 })}>
                         <div className="ui-field">
-                            <label className="ui-field__label" htmlFor={`${ID}-${index}`}>{`Reserva ${index + 1}`}</label>
+                            <label className="ui-field__label" htmlFor={`${ID}-${index}`}>{t("Reserva {index}", { index: index + 1 })}</label>
                             <PremiumSelect
                                 id={`${ID}-${index}`}
-                                aria-label={`Provedor da reserva ${index + 1}`}
+                                aria-label={t("Provedor da reserva {index}", { index: index + 1 })}
                                 value={String(item.provider_id)}
                                 onChange={(event) => change(index, { provider_id: Number(event.target.value), model: null })}
                             >
-                                {!current && <option value={item.provider_id}>{`Provedor nº ${item.provider_id}`}</option>}
+                                {!current && <option value={item.provider_id}>{t("Provedor nº {provider_id}", { provider_id: item.provider_id })}</option>}
                                 {options.map((provider) => (
                                     <option key={provider.id} value={provider.id}>{provider.name}</option>
                                 ))}
@@ -70,8 +71,8 @@ export default function AssistantFallbackProviders({
                         </div>
                         <TextField
                             id={`${ID}-${index}-model`}
-                            label="Modelo (opcional)"
-                            placeholder={current ? `Do provedor (${current.model})` : "Do provedor"}
+                            label={t("Modelo (opcional)")}
+                            placeholder={current ? t("Do provedor ({model})", { model: current.model }) : t("Do provedor")}
                             maxLength={80}
                             spellCheck={false}
                             autoComplete="off"
@@ -83,18 +84,18 @@ export default function AssistantFallbackProviders({
                                 variant="ghost"
                                 size="sm"
                                 disabled={index === 0}
-                                aria-label={`Subir reserva ${index + 1}`}
+                                aria-label={t("Subir reserva {index}", { index: index + 1 })}
                                 onClick={() => moveUp(index)}
                             >
-                                Subir
+                                {t("Subir")}
                             </Button>
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                aria-label={`Remover reserva ${index + 1}`}
+                                aria-label={t("Remover reserva {index}", { index: index + 1 })}
                                 onClick={() => onChange(value.filter((_, i) => i !== index))}
                             >
-                                Remover
+                                {t("Remover")}
                             </Button>
                         </div>
                     </div>
@@ -110,18 +111,18 @@ export default function AssistantFallbackProviders({
                         if (next) onChange([...value, { provider_id: next.id, model: null }]);
                     }}
                 >
-                    Adicionar provedor reserva
+                    {t("Adicionar provedor reserva")}
                 </Button>
             </div>
             {free.length === 0 && value.length === 0 && (
-                <p className="assistant-step__hint">Não há outro provedor de conversa para usar como reserva. Cadastre em Provedores de IA.</p>
+                <p className="assistant-step__hint">{t("Não há outro provedor de conversa para usar como reserva. Cadastre em Provedores de IA.")}</p>
             )}
             {error && <p className="mcp-role-picker__warning" role="status">{error}</p>}
             {cloud.length > 0 && (
                 <FeedbackBanner
                     tone="warning"
-                    title="Reserva que roda na nuvem"
-                    message={`Se a reserva for usada, trechos dos arquivos e as perguntas serão enviados a ${cloud.map((provider) => provider.name).join(", ")}.`}
+                    title={t("Reserva que roda na nuvem")}
+                    message={t("Se a reserva for usada, trechos dos arquivos e as perguntas serão enviados a {cloud}.", { cloud: cloud.map((provider) => provider.name).join(", ") })}
                 />
             )}
         </fieldset>

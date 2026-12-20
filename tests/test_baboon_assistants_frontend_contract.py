@@ -195,7 +195,7 @@ def test_every_backend_audit_event_has_a_frontend_label():
     texto = FORMAT_FILE.read_text(encoding="utf-8")
     bloco = re.search(r"ASSISTANT_AUDIT_EVENT_LABELS[^{]*\{(.*?)\n\};", texto, re.S)
     assert bloco, "o mapa de rótulos da auditoria não foi encontrado"
-    rotulos = set(re.findall(r'^\s*"([^"]+)":', bloco.group(1), re.M))
+    rotulos = set(re.findall(r'^\s*(?:get )?"([^"]+)"(?:\(\))?[ :]', bloco.group(1), re.M))
     eventos = _eventos_do_backend()
     assert len(eventos) >= 40, "o teste deixou de encontrar os eventos do backend"
     faltando = sorted(eventos - rotulos)

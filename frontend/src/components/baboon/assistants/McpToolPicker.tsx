@@ -14,12 +14,13 @@
 import type { McpServerOption, McpToolItem, McpToolLink } from "../../../types/baboonAssistants";
 import { CheckList } from "./AssistantFormParts";
 import { MCP_POLICY_LABELS, mcpAnnotationHint } from "./mcpFormat";
+import { t } from "../../../i18n/index.ts";
 
 function toolNote(tool: McpToolItem | undefined, canAct: boolean): string {
-    if (!tool) return "Não existe mais no servidor: desmarque.";
-    if (tool.policy === "off") return "Desligada em Servidores MCP: não será usada.";
+    if (!tool) return t("Não existe mais no servidor: desmarque.");
+    if (tool.policy === "off") return t("Desligada em Servidores MCP: não será usada.");
     const parts = [MCP_POLICY_LABELS[tool.policy]];
-    if (tool.policy === "act" && !canAct) parts.push("só roda com Pode agir ligado");
+    if (tool.policy === "act" && !canAct) parts.push(t("só roda com Pode agir ligado"));
     const hint = mcpAnnotationHint(tool.annotations);
     if (hint) parts.push(hint);
     return parts.join(" · ");
@@ -49,7 +50,7 @@ export default function McpToolPicker({
     if (servers.length === 0 && missing.length === 0) {
         return (
             <p className="assistant-step__hint">
-                Nenhum servidor MCP cadastrado. Quem gerencia cadastra e testa em Servidores MCP.
+                {t("Nenhum servidor MCP cadastrado. Quem gerencia cadastra e testa em Servidores MCP.")}
             </p>
         );
     }
@@ -67,11 +68,11 @@ export default function McpToolPicker({
                 return (
                     <CheckList<string, { id: string; name: string }>
                         key={server.id}
-                        legend={`Servidor MCP: ${server.name}`}
+                        legend={t("Servidor MCP: {name}", { name: server.name })}
                         hint={server.auth_mode === "oauth_user"
-                            ? "Cada pessoa conecta a própria conta em Contas conectadas antes de usar."
-                            : server.description || "Marque as ferramentas que este agente pode chamar."}
-                        empty="Sem ferramentas liberadas. Teste o servidor e escolha as ferramentas em Servidores MCP."
+                            ? t("Cada pessoa conecta a própria conta em Contas conectadas antes de usar.")
+                            : server.description || t("Marque as ferramentas que este agente pode chamar.")}
+                        empty={t("Sem ferramentas liberadas. Teste o servidor e escolha as ferramentas em Servidores MCP.")}
                         items={items}
                         selected={selected}
                         onChange={(next) => setTools(server.id, next)}
@@ -82,8 +83,8 @@ export default function McpToolPicker({
             {missing.map((link) => (
                 <CheckList<string, { id: string; name: string }>
                     key={`missing-${link.server_id}`}
-                    legend={`Servidor MCP nº ${link.server_id} (excluído)`}
-                    hint="Este servidor não existe mais. Desmarque para salvar."
+                    legend={t("Servidor MCP nº {server_id} (excluído)", { server_id: link.server_id })}
+                    hint={t("Este servidor não existe mais. Desmarque para salvar.")}
                     empty=""
                     items={link.tools.map((name) => ({ id: name, name }))}
                     selected={link.tools}

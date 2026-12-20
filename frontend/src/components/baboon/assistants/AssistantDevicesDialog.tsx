@@ -30,19 +30,20 @@ import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PremiumSelect from "../../ui/PremiumSelect";
 import AssistantFormDialog from "./AssistantFormDialog";
+import { t } from "../../../i18n/index.ts";
 
 const POLL_MS = 4000;
 
-const WAIT_OPTIONS: ReadonlyArray<readonly [PublishWait, string, string]> = [
-    ["all", "Esperar todas", "O agente só passa a responder quando todas as máquinas escolhidas estiverem prontas."],
-    ["any", "Liberar nas prontas", "Começa a responder assim que pelo menos uma máquina fica pronta. As outras instalam por trás e entram sozinhas."],
+const WAIT_OPTIONS: ReadonlyArray<readonly [PublishWait, () => string, () => string]> = [
+    ["all", () => t("Esperar todas"), () => t("O agente só passa a responder quando todas as máquinas escolhidas estiverem prontas.")],
+    ["any", () => t("Liberar nas prontas"), () => t("Começa a responder assim que pelo menos uma máquina fica pronta. As outras instalam por trás e entram sozinhas.")],
 ];
 
 const STATUS: Record<AssistantDeviceStatus["status"], { label: string; tone: string }> = {
-    pronta: { label: "Pronta", tone: "active" },
-    instalando: { label: "Instalando", tone: "warning" },
-    pendente: { label: "Pendente", tone: "off" },
-    falhou: { label: "Falhou", tone: "revoked" },
+    pronta: { get label() { return t("Pronta"); }, tone: "active" },
+    instalando: { get label() { return t("Instalando"); }, tone: "warning" },
+    pendente: { get label() { return t("Pendente"); }, tone: "off" },
+    falhou: { get label() { return t("Falhou"); }, tone: "revoked" },
 };
 
 export function AssistantPublishDialog({
@@ -60,17 +61,17 @@ export function AssistantPublishDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-publish"
-            eyebrow={`Publicar v${assistant.next_version}`}
+            eyebrow={t("Publicar v{next_version}", { next_version: assistant.next_version })}
             title={assistant.name}
-            description={total > 0 ? "O Lion instala tudo nas máquinas de IA antes de o agente responder nelas." : "Quem conversa passa a usar esta versão."}
+            description={total > 0 ? t("O Lion instala tudo nas máquinas de IA antes de o agente responder nelas.") : t("Quem conversa passa a usar esta versão.")}
             icon={<Send size={20} strokeWidth={1.8} />}
-            submitLabel={`Publicar v${assistant.next_version}`}
-            errorTitle="Agente não publicado"
+            submitLabel={t("Publicar v{next_version}", { next_version: assistant.next_version })}
+            errorTitle={t("Agente não publicado")}
             onSubmit={() => onPublish(waitFor)}
             onClose={onClose}
         >
             {total > 0 && <fieldset className="assistant-editor__choice">
-                <legend>Quando começar a responder</legend>
+                <legend>{t("Quando começar a responder")}</legend>
                 {WAIT_OPTIONS.map(([value, label, note]) => (
                     <label key={value} className="mcp-role-option">
                         <input
@@ -80,18 +81,18 @@ export function AssistantPublishDialog({
                             onChange={() => setWaitFor(value)}
                         />
                         <span>
-                            {label}
-                            <small className="assistant-option-note">{note}</small>
+                            {label()}
+                            <small className="assistant-option-note">{note()}</small>
                         </span>
                     </label>
                 ))}
             </fieldset>}
             <p className="assistant-option-note">
                 {total > 0
-                    ? `${total} ${total === 1 ? "máquina escolhida" : "máquinas escolhidas"}.`
-                    : "Este agente não usa máquina de IA: entra no ar na hora."}
+                    ? `${total} ${total === 1 ? t("máquina escolhida") : t("máquinas escolhidas")}.`
+                    : t("Este agente não usa máquina de IA: entra no ar na hora.")}
                 {total > 0 && assistant.published && assistant.published_version
-                    ? ` Enquanto isso, a v${assistant.published_version} continua respondendo.`
+                    ? ` ${t("Enquanto isso, a v{published_version} continua respondendo.", { published_version: assistant.published_version })}`
                     : ""}
             </p>
         </AssistantFormDialog>
@@ -99,14 +100,14 @@ export function AssistantPublishDialog({
 }
 
 function describe(status: AssistantDevicesStatus | null): string {
-    if (!status) return "Preparo das máquinas deste agente.";
+    if (!status) return t("Preparo das máquinas deste agente.");
     if (status.pending_version) {
-        const rule = status.pending_mode === "any" ? "a primeira máquina ficar pronta" : "todas ficarem prontas";
-        const live = status.live_version ? ` Até lá, a v${status.live_version} responde.` : "";
-        return `A v${status.pending_version} entra no ar quando ${rule}.${live}`;
+        const rule = status.pending_mode === "any" ? t("a primeira máquina ficar pronta") : t("todas ficarem prontas");
+        const live = status.live_version ? ` ${t("Até lá, a v{live_version} responde.", { live_version: status.live_version })}` : "";
+        return t("A v{pending_version} entra no ar quando {rule}.{live}", { pending_version: status.pending_version, rule, live });
     }
-    if (status.live_version) return `Máquinas da v${status.live_version}. Mudar aqui não publica versão nova.`;
-    return "Este agente não está publicado.";
+    if (status.live_version) return t("Máquinas da v{live_version}. Mudar aqui não publica versão nova.", { live_version: status.live_version });
+    return t("Este agente não está publicado.");
 }
 
 export function AssistantDevicesDialog({
@@ -139,7 +140,7 @@ export function AssistantDevicesDialog({
             // Entrou no ar enquanto a janela estava aberta.
             if (status && status.live_version !== next.live_version) onChanged();
         } catch (err) {
-            if (!signal?.aborted) setLoadError(getApiErrorMessage(err, "Não foi possível ler as máquinas."));
+            if (!signal?.aborted) setLoadError(getApiErrorMessage(err, t("Não foi possível ler as máquinas.")));
         }
     };
     // Parado durante uma ação: a resposta dela é a mais nova.
@@ -163,7 +164,7 @@ export function AssistantDevicesDialog({
 
     const add = async () => {
         if (!choice) return;
-        const added = await act("add", () => baboonAssistantsApi.addAssistantDevice(assistant.id, choice), "Não foi possível adicionar a máquina.");
+        const added = await act("add", () => baboonAssistantsApi.addAssistantDevice(assistant.id, choice), t("Não foi possível adicionar a máquina."));
         if (added) setChoice("");
     };
 
@@ -175,42 +176,42 @@ export function AssistantDevicesDialog({
         <AssistantFormDialog
             wide
             idPrefix="assistant-devices"
-            eyebrow="Máquinas de IA"
+            eyebrow={t("Máquinas de IA")}
             title={assistant.name}
             description={describe(status)}
             icon={<Server size={20} strokeWidth={1.8} />}
             busy={busy !== ""}
             onClose={onClose}
-            footer={<Button variant="ghost" onClick={onClose} disabled={busy !== ""}>Fechar</Button>}
+            footer={<Button variant="ghost" onClick={onClose} disabled={busy !== ""}>{t("Fechar")}</Button>}
         >
             {loadError && (
                 <FeedbackBanner
                     tone="error"
-                    title="Máquinas desatualizadas"
+                    title={t("Máquinas desatualizadas")}
                     message={loadError}
-                    action={{ label: "Tentar de novo", onClick: () => void load() }}
+                    action={{ label: t("Tentar de novo"), onClick: () => void load() }}
                 />
             )}
-            {actionError && <FeedbackBanner tone="error" title="Máquina não alterada" message={actionError} onDismiss={() => setActionError("")} />}
+            {actionError && <FeedbackBanner tone="error" title={t("Máquina não alterada")} message={actionError} onDismiss={() => setActionError("")} />}
             {canManage && inUse && (
                 <div className="assistant-devices__add">
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-devices-choice">Adicionar máquina</label>
+                        <label className="ui-field__label" htmlFor="assistant-devices-choice">{t("Adicionar máquina")}</label>
                         <PremiumSelect
                             id="assistant-devices-choice"
-                            aria-label="Adicionar máquina"
+                            aria-label={t("Adicionar máquina")}
                             value={choice}
                             disabled={options.length === 0 || busy !== ""}
                             onChange={(event) => setChoice(event.target.value)}
                         >
-                            <option value="">{options.length ? "Escolha a máquina" : "Todas as máquinas de IA já estão na lista"}</option>
+                            <option value="">{options.length ? t("Escolha a máquina") : t("Todas as máquinas de IA já estão na lista")}</option>
                             {options.map((device) => (
                                 <option key={device.agent_id} value={device.agent_id}>{device.name}</option>
                             ))}
                         </PremiumSelect>
                     </div>
-                    <Button variant="primary" disabled={!choice || busy !== ""} busy={busy === "add"} loadingLabel="Adicionando" onClick={() => void add()}>
-                        Adicionar
+                    <Button variant="primary" disabled={!choice || busy !== ""} busy={busy === "add"} loadingLabel={t("Adicionando")} onClick={() => void add()}>
+                        {t("Adicionar")}
                     </Button>
                 </div>
             )}
@@ -218,8 +219,8 @@ export function AssistantDevicesDialog({
                 <EmptyState
                     compact
                     icon={<Server size={20} strokeWidth={1.8} />}
-                    title="Nenhuma máquina"
-                    description={inUse ? "Adicione uma máquina de IA para o agente responder." : "Publique o agente para preparar as máquinas."}
+                    title={t("Nenhuma máquina")}
+                    description={inUse ? t("Adicione uma máquina de IA para o agente responder.") : t("Publique o agente para preparar as máquinas.")}
                 />
             ) : (
                 <ul className="mcp-tool-list assistant-release-list assistant-devices" aria-busy={status === null && !loadError}>
@@ -232,8 +233,8 @@ export function AssistantDevicesDialog({
                                 <div className="mcp-tool-row__identity">
                                     <strong>{device.name}</strong>
                                     {!device.is_ai
-                                        ? <p>Não é mais máquina de IA. Tire da lista ou devolva a Função IA.</p>
-                                        : !device.available && <p>Desligada ou sem aceitar trabalho agora.</p>}
+                                        ? <p>{t("Não é mais máquina de IA. Tire da lista ou devolva a Função IA.")}</p>
+                                        : !device.available && <p>{t("Desligada ou sem aceitar trabalho agora.")}</p>}
                                     {device.error && <p>{device.error}</p>}
                                 </div>
                                 <div className="mcp-tool-row__meta">
@@ -241,20 +242,20 @@ export function AssistantDevicesDialog({
                                 </div>
                                 {canManage && confirming === device.agent_id && (
                                     <div className="mcp-tool-row__actions">
-                                        <Button variant="ghost" size="sm" disabled={busy !== ""} onClick={() => setConfirming("")}>Cancelar</Button>
+                                        <Button variant="ghost" size="sm" disabled={busy !== ""} onClick={() => setConfirming("")}>{t("Cancelar")}</Button>
                                         <Button
                                             variant="danger"
                                             size="sm"
                                             disabled={busy !== ""}
                                             busy={working}
-                                            loadingLabel="Tirando"
+                                            loadingLabel={t("Tirando")}
                                             onClick={() => void act(
                                                 device.agent_id,
                                                 () => baboonAssistantsApi.removeAssistantDevice(assistant.id, device.agent_id),
-                                                "Não foi possível tirar a máquina.",
+                                                t("Não foi possível tirar a máquina."),
                                             )}
                                         >
-                                            Confirmar: tirar
+                                            {t("Confirmar: tirar")}
                                         </Button>
                                     </div>
                                 )}
@@ -266,25 +267,25 @@ export function AssistantDevicesDialog({
                                                 size="sm"
                                                 disabled={busy !== ""}
                                                 busy={working}
-                                                loadingLabel="Pedindo"
-                                                aria-label={`Tentar de novo: ${device.name}`}
+                                                loadingLabel={t("Pedindo")}
+                                                aria-label={t("Tentar de novo: {name}", { name: device.name })}
                                                 onClick={() => void act(
                                                     device.agent_id,
                                                     () => baboonAssistantsApi.retryAssistantDevice(assistant.id, device.agent_id),
-                                                    "Não foi possível tentar de novo.",
+                                                    t("Não foi possível tentar de novo."),
                                                 )}
                                             >
-                                                Tentar de novo
+                                                {t("Tentar de novo")}
                                             </Button>
                                         )}
                                         <Button
                                             variant="ghost"
                                             size="sm"
                                             disabled={busy !== ""}
-                                            aria-label={`Tirar ${device.name}`}
+                                            aria-label={t("Tirar {name}", { name: device.name })}
                                             onClick={() => setConfirming(device.agent_id)}
                                         >
-                                            Tirar
+                                            {t("Tirar")}
                                         </Button>
                                     </div>
                                 )}

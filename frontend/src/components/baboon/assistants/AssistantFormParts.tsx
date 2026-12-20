@@ -7,6 +7,7 @@
 // ============================================================
 
 import type { ReactNode } from "react";
+import { t } from "../../../i18n/index.ts";
 
 export function CheckList<K extends number | string, T extends { id: K; name: string }>({
     legend,
@@ -61,7 +62,7 @@ export function CheckList<K extends number | string, T extends { id: K; name: st
 
 export function FormStep({ number, title, hint, children }: { number: number; title: string; hint?: string; children: ReactNode }) {
     return (
-        <section className="assistant-step" aria-label={`Passo ${number}: ${title}`}>
+        <section className="assistant-step" aria-label={t("Passo {number}: {title}", { number, title })}>
             <h3 className="assistant-step__title">
                 <span className="assistant-step__number" aria-hidden="true">{number}</span>
                 {title}

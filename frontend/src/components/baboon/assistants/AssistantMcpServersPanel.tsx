@@ -49,19 +49,20 @@ import { CheckList } from "./AssistantFormParts";
 import { formatAssistantDate } from "./assistantFormat";
 import McpServerIcon from "./McpServerIcon";
 import { MCP_POLICY_LABELS, mcpAnnotationHint, mcpReturnUri } from "./mcpFormat";
+import { intlLocale, t } from "../../../i18n/index.ts";
 
 const MCP_VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
 
 const TRANSPORT_LABELS: Record<McpTransport, string> = {
-    stdio: "Local (comando na máquina de IA)",
-    http: "Remoto (URL)",
+    get stdio() { return t("Local (comando na máquina de IA)"); },
+    get http() { return t("Remoto (URL)"); },
 };
 
 const AUTH_LABELS: Record<McpAuthMode, string> = {
-    none: "Sem login",
-    vault: "Credencial do Vault",
-    client_credentials: "App da empresa (client credentials)",
-    oauth_user: "Conta de cada pessoa (OAuth)",
+    get none() { return t("Sem login"); },
+    get vault() { return t("Credencial do Vault"); },
+    get client_credentials() { return t("App da empresa (client credentials)"); },
+    get oauth_user() { return t("Conta de cada pessoa (OAuth)"); },
 };
 
 function linesOf(text: string): string[] {
@@ -73,7 +74,7 @@ function parsePairs(text: string, what: string): { value: Record<string, string>
     const value: Record<string, string> = {};
     for (const line of linesOf(text)) {
         const at = line.indexOf("=");
-        if (at <= 0) return { value, error: `${what}: use NOME=valor, um por linha.` };
+        if (at <= 0) return { value, error: t("{what}: use NOME=valor, um por linha.", { what }) };
         value[line.slice(0, at).trim()] = line.slice(at + 1).trim();
     }
     return { value, error: "" };
@@ -90,8 +91,8 @@ function authText(auth: Record<string, unknown>, key: string): string {
 
 function urlError(text: string, required: boolean): string {
     const value = text.trim();
-    if (!value) return required ? "Obrigatório." : "";
-    return /^https?:\/\/[^\s]+$/i.test(value) ? "" : "Use um endereço que comece com http:// ou https://.";
+    if (!value) return required ? t("Obrigatório.") : "";
+    return /^https?:\/\/[^\s]+$/i.test(value) ? "" : t("Use um endereço que comece com http:// ou https://.");
 }
 
 // Cadastro inteiro a partir do item salvo; o salvar substitui tudo.
@@ -191,11 +192,11 @@ function McpServerDialog({
     const local = transport === "stdio";
     const credential = (credentials ?? []).find((item) => item.id === credentialId) ?? null;
     const fieldOptions = (credential?.fields ?? []).map((field) => ({ value: field, label: field }));
-    const envParsed = parsePairs(envText, "Variáveis de ambiente");
-    const headersParsed = parsePairs(headersText, "Cabeçalhos");
-    const secretEnvParsed = parsePairs(secretEnvText, "Variáveis do Vault");
+    const envParsed = parsePairs(envText, t("Variáveis de ambiente"));
+    const headersParsed = parsePairs(headersText, t("Cabeçalhos"));
+    const secretEnvParsed = parsePairs(secretEnvText, t("Variáveis do Vault"));
     const timeout = Number(timeoutText);
-    const timeoutError = Number.isInteger(timeout) && timeout >= 1 && timeout <= 3600 ? "" : "Use de 1 a 3600 segundos.";
+    const timeoutError = Number.isInteger(timeout) && timeout >= 1 && timeout <= 3600 ? "" : t("Use de 1 a 3600 segundos.");
     const urlProblem = local ? "" : urlError(url, true);
     const needsCredential = authMode === "vault" || authMode === "client_credentials";
 
@@ -222,19 +223,19 @@ function McpServerDialog({
         try {
             const result = await baboonAssistantsApi.discoverMcpLogin({ url: url.trim(), agent_id: deviceIds[0] ?? null });
             if (!result.ok) {
-                setDiscoverMessage({ tone: "error", text: result.message || "O servidor não informou como fazer login." });
+                setDiscoverMessage({ tone: "error", text: result.message || t("O servidor não informou como fazer login.") });
                 return;
             }
             if (result.authorization_endpoint) setAuthorizationEndpoint(result.authorization_endpoint);
             if (result.token_endpoint) setTokenEndpoint(result.token_endpoint);
             if (result.resource) setResource(result.resource);
             if (result.scopes_supported?.length && !scopesText.trim()) setScopesText(result.scopes_supported.join(" "));
-            const notes = ["Endereços preenchidos. Confira antes de salvar."];
-            if (result.pkce_s256 === false) notes.push("O servidor não anunciou PKCE S256; o login pode falhar.");
-            if (result.registration_endpoint) notes.push("O servidor aceita cadastro automático de app, mas o Lion usa o ID do app informado aqui.");
+            const notes = [t("Endereços preenchidos. Confira antes de salvar.")];
+            if (result.pkce_s256 === false) notes.push(t("O servidor não anunciou PKCE S256; o login pode falhar."));
+            if (result.registration_endpoint) notes.push(t("O servidor aceita cadastro automático de app, mas o Lion usa o ID do app informado aqui."));
             setDiscoverMessage({ tone: "success", text: notes.join(" ") });
         } catch (err) {
-            setDiscoverMessage({ tone: "error", text: getApiErrorMessage(err, "Não foi possível descobrir o login.") });
+            setDiscoverMessage({ tone: "error", text: getApiErrorMessage(err, t("Não foi possível descobrir o login.")) });
         } finally {
             setDiscovering(false);
         }
@@ -285,11 +286,11 @@ function McpServerDialog({
             {credentialsError && <p className="mcp-role-picker__warning" role="status">{credentialsError}</p>}
             <FieldSelect
                 id="assistant-mcp-credential"
-                label={optional ? "Credencial do Vault (opcional)" : "Credencial do Vault"}
-                description="Só o nome dos campos aparece aqui. O valor fica no Vault e vai cifrado para a máquina na hora da chamada."
+                label={optional ? t("Credencial do Vault (opcional)") : t("Credencial do Vault")}
+                description={t("Só o nome dos campos aparece aqui. O valor fica no Vault e vai cifrado para a máquina na hora da chamada.")}
                 value={credentialId === null ? "" : String(credentialId)}
                 options={(credentials ?? []).map((item) => ({ value: String(item.id), label: item.name }))}
-                placeholder={optional ? "Sem credencial" : "Escolha a credencial"}
+                placeholder={optional ? t("Sem credencial") : t("Escolha a credencial")}
                 onChange={(value) => setCredentialId(value ? Number(value) : null)}
             />
         </>
@@ -298,23 +299,23 @@ function McpServerDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-mcp-server"
-            eyebrow={current ? "Editar servidor MCP" : "Novo servidor MCP"}
-            title={current ? current.name : "Cadastrar servidor MCP"}
-            description="Depois de salvar, use Testar para ler as ferramentas e escolha o que cada uma pode fazer."
-            submitLabel={current ? "Salvar servidor" : "Cadastrar servidor"}
-            errorTitle="Servidor MCP não salvo"
+            eyebrow={current ? t("Editar servidor MCP") : t("Novo servidor MCP")}
+            title={current ? current.name : t("Cadastrar servidor MCP")}
+            description={t("Depois de salvar, use Testar para ler as ferramentas e escolha o que cada uma pode fazer.")}
+            submitLabel={current ? t("Salvar servidor") : t("Cadastrar servidor")}
+            errorTitle={t("Servidor MCP não salvo")}
             submitDisabled={incomplete}
             wide
             onClose={onClose}
             onSubmit={() => onSave(payload())}
         >
-            <TextField id="assistant-mcp-name" label="Nome" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
-            <TextField id="assistant-mcp-description" label="Descrição (opcional)" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
+            <TextField id="assistant-mcp-name" label={t("Nome")} maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
+            <TextField id="assistant-mcp-description" label={t("Descrição (opcional)")} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} />
             <div className="ui-field">
-                <label className="ui-field__label" htmlFor="assistant-mcp-transport">Tipo</label>
+                <label className="ui-field__label" htmlFor="assistant-mcp-transport">{t("Tipo")}</label>
                 <PremiumSelect
                     id="assistant-mcp-transport"
-                    aria-label="Tipo"
+                    aria-label={t("Tipo")}
                     value={transport}
                     onChange={(event) => changeTransport(event.target.value === "stdio" ? "stdio" : "http")}
                 >
@@ -323,8 +324,8 @@ function McpServerDialog({
                 </PremiumSelect>
                 <p className="ui-field__description">
                     {local
-                        ? "A máquina de IA abre o programa a cada chamada. O programa (node, python...) precisa estar instalado nela."
-                        : "Servidor MCP com endereço (Streamable HTTP). A máquina de IA precisa alcançar o endereço."}
+                        ? t("A máquina de IA abre o programa a cada chamada. O programa (node, python...) precisa estar instalado nela.")
+                        : t("Servidor MCP com endereço (Streamable HTTP). A máquina de IA precisa alcançar o endereço.")}
                 </p>
             </div>
 
@@ -332,7 +333,7 @@ function McpServerDialog({
                 <>
                     <TextField
                         id="assistant-mcp-command"
-                        label="Comando"
+                        label={t("Comando")}
                         placeholder="npx"
                         maxLength={300}
                         required
@@ -343,7 +344,7 @@ function McpServerDialog({
                     />
                     <TextAreaField
                         id="assistant-mcp-args"
-                        label="Argumentos (um por linha)"
+                        label={t("Argumentos (um por linha)")}
                         rows={3}
                         spellCheck={false}
                         value={argsText}
@@ -351,8 +352,8 @@ function McpServerDialog({
                     />
                     <TextAreaField
                         id="assistant-mcp-env"
-                        label="Variáveis de ambiente (NOME=valor, uma por linha)"
-                        description="Sem segredos aqui: senhas e tokens vêm do Vault, no login."
+                        label={t("Variáveis de ambiente (NOME=valor, uma por linha)")}
+                        description={t("Sem segredos aqui: senhas e tokens vêm do Vault, no login.")}
                         rows={3}
                         spellCheck={false}
                         value={envText}
@@ -364,7 +365,7 @@ function McpServerDialog({
                 <>
                     <TextField
                         id="assistant-mcp-url"
-                        label="URL do servidor"
+                        label={t("URL do servidor")}
                         placeholder="https://servidor/mcp"
                         maxLength={500}
                         required
@@ -376,8 +377,8 @@ function McpServerDialog({
                     />
                     <TextAreaField
                         id="assistant-mcp-headers"
-                        label="Cabeçalhos fixos (Nome=valor, um por linha)"
-                        description="Sem segredos aqui: tokens vêm do Vault, no login."
+                        label={t("Cabeçalhos fixos (Nome=valor, um por linha)")}
+                        description={t("Sem segredos aqui: tokens vêm do Vault, no login.")}
                         rows={2}
                         spellCheck={false}
                         value={headersText}
@@ -388,10 +389,10 @@ function McpServerDialog({
             )}
 
             <div className="ui-field">
-                <label className="ui-field__label" htmlFor="assistant-mcp-auth">Login</label>
+                <label className="ui-field__label" htmlFor="assistant-mcp-auth">{t("Login")}</label>
                 <PremiumSelect
                     id="assistant-mcp-auth"
-                    aria-label="Login"
+                    aria-label={t("Login")}
                     value={authMode}
                     onChange={(event) => setAuthMode(event.target.value as McpAuthMode)}
                 >
@@ -402,12 +403,12 @@ function McpServerDialog({
                 </PremiumSelect>
                 <p className="ui-field__description">
                     {authMode === "oauth_user"
-                        ? "Cada pessoa entra com a própria conta em Contas conectadas. O servidor vê só o que a pessoa pode ver."
+                        ? t("Cada pessoa entra com a própria conta em Contas conectadas. O servidor vê só o que a pessoa pode ver.")
                         : authMode === "client_credentials"
-                            ? "O Lion pede um token com o ID e o segredo do app. Todos usam a mesma conta do app."
+                            ? t("O Lion pede um token com o ID e o segredo do app. Todos usam a mesma conta do app.")
                             : authMode === "vault"
-                                ? local ? "Os campos da credencial viram variáveis de ambiente do programa." : "Um campo da credencial vai como token no cabeçalho."
-                                : "O servidor não pede login."}
+                                ? local ? t("Os campos da credencial viram variáveis de ambiente do programa.") : t("Um campo da credencial vai como token no cabeçalho.")
+                                : t("O servidor não pede login.")}
                 </p>
             </div>
 
@@ -417,8 +418,8 @@ function McpServerDialog({
                     {local ? (
                         <TextAreaField
                             id="assistant-mcp-secret-env"
-                            label="Variáveis vindas do Vault (VARIAVEL=campo, uma por linha)"
-                            description={credential ? `Campos desta credencial: ${credential.fields.join(", ") || "nenhum"}.` : "Escolha a credencial para ver os campos."}
+                            label={t("Variáveis vindas do Vault (VARIAVEL=campo, uma por linha)")}
+                            description={credential ? t("Campos desta credencial: {fields}.", { fields: credential.fields.join(", ") || "nenhum" }) : t("Escolha a credencial para ver os campos.")}
                             rows={3}
                             spellCheck={false}
                             value={secretEnvText}
@@ -429,16 +430,16 @@ function McpServerDialog({
                         <>
                             <FieldSelect
                                 id="assistant-mcp-token-field"
-                                label="Campo do token"
+                                label={t("Campo do token")}
                                 value={tokenField}
                                 options={fieldOptions}
-                                placeholder="Escolha o campo"
+                                placeholder={t("Escolha o campo")}
                                 onChange={setTokenField}
                             />
                             <TextField
                                 id="assistant-mcp-header"
-                                label="Cabeçalho (opcional)"
-                                description="Vazio usa Authorization."
+                                label={t("Cabeçalho (opcional)")}
+                                description={t("Vazio usa Authorization.")}
                                 placeholder="Authorization"
                                 maxLength={128}
                                 autoComplete="off"
@@ -448,8 +449,8 @@ function McpServerDialog({
                             />
                             <TextField
                                 id="assistant-mcp-prefix"
-                                label="Prefixo (opcional)"
-                                description="Texto antes do token. Vazio usa Bearer."
+                                label={t("Prefixo (opcional)")}
+                                description={t("Texto antes do token. Vazio usa Bearer.")}
                                 placeholder="Bearer "
                                 maxLength={40}
                                 autoComplete="off"
@@ -464,19 +465,19 @@ function McpServerDialog({
 
             {authMode === "oauth_user" && (
                 <div className="ui-field">
-                    <span className="ui-field__label">Descobrir login</span>
+                    <span className="ui-field__label">{t("Descobrir login")}</span>
                     <p className="ui-field__description">
-                        Pergunta ao servidor os endereços de login (pela máquina de IA). Precisa da URL do servidor.
+                        {t("Pergunta ao servidor os endereços de login (pela máquina de IA). Precisa da URL do servidor.")}
                     </p>
                     <div>
-                        <Button variant="secondary" size="sm" busy={discovering} loadingLabel="Descobrindo" disabled={Boolean(urlProblem)} onClick={() => void discover()}>
-                            Descobrir login
+                        <Button variant="secondary" size="sm" busy={discovering} loadingLabel={t("Descobrindo")} disabled={Boolean(urlProblem)} onClick={() => void discover()}>
+                            {t("Descobrir login")}
                         </Button>
                     </div>
                     {discoverMessage && (
                         <FeedbackBanner
                             tone={discoverMessage.tone}
-                            title={discoverMessage.tone === "success" ? "Login encontrado" : "Login não encontrado"}
+                            title={discoverMessage.tone === "success" ? t("Login encontrado") : t("Login não encontrado")}
                             message={discoverMessage.text}
                             onDismiss={() => setDiscoverMessage(null)}
                         />
@@ -489,7 +490,7 @@ function McpServerDialog({
                     {authMode === "oauth_user" && (
                         <TextField
                             id="assistant-mcp-authorization-endpoint"
-                            label="Endereço de login"
+                            label={t("Endereço de login")}
                             maxLength={500}
                             required
                             autoComplete="off"
@@ -501,7 +502,7 @@ function McpServerDialog({
                     )}
                     <TextField
                         id="assistant-mcp-token-endpoint"
-                        label="Endereço do token"
+                        label={t("Endereço do token")}
                         maxLength={500}
                         required
                         autoComplete="off"
@@ -512,7 +513,7 @@ function McpServerDialog({
                     />
                     <TextField
                         id="assistant-mcp-client-id"
-                        label="ID do app"
+                        label={t("ID do app")}
                         maxLength={500}
                         required
                         autoComplete="off"
@@ -523,17 +524,17 @@ function McpServerDialog({
                     {credentialSelect(authMode === "oauth_user")}
                     <FieldSelect
                         id="assistant-mcp-secret-field"
-                        label={authMode === "oauth_user" ? "Campo do segredo do app (opcional)" : "Campo do segredo do app"}
-                        description={authMode === "oauth_user" ? "Só se o app foi registrado com segredo." : undefined}
+                        label={authMode === "oauth_user" ? t("Campo do segredo do app (opcional)") : t("Campo do segredo do app")}
+                        description={authMode === "oauth_user" ? t("Só se o app foi registrado com segredo.") : undefined}
                         value={secretField}
                         options={fieldOptions}
-                        placeholder={authMode === "oauth_user" ? "Sem segredo" : "Escolha o campo"}
+                        placeholder={authMode === "oauth_user" ? t("Sem segredo") : t("Escolha o campo")}
                         onChange={setSecretField}
                     />
                     <TextField
                         id="assistant-mcp-scopes"
-                        label="Escopos (opcional)"
-                        description="Separados por espaço."
+                        label={t("Escopos (opcional)")}
+                        description={t("Separados por espaço.")}
                         maxLength={2000}
                         autoComplete="off"
                         spellCheck={false}
@@ -542,8 +543,8 @@ function McpServerDialog({
                     />
                     <TextField
                         id="assistant-mcp-resource"
-                        label="Recurso (opcional)"
-                        description="Endereço do recurso protegido (RFC 8707). Vazio usa a URL do servidor."
+                        label={t("Recurso (opcional)")}
+                        description={t("Endereço do recurso protegido (RFC 8707). Vazio usa a URL do servidor.")}
                         maxLength={500}
                         autoComplete="off"
                         spellCheck={false}
@@ -553,8 +554,8 @@ function McpServerDialog({
                     {authMode === "oauth_user" && (
                         <TextField
                             id="assistant-mcp-redirect-uri"
-                            label="Endereço de retorno (opcional)"
-                            description={`Registre no app o endereço de retorno. Vazio usa ${mcpReturnUri()}.`}
+                            label={t("Endereço de retorno (opcional)")}
+                            description={t("Registre no app o endereço de retorno. Vazio usa {valor}.", { valor: mcpReturnUri() })}
                             placeholder={mcpReturnUri()}
                             maxLength={500}
                             autoComplete="off"
@@ -569,7 +570,7 @@ function McpServerDialog({
 
             <TextField
                 id="assistant-mcp-timeout"
-                label="Tempo limite (segundos)"
+                label={t("Tempo limite (segundos)")}
                 inputMode="numeric"
                 maxLength={4}
                 required
@@ -579,17 +580,17 @@ function McpServerDialog({
             />
             <FieldSelect
                 id="assistant-mcp-version"
-                label="Versão do MCP"
-                description="Vazio: o Lion tenta a mais nova e cai para as anteriores se o servidor pedir."
+                label={t("Versão do MCP")}
+                description={t("Vazio: o Lion tenta a mais nova e cai para as anteriores se o servidor pedir.")}
                 value={version}
                 options={MCP_VERSIONS.map((item) => ({ value: item, label: item }))}
-                placeholder="O Lion escolhe"
+                placeholder={t("O Lion escolhe")}
                 onChange={setVersion}
             />
             <CheckList<string, { id: string; name: string }>
-                legend="Máquinas de IA"
-                hint="Onde o servidor roda. Nenhuma marcada: usa as máquinas do agente que chamar."
-                empty="Nenhuma máquina com Função IA. Cadastre em Dispositivos."
+                legend={t("Máquinas de IA")}
+                hint={t("Onde o servidor roda. Nenhuma marcada: usa as máquinas do agente que chamar.")}
+                empty={t("Nenhuma máquina com Função IA. Cadastre em Dispositivos.")}
                 items={[
                     ...aiDevices.map((device) => ({ id: device.agent_id, name: device.name })),
                     ...deviceIds.filter((id) => !aiDevices.some((device) => device.agent_id === id)).map((id) => ({ id, name: id })),
@@ -598,8 +599,8 @@ function McpServerDialog({
                 onChange={setDeviceIds}
                 noteFor={(item) => {
                     const device = aiDevices.find((entry) => entry.agent_id === item.id);
-                    if (!device) return "Não tem mais Função IA: desmarque.";
-                    return device.available ? "" : "Fora do ar agora.";
+                    if (!device) return t("Não tem mais Função IA: desmarque.");
+                    return device.available ? "" : t("Fora do ar agora.");
                 }}
             />
         </AssistantFormDialog>
@@ -619,11 +620,11 @@ function McpToolsDialog({ current, onSave, onClose }: {
     return (
         <AssistantFormDialog
             idPrefix="assistant-mcp-tools"
-            eyebrow="Ferramentas do servidor MCP"
+            eyebrow={t("Ferramentas do servidor MCP")}
             title={current.name}
-            description="Desligada: nenhum agente usa. Pode usar: roda direto. Pede aprovação: só roda com Pode agir ligado e depois de Aprovar no chat."
-            submitLabel="Salvar ferramentas"
-            errorTitle="Ferramentas não salvas"
+            description={t("Desligada: nenhum agente usa. Pode usar: roda direto. Pede aprovação: só roda com Pode agir ligado e depois de Aprovar no chat.")}
+            submitLabel={t("Salvar ferramentas")}
+            errorTitle={t("Ferramentas não salvas")}
             wide
             onClose={onClose}
             onSubmit={readOnly ? undefined : () => onSave({ ...saveFromItem(current), tool_policies: policies })}
@@ -638,13 +639,13 @@ function McpToolsDialog({ current, onSave, onClose }: {
                                 <strong>{tool.title || tool.name}</strong>
                                 <code>{tool.name}</code>
                                 {tool.description && <p>{tool.description}</p>}
-                                {hint && <p>{readOnly ? `Dica do servidor: ${hint}.` : `Dica do servidor: ${hint}. Quem decide é a escolha ao lado.`}</p>}
+                                {hint && <p>{readOnly ? t("Dica do servidor: {hint}.", { hint }) : t("Dica do servidor: {hint}. Quem decide é a escolha ao lado.", { hint })}</p>}
                             </div>
                             <div className="mcp-tool-row__actions">
                                 {readOnly ? <span>{MCP_POLICY_LABELS[tool.policy]}</span> : (
                                     <PremiumSelect
                                         id={id}
-                                        aria-label={`O que ${tool.name} pode fazer`}
+                                        aria-label={t("O que {name} pode fazer", { name: tool.name })}
                                         value={policies[tool.name] ?? "act"}
                                         onChange={(event) => setPolicies((prev) => ({ ...prev, [tool.name]: event.target.value as McpToolPolicy }))}
                                     >
@@ -675,22 +676,22 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
     const [view, setView] = useState<AgentViewMode>("grid");
     const servers = useMcpResource(baboonAssistantsApi.listMcpServers, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os servidores MCP.",
+        errorMessage: t("Não foi possível carregar os servidores MCP."),
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
         enabled: canCreate,
-        errorMessage: "Não foi possível carregar as credenciais do Vault.",
+        errorMessage: t("Não foi possível carregar as credenciais do Vault."),
     });
     const aiDevices = useMcpResource(baboonAssistantsApi.aiDeviceOptions, {
         enabled: canCreate,
-        errorMessage: "Não foi possível carregar as máquinas de IA.",
+        errorMessage: t("Não foi possível carregar as máquinas de IA."),
     });
     const list = servers.data ?? [];
 
     const put = (saved: McpServerItem) => {
         servers.replace((current) => {
             const others = (current ?? []).filter((entry) => entry.id !== saved.id);
-            return [...others, saved].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+            return [...others, saved].sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
         });
     };
 
@@ -706,17 +707,17 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
         try {
             const result = await baboonAssistantsApi.testMcpServer(item.id, {});
             if (!result.ok) {
-                setActionError(result.message || "O servidor MCP não respondeu como esperado.");
+                setActionError(result.message || t("O servidor MCP não respondeu como esperado."));
             } else {
                 notify({
-                    title: "Servidor MCP funcionando",
-                    message: result.machine ? `${result.message} Máquina: ${result.machine}.` : result.message,
+                    title: t("Servidor MCP funcionando"),
+                    message: result.machine ? t("{message} Máquina: {machine}.", { message: result.message, machine: result.machine }) : result.message,
                     tone: "success",
                 });
             }
             await servers.reload();
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível testar o servidor MCP."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível testar o servidor MCP.")));
         } finally {
             setTestingId(null);
         }
@@ -724,25 +725,25 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
 
     const remove = async (item: McpServerItem) => {
         if (item.used_by.length > 0) {
-            setActionError(`Tire o servidor destes agentes antes de excluir: ${item.used_by.map((agent) => agent.name).join(", ")}.`);
+            setActionError(t("Tire o servidor destes agentes antes de excluir: {used_by}.", { used_by: item.used_by.map((agent) => agent.name).join(", ") }));
             return;
         }
         const accepted = await confirm({
-            title: "Excluir servidor MCP?",
-            description: "O cadastro, as escolhas das ferramentas e as contas conectadas das pessoas neste servidor serão apagados. Não dá para desfazer.",
+            title: t("Excluir servidor MCP?"),
+            description: t("O cadastro, as escolhas das ferramentas e as contas conectadas das pessoas neste servidor serão apagados. Não dá para desfazer."),
             detail: item.name,
-            confirmLabel: "Excluir servidor",
+            confirmLabel: t("Excluir servidor"),
             tone: "danger",
-            requireText: { expected: item.name, label: "Digite o nome do servidor para confirmar" },
+            requireText: { expected: item.name, label: t("Digite o nome do servidor para confirmar") },
         });
         if (!accepted) return;
         setActionError("");
         try {
             await baboonAssistantsApi.deleteMcpServer(item.id);
             servers.replace((current) => (current ?? []).filter((entry) => entry.id !== item.id));
-            notify({ title: "Servidor MCP excluído", message: item.name, tone: "success" });
+            notify({ title: t("Servidor MCP excluído"), message: item.name, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível excluir o servidor MCP."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível excluir o servidor MCP.")));
         }
     };
 
@@ -753,64 +754,64 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
         untested: list.filter((item) => !item.tools_updated_at).length,
     };
     const activeTools = list.reduce((sum, item) => sum + item.tools.filter((tool) => tool.policy !== "off").length, 0);
-    const needle = query.trim().toLocaleLowerCase("pt-BR");
+    const needle = query.trim().toLocaleLowerCase();
     const visible = list.filter((item) => {
         if (tab === "local" && item.transport !== "stdio") return false;
         if (tab === "remote" && item.transport === "stdio") return false;
         if (tab === "untested" && item.tools_updated_at) return false;
         if (!needle) return true;
         return [item.name, item.description ?? "", item.url ?? "", item.command ?? ""]
-            .some((value) => value.toLocaleLowerCase("pt-BR").includes(needle));
+            .some((value) => value.toLocaleLowerCase().includes(needle));
     });
     const filtered = tab !== "all" || needle.length > 0;
 
     return (
-        <section className="agent-page-section" aria-label="Servidores MCP">
+        <section className="agent-page-section" aria-label={t("Servidores MCP")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" busy={servers.loading} loadingLabel="Atualizando" onClick={() => void servers.reload()}>
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" busy={servers.loading} loadingLabel={t("Atualizando")} onClick={() => void servers.reload()}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
                 {canCreate && (
                     <Button variant="primary" size="sm" onClick={() => openDialog("new")}>
-                        <Plus size={15} aria-hidden="true" />Novo servidor
+                        <Plus size={15} aria-hidden="true" />{t("Novo servidor")}
                     </Button>
                 )}
             </AgentHeaderActions>
-            <p className="agent-page-lead">Ferramentas de fora que os agentes chamam pelas máquinas de IA. Cada ferramenta começa pedindo aprovação.</p>
+            <p className="agent-page-lead">{t("Ferramentas de fora que os agentes chamam pelas máquinas de IA. Cada ferramenta começa pedindo aprovação.")}</p>
             {servers.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Servidores MCP desatualizados"
+                    title={t("Servidores MCP desatualizados")}
                     message={servers.error}
-                    action={{ label: "Tentar de novo", onClick: servers.reload, busy: servers.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: servers.reload, busy: servers.loading }}
                 />
             )}
-            {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
+            {actionError && <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />}
 
             {list.length > 0 && (
                 <AgentSummary
-                    label="Resumo dos servidores MCP"
+                    label={t("Resumo dos servidores MCP")}
                     metrics={[
-                        { label: counts.all === 1 ? "Servidor" : "Servidores", value: counts.all, icon: <Server size={22} strokeWidth={1.8} /> },
-                        { label: "Testados", value: counts.all - counts.untested, icon: <CircleCheck size={22} strokeWidth={1.8} /> },
-                        { label: "Ferramentas ativas", value: activeTools, icon: <Wrench size={22} strokeWidth={1.8} /> },
+                        { label: counts.all === 1 ? t("Servidor") : t("Servidores"), value: counts.all, icon: <Server size={22} strokeWidth={1.8} /> },
+                        { label: t("Testados"), value: counts.all - counts.untested, icon: <CircleCheck size={22} strokeWidth={1.8} /> },
+                        { label: t("Ferramentas ativas"), value: activeTools, icon: <Wrench size={22} strokeWidth={1.8} /> },
                     ]}
                 />
             )}
 
             {list.length > 0 && (
                 <AgentCatalogBar<McpTab>
-                    tabsLabel="Filtrar servidores"
+                    tabsLabel={t("Filtrar servidores")}
                     tabs={[
-                        { id: "all", label: "Todos", count: counts.all },
-                        { id: "local", label: "Locais", count: counts.local },
-                        { id: "remote", label: "Remotos", count: counts.remote },
-                        { id: "untested", label: "Não testados", count: counts.untested },
+                        { id: "all", label: t("Todos"), count: counts.all },
+                        { id: "local", label: t("Locais"), count: counts.local },
+                        { id: "remote", label: t("Remotos"), count: counts.remote },
+                        { id: "untested", label: t("Não testados"), count: counts.untested },
                     ]}
                     activeTab={tab}
                     onTabChange={setTab}
-                    searchLabel="Buscar servidor"
-                    searchPlaceholder="Pesquisar servidores..."
+                    searchLabel={t("Buscar servidor")}
+                    searchPlaceholder={t("Pesquisar servidores...")}
                     query={query}
                     onQueryChange={setQuery}
                     view={view}
@@ -822,20 +823,20 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                 <EmptyState
                     compact
                     icon={<Unplug size={20} strokeWidth={1.8} />}
-                    title="Nenhum servidor MCP"
-                    description={canCreate ? "Cadastre um servidor MCP (local ou por URL) para os agentes usarem as ferramentas dele." : "Ninguém cadastrou um servidor MCP ainda."}
-                    action={canCreate ? <Button variant="primary" size="sm" onClick={() => openDialog("new")}><Plus size={15} aria-hidden="true" />Novo servidor</Button> : undefined}
+                    title={t("Nenhum servidor MCP")}
+                    description={canCreate ? t("Cadastre um servidor MCP (local ou por URL) para os agentes usarem as ferramentas dele.") : t("Ninguém cadastrou um servidor MCP ainda.")}
+                    action={canCreate ? <Button variant="primary" size="sm" onClick={() => openDialog("new")}><Plus size={15} aria-hidden="true" />{t("Novo servidor")}</Button> : undefined}
                 />
             ) : !servers.loading && visible.length === 0 && filtered ? (
                 <EmptyState
                     compact
                     icon={<Unplug size={20} strokeWidth={1.8} />}
-                    title="Nenhum servidor com esses filtros"
-                    description="Mude a busca ou a aba para ver mais servidores."
-                    action={<Button variant="secondary" size="sm" onClick={() => { setTab("all"); setQuery(""); }}>Limpar filtros</Button>}
+                    title={t("Nenhum servidor com esses filtros")}
+                    description={t("Mude a busca ou a aba para ver mais servidores.")}
+                    action={<Button variant="secondary" size="sm" onClick={() => { setTab("all"); setQuery(""); }}>{t("Limpar filtros")}</Button>}
                 />
             ) : (
-                <ul className={`agent-grid agent-grid--${view}`} aria-busy={servers.loading} aria-label="Servidores MCP">
+                <ul className={`agent-grid agent-grid--${view}`} aria-busy={servers.loading} aria-label={t("Servidores MCP")}>
                     {visible.map((item) => {
                         const enabled = item.tools.filter((tool) => tool.policy !== "off").length;
                         const machines = (item.device_ids ?? []).length;
@@ -849,38 +850,38 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                                 title={item.name}
                                 description={item.description}
                                 status={item.tools_updated_at
-                                    ? { label: "Testado", tone: "success" }
-                                    : { label: "Não testado", tone: "warning" }}
+                                    ? { label: t("Testado"), tone: "success" }
+                                    : { label: t("Não testado"), tone: "warning" }}
                                 menu={item.can_edit ? (
                                     <AgentActionMenu
-                                        label={`Mais ações de ${item.name}`}
+                                        label={t("Mais ações de {name}", { name: item.name })}
                                         items={[
-                                            { label: "Editar servidor", icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => openDialog(item) },
-                                            { label: "Excluir", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) },
+                                            { label: t("Editar servidor"), icon: <Pencil size={15} aria-hidden="true" />, onSelect: () => openDialog(item) },
+                                            { label: t("Excluir"), icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) },
                                         ]}
                                     />
                                 ) : undefined}
                                 details={(
                                     <div className="agent-entity__chips">
-                                        <AgentChip>{item.transport === "stdio" ? "Local (stdio)" : "Remoto (HTTP)"}</AgentChip>
+                                        <AgentChip>{item.transport === "stdio" ? t("Local (stdio)") : t("Remoto (HTTP)")}</AgentChip>
                                         <AgentChip icon={<Server size={13} aria-hidden="true" />}>
-                                            {machines === 1 ? "1 máquina" : `${machines} máquinas`}
+                                            {machines === 1 ? t("1 máquina") : t("{machines} máquinas", { machines })}
                                         </AgentChip>
                                         <AgentChip icon={<KeyRound size={13} aria-hidden="true" />}>{AUTH_LABELS[item.auth_mode]}</AgentChip>
-                                        {item.protocol_version && <AgentChip>{`MCP ${item.protocol_version}`}</AgentChip>}
+                                        {item.protocol_version && <AgentChip>{t("MCP {protocol_version}", { protocol_version: item.protocol_version })}</AgentChip>}
                                     </div>
                                 )}
                                 extra={(
                                     <>
                                         {item.tools_updated_at
-                                            ? <AgentMeter label="Ferramentas ativas" name={item.name} value={enabled} total={item.tools.length} />
-                                            : <p className="agent-entity__note">Teste a conexão para ler as ferramentas.</p>}
+                                            ? <AgentMeter label={t("Ferramentas ativas")} name={item.name} value={enabled} total={item.tools.length} />
+                                            : <p className="agent-entity__note">{t("Teste a conexão para ler as ferramentas.")}</p>}
                                         {view === "list" && (
                                             <dl className="agent-entity__facts">
-                                                <div><dt>{item.transport === "stdio" ? "Comando" : "Endereço"}</dt><dd><code>{item.transport === "stdio" ? [item.command, ...item.args].join(" ") : item.url}</code></dd></div>
-                                                {item.vault_credential_name && <div><dt>Credencial</dt><dd>{item.vault_credential_name}</dd></div>}
-                                                <div><dt>Ferramentas</dt><dd>{item.tools_updated_at ? `Lidas em ${formatAssistantDate(item.tools_updated_at)}` : "Teste para ler as ferramentas"}</dd></div>
-                                                <div><dt>Usado por</dt><dd>{usedBy.length > 0 ? usedBy.map((agent) => agent.name).join(", ") : "Nenhum agente"}</dd></div>
+                                                <div><dt>{item.transport === "stdio" ? t("Comando") : t("Endereço")}</dt><dd><code>{item.transport === "stdio" ? [item.command, ...item.args].join(" ") : item.url}</code></dd></div>
+                                                {item.vault_credential_name && <div><dt>{t("Credencial")}</dt><dd>{item.vault_credential_name}</dd></div>}
+                                                <div><dt>{t("Ferramentas")}</dt><dd>{item.tools_updated_at ? t("Lidas em {tools_updated_at}", { tools_updated_at: formatAssistantDate(item.tools_updated_at) }) : t("Teste para ler as ferramentas")}</dd></div>
+                                                <div><dt>{t("Usado por")}</dt><dd>{usedBy.length > 0 ? usedBy.map((agent) => agent.name).join(", ") : t("Nenhum agente")}</dd></div>
                                             </dl>
                                         )}
                                     </>
@@ -889,31 +890,31 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                                     <Button
                                         variant="primary"
                                         size="sm"
-                                        aria-label={`Testar conexão de ${item.name}`}
+                                        aria-label={t("Testar conexão de {name}", { name: item.name })}
                                         busy={testingId === item.id}
-                                        loadingLabel="Testando"
+                                        loadingLabel={t("Testando")}
                                         onClick={() => void test(item)}
                                     >
-                                        <Plug size={15} aria-hidden="true" />Testar conexão
+                                        <Plug size={15} aria-hidden="true" />{t("Testar conexão")}
                                     </Button>
                                 ) : undefined}
                                 actions={item.can_edit ? (
                                     <Button
                                         variant="secondary"
                                         size="sm"
-                                        aria-label={`Gerenciar ${item.name}`}
+                                        aria-label={t("Gerenciar {name}", { name: item.name })}
                                         onClick={() => item.tools.length > 0 ? setToolsOf(item) : openDialog(item)}
                                     >
-                                        Gerenciar<ArrowRight size={15} aria-hidden="true" />
+                                        {t("Gerenciar")}<ArrowRight size={15} aria-hidden="true" />
                                     </Button>
                                 ) : item.tools.length > 0 ? (
                                     <Button
                                         variant="secondary"
                                         size="sm"
-                                        aria-label={`Ver ferramentas de ${item.name}`}
+                                        aria-label={t("Ver ferramentas de {name}", { name: item.name })}
                                         onClick={() => setToolsOf(item)}
                                     >
-                                        Ver ferramentas<ArrowRight size={15} aria-hidden="true" />
+                                        {t("Ver ferramentas")}<ArrowRight size={15} aria-hidden="true" />
                                     </Button>
                                 ) : undefined}
                             />
@@ -936,8 +937,8 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                         put(saved);
                         setEditing(null);
                         notify({
-                            title: editing === "new" ? "Servidor MCP cadastrado" : "Servidor MCP salvo",
-                            message: editing === "new" ? `${saved.name}. Agora use Testar para ler as ferramentas.` : saved.name,
+                            title: editing === "new" ? t("Servidor MCP cadastrado") : t("Servidor MCP salvo"),
+                            message: editing === "new" ? t("{name}. Agora use Testar para ler as ferramentas.", { name: saved.name }) : saved.name,
                             tone: "success",
                         });
                     }}
@@ -952,7 +953,7 @@ export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boo
                         const saved = await baboonAssistantsApi.updateMcpServer(toolsOf.id, payload);
                         put(saved);
                         setToolsOf(null);
-                        notify({ title: "Ferramentas salvas", message: saved.name, tone: "success" });
+                        notify({ title: t("Ferramentas salvas"), message: saved.name, tone: "success" });
                     }}
                 />
             )}

@@ -7,6 +7,13 @@ export const ALLOWED = {
   "src/brand/registry.ts": ["*"],
   // Nome do arquivo baixado.
   "src/components/logs/logExport.ts": ["savannaz-logs-{0}.csv"],
+  // Campo do molde do provedor: o Lion troca {chave} na hora do pedido.
+  "src/components/baboon/assistants/AssistantProvidersPanel.tsx": ["Bearer {chave}"],
+  "src/components/baboon/assistants/AssistantVectorStoresPanel.tsx": ["Bearer {chave}"],
+  // Palavras que o servidor confere; a tela mostra e aceita a do idioma da pessoa.
+  "src/components/baboon/assistants/AssistantSettingsPanel.tsx": ["ALTERAR LIMITES", "página"],
+  "src/components/baboon/assistants/assistantEditorRules.ts": ["PODE AGIR"],
+  "src/components/baboon/assistants/templateJson.ts": ["CHAVE NO ENDEREÇO"],
   // Catálogo de componentes, só existe em desenvolvimento.
   "src/pages/ComponentLab.tsx": ["*"],
 };

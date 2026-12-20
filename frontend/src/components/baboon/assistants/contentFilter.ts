@@ -7,6 +7,7 @@
 // ============================================================
 
 import type { ContentFilterMask } from "../../../types/baboonAssistants";
+import { t } from "../../../i18n/index.ts";
 
 export const FILTER_MAX_TERMS = 200;
 export const FILTER_MAX_TERM_CHARS = 80;
@@ -14,7 +15,7 @@ export const FILTER_MAX_TERM_CHARS = 80;
 export const FILTER_MASK_OPTIONS: { id: ContentFilterMask; name: string }[] = [
     { id: "cpf", name: "CPF" },
     { id: "email", name: "E-mail" },
-    { id: "cartao", name: "Número de cartão" },
+    { id: "cartao", get name() { return t("Número de cartão"); } },
 ];
 
 function key(term: string): string {
@@ -40,9 +41,9 @@ export function termsToText(terms: string[]): string {
 
 export function termsError(text: string): string {
     const terms = termsFromText(text);
-    if (terms.length > FILTER_MAX_TERMS) return `Use no máximo ${FILTER_MAX_TERMS} termos.`;
+    if (terms.length > FILTER_MAX_TERMS) return t("Use no máximo {FILTER_MAX_TERMS} termos.", { FILTER_MAX_TERMS });
     if (terms.some((term) => term.length > FILTER_MAX_TERM_CHARS)) {
-        return `Cada termo pode ter no máximo ${FILTER_MAX_TERM_CHARS} caracteres.`;
+        return t("Cada termo pode ter no máximo {FILTER_MAX_TERM_CHARS} caracteres.", { FILTER_MAX_TERM_CHARS });
     }
     return "";
 }

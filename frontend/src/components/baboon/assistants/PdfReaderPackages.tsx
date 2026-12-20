@@ -27,23 +27,20 @@ import { FilePicker } from "../../ui/FilePicker";
 import { TextField } from "../../ui/TextField";
 import { AgentHeaderActions } from "./agentUi";
 import { formatAssistantDate, formatBytes } from "./assistantFormat";
+import { t } from "../../../i18n/index.ts";
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024;
 const MAX_PDF_BYTES = 64 * 1024 * 1024;
 
-const EXAMPLE = `# leitor.py
-def ler(arquivo, contexto):
-    # arquivo: caminho do PDF na máquina de IA
-    # devolva uma lista com o texto de cada página
-    return ["texto da página 1", "texto da página 2"]`;
+const example = () => t("# leitor.py\ndef ler(arquivo, contexto):\n    # arquivo: caminho do PDF na máquina de IA\n    # devolva uma lista com o texto de cada página\n    return [\"texto da página 1\", \"texto da página 2\"]");
 
 function testMessage(result: PdfReaderPackageTest): string {
     if (result.ok) {
         return result.pages === 0
-            ? "O leitor rodou, mas não achou texto neste PDF."
-            : `${result.pages === 1 ? "1 página com texto" : `${result.pages} páginas com texto`}. Começo do texto abaixo.`;
+            ? t("O leitor rodou, mas não achou texto neste PDF.")
+            : (result.pages === 1 ? t("1 página com texto. Começo do texto abaixo.") : t("{pages} páginas com texto. Começo do texto abaixo.", { pages: result.pages }));
     }
-    return [result.error, result.error_detail].filter(Boolean).join(" Detalhe: ");
+    return [result.error, result.error_detail].filter(Boolean).join(` ${t("Detalhe:")} `);
 }
 
 function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDeleted: () => Promise<void> }) {
@@ -53,7 +50,7 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
     const [busy, setBusy] = useState<"test" | "delete" | null>(null);
     const [result, setResult] = useState<PdfReaderPackageTest | null>(null);
     const [error, setError] = useState("");
-    const pdfError = pdf && pdf.size > MAX_PDF_BYTES ? `O PDF passa de ${formatBytes(MAX_PDF_BYTES)}.` : "";
+    const pdfError = pdf && pdf.size > MAX_PDF_BYTES ? t("O PDF passa de {MAX_PDF_BYTES}.", { MAX_PDF_BYTES: formatBytes(MAX_PDF_BYTES) }) : "";
 
     const test = async () => {
         if (!pdf) return;
@@ -63,7 +60,7 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
         try {
             setResult(await baboonAssistantsApi.testPdfReader(reader.id, pdf));
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível testar o leitor."));
+            setError(getApiErrorMessage(err, t("Não foi possível testar o leitor.")));
         } finally {
             setBusy(null);
         }
@@ -71,9 +68,9 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
 
     const remove = async () => {
         const accepted = await confirm({
-            title: `Excluir o leitor "${reader.name}"?`,
-            description: "O ZIP é apagado do Lion. Para usar de novo, será preciso enviar outra vez. Os documentos já lidos continuam como estão.",
-            confirmLabel: "Excluir leitor",
+            title: t("Excluir o leitor \"{name}\"?", { name: reader.name }),
+            description: t("O ZIP é apagado do Lion. Para usar de novo, será preciso enviar outra vez. Os documentos já lidos continuam como estão."),
+            confirmLabel: t("Excluir leitor"),
             tone: "danger",
         });
         if (!accepted) return;
@@ -81,10 +78,10 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
         setError("");
         try {
             await baboonAssistantsApi.deletePdfReader(reader.id);
-            notify({ title: "Leitor excluído", message: reader.name, tone: "success" });
+            notify({ title: t("Leitor excluído"), message: reader.name, tone: "success" });
             await onDeleted();
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível excluir o leitor."));
+            setError(getApiErrorMessage(err, t("Não foi possível excluir o leitor.")));
         } finally {
             setBusy(null);
         }
@@ -96,7 +93,7 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
                 <div className="pdf-reader-item__identity">
                     <strong>{reader.name}</strong>
                     <span>
-                        {reader.in_use ? "Em uso · " : ""}{formatBytes(reader.size_bytes)} · enviado por {reader.created_by} em {formatAssistantDate(reader.created_at)}
+                        {reader.in_use ? t("Em uso · {size_bytes} · enviado por {created_by} em {created_at}", { size_bytes: formatBytes(reader.size_bytes), created_by: reader.created_by, created_at: formatAssistantDate(reader.created_at) }) : t("{size_bytes} · enviado por {created_by} em {created_at}", { size_bytes: formatBytes(reader.size_bytes), created_by: reader.created_by, created_at: formatAssistantDate(reader.created_at) })}
                     </span>
                 </div>
                 {reader.can_edit && (
@@ -105,37 +102,37 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
                             variant="secondary"
                             size="sm"
                             aria-expanded={testing}
-                            aria-label={`Testar leitor ${reader.name}`}
+                            aria-label={t("Testar leitor {name}", { name: reader.name })}
                             onClick={() => setTesting((open) => !open)}
                         >
-                            <FlaskConical size={15} aria-hidden="true" />Testar leitor
+                            <FlaskConical size={15} aria-hidden="true" />{t("Testar leitor")}
                         </Button>
                         <Button
                             variant="ghost"
                             size="sm"
                             busy={busy === "delete"}
-                            loadingLabel="Excluindo"
+                            loadingLabel={t("Excluindo")}
                             disabled={reader.in_use || busy !== null}
-                            title={reader.in_use ? "Em uso. Antes, escolha outro leitor em Configurações dos agentes." : undefined}
-                            aria-label={`Excluir leitor ${reader.name}`}
+                            title={reader.in_use ? t("Em uso. Antes, escolha outro leitor em Configurações dos agentes.") : undefined}
+                            aria-label={t("Excluir leitor {name}", { name: reader.name })}
                             onClick={() => void remove()}
                         >
-                            <Trash2 size={15} aria-hidden="true" />Excluir
+                            <Trash2 size={15} aria-hidden="true" />{t("Excluir")}
                         </Button>
                     </div>
                 )}
             </div>
-            {error && <FeedbackBanner tone="error" title="Ação não concluída" message={error} onDismiss={() => setError("")} />}
+            {error && <FeedbackBanner tone="error" title={t("Ação não concluída")} message={error} onDismiss={() => setError("")} />}
             {testing && (
                 <div className="pdf-reader-item__test">
                     <FilePicker
-                        label="PDF para o teste"
-                        description={`Até ${formatBytes(MAX_PDF_BYTES)}. O PDF não é guardado. Na primeira vez a máquina de IA instala o requirements.txt, e isso pode levar alguns minutos.`}
+                        label={t("PDF para o teste")}
+                        description={t("Até {MAX_PDF_BYTES}. O PDF não é guardado. Na primeira vez a máquina de IA instala o requirements.txt, e isso pode levar alguns minutos.", { MAX_PDF_BYTES: formatBytes(MAX_PDF_BYTES) })}
                         accept=".pdf,application/pdf"
                         file={pdf}
                         onFileChange={(next) => { setPdf(next); setResult(null); }}
-                        buttonLabel="Escolher PDF"
-                        emptyLabel="Nenhum PDF escolhido"
+                        buttonLabel={t("Escolher PDF")}
+                        emptyLabel={t("Nenhum PDF escolhido")}
                         error={pdfError}
                         disabled={busy !== null}
                     />
@@ -144,21 +141,21 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
                             variant="primary"
                             size="sm"
                             busy={busy === "test"}
-                            loadingLabel="Lendo na máquina de IA"
+                            loadingLabel={t("Lendo na máquina de IA")}
                             disabled={!pdf || Boolean(pdfError) || busy !== null}
                             onClick={() => void test()}
                         >
-                            Ler este PDF
+                            {t("Ler este PDF")}
                         </Button>
                     </div>
                     {result && (
                         <FeedbackBanner
                             tone={result.ok ? "success" : "error"}
-                            title={result.ok ? "O leitor funcionou" : "O leitor falhou"}
+                            title={result.ok ? t("O leitor funcionou") : t("O leitor falhou")}
                             message={testMessage(result)}
                         />
                     )}
-                    {result?.preview && <pre className="pdf-reader-item__text" tabIndex={0} aria-label="Começo do texto lido">{result.preview}</pre>}
+                    {result?.preview && <pre className="pdf-reader-item__text" tabIndex={0} aria-label={t("Começo do texto lido")}>{result.preview}</pre>}
                 </div>
             )}
         </li>
@@ -168,14 +165,14 @@ function ReaderRow({ reader, onDeleted }: { reader: PdfReaderPackageItem; onDele
 export default function PdfReaderPackages({ canCreate }: { canCreate: boolean }) {
     const readers = useMcpResource(baboonAssistantsApi.listPdfReaders, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os leitores de PDF.",
+        errorMessage: t("Não foi possível carregar os leitores de PDF."),
     });
     const { notify } = useInteraction();
     const [name, setName] = useState("");
     const [file, setFile] = useState<File | null>(null);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
-    const fileError = file && file.size > MAX_ZIP_BYTES ? `O ZIP passa de ${formatBytes(MAX_ZIP_BYTES)}.` : "";
+    const fileError = file && file.size > MAX_ZIP_BYTES ? t("O ZIP passa de {MAX_ZIP_BYTES}.", { MAX_ZIP_BYTES: formatBytes(MAX_ZIP_BYTES) }) : "";
     const items = readers.data ?? [];
 
     const send = async () => {
@@ -186,69 +183,69 @@ export default function PdfReaderPackages({ canCreate }: { canCreate: boolean })
             const sent = await baboonAssistantsApi.uploadPdfReader(name.trim(), file);
             setName("");
             setFile(null);
-            notify({ title: "Leitor enviado", message: `Teste "${sent.name}" antes de escolher em Configurações.`, tone: "success" });
+            notify({ title: t("Leitor enviado"), message: t("Teste \"{name}\" antes de escolher em Configurações.", { name: sent.name }), tone: "success" });
             await readers.reload();
         } catch (err) {
-            setError(getApiErrorMessage(err, "Não foi possível enviar o leitor."));
+            setError(getApiErrorMessage(err, t("Não foi possível enviar o leitor.")));
         } finally {
             setSending(false);
         }
     };
 
     return (
-        <section className="agent-page-section agent-settings-page" aria-label="Leitores de PDF">
+        <section className="agent-page-section agent-settings-page" aria-label={t("Leitores de PDF")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" busy={readers.loading} loadingLabel="Atualizando" onClick={() => void readers.reload()}>
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" busy={readers.loading} loadingLabel={t("Atualizando")} onClick={() => void readers.reload()}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
             </AgentHeaderActions>
             <p className="agent-page-lead">
-                Código em Python que lê PDF, por exemplo com OCR. Roda na máquina de IA (Cheetah), num ambiente separado, e nunca no Lion. Quem gerencia os agentes escolhe o leitor em Configurações.
+                {t("Código em Python que lê PDF, por exemplo com OCR. Roda na máquina de IA (Cheetah), num ambiente separado, e nunca no Lion. Quem gerencia os agentes escolhe o leitor em Configurações.")}
             </p>
             {readers.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Leitores desatualizados"
+                    title={t("Leitores desatualizados")}
                     message={readers.error}
-                    action={{ label: "Tentar de novo", onClick: readers.reload, busy: readers.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: readers.reload, busy: readers.loading }}
                 />
             )}
             <section className="assistant-settings__group" aria-labelledby="pdf-readers-sent">
-                <h3 id="pdf-readers-sent">Leitores de PDF próprios</h3>
+                <h3 id="pdf-readers-sent">{t("Leitores de PDF próprios")}</h3>
                 {items.length > 0
                     ? <ul className="pdf-reader-list" aria-busy={readers.loading}>{items.map((reader) => <ReaderRow key={reader.id} reader={reader} onDeleted={readers.reload} />)}</ul>
-                    : !readers.loading && !readers.error && <p>Nenhum leitor enviado.</p>}
+                    : !readers.loading && !readers.error && <p>{t("Nenhum leitor enviado.")}</p>}
             </section>
             {canCreate && (
                 <section className="assistant-settings__group" aria-labelledby="pdf-readers-send">
-                    <h3 id="pdf-readers-send">Enviar um leitor</h3>
-                    <p>Envie só código em que você confia: ele roda com acesso à máquina. Quem enviou e quando ficam na auditoria.</p>
+                    <h3 id="pdf-readers-send">{t("Enviar um leitor")}</h3>
+                    <p>{t("Envie só código em que você confia: ele roda com acesso à máquina. Quem enviou e quando ficam na auditoria.")}</p>
                     <div className="pdf-reader-help">
-                        <strong>O que vai no ZIP</strong>
+                        <strong>{t("O que vai no ZIP")}</strong>
                         <ul>
-                            <li><code>leitor.py</code> na raiz, com a função <code>ler(arquivo, contexto)</code>.</li>
-                            <li><code>requirements.txt</code>, se usar bibliotecas. A máquina de IA instala sozinha.</li>
-                            <li>Programas que não são Python, como o Tesseract, precisam ser instalados antes em cada máquina de IA. No código, use o caminho completo do programa.</li>
+                            <li><code>{t("leitor.py")}</code> {t("na raiz, com a função")} <code>{t("ler(arquivo, contexto)")}</code>.</li>
+                            <li><code>{t("requirements.txt")}</code>{t(", se usar bibliotecas. A máquina de IA instala sozinha.")}</li>
+                            <li>{t("Programas que não são Python, como o Tesseract, precisam ser instalados antes em cada máquina de IA. No código, use o caminho completo do programa.")}</li>
                         </ul>
-                        <pre tabIndex={0} aria-label="Exemplo de leitor.py">{EXAMPLE}</pre>
+                        <pre tabIndex={0} aria-label={t("Exemplo de leitor.py")}>{example()}</pre>
                     </div>
-                    {error && <FeedbackBanner tone="error" title="Leitor não enviado" message={error} onDismiss={() => setError("")} />}
+                    {error && <FeedbackBanner tone="error" title={t("Leitor não enviado")} message={error} onDismiss={() => setError("")} />}
                     <TextField
                         id="pdf-reader-name"
-                        label="Nome do leitor"
-                        description="Aparece na lista de leitores."
+                        label={t("Nome do leitor")}
+                        description={t("Aparece na lista de leitores.")}
                         maxLength={80}
                         value={name}
                         onChange={(event) => setName(event.target.value)}
                     />
                     <FilePicker
-                        label="ZIP do leitor"
-                        description={`Até ${formatBytes(MAX_ZIP_BYTES)}.`}
+                        label={t("ZIP do leitor")}
+                        description={t("Até {MAX_ZIP_BYTES}.", { MAX_ZIP_BYTES: formatBytes(MAX_ZIP_BYTES) })}
                         accept=".zip,application/zip"
                         file={file}
                         onFileChange={setFile}
-                        buttonLabel="Escolher ZIP"
-                        emptyLabel="Nenhum arquivo escolhido"
+                        buttonLabel={t("Escolher ZIP")}
+                        emptyLabel={t("Nenhum arquivo escolhido")}
                         error={fileError}
                         disabled={sending}
                     />
@@ -257,11 +254,11 @@ export default function PdfReaderPackages({ canCreate }: { canCreate: boolean })
                             variant="primary"
                             size="sm"
                             busy={sending}
-                            loadingLabel="Enviando"
+                            loadingLabel={t("Enviando")}
                             disabled={!name.trim() || !file || Boolean(fileError)}
                             onClick={() => void send()}
                         >
-                            <Upload size={15} aria-hidden="true" />Enviar leitor
+                            <Upload size={15} aria-hidden="true" />{t("Enviar leitor")}
                         </Button>
                     </div>
                 </section>

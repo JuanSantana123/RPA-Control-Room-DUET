@@ -305,6 +305,12 @@ const ENGLISH_CASES = [
   "vault-390-dark", "vault-automation-data-390-light", "vault-automation-data-1440-dark", "variables-320-light", "variables-1440-dark", "variables-hidden-1440-light",
   "roles-390-light", "roles-1440-dark", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark",
   "development-390-dark", "development-1440-light", "development-kanban-390-dark", "development-kanban-1440-light", "development-activity-1440-light", "studio-390-dark", "studio-1440-light", "development-create-390-dark", "development-create-1440-dark",
+  "assistants-acting-chat-1440-dark", "assistants-admin-390-light", "assistants-admin-1440-dark", "assistants-audit-1440-light", "assistants-can-act-1440-light", "assistants-catalog-1440-dark", "assistants-catalog-320-light", "assistants-catalog-empty-390-dark",
+  "assistants-chat-1440-light", "assistants-chat-320-dark", "assistants-chat-new-1440-light", "assistants-chat-details-1440-light", "assistants-devices-1440-dark", "assistants-devices-320-light", "assistants-edit-1440-dark", "assistants-edit-320-light", "assistants-editor-fallback-1440-dark", "assistants-editor-guardrails-1440-dark",
+  "assistants-knowledge-1440-light", "assistants-knowledge-dialog-1440-dark", "assistants-knowledge-semantic-320-dark", "assistants-mcp-connections-1440-dark", "assistants-mcp-server-oauth-320-light", "assistants-mcp-servers-1440-light", "assistants-mcp-tools-320-dark",
+  "assistants-provider-edit-1440-light", "assistants-provider-wait-320-dark", "assistants-providers-390-dark", "assistants-publish-320-light", "assistants-readers-1440-light", "assistants-releases-320-dark", "assistants-rename-1440-light", "assistants-runs-1440-light", "assistants-runs-320-dark",
+  "assistants-settings-1440-dark", "assistants-settings-320-light", "assistants-settings-own-reader-1440-light", "assistants-sources-1440-light", "assistants-sources-320-dark", "assistants-vector-store-http-1440-dark", "assistants-vectors-320-dark",
+  "baboon-audit-390-light", "baboon-token-create-390-dark", "baboon-tokens-1440-light", "baboon-tool-edit-1440-light", "baboon-tools-1440-dark", "baboon-tools-320-light",
 ];
 for (const name of ENGLISH_CASES) {
   const base = allCases.find((item) => item.name === name);

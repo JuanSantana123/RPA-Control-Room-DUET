@@ -15,6 +15,7 @@ import type { GlobalVariableOption, VaultCredentialOption } from "../../../types
 import PremiumSelect from "../../ui/PremiumSelect";
 import { TextField } from "../../ui/TextField";
 import type { KeyChoice, KeyOwner } from "./providerKeyChoice";
+import { t } from "../../../i18n/index.ts";
 
 export function ProviderKeyFields({
     current,
@@ -22,9 +23,9 @@ export function ProviderKeyFields({
     credentials,
     credentialsError,
     onChange,
-    secretLabel = "Chave de API",
-    typedHint = "Só se o provedor pedir. Servidores locais costumam não pedir. No molde, ela entra onde estiver escrito {chave}.",
-    fieldHint = "No molde, a chave entra onde estiver escrito {chave}.",
+    secretLabel = t("Chave de API"),
+    typedHint = t("Só se o provedor pedir. Servidores locais costumam não pedir. No molde, ela entra onde estiver escrito {chave}."),
+    fieldHint = t("No molde, a chave entra onde estiver escrito {chave}."),
 }: {
     current: KeyOwner | null;
     choice: KeyChoice;
@@ -36,7 +37,7 @@ export function ProviderKeyFields({
     typedHint?: string;
     fieldHint?: string;
 }) {
-    const secretLower = secretLabel.toLocaleLowerCase("pt-BR");
+    const secretLower = secretLabel.toLocaleLowerCase();
     const hasTypedKey = Boolean(current?.has_api_key && !current.vault_field_name);
     const replacesTypedKey = hasTypedKey && choice.source === "credential";
     const list = credentials ?? [];
@@ -54,23 +55,23 @@ export function ProviderKeyFields({
                 <label className="ui-field__label" htmlFor="assistant-provider-key-source">{secretLabel}</label>
                 <PremiumSelect
                     id="assistant-provider-key-source"
-                    aria-label={`De onde vem a ${secretLower}`}
+                    aria-label={t("De onde vem a {secretLower}", { secretLower })}
                     value={choice.source}
                     onChange={(event) => onChange({ ...choice, source: event.target.value === "credential" ? "credential" : "typed" })}
                 >
-                    <option value="typed">{`Digitar a ${secretLower} aqui (ou sem ${secretLower})`}</option>
-                    <option value="credential">Usar uma credencial do Cofre</option>
+                    <option value="typed">{t("Digitar a {secretLower} aqui (ou sem {secretLower})", { secretLower })}</option>
+                    <option value="credential">{t("Usar uma credencial do Cofre")}</option>
                 </PremiumSelect>
                 <p className="ui-field__description">
-                    {`Com credencial, trocar a ${secretLower} no Cofre já vale no próximo uso, sem mexer neste cadastro.`}
+                    {t("Com credencial, trocar a {secretLower} no Cofre já vale no próximo uso, sem mexer neste cadastro.", { secretLower })}
                 </p>
             </div>
             {choice.source === "typed" ? (
                 <TextField
                     id="assistant-provider-key"
-                    label={`${secretLabel} digitada (opcional)`}
+                    label={t("{secretLabel} digitada (opcional)", { secretLabel })}
                     description={hasTypedKey
-                        ? `Há uma ${secretLower} salva. Deixe vazio para manter; preencha só para trocar.`
+                        ? t("Há uma {secretLower} salva. Deixe vazio para manter; preencha só para trocar.", { secretLower })
                         : typedHint}
                     type="password"
                     autoComplete="new-password"
@@ -82,43 +83,43 @@ export function ProviderKeyFields({
             ) : (
                 <>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-provider-credential">Credencial do Cofre</label>
+                        <label className="ui-field__label" htmlFor="assistant-provider-credential">{t("Credencial do Cofre")}</label>
                         <PremiumSelect
                             id="assistant-provider-credential"
-                            aria-label={`Credencial do Cofre com a ${secretLower}`}
+                            aria-label={t("Credencial do Cofre com a {secretLower}", { secretLower })}
                             value={choice.credentialId === null ? "" : String(choice.credentialId)}
                             onChange={(event) => chooseCredential(event.target.value ? Number(event.target.value) : null)}
                         >
-                            <option value="">Escolha a credencial</option>
+                            <option value="">{t("Escolha a credencial")}</option>
                             {choice.credentialId !== null && !credentialListed && (
-                                <option value={choice.credentialId}>{current?.vault_credential_name ?? "Credencial atual"}</option>
+                                <option value={choice.credentialId}>{current?.vault_credential_name ?? t("Credencial atual")}</option>
                             )}
                             {list.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                         </PremiumSelect>
                         <p className="ui-field__description">
-                            {credentialsError || "Só credenciais de automação. O valor nunca aparece nesta tela."}
+                            {credentialsError || t("Só credenciais de automação. O valor nunca aparece nesta tela.")}
                         </p>
                     </div>
                     <div className="ui-field">
-                        <label className="ui-field__label" htmlFor="assistant-provider-credential-field">{`Campo com a ${secretLower}`}</label>
+                        <label className="ui-field__label" htmlFor="assistant-provider-credential-field">{t("Campo com a {secretLower}", { secretLower })}</label>
                         <PremiumSelect
                             id="assistant-provider-credential-field"
-                            aria-label={`Campo da credencial com a ${secretLower}`}
+                            aria-label={t("Campo da credencial com a {secretLower}", { secretLower })}
                             value={choice.fieldName}
                             disabled={choice.credentialId === null}
                             onChange={(event) => onChange({ ...choice, fieldName: event.target.value })}
                         >
-                            <option value="">Escolha o campo</option>
+                            <option value="">{t("Escolha o campo")}</option>
                             {choice.fieldName && !fields.includes(choice.fieldName) && (
                                 <option value={choice.fieldName}>
-                                    {credentials ? `${choice.fieldName} (não existe mais)` : choice.fieldName}
+                                    {credentials ? t("{fieldName} (não existe mais)", { fieldName: choice.fieldName }) : choice.fieldName}
                                 </option>
                             )}
                             {fields.map((field) => <option key={field} value={field}>{field}</option>)}
                         </PremiumSelect>
                         <p className="ui-field__description">
                             {replacesTypedKey
-                                ? `Ao salvar, a ${secretLower} digitada antes é apagada e vale a do Cofre.`
+                                ? t("Ao salvar, a {secretLower} digitada antes é apagada e vale a do Cofre.", { secretLower })
                                 : fieldHint}
                         </p>
                     </div>
@@ -146,16 +147,16 @@ export function VariableInsert({
         <div className="assistant-variable-insert">
             <PremiumSelect
                 id={id}
-                aria-label={`Inserir variável global em ${fieldLabel}`}
+                aria-label={t("Inserir variável global em {fieldLabel}", { fieldLabel })}
                 value=""
                 disabled={Boolean(disabledReason)}
                 onChange={(event) => {
                     if (event.target.value) onInsert(`{{global:${event.target.value}}}`);
                 }}
             >
-                <option value="">Inserir variável global</option>
+                <option value="">{t("Inserir variável global")}</option>
                 {variables.map((item) => (
-                    <option key={item.name} value={item.name}>{item.hidden ? `${item.name} (escondida)` : item.name}</option>
+                    <option key={item.name} value={item.name}>{item.hidden ? t("{name} (escondida)", { name: item.name }) : item.name}</option>
                 ))}
             </PremiumSelect>
             {disabledReason && <p className="ui-field__description">{disabledReason}</p>}

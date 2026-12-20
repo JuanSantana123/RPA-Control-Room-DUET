@@ -1,4 +1,5 @@
 import type { ReadingCeiling } from "../../../types/baboonAssistants";
+import { t } from "../../../i18n/index.ts";
 
 // O limite que vale de verdade é o menor entre o campo e o teto da opção.
 
@@ -24,7 +25,7 @@ export function readingCeiling(ceilings: ReadingCeiling[] | undefined, location:
 export function readingNotice(field: string, ceiling: number | null | undefined, noun: "arquivo" | "página"): string {
     const value = megabytes(field);
     if (value === null || !ceiling || value <= ceiling) return "";
-    return `Nesta opção, ${noun} acima de ${ceiling} MB não será ${noun === "página" ? "lida" : "lido"}.`;
+    return noun === "página" ? t("Nesta opção, página acima de {ceiling} MB não será lida.", { ceiling }) : t("Nesta opção, arquivo acima de {ceiling} MB não será lido.", { ceiling });
 }
 
 export function effectiveLimits(fields: ReadingLimits<string>, ceiling: ReadingCeiling | null): ReadingLimits<number> | null {
@@ -40,5 +41,5 @@ export function effectiveLimits(fields: ReadingLimits<string>, ceiling: ReadingC
 }
 
 export function summarizeLimits(limits: ReadingLimits<number>): string {
-    return `Nesta opção são lidos: arquivo das bases até ${limits.base} MB, anexo do chat até ${limits.attachment} MB e página de site até ${limits.site} MB.`;
+    return t("Nesta opção são lidos: arquivo das bases até {base} MB, anexo do chat até {attachment} MB e página de site até {site} MB.", { base: limits.base, attachment: limits.attachment, site: limits.site });
 }

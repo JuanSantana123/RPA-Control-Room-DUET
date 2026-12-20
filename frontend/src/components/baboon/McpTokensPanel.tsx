@@ -22,6 +22,7 @@ import FeedbackBanner from "../ui/FeedbackBanner";
 import PanelHeader from "../ui/PanelHeader";
 import McpTokenCreateDialog from "./McpTokenCreateDialog";
 import { formatMcpDate, SCOPE_LABELS, TOKEN_STATUS_LABELS, tokenStatus } from "./mcpFormat";
+import { t } from "../../i18n/index.ts";
 
 function TokenRow({
     token,
@@ -41,14 +42,14 @@ function TokenRow({
                 {owner && <span className="mcp-token-row__owner">{owner}</span>}
             </div>
             <dl className="mcp-token-row__facts">
-                <div><dt>Escopo</dt><dd>{SCOPE_LABELS[token.scope]}</dd></div>
-                <div><dt>Vence em</dt><dd>{formatMcpDate(token.expires_at)}</dd></div>
-                <div><dt>Último uso</dt><dd>{token.last_used_at ? formatMcpDate(token.last_used_at) : "Nunca usado"}</dd></div>
+                <div><dt>{t("Escopo")}</dt><dd>{SCOPE_LABELS[token.scope]}</dd></div>
+                <div><dt>{t("Vence em")}</dt><dd>{formatMcpDate(token.expires_at)}</dd></div>
+                <div><dt>{t("Último uso")}</dt><dd>{token.last_used_at ? formatMcpDate(token.last_used_at) : t("Nunca usado")}</dd></div>
             </dl>
             <div className="mcp-token-row__actions">
                 <span className={`mcp-status mcp-status--${status}`}>{TOKEN_STATUS_LABELS[status]}</span>
                 {status === "active" && (
-                    <Button variant="danger" size="sm" onClick={() => onRevoke(token)}>Revogar</Button>
+                    <Button variant="danger" size="sm" onClick={() => onRevoke(token)}>{t("Revogar")}</Button>
                 )}
             </div>
         </li>
@@ -64,22 +65,22 @@ export default function McpTokensPanel({ canManage }: { canManage: boolean }) {
     const revoke = async (token: McpTokenSummary, asAdmin: boolean) => {
         const owner = asAdmin ? (token as McpTokenAdminSummary).username : null;
         const confirmed = await confirm({
-            title: "Revogar token MCP?",
+            title: t("Revogar token MCP?"),
             description: owner
-                ? `O token "${token.name}" de ${owner} para de funcionar na hora. Quem usa precisará de um token novo.`
-                : `O token "${token.name}" para de funcionar na hora. O cliente de IA que usa este token perde o acesso.`,
-            detail: "Não é possível desfazer.",
-            confirmLabel: "Revogar token",
+                ? t("O token \"{name}\" de {owner} para de funcionar na hora. Quem usa precisará de um token novo.", { name: token.name, owner })
+                : t("O token \"{name}\" para de funcionar na hora. O cliente de IA que usa este token perde o acesso.", { name: token.name }),
+            detail: t("Não é possível desfazer."),
+            confirmLabel: t("Revogar token"),
             tone: "danger",
-            requireText: { expected: token.name, label: "Digite o nome do token para confirmar" },
+            requireText: { expected: token.name, label: t("Digite o nome do token para confirmar") },
         });
         if (!confirmed) return;
         setActionError("");
         try {
             await revokeToken(token.id, asAdmin);
-            notify({ title: "Token revogado", message: `"${token.name}" não funciona mais.`, tone: "success" });
+            notify({ title: t("Token revogado"), message: t("\"{name}\" não funciona mais.", { name: token.name }), tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível revogar o token."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível revogar o token.")));
         }
     };
 
@@ -89,22 +90,22 @@ export default function McpTokensPanel({ canManage }: { canManage: boolean }) {
     return (
         <div className="mcp-stack">
             {actionError && (
-                <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />
+                <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />
             )}
 
             <section className="mcp-panel" aria-labelledby="mcp-my-tokens-title">
                 <PanelHeader
                     titleId="mcp-my-tokens-title"
-                    title="Meus tokens"
-                    description="Cada token age com as suas permissões. Validade máxima de 90 dias."
+                    title={t("Meus tokens")}
+                    description={t("Cada token age com as suas permissões. Validade máxima de 90 dias.")}
                     icon={<KeyRound size={18} strokeWidth={1.8} />}
                     actions={(
                         <>
-                            <Button variant="ghost" size="sm" onClick={() => void mine.reload()} busy={mine.loading} loadingLabel="Atualizando">
-                                <RefreshCw size={15} aria-hidden="true" />Atualizar
+                            <Button variant="ghost" size="sm" onClick={() => void mine.reload()} busy={mine.loading} loadingLabel={t("Atualizando")}>
+                                <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                             </Button>
                             <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-                                <Plus size={15} aria-hidden="true" />Novo token
+                                <Plus size={15} aria-hidden="true" />{t("Novo token")}
                             </Button>
                         </>
                     )}
@@ -112,17 +113,17 @@ export default function McpTokensPanel({ canManage }: { canManage: boolean }) {
                 {mine.error && (
                     <FeedbackBanner
                         tone="error"
-                        title="Lista desatualizada"
+                        title={t("Lista desatualizada")}
                         message={mine.error}
-                        action={{ label: "Tentar de novo", onClick: mine.reload, busy: mine.loading }}
+                        action={{ label: t("Tentar de novo"), onClick: mine.reload, busy: mine.loading }}
                     />
                 )}
                 {!mine.loading && !mine.error && myTokens.length === 0 ? (
                     <EmptyState
                         compact
                         icon={<KeyRound size={20} strokeWidth={1.8} />}
-                        title="Nenhum token ainda"
-                        description="Crie um token para conectar o Claude, o Codex ou outro cliente de IA."
+                        title={t("Nenhum token ainda")}
+                        description={t("Crie um token para conectar o Claude, o Codex ou outro cliente de IA.")}
                     />
                 ) : (
                     <ul className="mcp-token-list" aria-busy={mine.loading}>
@@ -137,29 +138,29 @@ export default function McpTokensPanel({ canManage }: { canManage: boolean }) {
                 <section className="mcp-panel" aria-labelledby="mcp-all-tokens-title">
                     <PanelHeader
                         titleId="mcp-all-tokens-title"
-                        title="Tokens de todas as pessoas"
-                        description="Revogue um token que vazou ou que não deveria existir."
+                        title={t("Tokens de todas as pessoas")}
+                        description={t("Revogue um token que vazou ou que não deveria existir.")}
                         icon={<Users size={18} strokeWidth={1.8} />}
                         actions={(
-                            <Button variant="ghost" size="sm" onClick={() => void all.reload()} busy={all.loading} loadingLabel="Atualizando">
-                                <RefreshCw size={15} aria-hidden="true" />Atualizar
+                            <Button variant="ghost" size="sm" onClick={() => void all.reload()} busy={all.loading} loadingLabel={t("Atualizando")}>
+                                <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                             </Button>
                         )}
                     />
                     {all.error && (
                         <FeedbackBanner
                             tone="error"
-                            title="Lista desatualizada"
+                            title={t("Lista desatualizada")}
                             message={all.error}
-                            action={{ label: "Tentar de novo", onClick: all.reload, busy: all.loading }}
+                            action={{ label: t("Tentar de novo"), onClick: all.reload, busy: all.loading }}
                         />
                     )}
                     {!all.loading && !all.error && allTokens.length === 0 ? (
                         <EmptyState
                             compact
                             icon={<Users size={20} strokeWidth={1.8} />}
-                            title="Nenhum token criado"
-                            description="Quando alguém criar um token MCP, ele aparece aqui."
+                            title={t("Nenhum token criado")}
+                            description={t("Quando alguém criar um token MCP, ele aparece aqui.")}
                         />
                     ) : (
                         <ul className="mcp-token-list" aria-busy={all.loading}>
@@ -167,7 +168,7 @@ export default function McpTokensPanel({ canManage }: { canManage: boolean }) {
                                 <TokenRow
                                     key={token.id}
                                     token={token}
-                                    owner={token.username ?? `Usuário #${token.user_id}`}
+                                    owner={token.username ?? t("Usuário #{user_id}", { user_id: token.user_id })}
                                     onRevoke={(item) => void revoke(item, true)}
                                 />
                             ))}

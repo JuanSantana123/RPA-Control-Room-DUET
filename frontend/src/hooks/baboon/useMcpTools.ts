@@ -15,19 +15,20 @@ import { useCallback } from "react";
 import { baboonApi } from "../../services/baboonApi";
 import type { McpGeneralSettingsUpdate, McpToolUpdate } from "../../types/baboon";
 import { useMcpResource } from "./useMcpResource";
+import { t } from "../../i18n/index.ts";
 
 export function useMcpTools({ enabled }: { enabled: boolean }) {
     const settings = useMcpResource(baboonApi.getSettings, {
         enabled,
-        errorMessage: "Não foi possível carregar a configuração geral do MCP.",
+        errorMessage: t("Não foi possível carregar a configuração geral do MCP."),
     });
     const tools = useMcpResource(baboonApi.listTools, {
         enabled,
-        errorMessage: "Não foi possível carregar as ferramentas MCP.",
+        errorMessage: t("Não foi possível carregar as ferramentas MCP."),
     });
     const roles = useMcpResource(baboonApi.listRoles, {
         enabled,
-        errorMessage: "Não foi possível carregar os perfis de acesso.",
+        errorMessage: t("Não foi possível carregar os perfis de acesso."),
     });
     const replaceSettings = settings.replace;
     const replaceTools = tools.replace;

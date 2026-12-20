@@ -67,28 +67,29 @@ import AssistantFormDialog from "./AssistantFormDialog";
 import { formatAssistantDate } from "./assistantFormat";
 import { ProviderKeyFields, VariableInsert } from "./ProviderFieldSources";
 import { initialKeyChoice, keyChoiceIncomplete } from "./providerKeyChoice";
-import { formatTemplate, KEY_IN_URL_CONFIRMATION, parseTemplate } from "./templateJson";
+import { formatTemplate, KEY_IN_URL_CONFIRMATION, keyInUrlWord, parseTemplate } from "./templateJson";
+import { intlLocale, t } from "../../../i18n/index.ts";
 
 const DEFAULT_MODEL = "claude-opus-5-5";
 const GLOBAL_VARIABLE = /\{\{\s*global\s*:[^{}]*\}\}/i;
 const MAX_MODEL_OPTIONS = 200;
 
 const PURPOSE_LABELS: Record<ProviderPurpose, string> = {
-    conversa: "Conversa (responde nos agentes)",
-    embeddings: "Embeddings (busca por significado nas bases)",
-    documentos: "Documentos (lê o texto de PDFs)",
+    get conversa() { return t("Conversa (responde nos agentes)"); },
+    get embeddings() { return t("Embeddings (busca por significado nas bases)"); },
+    get documentos() { return t("Documentos (lê o texto de PDFs)"); },
 };
 
 const PURPOSE_HELP: Record<ProviderPurpose, string> = {
-    conversa: "Escreve as respostas dos agentes. Aparece na escolha do provedor do agente.",
-    embeddings: "Transforma os trechos dos documentos e as perguntas em vetores. Aparece só na configuração das bases de conhecimento, não nos agentes.",
-    documentos: "Recebe um PDF e devolve o texto dele. Aparece em Configurações, na Leitura de PDF, não nos agentes. O PDF inteiro é enviado a este provedor.",
+    get conversa() { return t("Escreve as respostas dos agentes. Aparece na escolha do provedor do agente."); },
+    get embeddings() { return t("Transforma os trechos dos documentos e as perguntas em vetores. Aparece só na configuração das bases de conhecimento, não nos agentes."); },
+    get documentos() { return t("Recebe um PDF e devolve o texto dele. Aparece em Configurações, na Leitura de PDF, não nos agentes. O PDF inteiro é enviado a este provedor."); },
 };
 
 const MODEL_HELP: Record<ProviderPurpose, string> = {
-    conversa: "Nome do modelo no provedor. Ex.: claude-opus-5-5, gpt-5, llama3.1",
-    embeddings: "Nome do modelo de embeddings no provedor, como está na documentação dele.",
-    documentos: "Nome do modelo de leitura no provedor, como está na documentação dele.",
+    get conversa() { return t("Nome do modelo no provedor. Ex.: claude-opus-5-5, gpt-5, llama3.1"); },
+    get embeddings() { return t("Nome do modelo de embeddings no provedor, como está na documentação dele."); },
+    get documentos() { return t("Nome do modelo de leitura no provedor, como está na documentação dele."); },
 };
 
 const PURPOSE_ICONS: Record<ProviderPurpose, ReactNode> = {
@@ -98,9 +99,9 @@ const PURPOSE_ICONS: Record<ProviderPurpose, ReactNode> = {
 };
 
 const TEMPLATE_HELP: Record<ProviderPurpose, string> = {
-    conversa: "Como montar o pedido (pedido, mensagens, ferramenta) e onde ler a resposta (resposta). Variáveis como {{modelo}} e {{mensagens}} são preenchidas pelo Lion; {{global:NOME}} usa uma Variável global e pode ficar no meio de um texto. {chave} vai nos cabeçalhos; depois do ? em pedido.caminho só com a opção abaixo ligada. Valores fixos depois do ? são aceitos, ex.: /chat/completions?api-version=2024-10-21. Em sessao, os passos são livres: crie quantos quiser, com o nome, o método e o caminho que o provedor pedir, e diga em momentos quais rodam ao abrir, perguntar, ouvir, aprovar, negar e encerrar.",
-    embeddings: "Como pedir os vetores de uma lista de textos: pedido (metodo, caminho, cabecalhos, corpo e, se o provedor quiser um objeto por texto, item), resposta.vetores (onde estão os vetores, ex.: data[*].embedding), lote_maximo (textos por pedido) e tipos (documento e pergunta, se o provedor diferencia). No corpo: {{modelo}}, {{textos}}, {{tipo}} e {{dimensoes}}; no item: {{texto}}, {{tipo}}, {{modelo}} e {{dimensoes}}. {chave} vai nos cabeçalhos.",
-    documentos: "Como enviar o PDF e onde ler o texto: pedido (metodo, caminho, cabecalhos e corpo) e resposta.texto (um texto só ou uma lista com um texto por página, ex.: pages[*].markdown). No corpo: {{documento}} é o PDF em base64, {{documento_data_url}} é o mesmo como data:application/pdf;base64, {{tipo_mime}} e {{modelo}}. {chave} vai nos cabeçalhos. Se o provedor aceita o PDF e só entrega o texto depois, inclua a seção espera: onde vem o endereço para acompanhar (cabecalho da resposta, campo do JSON, ou caminho com {id} mais o campo id), status (campo do andamento), pronto e falhou (valores que encerram), resultado (caminho com {id}, só se o texto vier em outro endereço), intervalo_segundos e tempo_maximo_segundos (até 1800). Com espera, resposta.texto vale para a resposta final. O acompanhamento precisa ficar no mesmo endereço base.",
+    get conversa() { return t("Como montar o pedido (pedido, mensagens, ferramenta) e onde ler a resposta (resposta). Variáveis como {{modelo}} e {{mensagens}} são preenchidas pelo Lion; {{global:NOME}} usa uma Variável global e pode ficar no meio de um texto. {chave} vai nos cabeçalhos; depois do ? em pedido.caminho só com a opção abaixo ligada. Valores fixos depois do ? são aceitos, ex.: /chat/completions?api-version=2024-10-21. Em sessao, os passos são livres: crie quantos quiser, com o nome, o método e o caminho que o provedor pedir, e diga em momentos quais rodam ao abrir, perguntar, ouvir, aprovar, negar e encerrar."); },
+    get embeddings() { return t("Como pedir os vetores de uma lista de textos: pedido (metodo, caminho, cabecalhos, corpo e, se o provedor quiser um objeto por texto, item), resposta.vetores (onde estão os vetores, ex.: data[*].embedding), lote_maximo (textos por pedido) e tipos (documento e pergunta, se o provedor diferencia). No corpo: {{modelo}}, {{textos}}, {{tipo}} e {{dimensoes}}; no item: {{texto}}, {{tipo}}, {{modelo}} e {{dimensoes}}. {chave} vai nos cabeçalhos."); },
+    get documentos() { return t("Como enviar o PDF e onde ler o texto: pedido (metodo, caminho, cabecalhos e corpo) e resposta.texto (um texto só ou uma lista com um texto por página, ex.: pages[*].markdown). No corpo: {{documento}} é o PDF em base64, {{documento_data_url}} é o mesmo como data:application/pdf;base64, {{tipo_mime}} e {{modelo}}. {chave} vai nos cabeçalhos. Se o provedor aceita o PDF e só entrega o texto depois, inclua a seção espera: onde vem o endereço para acompanhar (cabecalho da resposta, campo do JSON, ou caminho com {id} mais o campo id), status (campo do andamento), pronto e falhou (valores que encerram), resultado (caminho com {id}, só se o texto vier em outro endereço), intervalo_segundos e tempo_maximo_segundos (até 1800). Com espera, resposta.texto vale para a resposta final. O acompanhamento precisa ficar no mesmo endereço base."); },
 };
 
 // Ponto de partida quando não há molde pronto de embeddings: só a forma, para editar.
@@ -147,8 +148,8 @@ const DOCUMENTS_WAIT_SKELETON: ProviderTemplate = {
 };
 
 const DOCUMENT_EXAMPLES = [
-    { label: "Usar exemplo: responde na hora", template: DOCUMENTS_SKELETON },
-    { label: "Usar exemplo: responde depois", template: DOCUMENTS_WAIT_SKELETON },
+    { get label() { return t("Usar exemplo: responde na hora"); }, template: DOCUMENTS_SKELETON },
+    { get label() { return t("Usar exemplo: responde depois"); }, template: DOCUMENTS_WAIT_SKELETON },
 ];
 
 const SKELETONS: Record<ProviderPurpose, ProviderTemplate | undefined> = {
@@ -171,7 +172,7 @@ function parseModelOptions(text: string): string[] {
 function addressError(address: string): string {
     const text = address.trim();
     if (!text || GLOBAL_VARIABLE.test(text) || /^https?:\/\/[^\s]+$/i.test(text)) return "";
-    return "Use um endereço que comece com http:// ou https://.";
+    return t("Use um endereço que comece com http:// ou https://.");
 }
 
 // Cursor do campo; sem cursor conhecido, o fim do texto.
@@ -192,11 +193,11 @@ function sameJson(a: unknown, b: unknown): boolean {
 }
 
 function templateOrigin(template: ProviderTemplate | null, presets: ProviderTemplatePreset[]): string {
-    if (!template) return "Molde atual: ainda não é um JSON válido.";
+    if (!template) return t("Molde atual: ainda não é um JSON válido.");
     const match = presets.find((preset) => sameJson(preset.template, template));
     return match
-        ? `Molde atual: igual ao molde pronto ${match.name}.`
-        : "Molde atual: personalizado (diferente dos moldes prontos). É este texto que o Lion usa.";
+        ? t("Molde atual: igual ao molde pronto {name}.", { name: match.name })
+        : t("Molde atual: personalizado (diferente dos moldes prontos). É este texto que o Lion usa.");
 }
 
 function ProviderDialog({
@@ -239,7 +240,7 @@ function ProviderDialog({
     const [fetchModelsError, setFetchModelsError] = useState("");
     const [fetchModelsInfo, setFetchModelsInfo] = useState("");
     const modelOptions = parseModelOptions(modelOptionsText);
-    const modelOptionsError = modelOptions.length > MAX_MODEL_OPTIONS ? `Use no máximo ${MAX_MODEL_OPTIONS} modelos.` : "";
+    const modelOptionsError = modelOptions.length > MAX_MODEL_OPTIONS ? t("Use no máximo {MAX_MODEL_OPTIONS} modelos.", { MAX_MODEL_OPTIONS }) : "";
 
     // Busca no provedor salvo e junta na lista, sem apagar o que foi digitado.
     const fetchModels = async () => {
@@ -252,16 +253,16 @@ function ProviderDialog({
             const merged = parseModelOptions([modelOptionsText, ...found.map((entry) => entry.id)].join("\n"));
             const added = merged.length - modelOptions.length;
             setModelOptionsText(merged.join("\n"));
-            setFetchModelsInfo(`${found.length} modelos encontrados; ${added} novos na lista. Revise e salve o provedor.`);
+            setFetchModelsInfo(t("{total} modelos encontrados; {added} novos na lista. Revise e salve o provedor.", { total: found.length, added }));
         } catch (err) {
-            setFetchModelsError(getApiErrorMessage(err, "Não foi possível buscar os modelos."));
+            setFetchModelsError(getApiErrorMessage(err, t("Não foi possível buscar os modelos.")));
         } finally {
             setFetchingModels(false);
         }
     };
     // Já liberada antes: editar não pede de novo.
     const unlocking = keyInUrl && !current?.key_in_url;
-    const keyInUrlConfirmed = !unlocking || keyInUrlConfirmation.trim() === KEY_IN_URL_CONFIRMATION;
+    const keyInUrlConfirmed = !unlocking || keyInUrlConfirmation.trim() === keyInUrlWord();
     const urlError = addressError(baseUrl);
     const parsed = parseTemplate(templateText);
     const templateError = parsed.error;
@@ -298,11 +299,11 @@ function ProviderDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-provider"
-            eyebrow={current ? "Editar provedor" : "Novo provedor"}
-            title={current ? current.name : "Cadastrar provedor de IA"}
-            description="A chave fica criptografada no Lion e nunca aparece de novo nesta tela."
-            submitLabel={current ? "Salvar provedor" : "Cadastrar provedor"}
-            errorTitle="Provedor não salvo"
+            eyebrow={current ? t("Editar provedor") : t("Novo provedor")}
+            title={current ? current.name : t("Cadastrar provedor de IA")}
+            description={t("A chave fica criptografada no Lion e nunca aparece de novo nesta tela.")}
+            submitLabel={current ? t("Salvar provedor") : t("Cadastrar provedor")}
+            errorTitle={t("Provedor não salvo")}
             submitDisabled={incomplete}
             onClose={onClose}
             onSubmit={() => onSave({
@@ -315,7 +316,7 @@ function ProviderDialog({
                 base_url: baseUrl.trim(),
                 template: parsed.template ?? {},
                 key_in_url: keyInUrl,
-                confirmation: unlocking ? keyInUrlConfirmation.trim() : null,
+                confirmation: unlocking ? KEY_IN_URL_CONFIRMATION : null,
                 acts: purpose === "conversa" ? acts : false,
                 purpose,
                 // Chave das telas desligada: não manda a lista, o Lion mantém a salva.
@@ -324,15 +325,15 @@ function ProviderDialog({
         >
             <FeedbackBanner
                 tone="info"
-                title="Dentro ou fora da empresa"
-                message="Se o endereço for de um servidor da sua rede, os dados não saem da empresa. Se for da internet, as perguntas e os trechos das fontes são enviados a esse serviço. Depois de salvar, a lista mostra qual é o caso."
+                title={t("Dentro ou fora da empresa")}
+                message={t("Se o endereço for de um servidor da sua rede, os dados não saem da empresa. Se for da internet, as perguntas e os trechos das fontes são enviados a esse serviço. Depois de salvar, a lista mostra qual é o caso.")}
             />
-            <TextField id="assistant-provider-name" label="Nome" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
+            <TextField id="assistant-provider-name" label={t("Nome")} maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} />
             <div className="ui-field">
-                <label className="ui-field__label" htmlFor="assistant-provider-purpose">Uso</label>
+                <label className="ui-field__label" htmlFor="assistant-provider-purpose">{t("Uso")}</label>
                 <PremiumSelect
                     id="assistant-provider-purpose"
-                    aria-label="Uso"
+                    aria-label={t("Uso")}
                     value={purpose}
                     onChange={(event) => changePurpose(event.target.value as ProviderPurpose)}
                 >
@@ -346,8 +347,8 @@ function ProviderDialog({
             </div>
             <TextField
                 id="assistant-provider-url"
-                label="Endereço base"
-                description="O começo do endereço da API. O molde diz o caminho depois dele. Ex.: https://api.anthropic.com/v1 ou http://servidor-ia:11434/v1"
+                label={t("Endereço base")}
+                description={t("O começo do endereço da API. O molde diz o caminho depois dele. Ex.: https://api.anthropic.com/v1 ou http://servidor-ia:11434/v1")}
                 maxLength={300}
                 required
                 spellCheck={false}
@@ -359,19 +360,18 @@ function ProviderDialog({
             />
             <VariableInsert
                 id="assistant-provider-url-variable"
-                fieldLabel="Endereço base"
+                fieldLabel={t("Endereço base")}
                 variables={variables}
                 onInsert={(text) => setBaseUrl((value) => insertAt(value, text, urlCaret))}
             />
             {GLOBAL_VARIABLE.test(baseUrl) && (
                 <p className="ui-field__description">
-                    Se a variável passar a apontar para outro servidor, o Lion para de enviar até você abrir este
-                    provedor e salvar de novo. Assim a chave nunca vai para um servidor que ninguém confirmou.
+                    {t("Se a variável passar a apontar para outro servidor, o Lion para de enviar até você abrir este provedor e salvar de novo. Assim a chave nunca vai para um servidor que ninguém confirmou.")}
                 </p>
             )}
             <TextField
                 id="assistant-provider-model"
-                label="Modelo"
+                label={t("Modelo")}
                 description={MODEL_HELP[purpose]}
                 maxLength={80}
                 required
@@ -382,7 +382,7 @@ function ProviderDialog({
             />
             <VariableInsert
                 id="assistant-provider-model-variable"
-                fieldLabel="Modelo"
+                fieldLabel={t("Modelo")}
                 variables={variables}
                 onInsert={(text) => setModel((value) => insertAt(value, text, modelCaret))}
             />
@@ -390,10 +390,10 @@ function ProviderDialog({
                 <div className="assistant-model-options">
                     <TextAreaField
                         id="assistant-provider-model-options"
-                        label={purpose === "embeddings" ? "Modelos que as bases podem escolher" : "Modelos que os agentes podem escolher"}
+                        label={purpose === "embeddings" ? t("Modelos que as bases podem escolher") : t("Modelos que os agentes podem escolher")}
                         description={purpose === "embeddings"
-                            ? "Um por linha. Vazio: as bases usam só o modelo acima."
-                            : "Um por linha. Vazio: os agentes usam só o modelo acima. O agente pode também digitar outro nome."}
+                            ? t("Um por linha. Vazio: as bases usam só o modelo acima.")
+                            : t("Um por linha. Vazio: os agentes usam só o modelo acima. O agente pode também digitar outro nome.")}
                         rows={4}
                         spellCheck={false}
                         value={modelOptionsText}
@@ -406,21 +406,21 @@ function ProviderDialog({
                                 variant="secondary"
                                 size="sm"
                                 busy={fetchingModels}
-                                loadingLabel="Buscando modelos"
+                                loadingLabel={t("Buscando modelos")}
                                 onClick={() => void fetchModels()}
                             >
                                 <RefreshCw aria-hidden="true" size={15} />
-                                Buscar modelos no provedor
+                                {t("Buscar modelos no provedor")}
                             </Button>
                             <p className="ui-field__description">
-                                Usa o molde e a chave já salvos (seção "modelos" do molde) e só junta à lista; nada muda até salvar.
+                                {t("Usa o molde e a chave já salvos (seção \"modelos\" do molde) e só junta à lista; nada muda até salvar.")}
                             </p>
                         </div>
                     ) : (
-                        <p className="ui-field__description">Salve o provedor para poder buscar a lista no próprio provedor.</p>
+                        <p className="ui-field__description">{t("Salve o provedor para poder buscar a lista no próprio provedor.")}</p>
                     )}
                     {fetchModelsError && (
-                        <FeedbackBanner tone="error" title="Busca não feita" message={fetchModelsError} onDismiss={() => setFetchModelsError("")} />
+                        <FeedbackBanner tone="error" title={t("Busca não feita")} message={fetchModelsError} onDismiss={() => setFetchModelsError("")} />
                     )}
                     {fetchModelsInfo && <p className="ui-field__description" role="status">{fetchModelsInfo}</p>}
                 </div>
@@ -433,10 +433,9 @@ function ProviderDialog({
                 onChange={setKeyChoice}
             />
             <div className="ui-field">
-                <span className="ui-field__label" id="assistant-provider-presets-label">Molde pronto</span>
+                <span className="ui-field__label" id="assistant-provider-presets-label">{t("Molde pronto")}</span>
                 <p className="ui-field__description">
-                    Troca o molde abaixo por um ponto de partida. Os botões não ficam marcados: o Lion guarda e usa
-                    só o texto do molde. Depois você pode editar qualquer campo.
+                    {t("Troca o molde abaixo por um ponto de partida. Os botões não ficam marcados: o Lion guarda e usa só o texto do molde. Depois você pode editar qualquer campo.")}
                 </p>
                 <p className="ui-field__description" role="status" aria-live="polite">
                     {templateOrigin(parsed.template, purposePresets)}
@@ -446,7 +445,7 @@ function ProviderDialog({
                 ) : purposePresets.length === 0 && purpose === "documentos" ? (
                     <>
                         <p className="ui-field__description">
-                            Os exemplos são só a forma. Troque caminhos, campos e valores conforme a documentação do provedor.
+                            {t("Os exemplos são só a forma. Troque caminhos, campos e valores conforme a documentação do provedor.")}
                         </p>
                         <div role="group" aria-labelledby="assistant-provider-presets-label" className="assistant-provider-presets">
                             {DOCUMENT_EXAMPLES.map((example) => (
@@ -458,13 +457,13 @@ function ProviderDialog({
                     </>
                 ) : purposePresets.length === 0 ? (
                     <p className="ui-field__description">
-                        Ainda não há molde pronto para este uso. Escreva o molde abaixo conforme a documentação do provedor.
+                        {t("Ainda não há molde pronto para este uso. Escreva o molde abaixo conforme a documentação do provedor.")}
                     </p>
                 ) : (
                     <div role="group" aria-labelledby="assistant-provider-presets-label" className="assistant-provider-presets">
                         {purposePresets.map((preset) => (
                             <Button key={preset.id} variant="secondary" size="sm" onClick={() => applyPreset(preset)}>
-                                {`Usar molde ${preset.name}`}
+                                {t("Usar molde {name}", { name: preset.name })}
                             </Button>
                         ))}
                     </div>
@@ -473,7 +472,7 @@ function ProviderDialog({
             <TextAreaField
                 id="assistant-provider-template"
                 containerClassName="assistant-provider-template"
-                label="Molde (JSON)"
+                label={t("Molde (JSON)")}
                 description={TEMPLATE_HELP[purpose]}
                 required
                 rows={18}
@@ -486,15 +485,15 @@ function ProviderDialog({
             />
             <VariableInsert
                 id="assistant-provider-template-variable"
-                fieldLabel="Molde"
+                fieldLabel={t("Molde")}
                 variables={variables}
-                disabledReason={templateCaret === null ? "Clique antes no ponto do molde, dentro das aspas, onde a variável deve entrar." : undefined}
+                disabledReason={templateCaret === null ? t("Clique antes no ponto do molde, dentro das aspas, onde a variável deve entrar.") : undefined}
                 onInsert={(text) => setTemplateText((value) => insertAt(value, text, templateCaret))}
             />
             {purpose === "conversa" && (
                 <Switch
-                    label="Este provedor age"
-                    description="Ligue se o provedor pode pedir para fazer ações (clicar, digitar, enviar). Só agentes com Pode agir ligado usam este provedor, e cada ação espera Aprovar ou Negar de quem conversa."
+                    label={t("Este provedor age")}
+                    description={t("Ligue se o provedor pode pedir para fazer ações (clicar, digitar, enviar). Só agentes com Pode agir ligado usam este provedor, e cada ação espera Aprovar ou Negar de quem conversa.")}
                     checked={acts}
                     onChange={(event) => setActs(event.target.checked)}
                 />
@@ -502,13 +501,13 @@ function ProviderDialog({
             {purpose === "conversa" && acts && !parsed.template?.sessao && (
                 <FeedbackBanner
                     tone="info"
-                    title="Molde sem a seção sessao"
-                    message="Aprovar e Negar só aparecem com molde de sessão (por exemplo, o molde pronto de agentes). Com este molde, o agente só responde."
+                    title={t("Molde sem a seção sessao")}
+                    message={t("Aprovar e Negar só aparecem com molde de sessão (por exemplo, o molde pronto de agentes). Com este molde, o agente só responde.")}
                 />
             )}
             <Switch
-                label="Permitir chave no endereço"
-                description="Só para provedores que não aceitam a chave em cabeçalho. Deixe desligado sempre que possível."
+                label={t("Permitir chave no endereço")}
+                description={t("Só para provedores que não aceitam a chave em cabeçalho. Deixe desligado sempre que possível.")}
                 checked={keyInUrl}
                 onChange={(event) => {
                     setKeyInUrl(event.target.checked);
@@ -519,12 +518,12 @@ function ProviderDialog({
                 <>
                     <FeedbackBanner
                         tone="warning"
-                        title="A chave pode ficar gravada em logs e proxies"
-                        message="No endereço, a chave pode aparecer em logs de proxies, firewalls e do próprio provedor. O Lion esconde a chave nos logs dele, mas não controla os outros. A liberação fica registrada na auditoria."
+                        title={t("A chave pode ficar gravada em logs e proxies")}
+                        message={t("No endereço, a chave pode aparecer em logs de proxies, firewalls e do próprio provedor. O Lion esconde a chave nos logs dele, mas não controla os outros. A liberação fica registrada na auditoria.")}
                     />
                     <TextField
                         id="assistant-provider-key-in-url-confirmation"
-                        label={`Digite ${KEY_IN_URL_CONFIRMATION} para confirmar`}
+                        label={t("Digite {word} para confirmar", { word: keyInUrlWord() })}
                         autoComplete="off"
                         spellCheck={false}
                         maxLength={40}
@@ -543,7 +542,7 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
     const { confirm, notify } = useInteraction();
     const providers = useMcpResource(baboonAssistantsApi.listProviders, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os provedores.",
+        errorMessage: t("Não foi possível carregar os provedores."),
     });
     const [editing, setEditing] = useState<ProviderItem | "new" | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
@@ -552,15 +551,15 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
     const [query, setQuery] = useState("");
     const presets = useMcpResource(baboonAssistantsApi.providerTemplates, {
         enabled: canManage,
-        errorMessage: "Não foi possível carregar os moldes prontos.",
+        errorMessage: t("Não foi possível carregar os moldes prontos."),
     });
     const credentials = useMcpResource(baboonAssistantsApi.listVaultCredentials, {
         enabled: canManage,
-        errorMessage: "Não foi possível carregar as credenciais do Cofre.",
+        errorMessage: t("Não foi possível carregar as credenciais do Cofre."),
     });
     const variables = useMcpResource(baboonAssistantsApi.listGlobalVariables, {
         enabled: canManage,
-        errorMessage: "Não foi possível carregar as variáveis globais.",
+        errorMessage: t("Não foi possível carregar as variáveis globais."),
     });
     const list = providers.data ?? [];
 
@@ -576,9 +575,9 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
         setActionError("");
         try {
             const result = await baboonAssistantsApi.testProvider(item.id, item.purpose);
-            notify({ title: "Conexão funcionando", message: result.message, tone: "success" });
+            notify({ title: t("Conexão funcionando"), message: result.message, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível testar a conexão."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível testar a conexão.")));
         } finally {
             setTestingId(null);
         }
@@ -586,69 +585,69 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
 
     const remove = async (item: ProviderItem) => {
         const accepted = await confirm({
-            title: "Excluir provedor?",
-            description: "A chave salva será apagada. Agentes que usam este provedor ficam sem IA e deixam de responder até você escolher outro.",
+            title: t("Excluir provedor?"),
+            description: t("A chave salva será apagada. Agentes que usam este provedor ficam sem IA e deixam de responder até você escolher outro."),
             detail: item.name,
-            confirmLabel: "Excluir provedor",
+            confirmLabel: t("Excluir provedor"),
             tone: "danger",
-            requireText: { expected: item.name, label: "Digite o nome do provedor para confirmar" },
+            requireText: { expected: item.name, label: t("Digite o nome do provedor para confirmar") },
         });
         if (!accepted) return;
         setActionError("");
         try {
             await baboonAssistantsApi.deleteProvider(item.id);
             providers.replace((current) => (current ?? []).filter((entry) => entry.id !== item.id));
-            notify({ title: "Provedor excluído", message: item.name, tone: "success" });
+            notify({ title: t("Provedor excluído"), message: item.name, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível excluir o provedor."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível excluir o provedor.")));
         }
     };
 
     const purposeOf = (item: ProviderItem): ProviderPurpose => item.purpose ?? "conversa";
     const tabs = [
-        { id: "all" as const, label: "Todos", count: list.length },
-        { id: "conversa" as const, label: "Respostas", count: list.filter((item) => purposeOf(item) === "conversa").length },
-        { id: "embeddings" as const, label: "Embeddings", count: list.filter((item) => purposeOf(item) === "embeddings").length },
-        { id: "documentos" as const, label: "Documentos", count: list.filter((item) => purposeOf(item) === "documentos").length },
+        { id: "all" as const, label: t("Todos"), count: list.length },
+        { id: "conversa" as const, label: t("Respostas"), count: list.filter((item) => purposeOf(item) === "conversa").length },
+        { id: "embeddings" as const, label: t("Embeddings"), count: list.filter((item) => purposeOf(item) === "embeddings").length },
+        { id: "documentos" as const, label: t("Documentos"), count: list.filter((item) => purposeOf(item) === "documentos").length },
     ];
-    const term = query.trim().toLocaleLowerCase("pt-BR");
+    const term = query.trim().toLocaleLowerCase();
     const visible = list.filter((item) => {
         if (tab !== "all" && purposeOf(item) !== tab) return false;
-        return !term || `${item.name} ${item.model} ${item.base_url ?? ""}`.toLocaleLowerCase("pt-BR").includes(term);
+        return !term || `${item.name} ${item.model} ${item.base_url ?? ""}`.toLocaleLowerCase().includes(term);
     });
     const keyLabel = (item: ProviderItem) => (item.vault_field_name
-        ? `Chave: credencial ${item.vault_credential_name ?? "excluída"}, campo ${item.vault_field_name}`
-        : item.has_api_key ? "Chave salva" : "Sem chave");
+        ? t("Chave: credencial {vault_credential_name}, campo {vault_field_name}", { vault_credential_name: item.vault_credential_name ?? t("excluída"), vault_field_name: item.vault_field_name })
+        : item.has_api_key ? t("Chave salva") : t("Sem chave"));
 
     return (
-        <section className="agent-page-section" aria-label="Provedores de IA">
+        <section className="agent-page-section" aria-label={t("Provedores de IA")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" busy={providers.loading} loadingLabel="Atualizando" onClick={() => void providers.reload()}>
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" busy={providers.loading} loadingLabel={t("Atualizando")} onClick={() => void providers.reload()}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
                 {canManage && (
                     <Button variant="primary" size="sm" disabled={presets.loading && !presets.data} onClick={() => openDialog("new")}>
-                        <Plus size={15} aria-hidden="true" />Novo provedor
+                        <Plus size={15} aria-hidden="true" />{t("Novo provedor")}
                     </Button>
                 )}
             </AgentHeaderActions>
-            <p className="agent-page-lead">A IA do Lion: chama as funções das fontes e escreve a resposta. Fontes do tipo Responde sozinha não usam provedor; a chave delas fica no Cofre.</p>
+            <p className="agent-page-lead">{t("A IA do Lion: chama as funções das fontes e escreve a resposta. Fontes do tipo Responde sozinha não usam provedor; a chave delas fica no Cofre.")}</p>
             {providers.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Provedores desatualizados"
+                    title={t("Provedores desatualizados")}
                     message={providers.error}
-                    action={{ label: "Tentar de novo", onClick: providers.reload, busy: providers.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: providers.reload, busy: providers.loading }}
                 />
             )}
-            {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
+            {actionError && <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />}
             <AgentCatalogBar
-                tabsLabel="Uso do provedor"
+                tabsLabel={t("Uso do provedor")}
                 tabs={tabs}
                 activeTab={tab}
                 onTabChange={setTab}
-                searchLabel="Buscar provedor"
-                searchPlaceholder="Nome, modelo ou endereço"
+                searchLabel={t("Buscar provedor")}
+                searchPlaceholder={t("Nome, modelo ou endereço")}
                 query={query}
                 onQueryChange={setQuery}
             />
@@ -657,11 +656,11 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
                 <EmptyState
                     compact
                     icon={<PlugZap size={20} strokeWidth={1.8} />}
-                    title="Nenhum provedor"
-                    description={canManage ? "Cadastre um provedor para poder publicar agentes." : "Ninguém cadastrou um provedor ainda."}
+                    title={t("Nenhum provedor")}
+                    description={canManage ? t("Cadastre um provedor para poder publicar agentes.") : t("Ninguém cadastrou um provedor ainda.")}
                     action={canManage ? (
                         <Button variant="primary" size="sm" disabled={presets.loading && !presets.data} onClick={() => openDialog("new")}>
-                            <Plus size={15} aria-hidden="true" />Novo provedor
+                            <Plus size={15} aria-hidden="true" />{t("Novo provedor")}
                         </Button>
                     ) : undefined}
                 />
@@ -669,16 +668,16 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
                 <EmptyState
                     compact
                     icon={<PlugZap size={20} strokeWidth={1.8} />}
-                    title="Nenhum provedor encontrado"
-                    description="Tente outro nome ou outra aba."
-                    action={<Button variant="secondary" size="sm" onClick={() => { setQuery(""); setTab("all"); }}>Limpar filtros</Button>}
+                    title={t("Nenhum provedor encontrado")}
+                    description={t("Tente outro nome ou outra aba.")}
+                    action={<Button variant="secondary" size="sm" onClick={() => { setQuery(""); setTab("all"); }}>{t("Limpar filtros")}</Button>}
                 />
             ) : (
-                <ul className="agent-grid agent-grid--grid" aria-busy={providers.loading} aria-label="Provedores de IA">
+                <ul className="agent-grid agent-grid--grid" aria-busy={providers.loading} aria-label={t("Provedores de IA")}>
                     {visible.map((item) => {
                         const flags = [
-                            ...(item.key_in_url ? [{ label: "Chave no endereço", tone: "warning" as const }] : []),
-                            ...(item.acts ? [{ label: "Age", tone: "warning" as const }] : []),
+                            ...(item.key_in_url ? [{ label: t("Chave no endereço"), tone: "warning" as const }] : []),
+                            ...(item.acts ? [{ label: t("Age"), tone: "warning" as const }] : []),
                         ];
                         return (
                             <AgentCard
@@ -687,41 +686,41 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
                                 busy={testingId === item.id}
                                 icon={PURPOSE_ICONS[purposeOf(item)]}
                                 title={item.name}
-                                description={item.base_url || `Atualizado em ${formatAssistantDate(item.updated_at)}`}
+                                description={item.base_url || t("Atualizado em {updated_at}", { updated_at: formatAssistantDate(item.updated_at) })}
                                 extra={item.config_error ? <p className="assistant-provider-problem">{item.config_error}</p> : undefined}
                                 status={item.config_error
-                                    ? { label: "Precisa de ajuste", tone: "warning" }
+                                    ? { label: t("Precisa de ajuste"), tone: "warning" }
                                     : item.has_api_key || item.vault_field_name
-                                        ? { label: "Pronto", tone: "success" }
-                                        : { label: "Sem chave", tone: "neutral" }}
+                                        ? { label: t("Pronto"), tone: "success" }
+                                        : { label: t("Sem chave"), tone: "neutral" }}
                                 flags={flags.length > 0 ? flags : undefined}
                                 menu={canManage ? (
                                     <AgentActionMenu
-                                        label={`Mais ações de ${item.name}`}
-                                        items={[{ label: "Excluir provedor", icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) }]}
+                                        label={t("Mais ações de {name}", { name: item.name })}
+                                        items={[{ label: t("Excluir provedor"), icon: <Trash2 size={15} aria-hidden="true" />, danger: true, onSelect: () => void remove(item) }]}
                                     />
                                 ) : undefined}
                                 details={(
                                     <div className="agent-entity__chips">
                                         <AgentChip icon={<Sparkles size={13} aria-hidden="true" />} title={item.model}>{item.model}</AgentChip>
                                         <AgentChip icon={item.runs_in_cloud ? <Cloud size={13} aria-hidden="true" /> : <Server size={13} aria-hidden="true" />}>
-                                            {item.runs_in_cloud ? "Roda na nuvem" : "Na rede da empresa"}
+                                            {item.runs_in_cloud ? t("Roda na nuvem") : t("Na rede da empresa")}
                                         </AgentChip>
                                         <AgentChip icon={<KeyRound size={13} aria-hidden="true" />} title={keyLabel(item)}>{keyLabel(item)}</AgentChip>
-                                        {purposeOf(item) === "embeddings" && <AgentChip icon={<Layers size={13} aria-hidden="true" />}>Embeddings</AgentChip>}
-                                        {purposeOf(item) === "documentos" && <AgentChip icon={<FileText size={13} aria-hidden="true" />}>Documentos</AgentChip>}
+                                        {purposeOf(item) === "embeddings" && <AgentChip icon={<Layers size={13} aria-hidden="true" />}>{t("Embeddings")}</AgentChip>}
+                                        {purposeOf(item) === "documentos" && <AgentChip icon={<FileText size={13} aria-hidden="true" />}>{t("Documentos")}</AgentChip>}
                                     </div>
                                 )}
                                 primary={canManage ? (
-                                    <Button variant="secondary" size="sm" busy={testingId === item.id} loadingLabel="Testando" onClick={() => void test(item)}>
-                                        <Plug size={15} aria-hidden="true" />Testar conexão
+                                    <Button variant="secondary" size="sm" busy={testingId === item.id} loadingLabel={t("Testando")} onClick={() => void test(item)}>
+                                        <Plug size={15} aria-hidden="true" />{t("Testar conexão")}
                                     </Button>
                                 ) : undefined}
                                 actions={canManage ? (
                                     <IconButton
                                         size="sm"
-                                        label={`Editar ${item.name}`}
-                                        tooltip="Editar"
+                                        label={t("Editar {name}", { name: item.name })}
+                                        tooltip={t("Editar")}
                                         icon={<Pencil size={15} aria-hidden="true" />}
                                         onClick={() => openDialog(item)}
                                     />
@@ -748,10 +747,10 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
                             : await baboonAssistantsApi.updateProvider(editing.id, payload);
                         providers.replace((current) => {
                             const others = (current ?? []).filter((entry) => entry.id !== saved.id);
-                            return [...others, saved].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+                            return [...others, saved].sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
                         });
                         setEditing(null);
-                        notify({ title: editing === "new" ? "Provedor cadastrado" : "Provedor salvo", message: saved.name, tone: "success" });
+                        notify({ title: editing === "new" ? t("Provedor cadastrado") : t("Provedor salvo"), message: saved.name, tone: "success" });
                     }}
                 />
             )}

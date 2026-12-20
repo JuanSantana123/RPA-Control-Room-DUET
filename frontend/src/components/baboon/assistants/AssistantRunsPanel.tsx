@@ -39,6 +39,7 @@ import {
 } from "./assistantFormat";
 import { AgentHeaderActions } from "./agentUi";
 import SourceErrorDetails from "./SourceErrorDetails";
+import { t } from "../../../i18n/index.ts";
 
 const PAGE_SIZE = 50;
 const POLL_MS = 3000;
@@ -95,7 +96,7 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
         (signal: AbortSignal) => baboonAssistantsApi.listRuns({ limit: PAGE_SIZE, offset, ...toFilters(applied) }, signal),
         [offset, applied],
     );
-    const page = useMcpResource(load, { enabled: true, errorMessage: "Não foi possível carregar as execuções." });
+    const page = useMcpResource(load, { enabled: true, errorMessage: t("Não foi possível carregar as execuções.") });
 
     // Lista do filtro "Agente" pela leitura que a permissão permite.
     const loadAgents = useCallback(async (signal: AbortSignal): Promise<AgentOption[]> => {
@@ -106,7 +107,7 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
     }, [canAudit, canEdit, canUse]);
     const agents = useMcpResource(loadAgents, {
         enabled: true,
-        errorMessage: "Não foi possível carregar a lista de agentes do filtro.",
+        errorMessage: t("Não foi possível carregar a lista de agentes do filtro."),
     });
 
     const loadDetail = useCallback(
@@ -115,7 +116,7 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
     );
     const detail = useMcpResource<AssistantRunDetail | null>(loadDetail, {
         enabled: openId !== null,
-        errorMessage: "Não foi possível carregar as etapas.",
+        errorMessage: t("Não foi possível carregar as etapas."),
     });
 
     const items = page.data?.items ?? [];
@@ -136,11 +137,11 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
             }
             setPollError("");
         } catch (err) {
-            if (!signal.aborted) setPollError(getApiErrorMessage(err, "Não foi possível atualizar as execuções."));
+            if (!signal.aborted) setPollError(getApiErrorMessage(err, t("Não foi possível atualizar as execuções.")));
         }
     }, { enabled: anyActive && !page.loading, intervalMs: POLL_MS });
 
-    const periodError = draft.from && draft.to && draft.from > draft.to ? "A data final vem antes da inicial." : "";
+    const periodError = draft.from && draft.to && draft.from > draft.to ? t("A data final vem antes da inicial.") : "";
     const changed = JSON.stringify(draft) !== JSON.stringify(applied);
     const hasFilters = JSON.stringify(applied) !== JSON.stringify(EMPTY_DRAFT);
 
@@ -177,18 +178,18 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
 
     const cancel = async (run: AssistantRunItem) => {
         const accepted = await confirm({
-            title: "Cancelar esta pergunta?",
-            description: "O agente para na próxima etapa. Uma ação que já começou numa máquina pode terminar mesmo assim; confira no sistema antes de perguntar de novo.",
-            confirmLabel: "Cancelar pergunta",
+            title: t("Cancelar esta pergunta?"),
+            description: t("O agente para na próxima etapa. Uma ação que já começou numa máquina pode terminar mesmo assim; confira no sistema antes de perguntar de novo."),
+            confirmLabel: t("Cancelar pergunta"),
             tone: "danger",
         });
         if (!accepted) return;
         setCanceling(run.id);
         try {
             upsert(await baboonAssistantsApi.cancelRun({ run_id: run.id }));
-            notify({ title: "Cancelamento pedido", message: "A execução para na próxima etapa.", tone: "success" });
+            notify({ title: t("Cancelamento pedido"), message: t("A execução para na próxima etapa."), tone: "success" });
         } catch (err) {
-            notify({ title: "Não foi possível cancelar", message: getApiErrorMessage(err, "Tente de novo."), tone: "danger" });
+            notify({ title: t("Não foi possível cancelar"), message: getApiErrorMessage(err, t("Tente de novo.")), tone: "danger" });
             void page.reload();
         } finally {
             setCanceling(null);
@@ -198,14 +199,14 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
     const listError = page.error || pollError;
 
     return (
-        <section className="agent-page-section agent-log-page" aria-label="Execuções dos Agentes">
+        <section className="agent-page-section agent-log-page" aria-label={t("Execuções dos Agentes")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" onClick={() => void refresh()} busy={page.loading} loadingLabel="Atualizando">
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" onClick={() => void refresh()} busy={page.loading} loadingLabel={t("Atualizando")}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
             </AgentHeaderActions>
 
-            <form className="mcp-audit-filters agent-log-filters" aria-label="Filtros das execuções" onSubmit={applyFilters}>
+            <form className="mcp-audit-filters agent-log-filters" aria-label={t("Filtros das execuções")} onSubmit={applyFilters}>
                 <TextField
                     id="assistant-runs-from"
                     label="De"
@@ -216,7 +217,7 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                 />
                 <TextField
                     id="assistant-runs-to"
-                    label="Até (dia incluído)"
+                    label={t("Até (dia incluído)")}
                     type="date"
                     value={draft.to}
                     min={draft.from || undefined}
@@ -224,28 +225,28 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                     onChange={(change) => set("to")(change.target.value)}
                 />
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-runs-agent">Agente</label>
+                    <label className="ui-field__label" htmlFor="assistant-runs-agent">{t("Agente")}</label>
                     <PremiumSelect
                         id="assistant-runs-agent"
-                        aria-label="Agente"
+                        aria-label={t("Agente")}
                         value={draft.assistantId}
                         onChange={(change) => set("assistantId")(change.target.value)}
                     >
-                        <option value="">Todos os agentes</option>
+                        <option value="">{t("Todos os agentes")}</option>
                         {(agents.data ?? []).map((agent) => (
                             <option key={agent.id} value={String(agent.id)}>{agent.name}</option>
                         ))}
                     </PremiumSelect>
                 </div>
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-runs-status">Estado</label>
+                    <label className="ui-field__label" htmlFor="assistant-runs-status">{t("Estado")}</label>
                     <PremiumSelect
                         id="assistant-runs-status"
-                        aria-label="Estado"
+                        aria-label={t("Estado")}
                         value={draft.status}
                         onChange={(change) => set("status")(change.target.value)}
                     >
-                        <option value="">Todos os estados</option>
+                        <option value="">{t("Todos os estados")}</option>
                         {Object.entries(ASSISTANT_RUN_STATUS_LABELS).map(([value, label]) => (
                             <option key={value} value={value}>{label}</option>
                         ))}
@@ -253,37 +254,37 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                 </div>
                 <div className="mcp-audit-filters__actions">
                     <Button type="submit" variant="primary" size="sm" disabled={Boolean(periodError) || !changed}>
-                        <Filter size={15} aria-hidden="true" />Filtrar
+                        <Filter size={15} aria-hidden="true" />{t("Filtrar")}
                     </Button>
                     <Button variant="ghost" size="sm" disabled={!hasFilters && !changed} onClick={clearFilters}>
-                        Limpar
+                        {t("Limpar")}
                     </Button>
                 </div>
             </form>
             {changed && !periodError && (
-                <p className="mcp-audit-filters__hint" role="status">Filtros mudados. Clique em Filtrar para ver.</p>
+                <p className="mcp-audit-filters__hint" role="status">{t("Filtros mudados. Clique em Filtrar para ver.")}</p>
             )}
 
             {agents.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Lista de agentes indisponível"
+                    title={t("Lista de agentes indisponível")}
                     message={agents.error}
-                    action={{ label: "Tentar de novo", onClick: agents.reload, busy: agents.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: agents.reload, busy: agents.loading }}
                 />
             )}
 
             {listError && (
                 <FeedbackBanner
                     tone="error"
-                    title="Execuções desatualizadas"
+                    title={t("Execuções desatualizadas")}
                     message={listError}
-                    action={{ label: "Tentar de novo", onClick: () => void refresh(), busy: page.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: () => void refresh(), busy: page.loading }}
                 />
             )}
 
             {!page.loading && !page.error && items.length === 0 ? (
-                <EmptyState compact icon={<Activity size={20} strokeWidth={1.8} />} title="Nenhuma execução" description="Nenhuma pergunta com este filtro." />
+                <EmptyState compact icon={<Activity size={20} strokeWidth={1.8} />} title={t("Nenhuma execução")} description={t("Nenhuma pergunta com este filtro.")} />
             ) : (
                 <ol className="mcp-audit-list" aria-busy={page.loading}>
                     {items.map((item) => {
@@ -293,24 +294,24 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                         return (
                             <li key={item.id} className="mcp-audit-row">
                                 <div className="mcp-audit-row__head">
-                                    <strong>{item.assistant_name ?? (item.assistant_id === null ? "Agente" : `#${item.assistant_id} (excluído)`)}</strong>
+                                    <strong>{item.assistant_name ?? (item.assistant_id === null ? t("Agente") : t("#{assistant_id} (excluído)", { assistant_id: item.assistant_id }))}</strong>
                                     <span className={`mcp-status mcp-status--${runStatusTone(item.status)}`}>
                                         {ASSISTANT_RUN_STATUS_LABELS[item.status] ?? item.status}
                                     </span>
-                                    {item.is_draft && <span className="mcp-status mcp-status--off">Teste do rascunho</span>}
+                                    {item.is_draft && <span className="mcp-status mcp-status--off">{t("Teste do rascunho")}</span>}
                                     {item.cancel_requested && ASSISTANT_RUN_ACTIVE.has(item.status) && (
-                                        <span className="mcp-status mcp-status--off">Cancelamento pedido</span>
+                                        <span className="mcp-status mcp-status--off">{t("Cancelamento pedido")}</span>
                                     )}
                                     <time dateTime={item.started_at}>{formatAssistantDate(item.started_at)}</time>
                                 </div>
                                 <dl className="mcp-audit-row__facts">
-                                    <div><dt>Número</dt><dd>{`#${item.id}`}</dd></div>
-                                    <div><dt>Quem</dt><dd>{item.user_name ?? "—"}</dd></div>
-                                    <div><dt>Duração</dt><dd>{formatDuration(item.duration_ms)}</dd></div>
+                                    <div><dt>{t("Número")}</dt><dd>{`#${item.id}`}</dd></div>
+                                    <div><dt>{t("Quem")}</dt><dd>{item.user_name ?? "—"}</dd></div>
+                                    <div><dt>{t("Duração")}</dt><dd>{formatDuration(item.duration_ms)}</dd></div>
                                     {item.status === "na_fila" && item.queue_devices.length > 0 && (
-                                        <div><dt>Esperando</dt><dd>{item.queue_devices.join(", ")}</dd></div>
+                                        <div><dt>{t("Esperando")}</dt><dd>{item.queue_devices.join(", ")}</dd></div>
                                     )}
-                                    {item.error_message && <div><dt>Motivo</dt><dd>{item.error_message}</dd></div>}
+                                    {item.error_message && <div><dt>{t("Motivo")}</dt><dd>{item.error_message}</dd></div>}
                                 </dl>
                                 <div className="assistant-run-row__actions">
                                     <Button
@@ -321,18 +322,18 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                                         onClick={() => setOpenId(open ? null : item.id)}
                                     >
                                         {open ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
-                                        {open ? "Esconder etapas" : "Ver etapas"}
+                                        {open ? t("Esconder etapas") : t("Ver etapas")}
                                     </Button>
                                     {item.can_cancel && (
                                         <Button
                                             variant="danger"
                                             size="sm"
                                             busy={canceling === item.id}
-                                            loadingLabel="Cancelando"
+                                            loadingLabel={t("Cancelando")}
                                             disabled={item.cancel_requested}
                                             onClick={() => void cancel(item)}
                                         >
-                                            <Square size={14} aria-hidden="true" />Cancelar
+                                            <Square size={14} aria-hidden="true" />{t("Cancelar")}
                                         </Button>
                                     )}
                                 </div>
@@ -341,17 +342,17 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                                         {detail.error && (
                                             <FeedbackBanner
                                                 tone="error"
-                                                title="Etapas indisponíveis"
+                                                title={t("Etapas indisponíveis")}
                                                 message={detail.error}
-                                                action={{ label: "Tentar de novo", onClick: detail.reload, busy: detail.loading }}
+                                                action={{ label: t("Tentar de novo"), onClick: detail.reload, busy: detail.loading }}
                                             />
                                         )}
-                                        {steps === null && !detail.error && <p className="assistant-run-steps__empty" role="status">Carregando etapas…</p>}
+                                        {steps === null && !detail.error && <p className="assistant-run-steps__empty" role="status">{t("Carregando etapas…")}</p>}
                                         {steps !== null && steps.length === 0 && (
-                                            <p className="assistant-run-steps__empty">Nenhuma etapa registrada.</p>
+                                            <p className="assistant-run-steps__empty">{t("Nenhuma etapa registrada.")}</p>
                                         )}
                                         {steps !== null && steps.length > 0 && (
-                                            <ol className="assistant-run-steps__list" aria-label={`Etapas da execução #${item.id}`}>
+                                            <ol className="assistant-run-steps__list" aria-label={t("Etapas da execução #{id}", { id: item.id })}>
                                                 {steps.map((step) => (
                                                     <li key={step.id} className="assistant-run-step">
                                                         <div className="assistant-run-step__head">
@@ -363,11 +364,11 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                                                         </div>
                                                         <dl className="mcp-audit-row__facts">
                                                             {(step.device_name || step.agent_id) && (
-                                                                <div><dt>Máquina</dt><dd>{step.device_name ?? step.agent_id}</dd></div>
+                                                                <div><dt>{t("Máquina")}</dt><dd>{step.device_name ?? step.agent_id}</dd></div>
                                                             )}
-                                                            {step.attempt !== null && <div><dt>Tentativa</dt><dd>{step.attempt}</dd></div>}
-                                                            <div><dt>Duração</dt><dd>{formatDuration(step.duration_ms)}</dd></div>
-                                                            {step.error_code && <div><dt>Código</dt><dd><code>{step.error_code}</code></dd></div>}
+                                                            {step.attempt !== null && <div><dt>{t("Tentativa")}</dt><dd>{step.attempt}</dd></div>}
+                                                            <div><dt>{t("Duração")}</dt><dd>{formatDuration(step.duration_ms)}</dd></div>
+                                                            {step.error_code && <div><dt>{t("Código")}</dt><dd><code>{step.error_code}</code></dd></div>}
                                                         </dl>
                                                         {canManage && step.has_error_detail && <SourceErrorDetails stepId={step.id} />}
                                                     </li>
@@ -383,13 +384,13 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
             )}
 
             {total > 0 && (
-                <nav className="mcp-pagination" aria-label="Páginas das execuções dos Agentes">
-                    <span>{`${firstItem}–${lastItem} de ${total}`}</span>
+                <nav className="mcp-pagination" aria-label={t("Páginas das execuções dos Agentes")}>
+                    <span>{t("{firstItem}–{lastItem} de {total}", { firstItem, lastItem, total })}</span>
                     <Button variant="ghost" size="sm" disabled={offset === 0 || page.loading} onClick={() => { setOffset(Math.max(0, offset - PAGE_SIZE)); setOpenId(null); }}>
-                        <ChevronLeft size={15} aria-hidden="true" />Anterior
+                        <ChevronLeft size={15} aria-hidden="true" />{t("Anterior")}
                     </Button>
                     <Button variant="ghost" size="sm" disabled={lastItem >= total || page.loading} onClick={() => { setOffset(offset + PAGE_SIZE); setOpenId(null); }}>
-                        Próxima<ChevronRight size={15} aria-hidden="true" />
+                        {t("Próxima")}<ChevronRight size={15} aria-hidden="true" />
                     </Button>
                 </nav>
             )}

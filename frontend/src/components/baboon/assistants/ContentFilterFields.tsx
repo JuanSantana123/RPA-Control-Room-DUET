@@ -10,6 +10,7 @@
 import { TextAreaField } from "../../ui/TextAreaField";
 import { CheckList } from "./AssistantFormParts";
 import { FILTER_MASK_OPTIONS, termsError, type ContentFilterDraft } from "./contentFilter";
+import { t } from "../../../i18n/index.ts";
 
 export default function ContentFilterFields({
     idPrefix,
@@ -31,10 +32,10 @@ export default function ContentFilterFields({
         <div className="content-filter-fields">
             <TextAreaField
                 id={`${idPrefix}-blocked-terms`}
-                label={agent ? "Termos bloqueados deste agente" : "Termos bloqueados"}
+                label={agent ? t("Termos bloqueados deste agente") : t("Termos bloqueados")}
                 description={agent
-                    ? "Um por linha. Somam aos da empresa. A pergunta ou a resposta que citar um deles é recusada."
-                    : "Um por linha. Vale para todos os agentes. A pergunta ou a resposta que citar um deles é recusada. Compara a palavra inteira, sem diferenciar maiúsculas nem acentos."}
+                    ? t("Um por linha. Somam aos da empresa. A pergunta ou a resposta que citar um deles é recusada.")
+                    : t("Um por linha. Vale para todos os agentes. A pergunta ou a resposta que citar um deles é recusada. Compara a palavra inteira, sem diferenciar maiúsculas nem acentos.")}
                 rows={5}
                 readOnly={readOnly}
                 value={draft.blocked}
@@ -44,15 +45,15 @@ export default function ContentFilterFields({
             {readOnly ? (
                 <p className="assistant-step__hint">
                     {draft.mask.length === 0
-                        ? "Não esconde dados."
-                        : `Esconde: ${FILTER_MASK_OPTIONS.filter((option) => draft.mask.includes(option.id)).map((option) => option.name).join(", ")}.`}
+                        ? t("Não esconde dados.")
+                        : t("Esconde: {FILTER_MASK_OPTIONS}.", { FILTER_MASK_OPTIONS: FILTER_MASK_OPTIONS.filter((option) => draft.mask.includes(option.id)).map((option) => option.name).join(", ") })}
                 </p>
             ) : (
                 <CheckList
-                    legend={agent ? "Esconder também neste agente" : "Esconder na pergunta e na resposta"}
+                    legend={agent ? t("Esconder também neste agente") : t("Esconder na pergunta e na resposta")}
                     hint={agent
-                        ? "Soma ao que a empresa já esconde. O dado vira uma marca, como [CPF oculto], antes de ir para a IA e antes de ser gravado."
-                        : "O dado vira uma marca, como [CPF oculto], antes de ir para a IA e antes de ser gravado."}
+                        ? t("Soma ao que a empresa já esconde. O dado vira uma marca, como [CPF oculto], antes de ir para a IA e antes de ser gravado.")
+                        : t("O dado vira uma marca, como [CPF oculto], antes de ir para a IA e antes de ser gravado.")}
                     empty=""
                     items={FILTER_MASK_OPTIONS}
                     selected={draft.mask}
@@ -62,8 +63,8 @@ export default function ContentFilterFields({
             {agent && (
                 <TextAreaField
                     id={`${idPrefix}-topic-terms`}
-                    label="Termos do tema (opcional)"
-                    description="Um por linha. Preenchido, a pergunta precisa citar pelo menos um deles; senão, é recusada. Vazio: aceita qualquer tema."
+                    label={t("Termos do tema (opcional)")}
+                    description={t("Um por linha. Preenchido, a pergunta precisa citar pelo menos um deles; senão, é recusada. Vazio: aceita qualquer tema.")}
                     rows={4}
                     readOnly={readOnly}
                     value={draft.topic}

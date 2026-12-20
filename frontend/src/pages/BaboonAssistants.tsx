@@ -49,6 +49,7 @@ import FeedbackBanner from "../components/ui/FeedbackBanner";
 import PageHeader from "../components/ui/PageHeader";
 import { useAuth } from "../context/useAuth";
 import { useAgentScreens } from "../hooks/baboon/useAgentScreens";
+import { t } from "../i18n/index.ts";
 
 export default function BaboonAssistants({ section: sectionId = "catalogo" }: { section?: AgentSectionId }) {
     const { can } = useAuth();
@@ -126,7 +127,7 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
     return (
         <div className="page-container baboon-page">
             <PageHeader
-                eyebrow="SAVANNAZ · INTELIGÊNCIA ARTIFICIAL"
+                eyebrow={t("SAVANNAZ · INTELIGÊNCIA ARTIFICIAL")}
                 title={section.title}
                 description={section.description}
                 actions={<div ref={setHeaderSlot} className="agent-header-actions" />}
@@ -136,9 +137,9 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
             {!active ? (
                 <FeedbackBanner
                     tone="error"
-                    title="Acesso aos Agentes restrito"
-                    message="Seu perfil não tem acesso aos Agentes."
-                    hint="Peça ao administrador do Lion a permissão Assistants:use, para conversar, ou AITools:view, para ver as ferramentas."
+                    title={t("Acesso aos Agentes restrito")}
+                    message={t("Seu perfil não tem acesso aos Agentes.")}
+                    hint={t("Peça ao administrador do Lion a permissão Assistants:use, para conversar, ou AITools:view, para ver as ferramentas.")}
                 />
             ) : panels.length === 1 ? (
                 <div className="baboon-panel" id={`assistant-panel-${active.panel}`}>
@@ -146,7 +147,7 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
                 </div>
             ) : (
                 <>
-                    <div className="baboon-tabs baboon-tabs--compact agent-subtabs" role="tablist" aria-label={`Áreas de ${section.title}`}>
+                    <div className="baboon-tabs baboon-tabs--compact agent-subtabs" role="tablist" aria-label={t("Áreas de {title}", { title: section.title })}>
                         {panels.map((sub, index) => (
                             <button
                                 key={sub.panel}

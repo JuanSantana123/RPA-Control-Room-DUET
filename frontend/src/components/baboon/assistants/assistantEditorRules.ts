@@ -7,17 +7,20 @@
 // ============================================================
 
 import type { AiDeviceOption, SourceItem } from "../../../types/baboonAssistants";
+import { t } from "../../../i18n/index.ts";
 
+// O servidor recebe sempre a mesma palavra; a pessoa digita a do idioma dela.
 export const CAN_ACT_CONFIRMATION = "PODE AGIR";
-export const DATA_WARNING = "O Lion não controla para onde o código da fonte envia os dados; isso é responsabilidade da TI que publicou a fonte.";
+export const canActWord = () => t("PODE AGIR");
+export const dataWarning = () => t("O Lion não controla para onde o código da fonte envia os dados; isso é responsabilidade da TI que publicou a fonte.");
 
 export function sourceAnswersAlone(source: SourceItem | undefined): boolean {
     return source?.current_version?.mode === "responder";
 }
 
 export const AI_ROLE_LABELS: Record<AiDeviceOption["workload_role"], string> = {
-    ai: "Função IA",
-    rpa_ai: "Função RPA e IA",
+    get ai() { return t("Função IA"); },
+    get rpa_ai() { return t("Função RPA e IA"); },
 };
 
 // Campo opcional de número: vazio = usa a aba Configurações.
@@ -31,9 +34,9 @@ export function optionalNumberError(text: string, min: number, max?: number): st
     if (!trimmed) return "";
     const value = Number(trimmed);
     if (max !== undefined) {
-        return /^\d+$/.test(trimmed) && value >= min && value <= max ? "" : `Use um número inteiro de ${min} a ${max}, ou deixe vazio.`;
+        return /^\d+$/.test(trimmed) && value >= min && value <= max ? "" : t("Use um número inteiro de {min} a {max}, ou deixe vazio.", { min, max });
     }
-    return /^\d+$/.test(trimmed) && value >= min ? "" : `Use um número inteiro a partir de ${min}, ou deixe vazio.`;
+    return /^\d+$/.test(trimmed) && value >= min ? "" : t("Use um número inteiro a partir de {min}, ou deixe vazio.", { min });
 }
 
 // Memória: turnos (pergunta e resposta) que voltam para a IA. Os
@@ -60,9 +63,9 @@ export function starterPromptsPayload(prompts: string[]): string[] {
 
 export function starterPromptsError(prompts: string[]): string {
     if (prompts.some((prompt) => prompt.trim().length > STARTER_PROMPT_MAX_CHARS)) {
-        return `Cada pergunta pronta pode ter até ${STARTER_PROMPT_MAX_CHARS} caracteres.`;
+        return t("Cada pergunta pronta pode ter até {STARTER_PROMPT_MAX_CHARS} caracteres.", { STARTER_PROMPT_MAX_CHARS });
     }
-    if (starterPromptsPayload(prompts).length > STARTER_PROMPTS_MAX) return `Use no máximo ${STARTER_PROMPTS_MAX} perguntas prontas.`;
+    if (starterPromptsPayload(prompts).length > STARTER_PROMPTS_MAX) return t("Use no máximo {STARTER_PROMPTS_MAX} perguntas prontas.", { STARTER_PROMPTS_MAX });
     return "";
 }
 
@@ -75,7 +78,7 @@ export function parseCreativity(text: string): { value: number | null; error: st
     if (!trimmed) return { value: null, error: "" };
     const value = Number(trimmed);
     if (!/^\d+(\.\d+)?$/.test(trimmed) || !Number.isFinite(value) || value < CREATIVITY_MIN || value > CREATIVITY_MAX) {
-        return { value: null, error: `Use um número de ${CREATIVITY_MIN} a ${CREATIVITY_MAX}, ou deixe vazio.` };
+        return { value: null, error: t("Use um número de {CREATIVITY_MIN} a {CREATIVITY_MAX}, ou deixe vazio.", { CREATIVITY_MIN, CREATIVITY_MAX }) };
     }
     return { value, error: "" };
 }
@@ -88,19 +91,19 @@ export function parseOutputSchema(text: string): { value: Record<string, unknown
     const trimmed = text.trim();
     if (!trimmed) return { value: null, error: "" };
     if (new TextEncoder().encode(trimmed).length > OUTPUT_SCHEMA_MAX_BYTES) {
-        return { value: null, error: "Use no máximo 16 KB." };
+        return { value: null, error: t("Use no máximo 16 KB.") };
     }
     let parsed: unknown;
     try {
         parsed = JSON.parse(trimmed);
     } catch {
-        return { value: null, error: "JSON inválido. Confira vírgulas, aspas e chaves." };
+        return { value: null, error: t("JSON inválido. Confira vírgulas, aspas e chaves.") };
     }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        return { value: null, error: "Informe um objeto JSON, entre { }." };
+        return { value: null, error: t("Informe um objeto JSON, entre { }.") };
     }
     if ((parsed as Record<string, unknown>).type !== "object") {
-        return { value: null, error: 'A resposta precisa ser um objeto: use "type": "object".' };
+        return { value: null, error: t("A resposta precisa ser um objeto: use \"type\": \"object\".") };
     }
     return { value: parsed as Record<string, unknown>, error: "" };
 }

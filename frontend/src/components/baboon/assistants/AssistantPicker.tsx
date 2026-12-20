@@ -25,6 +25,7 @@ import { buildTreeView, moveTreeFocus } from "../../ui/tree/buildTreeView";
 import type { TreeItem, TreeViewNode } from "../../ui/tree/types";
 import { AgentIcon } from "./agentIcons";
 import { formatFolderPath } from "./assistantFolders";
+import { t } from "../../../i18n/index.ts";
 
 interface PickerItem extends TreeItem<string> {
     assistant: AssistantPublicItem | null;
@@ -142,7 +143,7 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
                     className={`assistant-picker__folder${node.matched ? " is-match" : ""}`}
                     data-tree-select="true"
                     disabled={searching}
-                    aria-label={`${open ? "Recolher" : "Abrir"} pasta ${item.name}, ${item.count ?? 0} agente(s)`}
+                    aria-label={open ? t("Recolher pasta {name}, {count} agente(s)", { name: item.name, count: item.count ?? 0 }) : t("Abrir pasta {name}, {count} agente(s)", { name: item.name, count: item.count ?? 0 })}
                     onClick={() => toggle(item.id)}
                     onKeyDown={(event) => onTreeKeyDown(event, { open, run: () => toggle(item.id) })}
                 >
@@ -166,15 +167,15 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
         <div className="assistant-picker">
             <SearchField
                 id="assistant-picker-search"
-                label="Buscar agente ou pasta"
-                placeholder="Buscar agente ou pasta"
+                label={t("Buscar agente ou pasta")}
+                placeholder={t("Buscar agente ou pasta")}
                 value={query}
                 onValueChange={setQuery}
-                clearLabel="Limpar busca de agentes"
+                clearLabel={t("Limpar busca de agentes")}
             />
             {!searching && recents.length > 0 && (
                 <section className="assistant-picker__section" aria-labelledby="assistant-picker-recent">
-                    <h3 className="assistant-picker__label" id="assistant-picker-recent">Recentes</h3>
+                    <h3 className="assistant-picker__label" id="assistant-picker-recent">{t("Recentes")}</h3>
                     <ul className="assistant-picker__group assistant-picker__group--flat">
                         {recents.map((assistant) => (
                             <li key={assistant.id}>{assistantButton(assistant, formatFolderPath(assistant.folder_path))}</li>
@@ -184,14 +185,14 @@ export default function AssistantPicker({ assistants, selectedId, recentIds, dis
             )}
             <section className="assistant-picker__section" aria-labelledby="assistant-picker-all">
                 <h3 className="assistant-picker__label" id="assistant-picker-all">
-                    {searching ? `Resultado da busca (${[...view.matchedIds].filter((id) => id.startsWith("a:")).length} agente(s))` : "Por pasta"}
+                    {searching ? t("Resultado da busca ({total} agente(s))", { total: [...view.matchedIds].filter((id) => id.startsWith("a:")).length }) : t("Por pasta")}
                 </h3>
                 {roots.length > 0 ? (
-                    <ul className="assistant-picker__tree" role="tree" aria-label="Agentes por pasta">
+                    <ul className="assistant-picker__tree" role="tree" aria-label={t("Agentes por pasta")}>
                         {roots.map(renderNode)}
                     </ul>
                 ) : (
-                    <p className="assistant-picker__empty" role="status">Nenhum agente ou pasta com esse nome.</p>
+                    <p className="assistant-picker__empty" role="status">{t("Nenhum agente ou pasta com esse nome.")}</p>
                 )}
             </section>
         </div>

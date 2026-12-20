@@ -27,6 +27,7 @@ import { runtimeConfig } from "../config/runtime";
 import { useAuth } from "../context/useAuth";
 import { useMcpResource } from "../hooks/baboon/useMcpResource";
 import { baboonApi } from "../services/baboonApi";
+import { t } from "../i18n/index.ts";
 
 type BaboonTab = "tokens" | "tools" | "audit";
 
@@ -35,9 +36,9 @@ type BaboonTab = "tokens" | "tools" | "audit";
 const MCP_ENDPOINT_URL = `${runtimeConfig.apiBaseUrl}/mcp`;
 
 const TABS: Array<{ id: BaboonTab; label: string; description: string; icon: LucideIcon }> = [
-    { id: "tokens", label: "Meus tokens", description: "Conectar clientes de IA", icon: KeyRound },
-    { id: "tools", label: "Ferramentas", description: "O que a IA pode fazer", icon: Wrench },
-    { id: "audit", label: "Auditoria", description: "Quem fez o quê", icon: ScrollText },
+    { id: "tokens", get label() { return t("Meus tokens"); }, get description() { return t("Conectar clientes de IA"); }, icon: KeyRound },
+    { id: "tools", get label() { return t("Ferramentas"); }, get description() { return t("O que a IA pode fazer"); }, icon: Wrench },
+    { id: "audit", get label() { return t("Auditoria"); }, get description() { return t("Quem fez o quê"); }, icon: ScrollText },
 ];
 
 export default function Baboon() {
@@ -55,7 +56,7 @@ export default function Baboon() {
 
     const toolNames = useMcpResource(baboonApi.listTools, {
         enabled: canManage && active === "audit",
-        errorMessage: "Não foi possível carregar a lista de ferramentas.",
+        errorMessage: t("Não foi possível carregar a lista de ferramentas."),
     });
 
     const select = (tab: BaboonTab) => {
@@ -80,27 +81,27 @@ export default function Baboon() {
     return (
         <div className="page-container baboon-page">
             <PageHeader
-                eyebrow="SAVANNAZ · INTELIGÊNCIA ARTIFICIAL"
+                eyebrow={t("SAVANNAZ · INTELIGÊNCIA ARTIFICIAL")}
                 title="MCP"
-                description="Conecte clientes de IA, como Claude e Codex, ao Lion com segurança: cada pessoa usa o próprio token e só o que o perfil dela permite."
+                description={t("Conecte clientes de IA, como Claude e Codex, ao Lion com segurança: cada pessoa usa o próprio token e só o que o perfil dela permite.")}
             />
 
             <FeedbackBanner
                 tone="info"
-                title="Endereço para os clientes de IA"
-                message={`Endereço do MCP: ${MCP_ENDPOINT_URL}. Envie o token no cabeçalho Authorization: Bearer. As ferramentas de execução só respondem a tokens com escopo de execução.`}
+                title={t("Endereço para os clientes de IA")}
+                message={t("Endereço do MCP: {MCP_ENDPOINT_URL}. Envie o token no cabeçalho Authorization: Bearer. As ferramentas de execução só respondem a tokens com escopo de execução.", { MCP_ENDPOINT_URL })}
             />
 
             {!active ? (
                 <FeedbackBanner
                     tone="error"
-                    title="Acesso ao MCP restrito"
-                    message="Seu perfil não tem acesso ao MCP."
-                    hint="Peça a permissão MCP:access ao administrador do Lion."
+                    title={t("Acesso ao MCP restrito")}
+                    message={t("Seu perfil não tem acesso ao MCP.")}
+                    hint={t("Peça a permissão MCP:access ao administrador do Lion.")}
                 />
             ) : (
                 <>
-                    <div className="baboon-tabs" role="tablist" aria-label="Áreas do MCP">
+                    <div className="baboon-tabs" role="tablist" aria-label={t("Áreas do MCP")}>
                         {visibleTabs.map(({ id, label, description, icon: Icon }, index) => (
                             <button
                                 key={id}

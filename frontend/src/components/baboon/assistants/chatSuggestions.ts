@@ -1,4 +1,5 @@
 import type { AssistantPublicItem, AssistantToolKind } from "../../../types/baboonAssistants";
+import { t } from "../../../i18n/index.ts";
 
 export interface ChatSuggestion {
     kind: AssistantToolKind | "general";
@@ -14,22 +15,22 @@ export interface ToolChoice extends ChatSuggestion {
 }
 
 const BY_KIND: Record<AssistantToolKind, ChatSuggestion> = {
-    knowledge: { kind: "knowledge", title: "Consultar documentos", hint: "Procura na base de conhecimento do agente.", text: "Procure nos documentos: " },
-    source: { kind: "source", title: "Pesquisar informações", hint: "Busca nas fontes ligadas ao agente.", text: "Pesquise informações sobre " },
-    mcp: { kind: "mcp", title: "Executar ferramenta", hint: "Usa uma ferramenta liberada para o agente.", text: "Use a ferramenta para " },
+    knowledge: { kind: "knowledge", get title() { return t("Consultar documentos"); }, get hint() { return t("Procura na base de conhecimento do agente."); }, get text() { return `${t("Procure nos documentos:")} `; } },
+    source: { kind: "source", get title() { return t("Pesquisar informações"); }, get hint() { return t("Busca nas fontes ligadas ao agente."); }, get text() { return `${t("Pesquise informações sobre")} `; } },
+    mcp: { kind: "mcp", get title() { return t("Executar ferramenta"); }, get hint() { return t("Usa uma ferramenta liberada para o agente."); }, get text() { return `${t("Use a ferramenta para")} `; } },
 };
-const GENERAL: ChatSuggestion = { kind: "general", title: "Conhecer o agente", hint: "Pergunta no que ele pode ajudar.", text: "No que você pode me ajudar?" };
+const GENERAL: ChatSuggestion = { kind: "general", get title() { return t("Conhecer o agente"); }, get hint() { return t("Pergunta no que ele pode ajudar."); }, get text() { return t("No que você pode me ajudar?"); } };
 
 /** Uma sugestão por tipo de ferramenta que o agente publicado tem. */
 export function toolSuggestions(agent: AssistantPublicItem | null): ChatSuggestion[] {
     return (agent?.tool_kinds ?? []).map((kind) => BY_KIND[kind]).filter(Boolean);
 }
 
-const GROUP_TITLE: Record<AssistantToolKind, string> = { knowledge: "Documentos", source: "Fontes", mcp: "MCP" };
+const GROUP_TITLE: Record<AssistantToolKind, string> = { get knowledge() { return t("Documentos"); }, get source() { return t("Fontes"); }, mcp: "MCP" };
 const TOOL_TEXT: Record<AssistantToolKind, (name: string) => string> = {
-    knowledge: (name) => `Procure em "${name}": `,
-    source: (name) => `Pesquise em "${name}" sobre `,
-    mcp: (name) => `Use a ferramenta "${name}" para `,
+    knowledge: (name) => `${t("Procure em \"{name}\":", { name })} `,
+    source: (name) => `${t("Pesquise em \"{name}\" sobre", { name })} `,
+    mcp: (name) => `${t("Use a ferramenta \"{name}\" para", { name })} `,
 };
 
 /** Ferramentas do agente pelo nome, em grupos. Lion antigo manda só os tipos. */

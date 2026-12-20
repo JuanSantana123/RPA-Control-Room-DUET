@@ -9,22 +9,23 @@
 import type { McpRisk, McpScope, McpTokenSummary } from "../../types/baboon";
 import { parseApiDateTime } from "../../utils/dateTime";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 export const SCOPE_LABELS: Record<McpScope, string> = {
-    read: "Somente leitura",
-    read_execute: "Leitura e execução",
+    get read() { return t("Somente leitura"); },
+    get read_execute() { return t("Leitura e execução"); },
 };
 
 export const RISK_LABELS: Record<McpRisk, string> = {
-    read: "Leitura",
-    execute: "Execução",
+    get read() { return t("Leitura"); },
+    get execute() { return t("Execução"); },
 };
 
 export const AUDIT_EVENT_LABELS: Record<string, string> = {
-    "mcp.token.created": "Token criado",
-    "mcp.token.revoked": "Token revogado",
-    "mcp.settings.updated": "Configuração geral alterada",
-    "mcp.tool.updated": "Ferramenta alterada",
+    get "mcp.token.created"() { return t("Token criado"); },
+    get "mcp.token.revoked"() { return t("Token revogado"); },
+    get "mcp.settings.updated"() { return t("Configuração geral alterada"); },
+    get "mcp.tool.updated"() { return t("Ferramenta alterada"); },
 };
 
 export function formatMcpDate(value: string | null): string {
@@ -43,7 +44,7 @@ export function tokenStatus(token: McpTokenSummary, now = Date.now()): McpTokenS
 }
 
 export const TOKEN_STATUS_LABELS: Record<McpTokenStatus, string> = {
-    active: "Ativo",
-    expired: "Vencido",
-    revoked: "Revogado",
+    get active() { return t("Ativo"); },
+    get expired() { return t("Vencido"); },
+    get revoked() { return t("Revogado"); },
 };

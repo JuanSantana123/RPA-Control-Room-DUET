@@ -16,11 +16,12 @@ import FeedbackBanner from "../ui/FeedbackBanner";
 import PanelHeader from "../ui/PanelHeader";
 import PremiumSelect from "../ui/PremiumSelect";
 import { AUDIT_EVENT_LABELS, formatMcpDate } from "./mcpFormat";
+import { t } from "../../i18n/index.ts";
 
 const OUTCOME_LABELS: Record<string, string> = {
-    allowed: "Permitido",
-    denied: "Negado",
-    error: "Erro",
+    get allowed() { return t("Permitido"); },
+    get denied() { return t("Negado"); },
+    get error() { return t("Erro"); },
 };
 
 export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
@@ -34,25 +35,25 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
         <section className="mcp-panel" aria-labelledby="mcp-audit-title">
             <PanelHeader
                 titleId="mcp-audit-title"
-                title="Auditoria do MCP"
-                description="Tokens criados e revogados, e mudanças de configuração e de ferramentas."
+                title={t("Auditoria do MCP")}
+                description={t("Tokens criados e revogados, e mudanças de configuração e de ferramentas.")}
                 icon={<ScrollText size={18} strokeWidth={1.8} />}
                 actions={(
-                    <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel="Atualizando">
-                        <RefreshCw size={15} aria-hidden="true" />Atualizar
+                    <Button variant="ghost" size="sm" onClick={() => void page.reload()} busy={page.loading} loadingLabel={t("Atualizando")}>
+                        <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                     </Button>
                 )}
             />
 
             <div className="mcp-audit-filters">
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="mcp-audit-event">Evento</label>
+                    <label className="ui-field__label" htmlFor="mcp-audit-event">{t("Evento")}</label>
                     <PremiumSelect
                         id="mcp-audit-event"
                         value={filters.event}
                         onChange={(event) => setFilters({ ...filters, event: event.target.value })}
                     >
-                        <option value="">Todos os eventos</option>
+                        <option value="">{t("Todos os eventos")}</option>
                         {Object.entries(AUDIT_EVENT_LABELS).map(([value, label]) => (
                             <option key={value} value={value}>{label}</option>
                         ))}
@@ -60,13 +61,13 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
                 </div>
                 {toolNames.length > 0 && (
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="mcp-audit-tool">Ferramenta</label>
+                    <label className="ui-field__label" htmlFor="mcp-audit-tool">{t("Ferramenta")}</label>
                     <PremiumSelect
                         id="mcp-audit-tool"
                         value={filters.toolName}
                         onChange={(event) => setFilters({ ...filters, toolName: event.target.value })}
                     >
-                        <option value="">Todas as ferramentas</option>
+                        <option value="">{t("Todas as ferramentas")}</option>
                         {toolNames.map((name) => (
                             <option key={name} value={name}>{name}</option>
                         ))}
@@ -78,9 +79,9 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
             {page.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Auditoria desatualizada"
+                    title={t("Auditoria desatualizada")}
                     message={page.error}
-                    action={{ label: "Tentar de novo", onClick: page.reload, busy: page.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: page.reload, busy: page.loading }}
                 />
             )}
 
@@ -88,8 +89,8 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
                 <EmptyState
                     compact
                     icon={<ScrollText size={20} strokeWidth={1.8} />}
-                    title="Nenhum evento"
-                    description="Nada foi registrado com estes filtros."
+                    title={t("Nenhum evento")}
+                    description={t("Nada foi registrado com estes filtros.")}
                 />
             ) : (
                 <ol className="mcp-audit-list" aria-busy={page.loading}>
@@ -103,12 +104,12 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
                                 <time dateTime={item.created_at}>{formatMcpDate(item.created_at)}</time>
                             </div>
                             <dl className="mcp-audit-row__facts">
-                                <div><dt>Quem</dt><dd>{item.actor_username ?? "—"}</dd></div>
-                                {item.tool_name && <div><dt>Ferramenta</dt><dd><code>{item.tool_name}</code></dd></div>}
-                                {item.token_prefix && <div><dt>Token</dt><dd><code>{`${item.token_prefix}…`}</code></dd></div>}
-                                {item.detail && <div><dt>Detalhe</dt><dd>{item.detail}</dd></div>}
-                                {item.reason && <div><dt>Motivo</dt><dd>{item.reason}</dd></div>}
-                                {item.client_ip && <div><dt>IP</dt><dd>{item.client_ip}</dd></div>}
+                                <div><dt>{t("Quem")}</dt><dd>{item.actor_username ?? "—"}</dd></div>
+                                {item.tool_name && <div><dt>{t("Ferramenta")}</dt><dd><code>{item.tool_name}</code></dd></div>}
+                                {item.token_prefix && <div><dt>{t("Token")}</dt><dd><code>{`${item.token_prefix}…`}</code></dd></div>}
+                                {item.detail && <div><dt>{t("Detalhe")}</dt><dd>{item.detail}</dd></div>}
+                                {item.reason && <div><dt>{t("Motivo")}</dt><dd>{item.reason}</dd></div>}
+                                {item.client_ip && <div><dt>{t("IP")}</dt><dd>{item.client_ip}</dd></div>}
                             </dl>
                         </li>
                     ))}
@@ -116,15 +117,15 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
             )}
 
             {total > 0 && (
-                <nav className="mcp-pagination" aria-label="Páginas da auditoria">
-                    <span>{`${firstItem}–${lastItem} de ${total}`}</span>
+                <nav className="mcp-pagination" aria-label={t("Páginas da auditoria")}>
+                    <span>{t("{firstItem}–{lastItem} de {total}", { firstItem, lastItem, total })}</span>
                     <Button
                         variant="ghost"
                         size="sm"
                         disabled={offset === 0 || page.loading}
                         onClick={() => setOffset(Math.max(0, offset - MCP_AUDIT_PAGE_SIZE))}
                     >
-                        <ChevronLeft size={15} aria-hidden="true" />Anterior
+                        <ChevronLeft size={15} aria-hidden="true" />{t("Anterior")}
                     </Button>
                     <Button
                         variant="ghost"
@@ -132,7 +133,7 @@ export default function McpAuditPanel({ toolNames }: { toolNames: string[] }) {
                         disabled={lastItem >= total || page.loading}
                         onClick={() => setOffset(offset + MCP_AUDIT_PAGE_SIZE)}
                     >
-                        Próxima<ChevronRight size={15} aria-hidden="true" />
+                        {t("Próxima")}<ChevronRight size={15} aria-hidden="true" />
                     </Button>
                 </nav>
             )}

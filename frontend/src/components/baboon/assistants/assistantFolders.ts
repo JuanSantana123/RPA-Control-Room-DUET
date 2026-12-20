@@ -9,6 +9,7 @@
 
 import type { FolderDestinationOption } from "../../ui/FolderEditorDialog";
 import type { FolderItem } from "../../../types/baboonAssistants";
+import { t } from "../../../i18n/index.ts";
 
 const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
@@ -49,5 +50,5 @@ export function folderOptions(folders: readonly FolderItem[], excludeSubtreeOf: 
 }
 
 export function formatFolderPath(path: readonly string[]): string {
-    return path.length ? path.join(" / ") : "Sem pasta";
+    return path.length ? path.join(" / ") : t("Sem pasta");
 }

@@ -25,6 +25,7 @@ import FeedbackBanner from "../../ui/FeedbackBanner";
 import { AgentCard, AgentHeaderActions } from "./agentUi";
 import { formatAssistantDate } from "./assistantFormat";
 import { mcpReturnUri } from "./mcpFormat";
+import { t } from "../../../i18n/index.ts";
 
 export default function AssistantMcpConnectionsPanel() {
     const { confirm, notify } = useInteraction();
@@ -32,7 +33,7 @@ export default function AssistantMcpConnectionsPanel() {
     const [actionError, setActionError] = useState("");
     const connections = useMcpResource(baboonAssistantsApi.listMcpConnections, {
         enabled: true,
-        errorMessage: "Não foi possível carregar as contas conectadas.",
+        errorMessage: t("Não foi possível carregar as contas conectadas."),
     });
     const list = connections.data ?? [];
 
@@ -43,17 +44,17 @@ export default function AssistantMcpConnectionsPanel() {
             const start = await baboonAssistantsApi.connectMcpServer(item.server_id, mcpReturnUri());
             window.location.assign(start.authorization_url);
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível iniciar o login."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível iniciar o login.")));
             setBusyId(null);
         }
     };
 
     const disconnect = async (item: McpConnection) => {
         const accepted = await confirm({
-            title: "Desconectar conta?",
-            description: "Os agentes deixam de chamar este servidor com a sua conta até você conectar de novo.",
+            title: t("Desconectar conta?"),
+            description: t("Os agentes deixam de chamar este servidor com a sua conta até você conectar de novo."),
             detail: item.name,
-            confirmLabel: "Desconectar",
+            confirmLabel: t("Desconectar"),
             tone: "danger",
         });
         if (!accepted) return;
@@ -61,42 +62,42 @@ export default function AssistantMcpConnectionsPanel() {
         setActionError("");
         try {
             await baboonAssistantsApi.disconnectMcpServer(item.server_id);
-            notify({ title: "Conta desconectada", message: item.name, tone: "success" });
+            notify({ title: t("Conta desconectada"), message: item.name, tone: "success" });
             await connections.reload();
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível desconectar a conta."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível desconectar a conta.")));
         } finally {
             setBusyId(null);
         }
     };
 
     return (
-        <section className="agent-page-section" aria-label="Minhas contas">
+        <section className="agent-page-section" aria-label={t("Minhas contas")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="sm" busy={connections.loading} loadingLabel="Atualizando" onClick={() => void connections.reload()}>
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="sm" busy={connections.loading} loadingLabel={t("Atualizando")} onClick={() => void connections.reload()}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
             </AgentHeaderActions>
-            <p className="agent-page-lead">Servidores MCP que pedem a sua própria conta. Os agentes usam o seu acesso só nas suas perguntas.</p>
+            <p className="agent-page-lead">{t("Servidores MCP que pedem a sua própria conta. Os agentes usam o seu acesso só nas suas perguntas.")}</p>
             {connections.error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Contas desatualizadas"
+                    title={t("Contas desatualizadas")}
                     message={connections.error}
-                    action={{ label: "Tentar de novo", onClick: connections.reload, busy: connections.loading }}
+                    action={{ label: t("Tentar de novo"), onClick: connections.reload, busy: connections.loading }}
                 />
             )}
-            {actionError && <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />}
+            {actionError && <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />}
 
             {!connections.loading && !connections.error && list.length === 0 ? (
                 <EmptyState
                     compact
                     icon={<KeyRound size={20} strokeWidth={1.8} />}
-                    title="Nenhum servidor pede conta"
-                    description="Quando um servidor MCP usar login por pessoa, ele aparece aqui para você conectar."
+                    title={t("Nenhum servidor pede conta")}
+                    description={t("Quando um servidor MCP usar login por pessoa, ele aparece aqui para você conectar.")}
                 />
             ) : (
-                <ul className="agent-grid agent-grid--grid" aria-busy={connections.loading} aria-label="Contas conectadas">
+                <ul className="agent-grid agent-grid--grid" aria-busy={connections.loading} aria-label={t("Contas conectadas")}>
                     {list.map((item) => (
                         <AgentCard
                             key={item.server_id}
@@ -106,26 +107,26 @@ export default function AssistantMcpConnectionsPanel() {
                             title={item.name}
                             description={item.connected
                                 ? item.expires_at
-                                    ? `O acesso atual vale até ${formatAssistantDate(item.expires_at)}. O Lion renova sozinho quando o servidor permite.`
-                                    : "Os agentes chamam este servidor com a sua conta."
-                                : "Os agentes não chamam este servidor nas suas perguntas até você conectar."}
+                                    ? t("O acesso atual vale até {expires_at}. O Lion renova sozinho quando o servidor permite.", { expires_at: formatAssistantDate(item.expires_at) })
+                                    : t("Os agentes chamam este servidor com a sua conta.")
+                                : t("Os agentes não chamam este servidor nas suas perguntas até você conectar.")}
                             status={item.connected
-                                ? { label: "Conectada", tone: "success" }
-                                : { label: "Não conectada", tone: "warning" }}
+                                ? { label: t("Conectada"), tone: "success" }
+                                : { label: t("Não conectada"), tone: "warning" }}
                             primary={(
                                 <Button
                                     variant={item.connected ? "secondary" : "primary"}
                                     size="sm"
                                     busy={busyId === item.server_id}
-                                    loadingLabel="Abrindo"
+                                    loadingLabel={t("Abrindo")}
                                     onClick={() => void connect(item)}
                                 >
-                                    <LogIn size={15} aria-hidden="true" />{item.connected ? "Conectar de novo" : "Conectar"}
+                                    <LogIn size={15} aria-hidden="true" />{item.connected ? t("Conectar de novo") : t("Conectar")}
                                 </Button>
                             )}
                             actions={item.connected ? (
                                 <Button variant="ghost" size="sm" disabled={busyId === item.server_id} onClick={() => void disconnect(item)}>
-                                    <Unlink size={15} aria-hidden="true" />Desconectar
+                                    <Unlink size={15} aria-hidden="true" />{t("Desconectar")}
                                 </Button>
                             ) : undefined}
                         />

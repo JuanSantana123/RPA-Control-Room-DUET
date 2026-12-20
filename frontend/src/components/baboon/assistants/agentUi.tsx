@@ -38,6 +38,7 @@ import { LayoutGrid, List, MoreHorizontal, SlidersHorizontal } from "lucide-reac
 
 import { Button, IconButton } from "../../ui/Button";
 import SearchField from "../../ui/SearchField";
+import { t } from "../../../i18n/index.ts";
 
 // ---------- Botões no cabeçalho da página ----------
 
@@ -84,16 +85,16 @@ export function AgentMeter({ label, name, value, total }: { label: string; name:
         <div className="agent-meter">
             <div className="agent-meter__head">
                 <span>{label}</span>
-                <span>{`${value} de ${total}`}</span>
+                <span>{t("{value} de {total}", { value, total })}</span>
             </div>
             <div
                 className="agent-meter__track"
                 role="meter"
-                aria-label={`${label} de ${name}`}
+                aria-label={t("{label} de {name}", { label, name })}
                 aria-valuemin={0}
                 aria-valuenow={value}
                 aria-valuemax={total}
-                aria-valuetext={`${value} de ${total}`}
+                aria-valuetext={t("{value} de {total}", { value, total })}
             >
                 <span style={{ width: `${total > 0 ? (value / total) * 100 : 0}%` }} />
             </div>
@@ -187,7 +188,7 @@ export function AgentCatalogBar<T extends string>({
                     value={query}
                     onValueChange={onQueryChange}
                     containerClassName="agent-catalogbar__search"
-                    clearLabel="Limpar busca"
+                    clearLabel={t("Limpar busca")}
                 />
                 {onToggleFilters && (
                     <Button
@@ -198,15 +199,15 @@ export function AgentCatalogBar<T extends string>({
                         onClick={onToggleFilters}
                     >
                         <SlidersHorizontal size={15} aria-hidden="true" />
-                        Filtros{filtersActive ? ` (${filtersActive})` : ""}
+                        {filtersActive ? t("Filtros ({filtersActive})", { filtersActive }) : t("Filtros")}
                     </Button>
                 )}
                 {view && onViewChange && (
-                    <div className="agent-view-toggle" role="group" aria-label="Exibição">
+                    <div className="agent-view-toggle" role="group" aria-label={t("Exibição")}>
                         <IconButton
                             size="sm"
-                            label="Grade"
-                            tooltip="Grade"
+                            label={t("Grade")}
+                            tooltip={t("Grade")}
                             variant={view === "grid" ? "secondary" : "ghost"}
                             aria-pressed={view === "grid"}
                             icon={<LayoutGrid size={15} aria-hidden="true" />}
@@ -214,8 +215,8 @@ export function AgentCatalogBar<T extends string>({
                         />
                         <IconButton
                             size="sm"
-                            label="Lista"
-                            tooltip="Lista"
+                            label={t("Lista")}
+                            tooltip={t("Lista")}
                             variant={view === "list" ? "secondary" : "ghost"}
                             aria-pressed={view === "list"}
                             icon={<List size={15} aria-hidden="true" />}
@@ -354,7 +355,7 @@ export function AgentActionMenu({ label, items, disabled, trigger }: {
                     ref={triggerRef}
                     size="sm"
                     label={label}
-                    tooltip="Mais ações"
+                    tooltip={t("Mais ações")}
                     icon={<MoreHorizontal size={16} aria-hidden="true" />}
                     {...triggerProps}
                 />
@@ -455,7 +456,7 @@ export function AgentCard({
             </div>
             <div className="agent-entity__body">
                 <strong className="agent-entity__title">{title}</strong>
-                <p className="agent-entity__description">{description || "Sem descrição."}</p>
+                <p className="agent-entity__description">{description || t("Sem descrição.")}</p>
                 {flags && flags.length > 0 && (
                     <div className="agent-entity__flags">
                         {flags.map((flag) => <AgentBadgeChip key={flag.label} badge={flag} />)}

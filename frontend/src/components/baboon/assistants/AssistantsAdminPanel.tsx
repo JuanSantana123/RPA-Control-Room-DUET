@@ -63,7 +63,8 @@ import AssistantFolderTree, { type AssistantTreeItem } from "./AssistantFolderTr
 import {
     AI_ROLE_LABELS,
     CAN_ACT_CONFIRMATION,
-    DATA_WARNING,
+    canActWord,
+    dataWarning,
     optionalNumber,
     optionalNumberError,
     sourceAnswersAlone,
@@ -77,6 +78,7 @@ import { AgentHeaderActions } from "./agentUi";
 import AssistantEditorDialog from "./AssistantEditorDialog";
 import { AssistantDraftTestDialog, AssistantReleasesDialog } from "./AssistantReleaseDialogs";
 import { SOURCE_MODE_LABELS } from "./assistantFormat";
+import { intlLocale, t } from "../../../i18n/index.ts";
 
 function AssistantDialog({
     current,
@@ -116,11 +118,11 @@ function AssistantDialog({
     const [actingConfirmation, setActingConfirmation] = useState("");
     // Só pede a confirmação ao ligar; quem já age ou vai desligar não digita nada.
     const turningOn = acting && !wasActing;
-    const actingConfirmed = !turningOn || actingConfirmation.trim() === CAN_ACT_CONFIRMATION;
+    const actingConfirmed = !turningOn || actingConfirmation.trim() === canActWord();
     const maxToolCallsError = optionalNumberError(maxToolCalls, 1);
     const deadlineError = optionalNumberError(deadline, 10);
     const provider = providers.find((item) => item.id === providerId) ?? null;
-    const nameError = name.trim() ? "" : "Informe o nome.";
+    const nameError = name.trim() ? "" : t("Informe o nome.");
     const sourcesById = new Map(sources.map((source) => [source.id, source]));
     const selectedSources = sourceIds.map((id) => sourcesById.get(id)).filter((source): source is SourceItem => Boolean(source));
     const responderSource = selectedSources.find(sourceAnswersAlone) ?? null;
@@ -138,11 +140,11 @@ function AssistantDialog({
     return (
         <AssistantFormDialog
             idPrefix="assistant-edit"
-            eyebrow={current ? "Editar agente" : "Novo agente"}
-            title={current ? current.name : "Criar agente"}
-            description="Preencha os 7 passos. Salvar muda só o rascunho; para quem conversa usar, clique em Publicar na lista."
-            submitLabel={current ? "Salvar agente" : "Criar agente"}
-            errorTitle="Agente não salvo"
+            eyebrow={current ? t("Editar agente") : t("Novo agente")}
+            title={current ? current.name : t("Criar agente")}
+            description={t("Preencha os 7 passos. Salvar muda só o rascunho; para quem conversa usar, clique em Publicar na lista.")}
+            submitLabel={current ? t("Salvar agente") : t("Criar agente")}
+            errorTitle={t("Agente não salvo")}
             submitDisabled={Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed}
             wide
             onClose={onClose}
@@ -157,14 +159,14 @@ function AssistantDialog({
                 max_tool_calls: optionalNumber(maxToolCalls),
                 answer_deadline_seconds: optionalNumber(deadline),
                 can_act: acting,
-                confirmation: turningOn ? actingConfirmation.trim() : null,
+                confirmation: turningOn ? CAN_ACT_CONFIRMATION : null,
                 ai_device_ids: aiDeviceIds,
             })}
         >
-            <FormStep number={1} title="Nome e pasta">
+            <FormStep number={1} title={t("Nome e pasta")}>
                 <TextField
                     id="assistant-edit-name"
-                    label="Nome"
+                    label={t("Nome")}
                     maxLength={80}
                     required
                     value={name}
@@ -173,22 +175,22 @@ function AssistantDialog({
                 />
                 <TextField
                     id="assistant-edit-description"
-                    label="Descrição"
-                    description="Aparece para quem conversa com o agente."
+                    label={t("Descrição")}
+                    description={t("Aparece para quem conversa com o agente.")}
                     maxLength={500}
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                 />
                 <div className="ui-field">
-                    <label className="ui-field__label" htmlFor="assistant-edit-folder">Pasta</label>
+                    <label className="ui-field__label" htmlFor="assistant-edit-folder">{t("Pasta")}</label>
                     <PremiumSelect
                         id="assistant-edit-folder"
-                        aria-label="Pasta"
+                        aria-label={t("Pasta")}
                         aria-describedby="assistant-edit-folder-path"
                         value={folderId === null ? "" : String(folderId)}
                         onChange={(event) => setFolderId(event.target.value ? Number(event.target.value) : null)}
                     >
-                        <option value="">Sem pasta</option>
+                        <option value="">{t("Sem pasta")}</option>
                         {options.map((option) => (
                             <option key={option.id} value={option.id}>
                                 {`${"— ".repeat(Math.min(option.depth, 4))}${option.name}`}
@@ -196,85 +198,85 @@ function AssistantDialog({
                         ))}
                     </PremiumSelect>
                     <p className="ui-field__description" id="assistant-edit-folder-path">
-                        {`Fica em: ${formatFolderPath(folderPath(folders, folderId))}`}
+                        {t("Fica em: {formatFolderPath}", { formatFolderPath: formatFolderPath(folderPath(folders, folderId)) })}
                     </p>
                 </div>
             </FormStep>
 
-            <FormStep number={2} title="O que ele sabe" hint="Escolha as fontes de conhecimento que o agente consulta.">
+            <FormStep number={2} title={t("O que ele sabe")} hint={t("Escolha as fontes de conhecimento que o agente consulta.")}>
                 <CheckList
-                    legend="Fontes de conhecimento"
-                    hint={`Uma fonte do tipo "${SOURCE_MODE_LABELS.responder}" precisa ficar sozinha no agente.`}
-                    empty="Nenhuma fonte cadastrada. Quem administra cadastra em Ferramentas, na área Fontes Python."
+                    legend={t("Fontes de conhecimento")}
+                    hint={t("Uma fonte do tipo \"{responder}\" precisa ficar sozinha no agente.", { responder: SOURCE_MODE_LABELS.responder })}
+                    empty={t("Nenhuma fonte cadastrada. Quem administra cadastra em Ferramentas, na área Fontes Python.")}
                     items={sources}
                     selected={sourceIds}
                     onChange={setSourceIds}
                     isDisabled={(source) => (responderSource ? true : sourceIds.length > 0 && sourceAnswersAlone(source))}
                     noteFor={(source) => {
-                        if (!source.current_version) return "Sem versão: envie o ZIP antes de publicar o agente.";
-                        if (sourceAnswersAlone(source)) return `${SOURCE_MODE_LABELS.responder}: o código escreve a resposta com a IA dele.`;
+                        if (!source.current_version) return t("Sem versão: envie o ZIP antes de publicar o agente.");
+                        if (sourceAnswersAlone(source)) return t("{responder}: o código escreve a resposta com a IA dele.", { responder: SOURCE_MODE_LABELS.responder });
                         return `${SOURCE_MODE_LABELS.tools}: ${source.current_version.tools.map((tool) => tool.name).join(", ")}.`;
                     }}
                 />
             </FormStep>
 
-            <FormStep number={3} title="Quem escreve a resposta">
+            <FormStep number={3} title={t("Quem escreve a resposta")}>
                 {responderSource ? (
                     <>
                         <div className="assistant-mode" role="status" aria-live="polite">
-                            <strong>{`A fonte "${responderSource.name}" responde sozinha`}</strong>
-                            <p>O código dela escreve a resposta com a IA dele. Não precisa de provedor.</p>
+                            <strong>{t("A fonte \"{name}\" responde sozinha", { name: responderSource.name })}</strong>
+                            <p>{t("O código dela escreve a resposta com a IA dele. Não precisa de provedor.")}</p>
                             <p>
                                 {responderSource.vault_credential_name
-                                    ? `A chave que o código usa fica no Cofre, na credencial "${responderSource.vault_credential_name}".`
-                                    : "A fonte não tem credencial do Cofre. Se o código precisa de chave, ligue uma em Fontes de conhecimento > Editar."}
+                                    ? t("A chave que o código usa fica no Cofre, na credencial \"{vault_credential_name}\".", { vault_credential_name: responderSource.vault_credential_name })
+                                    : t("A fonte não tem credencial do Cofre. Se o código precisa de chave, ligue uma em Fontes de conhecimento > Editar.")}
                             </p>
                         </div>
-                        <FeedbackBanner tone="warning" title="Dados enviados pelo código da fonte" message={DATA_WARNING} />
+                        <FeedbackBanner tone="warning" title={t("Dados enviados pelo código da fonte")} message={dataWarning()} />
                     </>
                 ) : (
                     <>
                         <div className="ui-field">
-                            <label className="ui-field__label" htmlFor="assistant-edit-provider">Provedor de IA</label>
+                            <label className="ui-field__label" htmlFor="assistant-edit-provider">{t("Provedor de IA")}</label>
                             <PremiumSelect
                                 id="assistant-edit-provider"
-                                aria-label="Provedor de IA"
+                                aria-label={t("Provedor de IA")}
                                 aria-describedby="assistant-edit-provider-hint"
                                 value={providerId === null ? "" : String(providerId)}
                                 onChange={(event) => setProviderId(event.target.value ? Number(event.target.value) : null)}
                             >
-                                <option value="">Nenhum (não pode ser publicado)</option>
+                                <option value="">{t("Nenhum (não pode ser publicado)")}</option>
                                 {providers.map((item) => (
                                     <option key={item.id} value={item.id}>{`${item.name} · ${item.model}`}</option>
                                 ))}
                             </PremiumSelect>
                             <p className="ui-field__description" id="assistant-edit-provider-hint" role="status" aria-live="polite">
                                 {selectedSources.length
-                                    ? `A IA do Lion lê a pergunta, chama as funções das fontes (até 5 vezes) e escreve a resposta citando os arquivos. Funções: ${toolNames.join(", ") || "nenhuma"}.`
-                                    : "A IA do Lion lê a pergunta, chama as funções das fontes e escreve a resposta citando os arquivos."}
+                                    ? t("A IA do Lion lê a pergunta, chama as funções das fontes (até 5 vezes) e escreve a resposta citando os arquivos. Funções: {toolNames}.", { toolNames: toolNames.join(", ") || "nenhuma" })
+                                    : t("A IA do Lion lê a pergunta, chama as funções das fontes e escreve a resposta citando os arquivos.")}
                             </p>
                         </div>
                         {provider?.runs_in_cloud && (
                             <FeedbackBanner
                                 tone="warning"
-                                title="Este provedor roda na nuvem"
-                                message={`Trechos dos arquivos das fontes e as perguntas serão enviados a ${provider.name} para gerar as respostas.`}
+                                title={t("Este provedor roda na nuvem")}
+                                message={t("Trechos dos arquivos das fontes e as perguntas serão enviados a {name} para gerar as respostas.", { name: provider.name })}
                             />
                         )}
                     </>
                 )}
             </FormStep>
 
-            <FormStep number={4} title="Como responder">
+            <FormStep number={4} title={t("Como responder")}>
                 {responderSource ? (
                     <p className="assistant-step__hint">
-                        {`Numa fonte do tipo "${SOURCE_MODE_LABELS.responder}", o jeito de responder fica no código da fonte. Para mudar, a TI publica uma versão nova do ZIP.`}
+                        {t("Numa fonte do tipo \"{responder}\", o jeito de responder fica no código da fonte. Para mudar, a TI publica uma versão nova do ZIP.", { responder: SOURCE_MODE_LABELS.responder })}
                     </p>
                 ) : (
                     <TextAreaField
                         id="assistant-edit-instructions"
-                        label="Instruções"
-                        description="Regras deste agente. Ex.: Responda só com o que estiver nos documentos. Se não encontrar, diga que não encontrou e indique o contato do RH. Sem uma regra assim, a IA pode completar com conhecimento geral, avisando que não é regra da empresa."
+                        label={t("Instruções")}
+                        description={t("Regras deste agente. Ex.: Responda só com o que estiver nos documentos. Se não encontrar, diga que não encontrou e indique o contato do RH. Sem uma regra assim, a IA pode completar com conhecimento geral, avisando que não é regra da empresa.")}
                         rows={4}
                         maxLength={8000}
                         value={instructions}
@@ -285,8 +287,8 @@ function AssistantDialog({
                     <div className="assistant-limits">
                         <TextField
                             id="assistant-edit-max-tool-calls"
-                            label="Consultas às fontes por pergunta (opcional)"
-                            description={`Vazio: usa o valor da página Configurações.${current ? ` Hoje vale ${current.effective_max_tool_calls}.` : ""}`}
+                            label={t("Consultas às fontes por pergunta (opcional)")}
+                            description={current ? t("Vazio: usa o valor da página Configurações. Hoje vale {effective_max_tool_calls}.", { effective_max_tool_calls: current.effective_max_tool_calls }) : t("Vazio: usa o valor da página Configurações.")}
                             inputMode="numeric"
                             maxLength={4}
                             value={maxToolCalls}
@@ -295,8 +297,8 @@ function AssistantDialog({
                         />
                         <TextField
                             id="assistant-edit-deadline"
-                            label="Tempo total da pergunta, em segundos (opcional)"
-                            description={`Vazio: usa o valor da página Configurações.${current ? ` Hoje vale ${current.effective_answer_deadline_seconds} s.` : ""}`}
+                            label={t("Tempo total da pergunta, em segundos (opcional)")}
+                            description={current ? t("Vazio: usa o valor da página Configurações. Hoje vale {effective_answer_deadline_seconds} s.", { effective_answer_deadline_seconds: current.effective_answer_deadline_seconds }) : t("Vazio: usa o valor da página Configurações.")}
                             inputMode="numeric"
                             maxLength={5}
                             value={deadline}
@@ -307,12 +309,12 @@ function AssistantDialog({
                 )}
             </FormStep>
 
-            <FormStep number={5} title="Pode agir" hint="Agir é mudar algo em um sistema: clicar, enviar, gravar.">
+            <FormStep number={5} title={t("Pode agir")} hint={t("Agir é mudar algo em um sistema: clicar, enviar, gravar.")}>
                 <Switch
-                    label="Pode agir"
+                    label={t("Pode agir")}
                     description={canAct || wasActing
-                        ? "Desligado: o agente só consulta e responde. Ligado: ele pode pedir para agir, e cada ação espera Aprovar ou Negar de quem conversa."
-                        : "Para ligar, é preciso a permissão Agir dos Agentes. Peça a quem administra o Lion."}
+                        ? t("Desligado: o agente só consulta e responde. Ligado: ele pode pedir para agir, e cada ação espera Aprovar ou Negar de quem conversa.")
+                        : t("Para ligar, é preciso a permissão Agir dos Agentes. Peça a quem administra o Lion.")}
                     checked={acting}
                     disabled={!acting && !canAct}
                     onChange={(event) => {
@@ -324,12 +326,12 @@ function AssistantDialog({
                     <>
                         <FeedbackBanner
                             tone="warning"
-                            title="O agente poderá mudar coisas nos sistemas"
-                            message="Cada ação aparece no chat e só acontece depois de Aprovar. Sem resposta no prazo, a ação é negada. A mudança fica na auditoria."
+                            title={t("O agente poderá mudar coisas nos sistemas")}
+                            message={t("Cada ação aparece no chat e só acontece depois de Aprovar. Sem resposta no prazo, a ação é negada. A mudança fica na auditoria.")}
                         />
                         <TextField
                             id="assistant-edit-can-act-confirmation"
-                            label={`Digite ${CAN_ACT_CONFIRMATION} para confirmar`}
+                            label={t("Digite {word} para confirmar", { word: canActWord() })}
                             autoComplete="off"
                             spellCheck={false}
                             maxLength={40}
@@ -341,28 +343,28 @@ function AssistantDialog({
                 )}
                 {!acting && !responderSource && provider?.acts && (
                     <p className="mcp-role-picker__warning" role="status">
-                        {`O provedor "${provider.name}" age. Ligue Pode agir ou escolha outro provedor; sem isso, o Lion não salva.`}
+                        {t("O provedor \"{name}\" age. Ligue Pode agir ou escolha outro provedor; sem isso, o Lion não salva.", { name: provider.name })}
                     </p>
                 )}
             </FormStep>
 
             <FormStep
                 number={6}
-                title="Em quais máquinas de IA roda"
-                hint="O chat e as fontes deste agente rodam só nas máquinas marcadas. Máquina nova não entra sozinha: marque aqui."
+                title={t("Em quais máquinas de IA roda")}
+                hint={t("O chat e as fontes deste agente rodam só nas máquinas marcadas. Máquina nova não entra sozinha: marque aqui.")}
             >
                 <CheckList
-                    legend="Máquinas de IA"
-                    hint="Só aparecem Devices com Função IA ou RPA e IA. Com mais de uma marcada, o Lion usa a menos ocupada."
-                    empty="Nenhum Device com Função IA ou RPA e IA. Quem administra muda a Função em Devices."
+                    legend={t("Máquinas de IA")}
+                    hint={t("Só aparecem Devices com Função IA ou RPA e IA. Com mais de uma marcada, o Lion usa a menos ocupada.")}
+                    empty={t("Nenhum Device com Função IA ou RPA e IA. Quem administra muda a Função em Devices.")}
                     items={aiDeviceItems}
                     selected={aiDeviceIds}
                     onChange={setAiDeviceIds}
                     noteFor={(item) => {
                         const device = aiDevicesById.get(item.id);
-                        if (!device) return "Não é mais máquina de IA ou foi excluída. Desmarque para salvar.";
+                        if (!device) return t("Não é mais máquina de IA ou foi excluída. Desmarque para salvar.");
                         const role = AI_ROLE_LABELS[device.workload_role];
-                        return device.available ? `${role} · disponível agora.` : `${role} · fora do ar agora: não atende até voltar.`;
+                        return device.available ? t("{role} · disponível agora.", { role }) : t("{role} · fora do ar agora: não atende até voltar.", { role });
                     }}
                 />
                 {aiDevices.length > 0 && (
@@ -373,26 +375,26 @@ function AssistantDialog({
                             disabled={allAiDevicesMarked}
                             onClick={() => setAiDeviceIds([...missingAiDeviceIds.filter((id) => aiDeviceIds.includes(id)), ...aiDevices.map((device) => device.agent_id)])}
                         >
-                            Marcar todas
+                            {t("Marcar todas")}
                         </Button>
                     </div>
                 )}
                 {aiDeviceIds.length === 0 && (
-                    <p className="mcp-role-picker__warning" role="status">Sem máquina marcada, o agente não pode ser testado nem publicado.</p>
+                    <p className="mcp-role-picker__warning" role="status">{t("Sem máquina marcada, o agente não pode ser testado nem publicado.")}</p>
                 )}
             </FormStep>
 
-            <FormStep number={7} title="Quem pode usar">
+            <FormStep number={7} title={t("Quem pode usar")}>
                 <CheckList
-                    legend="Perfis que podem usar"
-                    hint="A pessoa também precisa da permissão Assistants:use."
-                    empty="Nenhum perfil de acesso cadastrado."
+                    legend={t("Perfis que podem usar")}
+                    hint={t("A pessoa também precisa da permissão Assistants:use.")}
+                    empty={t("Nenhum perfil de acesso cadastrado.")}
                     items={roles}
                     selected={roleIds}
                     onChange={setRoleIds}
                 />
                 {roleIds.length === 0 && (
-                    <p className="mcp-role-picker__warning" role="status">Sem perfis, ninguém consegue usar este agente.</p>
+                    <p className="mcp-role-picker__warning" role="status">{t("Sem perfis, ninguém consegue usar este agente.")}</p>
                 )}
             </FormStep>
         </AssistantFormDialog>
@@ -412,41 +414,41 @@ export default function AssistantsAdminPanel({
     const { confirm, notify } = useInteraction();
     const assistants = useMcpResource(baboonAssistantsApi.listAssistants, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os agentes.",
+        errorMessage: t("Não foi possível carregar os agentes."),
     });
     const roles = useMcpResource(baboonAssistantsApi.listRoles, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os perfis.",
+        errorMessage: t("Não foi possível carregar os perfis."),
     });
     const providers = useMcpResource(baboonAssistantsApi.providerOptions, {
         enabled: true,
-        errorMessage: "Não foi possível carregar os provedores.",
+        errorMessage: t("Não foi possível carregar os provedores."),
     });
     const sources = useMcpResource(baboonAssistantsApi.sourceOptions, {
         enabled: true,
-        errorMessage: "Não foi possível carregar as fontes.",
+        errorMessage: t("Não foi possível carregar as fontes."),
     });
     const folders = useMcpResource(baboonAssistantsApi.listFolders, {
         enabled: true,
-        errorMessage: "Não foi possível carregar as pastas.",
+        errorMessage: t("Não foi possível carregar as pastas."),
     });
     const aiDevices = useMcpResource(baboonAssistantsApi.aiDeviceOptions, {
         enabled: true,
-        errorMessage: "Não foi possível carregar as máquinas de IA.",
+        errorMessage: t("Não foi possível carregar as máquinas de IA."),
     });
     // Só o editor novo usa bases e responsável; com a chave desligada nada é pedido.
     const knowledgeBases = useMcpResource(baboonAssistantsApi.listKnowledgeBases, {
         enabled: Boolean(newScreens),
-        errorMessage: "Não foi possível carregar as bases de conhecimento.",
+        errorMessage: t("Não foi possível carregar as bases de conhecimento."),
     });
     const owners = useMcpResource(baboonAssistantsApi.listOwnerOptions, {
         enabled: Boolean(newScreens),
-        errorMessage: "Não foi possível carregar os usuários.",
+        errorMessage: t("Não foi possível carregar os usuários."),
     });
     // Servidores MCP: falha = o editor abre sem eles e não mexe nas ligações salvas.
     const mcpServers = useMcpResource(baboonAssistantsApi.mcpServerOptions, {
         enabled: Boolean(newScreens),
-        errorMessage: "Não foi possível carregar os servidores MCP.",
+        errorMessage: t("Não foi possível carregar os servidores MCP."),
     });
     const [editing, setEditing] = useState<AssistantAdminItem | "new" | null>(null);
     const [publishing, setPublishing] = useState<AssistantAdminItem | null>(null);
@@ -464,7 +466,7 @@ export default function AssistantsAdminPanel({
     // Proteções padrão: só o editor novo usa. Falha = editor deixa as proteções como estão.
     const capabilities = useMcpResource(baboonAssistantsApi.capabilities, {
         enabled: newScreens,
-        errorMessage: "Não foi possível carregar as proteções padrão.",
+        errorMessage: t("Não foi possível carregar as proteções padrão."),
     });
 
     // Base criada ou usuário novo desde a última abertura entra na lista do editor.
@@ -521,10 +523,10 @@ export default function AssistantsAdminPanel({
             folders.replace((current) => [...(current ?? []).filter((entry) => entry.id !== saved.id), saved]);
             setSelectedFolder(saved.id);
             setFolderEditor(null);
-            notify({ title: folderEditor.mode === "create" ? "Pasta criada" : "Pasta renomeada", message: saved.name, tone: "success" });
+            notify({ title: folderEditor.mode === "create" ? t("Pasta criada") : t("Pasta renomeada"), message: saved.name, tone: "success" });
         } catch (err) {
             setFolderEditor(null);
-            setActionError(getApiErrorMessage(err, "Não foi possível salvar a pasta."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível salvar a pasta.")));
         } finally {
             setFolderBusy(false);
         }
@@ -532,10 +534,10 @@ export default function AssistantsAdminPanel({
 
     const removeFolder = async (folder: FolderItem) => {
         const accepted = await confirm({
-            title: "Excluir pasta?",
-            description: "Só pastas vazias podem ser excluídas: sem subpastas e sem agentes. Nenhum agente é apagado.",
+            title: t("Excluir pasta?"),
+            description: t("Só pastas vazias podem ser excluídas: sem subpastas e sem agentes. Nenhum agente é apagado."),
             detail: formatFolderPath(folderPath(folderList, folder.id)),
-            confirmLabel: "Excluir pasta",
+            confirmLabel: t("Excluir pasta"),
             tone: "danger",
         });
         if (!accepted) return;
@@ -545,9 +547,9 @@ export default function AssistantsAdminPanel({
             await baboonAssistantsApi.deleteFolder(folder.id);
             folders.replace((current) => (current ?? []).filter((entry) => entry.id !== folder.id));
             setSelectedFolder(folder.parent_id);
-            notify({ title: "Pasta excluída", message: folder.name, tone: "success" });
+            notify({ title: t("Pasta excluída"), message: folder.name, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível excluir a pasta."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível excluir a pasta.")));
         } finally {
             setFolderBusy(false);
         }
@@ -557,7 +559,7 @@ export default function AssistantsAdminPanel({
     const upsert = (item: AssistantAdminItem) => {
         assistants.replace((current) => {
             const others = (current ?? []).filter((entry) => entry.id !== item.id);
-            return [...others, item].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+            return [...others, item].sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
         });
     };
 
@@ -566,11 +568,11 @@ export default function AssistantsAdminPanel({
         upsert(updated);
         setPublishing(null);
         if (updated.pending_version) {
-            notify({ title: `Preparando a v${updated.pending_version}`, message: `${updated.name}: instalando nas máquinas de IA.`, tone: "info" });
+            notify({ title: t("Preparando a v{pending_version}", { pending_version: updated.pending_version }), message: t("{name}: instalando nas máquinas de IA.", { name: updated.name }), tone: "info" });
             setDevicesOf(updated);
         } else {
             notify({
-                title: "Agente publicado",
+                title: t("Agente publicado"),
                 message: updated.published_version ? `${updated.name} · v${updated.published_version}` : updated.name,
                 tone: "success",
             });
@@ -587,7 +589,7 @@ export default function AssistantsAdminPanel({
             upsert(updated);
             notify({ title, message: updated.name, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível mudar a publicação."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível mudar a publicação.")));
         } finally {
             setBusyId(null);
         }
@@ -595,16 +597,16 @@ export default function AssistantsAdminPanel({
 
     const cancelPublication = async (item: AssistantAdminItem) => {
         const accepted = await confirm({
-            title: `Cancelar a publicação da v${item.pending_version}?`,
+            title: t("Cancelar a publicação da v{pending_version}?", { pending_version: item.pending_version }),
             description: item.published
-                ? `A v${item.published_version} continua respondendo. O rascunho não muda.`
-                : "O agente continua sem publicação. O rascunho não muda.",
+                ? t("A v{published_version} continua respondendo. O rascunho não muda.", { published_version: item.published_version })
+                : t("O agente continua sem publicação. O rascunho não muda."),
             detail: item.name,
-            confirmLabel: "Cancelar publicação",
-            cancelLabel: "Voltar",
+            confirmLabel: t("Cancelar publicação"),
+            cancelLabel: t("Voltar"),
             tone: "danger",
         });
-        if (accepted) await changePublication(item, () => baboonAssistantsApi.cancelPublication(item.id), "Publicação cancelada");
+        if (accepted) await changePublication(item, () => baboonAssistantsApi.cancelPublication(item.id), t("Publicação cancelada"));
     };
 
     // Versão esperando máquinas entra no ar sozinha, sem ninguém clicar.
@@ -623,14 +625,14 @@ export default function AssistantsAdminPanel({
 
     const unpublish = async (item: AssistantAdminItem) => {
         const accepted = await confirm({
-            title: "Retirar publicação?",
-            description: "Quem conversa deixa de ver este agente. As conversas e as versões ficam guardadas; publique de novo quando quiser.",
+            title: t("Retirar publicação?"),
+            description: t("Quem conversa deixa de ver este agente. As conversas e as versões ficam guardadas; publique de novo quando quiser."),
             detail: item.name,
-            confirmLabel: "Retirar publicação",
+            confirmLabel: t("Retirar publicação"),
             tone: "danger",
         });
         if (accepted) {
-            await changePublication(item, () => baboonAssistantsApi.publishAssistant(item.id, { published: false }), "Agente despublicado");
+            await changePublication(item, () => baboonAssistantsApi.publishAssistant(item.id, { published: false }), t("Agente despublicado"));
         }
     };
 
@@ -640,9 +642,9 @@ export default function AssistantsAdminPanel({
         try {
             const copy = await baboonAssistantsApi.duplicateAssistant(item.id);
             upsert(copy);
-            notify({ title: "Agente duplicado", message: `${copy.name} foi criado sem publicação.`, tone: "success" });
+            notify({ title: t("Agente duplicado"), message: t("{name} foi criado sem publicação.", { name: copy.name }), tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível duplicar o agente."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível duplicar o agente.")));
         } finally {
             setBusyId(null);
         }
@@ -657,7 +659,7 @@ export default function AssistantsAdminPanel({
                 entry.id === item.id ? { ...entry, is_favorite: !item.is_favorite } : entry
             )));
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível mudar o favorito."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível mudar o favorito.")));
         } finally {
             setFavoriteBusyId(null);
         }
@@ -675,8 +677,8 @@ export default function AssistantsAdminPanel({
         upsert(saved);
         setEditing(null);
         notify({
-            title: current === "new" ? "Agente criado" : "Agente salvo",
-            message: current === "new" ? `${saved.name} foi criado sem publicação.` : saved.name,
+            title: current === "new" ? t("Agente criado") : t("Agente salvo"),
+            message: current === "new" ? t("{name} foi criado sem publicação.", { name: saved.name }) : saved.name,
             tone: "success",
         });
         return saved;
@@ -684,12 +686,12 @@ export default function AssistantsAdminPanel({
 
     const remove = async (item: AssistantAdminItem) => {
         const accepted = await confirm({
-            title: "Excluir agente?",
-            description: "O agente e todas as conversas dele serão apagados. Não há como recuperar.",
+            title: t("Excluir agente?"),
+            description: t("O agente e todas as conversas dele serão apagados. Não há como recuperar."),
             detail: item.name,
-            confirmLabel: "Excluir agente",
+            confirmLabel: t("Excluir agente"),
             tone: "danger",
-            requireText: { expected: item.name, label: "Digite o nome do agente para confirmar" },
+            requireText: { expected: item.name, label: t("Digite o nome do agente para confirmar") },
         });
         if (!accepted) return;
         setBusyId(item.id);
@@ -697,42 +699,42 @@ export default function AssistantsAdminPanel({
         try {
             await baboonAssistantsApi.deleteAssistant(item.id);
             assistants.replace((current) => (current ?? []).filter((entry) => entry.id !== item.id));
-            notify({ title: "Agente excluído", message: item.name, tone: "success" });
+            notify({ title: t("Agente excluído"), message: item.name, tone: "success" });
         } catch (err) {
-            setActionError(getApiErrorMessage(err, "Não foi possível excluir o agente."));
+            setActionError(getApiErrorMessage(err, t("Não foi possível excluir o agente.")));
         } finally {
             setBusyId(null);
         }
     };
 
     return (
-        <section className="agent-page-section" aria-label="Agentes">
+        <section className="agent-page-section" aria-label={t("Agentes")}>
             <AgentHeaderActions>
-                <Button variant="ghost" size="md" busy={assistants.loading} loadingLabel="Atualizando" onClick={() => void reloadAll()}>
-                    <RefreshCw size={15} aria-hidden="true" />Atualizar
+                <Button variant="ghost" size="md" busy={assistants.loading} loadingLabel={t("Atualizando")} onClick={() => void reloadAll()}>
+                    <RefreshCw size={15} aria-hidden="true" />{t("Atualizar")}
                 </Button>
                 <Button variant="primary" size="md" disabled={!optionsReady} onClick={() => openEditor("new")}>
                     <Plus size={15} aria-hidden="true" />
-                    {currentFolder === null ? "Novo agente" : "Novo agente aqui"}
+                    {currentFolder === null ? t("Novo agente") : t("Novo agente aqui")}
                 </Button>
             </AgentHeaderActions>
             {loadError && (
                 <FeedbackBanner
                     tone="error"
-                    title="Agentes desatualizados"
+                    title={t("Agentes desatualizados")}
                     message={loadError}
-                    action={{ label: "Tentar de novo", onClick: reloadAll }}
+                    action={{ label: t("Tentar de novo"), onClick: reloadAll }}
                 />
             )}
             {actionError && (
-                <FeedbackBanner tone="error" title="Ação não concluída" message={actionError} onDismiss={() => setActionError("")} />
+                <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />
             )}
 
             {liveWithoutAiDevices > 0 && (
                 <FeedbackBanner
                     tone="warning"
-                    title={liveWithoutAiDevices === 1 ? "1 agente publicado não responde" : `${liveWithoutAiDevices} agentes publicados não respondem`}
-                    message="A versão publicada não tem máquina de IA escolhida. Quem conversa vê um aviso. Clique em Editar, marque as máquinas e publique de novo."
+                    title={liveWithoutAiDevices === 1 ? t("1 agente publicado não responde") : t("{liveWithoutAiDevices} agentes publicados não respondem", { liveWithoutAiDevices })}
+                    message={t("A versão publicada não tem máquina de IA escolhida. Quem conversa vê um aviso. Clique em Editar, marque as máquinas e publique de novo.")}
                 />
             )}
 
@@ -741,12 +743,12 @@ export default function AssistantsAdminPanel({
             <AssistantGuide />
 
             <div className="assistant-admin">
-            <aside className="assistant-admin__folders" aria-label="Pastas dos agentes">
+            <aside className="assistant-admin__folders" aria-label={t("Pastas dos agentes")}>
                 <AssistantFolderTree
                     idPrefix="assistant-admin-folders"
-                    label="Pastas dos agentes"
+                    label={t("Pastas dos agentes")}
                     items={treeItems}
-                    rootLabel="Todos os agentes"
+                    rootLabel={t("Todos os agentes")}
                     rootCount={allAssistants.length}
                     selectedId={currentFolder === null ? null : String(currentFolder)}
                     onSelect={(id) => setSelectedFolder(id === null ? null : Number(id))}
@@ -759,7 +761,7 @@ export default function AssistantsAdminPanel({
                                 onClick={() => setFolderEditor({ mode: "create", id: null, name: "", parentId: currentFolder })}
                             >
                                 <FolderPlus size={15} aria-hidden="true" />
-                                {currentFolder === null ? "Nova pasta" : "Nova subpasta"}
+                                {currentFolder === null ? t("Nova pasta") : t("Nova subpasta")}
                             </Button>
                             {selectedFolderItem && (
                                 <>
@@ -774,10 +776,10 @@ export default function AssistantsAdminPanel({
                                             parentId: selectedFolderItem.parent_id,
                                         })}
                                     >
-                                        <Pencil size={15} aria-hidden="true" />Renomear
+                                        <Pencil size={15} aria-hidden="true" />{t("Renomear")}
                                     </Button>
                                     <Button variant="ghost" size="sm" disabled={folderBusy} onClick={() => void removeFolder(selectedFolderItem)}>
-                                        <Trash2 size={15} aria-hidden="true" />Excluir pasta
+                                        <Trash2 size={15} aria-hidden="true" />{t("Excluir pasta")}
                                     </Button>
                                 </>
                             )}
@@ -817,13 +819,13 @@ export default function AssistantsAdminPanel({
                 <FolderEditorDialog
                     idPrefix="assistant-folder-editor"
                     mode={folderEditor.mode}
-                    eyebrow="Pastas dos agentes"
-                    rootLabel="Agentes"
+                    eyebrow={t("Pastas dos agentes")}
+                    rootLabel={t("Agentes")}
                     name={folderEditor.name}
                     parentId={folderEditor.parentId}
                     options={folderOptions(folderList)}
                     busy={folderBusy}
-                    placeholder="Ex.: Recursos Humanos"
+                    placeholder={t("Ex.: Recursos Humanos")}
                     onNameChange={(value) => setFolderEditor((current) => (current ? { ...current, name: value } : current))}
                     onParentChange={(parentId) => setFolderEditor((current) => (current ? { ...current, parentId } : current))}
                     onSubmit={() => void saveFolder()}
@@ -880,8 +882,8 @@ export default function AssistantsAdminPanel({
                         upsert(saved);
                         setEditing(null);
                         notify({
-                            title: editing === "new" ? "Agente criado" : "Agente salvo",
-                            message: editing === "new" ? `${saved.name} foi criado sem publicação.` : saved.name,
+                            title: editing === "new" ? t("Agente criado") : t("Agente salvo"),
+                            message: editing === "new" ? t("{name} foi criado sem publicação.", { name: saved.name }) : saved.name,
                             tone: "success",
                         });
                     }}
@@ -913,7 +915,7 @@ export default function AssistantsAdminPanel({
                     onClose={() => setReleasesOf(null)}
                     onRestored={(updated, versionNumber) => {
                         upsert(updated);
-                        notify({ title: `Agora quem conversa usa a v${versionNumber}`, message: updated.name, tone: "success" });
+                        notify({ title: t("Agora quem conversa usa a v{versionNumber}", { versionNumber }), message: updated.name, tone: "success" });
                     }}
                 />
             )}
