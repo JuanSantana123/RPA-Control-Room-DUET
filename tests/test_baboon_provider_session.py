@@ -203,7 +203,7 @@ def _molde_com_fontes():
 
 class MoldesExistentesTests(unittest.TestCase):
     def test_moldes_claude_e_openai_continuam_byte_identicos(self):
-        # O molde Claude ganhou só as seções opcionais "modelos" e
+        # O molde Claude ganhou as seções opcionais "modelos" e
         # pedido.saida_json; tirando as duas, o resto é o de antes.
         esperado = {
             "claude": "d5a0d7c7a206360bdb24b9223c0ae0c29b53ab3d77adec24f17b3cf6619272f6",
@@ -211,6 +211,9 @@ class MoldesExistentesTests(unittest.TestCase):
         }
         for nome, hash_esperado in esperado.items():
             molde = moldes.molde_pronto(nome)
+            # resposta.uso (tokens) é opcional e nova nos dois moldes.
+            self.assertIn("uso", molde["resposta"])
+            molde["resposta"].pop("uso")
             if nome == "claude":
                 self.assertIn("modelos", molde)
                 self.assertIn("saida_json", molde["pedido"])
@@ -221,7 +224,7 @@ class MoldesExistentesTests(unittest.TestCase):
         completo = json.dumps(moldes.molde_pronto("claude"), sort_keys=True, ensure_ascii=False)
         self.assertEqual(
             hashlib.sha256(completo.encode()).hexdigest(),
-            "9aea58cb41c2b0e30a1b22364e8a025923eded9d583a99c2b4a483aeac831ac6",
+            "39fe23638cad2d3f1a4e988586730587b086c1bf189e12ebcfd94b90fd0df7d9",  # com resposta.uso
         )
 
     def test_preencher_antigo_nao_espalha_listas(self):

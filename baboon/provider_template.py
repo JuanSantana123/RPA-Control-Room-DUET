@@ -83,6 +83,17 @@ MOLDE_CLAUDE: dict = {
             "marcador": "type=fallback",
             "nao_reenviar_antes": ["thinking", "redacted_thinking", "tool_use"],
         },
+        # Tokens: o cache vem à parte da entrada; o raciocínio já vem
+        # dentro da saída (output_tokens_details só detalha).
+        "uso": {
+            "entrada": "usage.input_tokens",
+            "saida": "usage.output_tokens",
+            "cache_lido": "usage.cache_read_input_tokens",
+            "cache_gravado": "usage.cache_creation_input_tokens",
+            "raciocinio": "usage.output_tokens_details.thinking_tokens",
+            "cache_na_entrada": False,
+            "raciocinio_na_saida": True,
+        },
     },
     # "Buscar modelos": GET no caminho, lendo página a página.
     "modelos": {
@@ -132,6 +143,16 @@ MOLDE_OPENAI: dict = {
         "motivo_corte": ["length"],
         "modelo": "model",
         "erro_mensagem": "error.message",
+        # Tokens: cached_tokens já vem dentro de prompt_tokens e
+        # reasoning_tokens dentro de completion_tokens.
+        "uso": {
+            "entrada": "usage.prompt_tokens",
+            "saida": "usage.completion_tokens",
+            "cache_lido": "usage.prompt_tokens_details.cached_tokens",
+            "raciocinio": "usage.completion_tokens_details.reasoning_tokens",
+            "cache_na_entrada": True,
+            "raciocinio_na_saida": True,
+        },
     },
 }
 
@@ -384,8 +405,12 @@ _CHAVES = {
         "modelo",
         "erro_mensagem",
         "troca_de_modelo",
+        "uso",
     },
     "resposta.troca_de_modelo": {"lista", "marcador", "nao_reenviar_antes"},
+    "resposta.uso": {
+        "entrada", "saida", "cache_lido", "cache_gravado", "raciocinio", "cache_na_entrada", "raciocinio_na_saida",
+    },
 }
 
 _CAMINHOS_DE_RESPOSTA = ("texto", "pedidos_de_fonte", "pedido_id", "pedido_nome", "pedido_argumentos", "motivo", "modelo", "erro_mensagem")
@@ -557,6 +582,7 @@ def _conferir_resposta(resposta: dict) -> None:
         valor = resposta.get(campo, [])
         if not isinstance(valor, list) or not all(isinstance(v, str) and v for v in valor):
             raise MoldeInvalido(f"resposta.{campo} precisa ser uma lista de textos.")
+    _conferir_uso(resposta.get("uso"))
     troca = resposta.get("troca_de_modelo")
     if troca is None:
         return
@@ -573,6 +599,25 @@ def _conferir_resposta(resposta: dict) -> None:
     tipos = troca.get("nao_reenviar_antes", [])
     if not isinstance(tipos, list) or not all(isinstance(t, str) and t for t in tipos):
         raise MoldeInvalido("resposta.troca_de_modelo.nao_reenviar_antes precisa ser uma lista de textos.")
+
+
+def _conferir_uso(uso) -> None:
+    """Seção opcional resposta.uso: onde ler os tokens de cada resposta."""
+
+    if uso is None:
+        return
+    if not isinstance(uso, dict):
+        raise MoldeInvalido("resposta.uso precisa ser um objeto.")
+    _conferir_chaves(uso, "resposta.uso")
+    for campo in ("entrada", "saida", "cache_lido", "cache_gravado", "raciocinio"):
+        if campo in uso:
+            try:
+                analisar_caminho(uso[campo])
+            except (ValueError, TypeError):
+                raise MoldeInvalido(f"resposta.uso.{campo} tem um caminho inválido.") from None
+    for campo in ("cache_na_entrada", "raciocinio_na_saida"):
+        if campo in uso and not isinstance(uso[campo], bool):
+            raise MoldeInvalido(f"resposta.uso.{campo} precisa ser verdadeiro ou falso.")
 
 
 _NOME_DO_PARAMETRO = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\-]{0,40}$")

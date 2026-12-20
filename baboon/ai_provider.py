@@ -35,6 +35,7 @@ from urllib.parse import quote, quote_plus, urlsplit
 import httpx2
 
 from baboon import provider_template as moldes
+from baboon import usage
 from core.event_logger import log_event
 
 
@@ -153,6 +154,8 @@ class Answer:
     refused: bool = False
     tool_calls: int = 0
     truncated: bool = False
+    # Tokens de cada chamada ao provedor, na ordem (resposta.uso do molde).
+    usos: list[usage.Uso] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -779,6 +782,7 @@ def responder(
     regras = molde["resposta"]
     forcar_resposta = False
     consertos = 0
+    usos: list[usage.Uso] = []
 
     # Cada volta com ferramentas consome ao menos uma chamada; +2 dá a
     # volta final sem ferramentas e uma folga (+ os consertos do JSON).
@@ -791,13 +795,14 @@ def responder(
             molde, base_url, api_key, corpo, controle.tempo_da_chamada(), transport, [question],
             limites.max_response_bytes,
         )
+        usos.append(usage.ler_uso(regras.get("uso"), dados))
         leitura, eco = _visoes(molde, dados)
         motivo = moldes.ler(leitura, regras["motivo"]) if regras.get("motivo") else None
         modelo_usado = moldes.ler(dados, regras["modelo"]) if regras.get("modelo") else None
         modelo_usado = str(modelo_usado or model)[:80]
 
         if motivo is not None and str(motivo) in regras.get("motivo_recusa", []):
-            return Answer(text="", model=modelo_usado, refused=True, tool_calls=controle.chamadas)
+            return Answer(text="", model=modelo_usado, refused=True, tool_calls=controle.chamadas, usos=usos)
 
         pedidos = _pedidos(molde, leitura) if tools else []
         if pedidos and not forcar_resposta:
@@ -853,6 +858,7 @@ def responder(
                 cited_indexes=set(),
                 model=modelo_usado,
                 tool_calls=controle.chamadas,
+                usos=usos,
                 truncated=motivo is not None and str(motivo) in regras.get("motivo_corte", []),
             )
         citados = {
@@ -864,6 +870,7 @@ def responder(
             cited_indexes=citados,
             model=modelo_usado,
             tool_calls=controle.chamadas,
+            usos=usos,
             truncated=motivo is not None and str(motivo) in regras.get("motivo_corte", []),
         )
 
