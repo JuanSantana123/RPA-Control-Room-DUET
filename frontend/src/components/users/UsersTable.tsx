@@ -61,6 +61,7 @@ interface UsersTableProps {
         (user: User) => void;
 
     onEditSignIn: (user: User) => void;
+    onInitialPassword: (user: User) => void;
 
     onDelete:
         (userId: number) => void | Promise<void>;
@@ -82,6 +83,7 @@ function UsersTable({
     onEditRoles,
     onChangePassword,
     onEditSignIn,
+    onInitialPassword,
     onDelete,
     onChangeStatus,
 }: UsersTableProps) {
@@ -233,6 +235,7 @@ function UsersTable({
                                             onChangePassword
                                         }
                                         onEditSignIn={onEditSignIn}
+                                        onInitialPassword={onInitialPassword}
 
                                         onDelete={
                                             onDelete

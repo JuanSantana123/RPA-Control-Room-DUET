@@ -7,7 +7,7 @@
 // Responsabilidade:
 // - receber username;
 // - receber nome completo;
-// - receber senha inicial;
+// - avisar como a senha inicial será entregue;
 // - permitir seleção da Role inicial;
 // - encaminhar a solicitação de criação.
 //
@@ -26,7 +26,7 @@ import type {
     UserAvailableRole,
 } from "../../types/users";
 import PremiumSelect from "../ui/PremiumSelect";
-import { UserRound } from "lucide-react";
+import { KeyRound, UserRound } from "lucide-react";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
 import { SignInFields } from "./SignInFields";
@@ -48,11 +48,6 @@ interface UserCreatePanelProps {
     setName:
         (value: string) => void;
 
-    password: string;
-
-    setPassword:
-        (value: string) => void;
-
     email: string;
     setEmail: (value: string) => void;
     secondFactor: SecondFactor;
@@ -68,6 +63,7 @@ interface UserCreatePanelProps {
     setSelectedRoleId:
         (value: number | "") => void;
 
+    creating: boolean;
     onCreate:
         () => void | Promise<void>;
 }
@@ -82,8 +78,6 @@ function UserCreatePanel({
     setUsername,
     name,
     setName,
-    password,
-    setPassword,
     email,
     setEmail,
     secondFactor,
@@ -92,8 +86,17 @@ function UserCreatePanel({
     roles,
     selectedRoleId,
     setSelectedRoleId,
+    creating,
     onCreate,
 }: UserCreatePanelProps) {
+
+    const deliveryNote = email.trim() && emailReady
+        ? t("O SAVANNAZ cria a senha inicial e envia para o e-mail informado. Ela vale por 15 minutos e a pessoa cria a própria no primeiro acesso.")
+        : email.trim() && emailReady === false
+            ? t("O envio de e-mail não está configurado: a senha inicial aparece na tela uma única vez, para você entregar. Ela vale por 15 minutos.")
+            : email.trim()
+                ? t("O SAVANNAZ cria a senha inicial e envia por e-mail, se o envio estiver configurado. Ela vale por 15 minutos.")
+                : t("Sem e-mail, a senha inicial aparece na tela uma única vez, para você entregar. Ela vale por 15 minutos.");
 
     return (
         <section className="users-panel">
@@ -165,21 +168,6 @@ function UserCreatePanel({
                     />
 
 
-                    <TextField
-                            id="new-user-password"
-                            label={t("Senha inicial")}
-                            type="password"
-                            autoComplete="new-password"
-                            placeholder={t("Digite a senha")}
-                            value={password}
-                            onChange={(event) =>
-                                setPassword(
-                                    event.target.value
-                                )
-                            }
-                    />
-
-
                     <div className="users-field-group">
 
                         <label htmlFor="new-user-role">
@@ -234,14 +222,20 @@ function UserCreatePanel({
 
                 </div>
 
+                <p className="users-form-note" role="status">
+                    <KeyRound size={16} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{deliveryNote}</span>
+                </p>
+
 
                 <div className="users-form-actions">
 
                     <Button
                         variant="primary"
+                        disabled={creating}
                         onClick={onCreate}
                     >
-                        {t("Criar usuário")}
+                        {creating ? t("Criando...") : t("Criar usuário")}
                     </Button>
 
                 </div>

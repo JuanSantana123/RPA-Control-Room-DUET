@@ -232,6 +232,22 @@
     box-shadow: var(--shadow-focus);
 }
 
+.users-form-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: 18px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.users-form-note svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--color-text-muted);
+}
+
 .users-form-actions {
     display: flex;
     justify-content: flex-end;
@@ -493,6 +509,22 @@
 
 .users-status-inactive::before {
     background: var(--color-border-strong);
+}
+
+.users-status-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.users-status-pending {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    white-space: nowrap;
+}
+
+.users-status-pending::before {
+    background: var(--color-warning);
 }
 
 /* =========================================================

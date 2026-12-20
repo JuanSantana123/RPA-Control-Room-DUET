@@ -41,7 +41,9 @@ import { getApiErrorMessage } from "../../utils/apiErrors";
 import { useInteraction } from "../../context/useInteraction";
 import { useAuth } from "../../context/useAuth";
 
+import type { InitialPasswordTarget } from "./useInitialPassword";
 import type {
+    InitialPasswordResult,
     SecondFactor,
     User,
     UserAvailableRole,
@@ -91,6 +93,8 @@ export function useUsersData() {
     ] = useState("");
 
 
+    const [creating, setCreating] = useState(false);
+
     const [
         success,
         setSuccess,
@@ -110,12 +114,6 @@ export function useUsersData() {
     const [
         name,
         setName,
-    ] = useState("");
-
-
-    const [
-        password,
-        setPassword,
     ] = useState("");
 
 
@@ -264,7 +262,11 @@ export function useUsersData() {
     // ========================================================
 
     const criarUsuario =
-        async () => {
+        async (
+            onCreated: (user: InitialPasswordTarget, result: InitialPasswordResult | null) => void
+        ) => {
+
+            if (creating) return;
 
             if (!canCreateUsers) {
                 setError(t("Você não possui permissão para criar usuários."));
@@ -295,20 +297,13 @@ export function useUsersData() {
             }
 
 
-            if (!password) {
-
-                setError(
-                    t("Informe a senha.")
-                );
-
-                return;
-            }
-
             if (secondFactor === "email" && !email.trim()) {
                 setError(t("Informe o e-mail que vai receber o código."));
                 return;
             }
 
+
+            setCreating(true);
 
             try {
 
@@ -318,8 +313,6 @@ export function useUsersData() {
                         {
                             username:
                                 username.trim(),
-
-                            password,
 
                             name:
                                 name.trim(),
@@ -345,11 +338,14 @@ export function useUsersData() {
                     setSuccess(
                         t("Usuário criado com sucesso.")
                     );
+                    onCreated(
+                        { ...response.data.user, email: email.trim() || null },
+                        response.data.initial_password ?? null,
+                    );
 
 
                     setUsername("");
                     setName("");
-                    setPassword("");
                     setEmail("");
                     setSecondFactor("totp");
 
@@ -373,6 +369,8 @@ export function useUsersData() {
 
 
                 setError(getApiErrorMessage(err, t("Não foi possível criar o usuário.")));
+            } finally {
+                setCreating(false);
             }
         };
 
@@ -539,8 +537,6 @@ export function useUsersData() {
         name,
         setName,
 
-        password,
-        setPassword,
         email,
         setEmail,
         secondFactor,
@@ -552,6 +548,7 @@ export function useUsersData() {
         setSelectedRoleId,
 
         carregarUsuarios,
+        creating,
         criarUsuario,
         excluirUsuario,
         alterarStatusUsuario,

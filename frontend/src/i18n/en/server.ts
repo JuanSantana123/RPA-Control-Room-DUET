@@ -296,6 +296,14 @@ const serverCatalog: Record<string, string> = {
   "A senha deve possuir ao menos um símbolo.": "The password must have at least one symbol.",
   // auth/user_roles_service.py
   "Usuário não encontrado.": "User not found.",
+  // auth/initial_password_service.py
+  "A senha inicial venceu. Peça ao administrador para enviar outra.": "The initial password has expired. Ask the administrator to send another one.",
+  "Ative o usuário antes de criar outra senha inicial.": "Activate the user before creating another initial password.",
+  "Este usuário já fez o primeiro acesso.": "This user has already signed in for the first time.",
+  "Este usuário não tem e-mail cadastrado.": "This user has no registered email.",
+  "O envio de e-mail não está configurado e testado em Administração > Configurações.": "Email sending is not set up and tested in Administration > Settings.",
+  "Aguarde um minuto para enviar outra senha inicial.": "Wait one minute before sending another initial password.",
+  "Entre pela tela do SAVANNAZ e crie sua senha antes de gerar um token.": "Sign in on the SAVANNAZ screen and create your password before generating a token.",
   // auth/users_service.py
   "Não é permitido desativar o próprio usuário.": "You cannot deactivate your own user.",
   "Usuário ativado": "User activated",

@@ -47,6 +47,7 @@ interface UserRowProps {
         (user: User) => void;
 
     onEditSignIn: (user: User) => void;
+    onInitialPassword: (user: User) => void;
 
     onDelete:
         (userId: number) => void | Promise<void>;
@@ -67,6 +68,7 @@ function UserRow({
     onEditRoles,
     onChangePassword,
     onEditSignIn,
+    onInitialPassword,
     onDelete,
     onChangeStatus,
 }: UserRowProps) {
@@ -171,6 +173,7 @@ function UserRow({
 
             <td>
 
+                <div className="users-status-group">
                 <span
                     className={`users-status ${
                         user.is_active === 1
@@ -184,6 +187,15 @@ function UserRow({
                     }
                 </span>
 
+                {user.first_access && (
+                    <span className="users-status users-status-pending">
+                        {user.first_access === "expired"
+                            ? t("Senha inicial vencida")
+                            : t("Aguardando primeiro acesso")}
+                    </span>
+                )}
+                </div>
+
             </td>
 
 
@@ -194,6 +206,16 @@ function UserRow({
             <td>
 
                 <div className="users-actions">
+
+                    {canEdit && user.first_access && user.is_active === 1 && (
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => onInitialPassword(user)}
+                        >
+                            {t("Reenviar senha inicial")}
+                        </Button>
+                    )}
 
                     {canEdit && (
 

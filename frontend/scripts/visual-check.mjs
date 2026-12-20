@@ -127,6 +127,11 @@ const allCases = [
   { name: "settings-email-new-390-dark", route: "/settings", width: 390, height: 844, colorScheme: "dark", authenticated: true, emailSettings: "empty", interaction: "email-settings-new" },
   { name: "settings-email-new-1440-dark", route: "/settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, emailSettings: "empty", interaction: "email-settings-new" },
   { name: "settings-email-readonly-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", readOnlyDomain: "Settings", interaction: "capability-readonly" },
+  { name: "users-password-shown-320-light", route: "/users", width: 320, height: 760, colorScheme: "light", authenticated: true, userData: true, emailReady: false, interaction: "initial-password-shown" },
+  { name: "users-password-shown-1440-dark", route: "/users", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, userData: true, emailReady: false, interaction: "initial-password-shown" },
+  { name: "users-password-resend-1440-light", route: "/users", width: 1440, height: 1000, colorScheme: "light", authenticated: true, userData: true, emailReady: true, firstAccess: "pending", interaction: "initial-password-resend" },
+  { name: "users-password-pending-390-dark", route: "/users", width: 390, height: 844, colorScheme: "dark", authenticated: true, userData: true, emailReady: true, firstAccess: "expired", interaction: "initial-password-expired" },
+  { name: "users-password-failed-1440-light", route: "/users", width: 1440, height: 1000, colorScheme: "light", authenticated: true, userData: true, emailReady: true, emailFails: true, interaction: "initial-password-failed" },
   { name: "users-readonly-1440-dark", route: "/users", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, userData: true, readOnlyDomain: "Users", interaction: "capability-readonly" },
   { name: "logs-390-light", route: "/logs", width: 390, height: 844, colorScheme: "light", authenticated: true },
   { name: "logs-explorer-1440-dark", route: "/logs", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, interaction: "logs-filter" },
@@ -303,7 +308,7 @@ const ENGLISH_CASES = [
   "schedules-390-light", "schedules-1440-light", "schedules-policy-1440-dark", "schedules-modal-390-dark", "schedules-modal-768-light",
   "libraries-hierarchy-390-dark", "libraries-hierarchy-1440-light", "templates-390-dark", "templates-1440-light", "templates-create-768-dark",
   "vault-390-dark", "vault-automation-data-390-light", "vault-automation-data-1440-dark", "variables-320-light", "variables-1440-dark", "variables-hidden-1440-light",
-  "roles-390-light", "roles-1440-dark", "roles-readonly-1440-light", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark",
+  "roles-390-light", "roles-1440-dark", "roles-readonly-1440-light", "users-390-light", "users-sign-in-320-light", "users-sign-in-1440-dark", "users-password-pending-390-dark",
   "development-390-dark", "development-1440-light", "development-kanban-390-dark", "development-kanban-1440-light", "development-activity-1440-light", "studio-390-dark", "studio-1440-light", "development-create-390-dark", "development-create-1440-dark",
   "assistants-acting-chat-1440-dark", "assistants-admin-390-light", "assistants-admin-1440-dark", "assistants-audit-1440-light", "assistants-can-act-1440-light", "assistants-catalog-1440-dark", "assistants-catalog-320-light", "assistants-catalog-empty-390-dark",
   "assistants-chat-1440-light", "assistants-chat-320-dark", "assistants-chat-new-1440-light", "assistants-chat-details-1440-light", "assistants-devices-1440-dark", "assistants-devices-320-light", "assistants-edit-1440-dark", "assistants-edit-320-light", "assistants-editor-fallback-1440-dark", "assistants-editor-guardrails-1440-dark",
@@ -601,8 +606,16 @@ try {
                 : emailSaved ?? emailSettingsMock(testCase)
             : /^\/auth\/users\/\d+\/sign-in$/.test(pathname)
               ? { status: "success", message: "Forma de acesso atualizada.", user: { id: 12, email: "ana@empresa.example", second_factor: "totp" } }
+            : /^\/auth\/users\/\d+\/initial-password$/.test(pathname)
+              ? { status: "success", initial_password: JSON.parse(route.request().postData() || "{}").delivery === "show"
+                ? { delivery: "shown", password: "Kp7m-Rt4x-Wz9a-Hq3n", expires_in_minutes: 15 }
+                : { delivery: "email_sent", email_hint: "a***@empresa.example", expires_in_minutes: 15 } }
+            : pathname === "/auth/users" && method === "POST"
+              ? { status: "success", message: "Usuário criado com sucesso.", user: { id: 13, username: "bia.fiscal", name: "Bia Fiscal", is_active: 1 }, initial_password: testCase.emailFails
+                ? { delivery: "email_failed", email_hint: "b***@empresa.example", expires_in_minutes: 15 }
+                : { delivery: "shown", password: "Kp7m-Rt4x-Wz9a-Hq3n", expires_in_minutes: 15 } }
             : pathname === "/auth/users"
-              ? testCase.userData ? [{ id: 12, username: "ana.operacao", name: "Ana Operação", is_active: 1, email: "ana@empresa.example", second_factor: "email", roles: [{ id: 7, name: "Operação assistida" }] }] : []
+              ? testCase.userData ? [{ id: 12, username: "ana.operacao", name: "Ana Operação", is_active: 1, email: "ana@empresa.example", second_factor: "email", first_access: testCase.firstAccess ?? null, roles: [{ id: 7, name: "Operação assistida" }] }] : []
             : pathname === "/executions"
               ? { status: "success", total: testCase.forceEmpty ? 0 : 1, queue_warning_seconds: 900, executions: testCase.forceEmpty ? [] : [{ id: 142, source_type: "robot", robot_id: 9, robot_version: 3, project_id: null, robot_name: "Conciliação financeira", filename: "conciliacao.zip", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_id: "runner-03", agent_name: "Financeiro 03", schedule_id: null, schedule_run_id: null, pid: testCase.queueData ? null : 4872, status: testCase.queueData ? "queued" : "running", priority: testCase.queueData ? "urgent" : "normal", queued_at: testCase.queueData ? "2026-09-26T10:00:00Z" : null, queue_position: testCase.queueData ? 1 : null, queue_wait: testCase.queueData ? { reason: "agent_busy", execution_id: 139, execution_active: false } : null, started_at: testCase.queueData ? null : "2026-09-26T14:45:00Z", finished_at: null, error_message: null }] }
               : pathname === "/executions/history"
@@ -2278,6 +2291,50 @@ try {
       await page.getByText("Forma de acesso de Ana Operação atualizada.").waitFor();
       await page.getByRole("button", { name: "Forma de acesso" }).click();
       await page.getByRole("heading", { name: "Forma de acesso" }).scrollIntoViewIfNeeded();
+    }
+    if (testCase.interaction === "initial-password-shown" || testCase.interaction === "initial-password-failed") {
+      const failed = testCase.interaction === "initial-password-failed";
+      if (await page.locator("#new-user-password").count()) throw new Error("A criação não deveria pedir senha.");
+      await page.locator("#new-user-username").fill("bia.fiscal");
+      await page.locator("#new-user-name").fill("Bia Fiscal");
+      await page.getByText(/Sem e-mail, a senha inicial aparece na tela/).waitFor();
+      if (failed) await page.locator("#new-user-email").fill("bia@empresa.example");
+      const sent = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/auth/users"));
+      await page.getByRole("button", { name: "Criar usuário" }).click();
+      if ("password" in (await sent).postDataJSON()) throw new Error("A tela não deveria enviar senha.");
+      const dialog = page.getByRole("dialog");
+      if (failed) {
+        await dialog.getByText("O e-mail não saiu").waitFor();
+        await dialog.getByRole("button", { name: "Mostrar na tela" }).waitFor();
+        await dialog.getByRole("button", { name: "Enviar por e-mail" }).waitFor();
+      } else {
+        await dialog.getByRole("heading", { name: "Copie a senha inicial agora" }).waitFor();
+        if (await page.locator("#initial-password-value").inputValue() !== "Kp7m-Rt4x-Wz9a-Hq3n") throw new Error("A senha inicial não apareceu.");
+        await page.keyboard.press("Escape");
+        if (!await dialog.isVisible()) throw new Error("Escape não deveria fechar a senha que aparece uma vez só.");
+      }
+    }
+    if (testCase.interaction === "initial-password-resend") {
+      await page.getByText("Aguardando primeiro acesso").waitFor();
+      const resend = page.getByRole("button", { name: "Reenviar senha inicial" });
+      await resend.click();
+      const sent = page.waitForRequest((request) => request.url().endsWith("/auth/users/12/initial-password"));
+      await page.getByRole("button", { name: "Enviar por e-mail" }).click();
+      if ((await sent).postDataJSON().delivery !== "email") throw new Error("O reenvio pediu a entrega errada.");
+      await page.getByText("Senha inicial de Ana Operação enviada para a***@empresa.example. Ela vale por 15 minutos.").waitFor();
+      await resend.click();
+      await page.getByRole("button", { name: "Mostrar na tela" }).click();
+      await page.locator("#initial-password-value").waitFor();
+      await page.getByRole("button", { name: "Já copiei, fechar" }).click();
+      if (await page.getByText("Kp7m-Rt4x-Wz9a-Hq3n").count() || await page.locator("#initial-password-value").count()) throw new Error("A senha continuou na tela.");
+      await resend.scrollIntoViewIfNeeded();
+    }
+    if (testCase.interaction === "initial-password-expired") {
+      const expired = page.getByText("Senha inicial vencida");
+      await expired.waitFor();
+      await expired.scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: "Reenviar senha inicial" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Enviar por e-mail" }).waitFor();
     }
     if (testCase.interaction === "user-email-not-ready") {
       await page.getByText(/configure e teste o envio em Administração/).first().waitFor();

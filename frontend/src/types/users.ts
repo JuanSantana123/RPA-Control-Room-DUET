@@ -41,6 +41,9 @@ export interface User {
     is_active: number;
     email?: string | null;
     second_factor?: SecondFactor;
+
+    /** Senha inicial ainda não trocada; "expired" quando já venceu. */
+    first_access?: "pending" | "expired" | null;
     roles: UserRole[];
 }
 
@@ -53,3 +56,12 @@ export interface UserAvailableRole {
     id: number;
     name: string;
 }
+
+// ============================================================
+// SENHA INICIAL
+// ============================================================
+
+/** Só "shown" traz a senha, e uma única vez. */
+export type InitialPasswordResult =
+    | { delivery: "email_sent" | "email_failed"; email_hint: string; expires_in_minutes: number }
+    | { delivery: "shown"; password: string; expires_in_minutes: number };

@@ -73,6 +73,8 @@ import {
 import {
     useUserPassword,
 } from "../hooks/users/useUserPassword";
+import { useInitialPassword } from "../hooks/users/useInitialPassword";
+import InitialPasswordDialog from "../components/users/InitialPasswordDialog";
 import { useUserSignIn } from "../hooks/users/useUserSignIn";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useAuth } from "../context/useAuth";
@@ -123,8 +125,6 @@ function Users() {
         name,
         setName,
 
-        password,
-        setPassword,
         email,
         setEmail,
         secondFactor,
@@ -137,6 +137,7 @@ function Users() {
 
         carregarUsuarios,
 
+        creating,
         criarUsuario,
         excluirUsuario,
         alterarStatusUsuario,
@@ -203,6 +204,11 @@ function Users() {
         signInEmail, setSignInEmail, signInFactor, setSignInFactor,
         savingSignIn, emailReady,
     } = useUserSignIn({ setError, setSuccess, reloadUsers: carregarUsuarios });
+
+    const {
+        initialPasswordDialog, handleCreated, openInitialPassword,
+        issueInitialPassword, closeInitialPassword,
+    } = useInitialPassword({ canEdit: canEditUsers, setError, setSuccess, reloadUsers: carregarUsuarios });
 
     const handleDeleteUser =
         async (
@@ -292,12 +298,6 @@ function Users() {
                         setName={
                             setName
                         }
-                        password={
-                            password
-                        }
-                        setPassword={
-                            setPassword
-                        }
                         email={email}
                         setEmail={setEmail}
                         secondFactor={secondFactor}
@@ -312,9 +312,8 @@ function Users() {
                         setSelectedRoleId={
                             setSelectedRoleId
                         }
-                        onCreate={
-                            criarUsuario
-                        }
+                        creating={creating}
+                        onCreate={() => criarUsuario(handleCreated)}
                     />
 
                 )}
@@ -420,6 +419,7 @@ function Users() {
                             iniciarAlteracaoSenha
                         }
                         onEditSignIn={startSignInEdit}
+                        onInitialPassword={openInitialPassword}
                         onDelete={
                             handleDeleteUser
                         }
@@ -427,8 +427,17 @@ function Users() {
                             alterarStatusUsuario
                         }
                     />
-
                 )}
+
+            {initialPasswordDialog && (
+                <InitialPasswordDialog
+                    target={initialPasswordDialog.target}
+                    result={initialPasswordDialog.result}
+                    emailReady={emailReady}
+                    onIssue={issueInitialPassword}
+                    onClose={closeInitialPassword}
+                />
+            )}
 
         </div>
     );
