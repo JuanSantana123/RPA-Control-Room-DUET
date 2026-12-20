@@ -7,13 +7,14 @@ import PanelHeader from "../ui/PanelHeader";
 
 import { getLogPresentation } from "./logPresentation";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 
 function formatTimestamp(value: string) {
     const date = new Date(value);
 
     return Number.isNaN(date.getTime())
-        ? value || "Horário não informado"
+        ? value || t("Horário não informado")
         : date.toLocaleString(intlLocale());
 }
 
@@ -36,19 +37,19 @@ function levelClass(level: string) {
 function categoryLabel(category?: string | null) {
     switch (category?.toUpperCase()) {
         case "SYSTEM":
-            return "Sistema";
+            return t("Sistema");
 
         case "AUDIT":
-            return "Auditoria";
+            return t("Auditoria");
 
         case "SECURITY":
-            return "Segurança";
+            return t("Segurança");
 
         case "INTEGRATION":
-            return "Integração";
+            return t("Integração");
 
         default:
-            return category || "Sistema";
+            return category || t("Sistema");
     }
 }
 
@@ -80,16 +81,16 @@ export default function LogsPanel({
             <PanelHeader
                 titleId="logs-panel-title"
                 icon={<ScrollText />}
-                title="Registros recentes"
+                title={t("Registros recentes")}
                 description={
                     truncated
-                        ? `Exibindo os 500 mais recentes de ${total} eventos. Escolha um período menor para ver os demais.`
-                        : `${total} eventos disponíveis nesta leitura`
+                        ? t("Exibindo os 500 mais recentes de {total} eventos. Escolha um período menor para ver os demais.", { total })
+                        : t("{total} eventos disponíveis nesta leitura", { total })
                 }
                 actions={
                     <span
                         className="logs-panel-count"
-                        aria-label={`${logs.length} registros`}
+                        aria-label={t("{total} registros", { total: logs.length })}
                     >
                         {logs.length}
                     </span>
@@ -105,22 +106,22 @@ export default function LogsPanel({
                         <FileClock size={21} />
                     </span>
 
-                    Carregando registros...
+                    {t("Carregando registros...")}
                 </div>
             ) : logs.length === 0 ? (
                 <EmptyState
                     icon={<FileClock />}
                     title={
                         filtered
-                            ? "Nenhum registro corresponde aos filtros"
-                            : "Nenhum registro disponível"
+                            ? t("Nenhum registro corresponde aos filtros")
+                            : t("Nenhum registro disponível")
                     }
                     description={
                         error
-                            ? "A última atualização falhou. Os registros anteriores não estavam disponíveis."
+                            ? t("A última atualização falhou. Os registros anteriores não estavam disponíveis.")
                             : filtered
-                              ? "Ajuste a pesquisa ou o nível para ampliar os resultados."
-                              : "Os eventos operacionais do Control Room aparecerão aqui."
+                              ? t("Ajuste a pesquisa ou o nível para ampliar os resultados.")
+                              : t("Os eventos operacionais do Control Room aparecerão aqui.")
                     }
                 />
             ) : (
@@ -172,7 +173,7 @@ export default function LogsPanel({
                                     ) && (
                                         <div
                                             className="logs-entry__metadata"
-                                            aria-label="Metadados do registro"
+                                            aria-label={t("Metadados do registro")}
                                         >
                                             {log.actor_username && (
                                                 <code>
@@ -190,46 +191,43 @@ export default function LogsPanel({
 
                                             {presentation.statusLabel && (
                                                 <code>
-                                                    status:{" "}
-                                                    {presentation.statusLabel}
+                                                    {t("status: {statusLabel}", { statusLabel: presentation.statusLabel })}
                                                 </code>
                                             )}
 
                                             {log.category && (
                                                 <code>
-                                                    categoria:{" "}
-                                                    {categoryLabel(log.category)}
+                                                    {t("categoria: {category}", { category: categoryLabel(log.category) })}
                                                 </code>
                                             )}
 
                                             {log.component && (
                                                 <code>
-                                                    componente:{" "}
-                                                    {log.component}
+                                                    {t("componente: {component}", { component: log.component })}
                                                 </code>
                                             )}
 
                                             {log.event && (
                                                 <code>
-                                                    evento técnico: {log.event}
+                                                    {t("evento técnico: {event}", { event: log.event })}
                                                 </code>
                                             )}
 
                                             {log.service && (
                                                 <code>
-                                                    serviço: {log.service}
+                                                    {t("serviço: {service}", { service: log.service })}
                                                 </code>
                                             )}
 
                                             {log.client_ip && (
                                                 <code>
-                                                    origem: {log.client_ip}
+                                                    {t("origem: {client_ip}", { client_ip: log.client_ip })}
                                                 </code>
                                             )}
 
                                             {log.request_id && (
                                                 <code>
-                                                    referência: {log.request_id}
+                                                    {t("referência: {request_id}", { request_id: log.request_id })}
                                                 </code>
                                             )}
                                         </div>
@@ -242,8 +240,8 @@ export default function LogsPanel({
             )}
 
             <footer className="logs-panel-footer">
-                <span>Conteúdo exibido como texto não confiável.</span>
-                <span>Mais recentes primeiro</span>
+                <span>{t("Conteúdo exibido como texto não confiável.")}</span>
+                <span>{t("Mais recentes primeiro")}</span>
             </footer>
         </section>
     );

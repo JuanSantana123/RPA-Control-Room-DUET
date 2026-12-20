@@ -7,6 +7,7 @@ import {
   type LogPeriodPreset,
   type LogPeriodSelection,
 } from "./logPeriod";
+import { t } from "../../i18n/index.ts";
 
 export type LogLevelFilter = "all" | "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
 export type LogCategoryFilter =
@@ -49,17 +50,17 @@ export default function LogsToolbar({
   onAutoRefreshChange,
 }: LogsToolbarProps) {
   return (
-    <section className="logs-toolbar" aria-label="Filtros dos registros">
+    <section className="logs-toolbar" aria-label={t("Filtros dos registros")}>
       <SearchField
-        label="Pesquisar registros"
+        label={t("Pesquisar registros")}
         value={query}
         onValueChange={onQueryChange}
-        placeholder="Mensagem, evento, usuário, recurso ou referência..."
+        placeholder={t("Mensagem, evento, usuário, recurso ou referência...")}
         containerClassName="logs-toolbar__search"
       />
 
       <div className="logs-toolbar__filter">
-        <label htmlFor="logs-period-filter">Período</label>
+        <label htmlFor="logs-period-filter">{t("Período")}</label>
         <PremiumSelect
           id="logs-period-filter"
           value={period.preset}
@@ -76,24 +77,24 @@ export default function LogsToolbar({
       </div>
 
       <div className="logs-toolbar__level">
-        <label htmlFor="logs-level-filter">Nível</label>
+        <label htmlFor="logs-level-filter">{t("Nível")}</label>
         <PremiumSelect
           id="logs-level-filter"
           value={level}
           onChange={(event) => onLevelChange(event.target.value as LogLevelFilter)}
         >
-          <option value="all">Todos os níveis</option>
-          <option value="INFO">Informação</option>
-          <option value="WARNING">Avisos</option>
-          <option value="ERROR">Erros</option>
-          <option value="CRITICAL">Críticos</option>
-          <option value="DEBUG">Depuração</option>
+          <option value="all">{t("Todos os níveis")}</option>
+          <option value="INFO">{t("Informação")}</option>
+          <option value="WARNING">{t("Avisos")}</option>
+          <option value="ERROR">{t("Erros")}</option>
+          <option value="CRITICAL">{t("Críticos")}</option>
+          <option value="DEBUG">{t("Depuração")}</option>
         </PremiumSelect>
       </div>
 
       <div className="logs-toolbar__filter">
         <label htmlFor="logs-category-filter">
-          Categoria
+          {t("Categoria")}
         </label>
 
         <PremiumSelect
@@ -106,30 +107,30 @@ export default function LogsToolbar({
           }
         >
           <option value="all">
-            Todas as categorias
+            {t("Todas as categorias")}
           </option>
 
           <option value="SYSTEM">
-            Sistema
+            {t("Sistema")}
           </option>
 
           <option value="AUDIT">
-            Auditoria
+            {t("Auditoria")}
           </option>
 
           <option value="SECURITY">
-            Segurança
+            {t("Segurança")}
           </option>
 
           <option value="INTEGRATION">
-            Integrações
+            {t("Integrações")}
           </option>
         </PremiumSelect>
       </div>
 
       <div className="logs-toolbar__filter">
         <label htmlFor="logs-component-filter">
-          Componente
+          {t("Componente")}
         </label>
 
         <PremiumSelect
@@ -140,7 +141,7 @@ export default function LogsToolbar({
           }
         >
           <option value="all">
-            Todos os componentes
+            {t("Todos os componentes")}
           </option>
 
           {components.map((item) => (
@@ -157,12 +158,12 @@ export default function LogsToolbar({
         compact
         checked={autoRefresh}
         onChange={(event) => onAutoRefreshChange(event.target.checked)}
-        label="Atualização automática"
-        description={autoRefresh ? "Sincronizando a cada 5 segundos" : "Pausada para análise"}
+        label={t("Atualização automática")}
+        description={autoRefresh ? t("Sincronizando a cada 5 segundos") : t("Pausada para análise")}
       />
 
       {period.preset === "custom" && (
-        <div className="logs-toolbar__range" role="group" aria-label="Período personalizado">
+        <div className="logs-toolbar__range" role="group" aria-label={t("Período personalizado")}>
           <TextField
             label="De"
             type="datetime-local"
@@ -172,12 +173,12 @@ export default function LogsToolbar({
             error={periodError}
           />
           <TextField
-            label="Até"
+            label={t("Até")}
             type="datetime-local"
             value={period.customEnd}
             min={period.customStart || undefined}
             onChange={(event) => onPeriodChange({ ...period, customEnd: event.target.value })}
-            description="Horário local deste navegador."
+            description={t("Horário local deste navegador.")}
           />
         </div>
       )}

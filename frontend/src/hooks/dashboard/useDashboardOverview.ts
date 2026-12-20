@@ -5,6 +5,7 @@ import type { DashboardOverview, DashboardPeriod } from "../../types/dashboard";
 import { getApiErrorMessage, isAccessDenied } from "../../utils/apiErrors";
 import { retryDelayMs } from "../../utils/dashboardOverview";
 import { usePollingTask } from "../async/usePollingTask";
+import { t } from "../../i18n/index.ts";
 
 const REFRESH_MS = 10_000;
 
@@ -40,7 +41,7 @@ export function useDashboardOverview(period: DashboardPeriod) {
         setOverview(null);
         setReceivedAt(null);
       }
-      setError(getApiErrorMessage(failure, "Não foi possível carregar a Visão geral."));
+      setError(getApiErrorMessage(failure, t("Não foi possível carregar a Visão geral.")));
       setNextAttemptAt(Date.now() + retryDelayMs(failures.current));
     }
     setRefreshing(false);

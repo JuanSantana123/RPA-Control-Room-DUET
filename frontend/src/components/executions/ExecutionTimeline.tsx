@@ -1,6 +1,7 @@
 import { Check, Clock3, Flag, Play } from "lucide-react";
 import type { Execution } from "../../types/executions";
 import { formatarData } from "../../utils/executionFormatters";
+import { t } from "../../i18n/index.ts";
 
 type StepState = "complete" | "active" | "pending" | "error";
 
@@ -19,27 +20,27 @@ export default function ExecutionTimeline({ execution }: { execution: Execution 
 
   const steps: TimelineStep[] = [
     {
-      label: "Solicitação recebida",
-      description: execution.schedule_id ? `Agendamento #${execution.schedule_id}` : "Execução manual",
+      label: t("Solicitação recebida"),
+      description: execution.schedule_id ? `Agendamento #${execution.schedule_id}` : t("Execução manual"),
       state: isQueued ? "active" : "complete",
       icon: Clock3,
     },
     {
-      label: "Execução no dispositivo",
-      description: execution.started_at ? formatarData(execution.started_at) : "Aguardando início",
+      label: t("Execução no dispositivo"),
+      description: execution.started_at ? formatarData(execution.started_at) : t("Aguardando início"),
       state: isRunning ? "active" : isQueued ? "pending" : "complete",
       icon: Play,
     },
     {
-      label: "Conclusão",
-      description: execution.finished_at ? formatarData(execution.finished_at) : "Ainda não concluída",
+      label: t("Conclusão"),
+      description: execution.finished_at ? formatarData(execution.finished_at) : t("Ainda não concluída"),
       state: isFailure ? "error" : isFinished ? "complete" : "pending",
       icon: isFinished && !isFailure ? Check : Flag,
     },
   ];
 
   return (
-    <ol className="execution-timeline" aria-label="Linha do tempo da execução">
+    <ol className="execution-timeline" aria-label={t("Linha do tempo da execução")}>
       {steps.map((step) => {
         const Icon = step.icon;
         return (

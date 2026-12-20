@@ -55,6 +55,7 @@ import LogsToolbar, {
     type LogCategoryFilter,
     type LogLevelFilter,
 } from "../components/logs/LogsToolbar";
+import { t } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -200,10 +201,10 @@ function Logs() {
     const exportarLogs = () => {
         downloadLogsCsv(filteredLogs);
         notify({
-            title: "Exportação concluída",
+            title: t("Exportação concluída"),
             message: truncated
-                ? `${filteredLogs.length} registros exportados. O arquivo contém só os mais recentes deste período; escolha um período menor para ver os demais.`
-                : `${filteredLogs.length} registros exportados.`,
+                ? t("{total} registros exportados. O arquivo contém só os mais recentes deste período; escolha um período menor para ver os demais.", { total: filteredLogs.length })
+                : t("{total} registros exportados.", { total: filteredLogs.length }),
             tone: truncated ? "warning" : "success",
         });
     };

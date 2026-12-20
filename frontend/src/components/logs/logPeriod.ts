@@ -1,3 +1,4 @@
+import { t } from "../../i18n/index.ts";
 // ============================================================
 // SAVANNAZ CORE - LOGS - PERÍODO
 // ============================================================
@@ -31,12 +32,12 @@ const PRESET_DURATION_MS: Record<Exclude<LogPeriodPreset, "recent" | "custom">, 
 };
 
 export const LOG_PERIOD_OPTIONS: Array<{ value: LogPeriodPreset; label: string }> = [
-  { value: "recent", label: "Mais recentes" },
-  { value: "1h", label: "Última hora" },
-  { value: "24h", label: "Últimas 24 horas" },
-  { value: "7d", label: "Últimos 7 dias" },
-  { value: "30d", label: "Últimos 30 dias" },
-  { value: "custom", label: "Personalizado" },
+  { value: "recent", get label() { return t("Mais recentes"); } },
+  { value: "1h", get label() { return t("Última hora"); } },
+  { value: "24h", get label() { return t("Últimas 24 horas"); } },
+  { value: "7d", get label() { return t("Últimos 7 dias"); } },
+  { value: "30d", get label() { return t("Últimos 30 dias"); } },
+  { value: "custom", get label() { return t("Personalizado"); } },
 ];
 
 function parseLocalDateTime(value: string): Date | null {
@@ -59,10 +60,10 @@ export function resolveLogPeriod(selection: LogPeriodSelection, now = new Date()
   const start = parseLocalDateTime(selection.customStart);
   const end = parseLocalDateTime(selection.customEnd);
   if (!start && !end) {
-    return { error: "Informe o início, o fim ou os dois." };
+    return { error: t("Informe o início, o fim ou os dois.") };
   }
   if (start && end && start > end) {
-    return { error: "O início deve ser anterior ao fim." };
+    return { error: t("O início deve ser anterior ao fim.") };
   }
   return {
     start: start?.toISOString(),

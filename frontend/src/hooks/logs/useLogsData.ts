@@ -4,6 +4,7 @@ import api from "../../services/api";
 import type { SystemLog } from "../../types/logs";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 import { usePollingTask } from "../async/usePollingTask";
+import { t } from "../../i18n/index.ts";
 
 interface LogsResponse {
   status: "success" | "error";
@@ -75,7 +76,7 @@ export function useLogsData(autoRefresh = true, query: LogsQuery = RECENT_QUERY)
         },
         signal,
       });
-      if (response.data.status !== "success") throw new Error(response.data.message || "Falha ao consultar os logs.");
+      if (response.data.status !== "success") throw new Error(response.data.message || t("Falha ao consultar os logs."));
       if (requestId !== requestSequence.current) return;
       setLogs(response.data.logs ?? []);
       setTotal(response.data.total ?? response.data.logs?.length ?? 0);
@@ -85,7 +86,7 @@ export function useLogsData(autoRefresh = true, query: LogsQuery = RECENT_QUERY)
       loadedQueryKey.current = currentKey;
     } catch (requestError) {
       if (signal?.aborted || requestId !== requestSequence.current) return;
-      setError(getApiErrorMessage(requestError, "Não foi possível atualizar os logs do sistema."));
+      setError(getApiErrorMessage(requestError, t("Não foi possível atualizar os logs do sistema.")));
     } finally {
       if (!signal?.aborted && requestId === requestSequence.current) {
         setLoading(false);

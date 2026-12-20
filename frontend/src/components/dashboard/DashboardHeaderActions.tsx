@@ -8,6 +8,7 @@ import { DASHBOARD_PERIODS, parsePeriod } from "../../utils/dashboardOverview";
 import { Button, IconButton } from "../ui/Button";
 import { buttonClassName } from "../ui/buttonClasses";
 import PremiumSelect from "../ui/PremiumSelect";
+import { t } from "../../i18n/index.ts";
 
 interface DashboardHeaderActionsProps {
   period: DashboardPeriod;
@@ -18,8 +19,8 @@ interface DashboardHeaderActionsProps {
 }
 
 const SHORTCUTS = [
-  { to: "/devices", label: "Dispositivos", description: "Capacidade e conexão", icon: Monitor, permission: "Agents:view" },
-  { to: "/schedules", label: "Agendamentos", description: "Rotinas automáticas", icon: CalendarClock, permission: "Schedules:view" },
+  { to: "/devices", get label() { return t("Dispositivos"); }, get description() { return t("Capacidade e conexão"); }, icon: Monitor, permission: "Agents:view" },
+  { to: "/schedules", get label() { return t("Agendamentos"); }, get description() { return t("Rotinas automáticas"); }, icon: CalendarClock, permission: "Schedules:view" },
 ];
 
 function QuickActions() {
@@ -55,10 +56,10 @@ function QuickActions() {
       }}
     >
       <Button aria-expanded={open} aria-controls="dashboard-quick-actions" onClick={() => setOpen((current) => !current)}>
-        Ações rápidas<ChevronDown size={16} aria-hidden="true" />
+        {t("Ações rápidas")}<ChevronDown size={16} aria-hidden="true" />
       </Button>
       {open && (
-        <nav id="dashboard-quick-actions" className="dash-quick__menu" aria-label="Ações rápidas">
+        <nav id="dashboard-quick-actions" className="dash-quick__menu" aria-label={t("Ações rápidas")}>
           {shortcuts.map(({ to, label, description, icon: Icon }) => (
             <Link key={to} to={to} className="dash-quick__item">
               <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -78,15 +79,15 @@ export default function DashboardHeaderActions({ period, showPeriod, refreshing,
     <div className="dash-actions">
       {showPeriod && (
         <div className="dash-actions__period">
-          <PremiumSelect aria-label="Período dos resultados" value={period} onChange={(event) => onPeriodChange(parsePeriod(event.target.value))}>
+          <PremiumSelect aria-label={t("Período dos resultados")} value={period} onChange={(event) => onPeriodChange(parsePeriod(event.target.value))}>
             {DASHBOARD_PERIODS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
           </PremiumSelect>
         </div>
       )}
       <IconButton
         variant="secondary"
-        label="Atualizar Visão geral"
-        tooltip="Atualizar"
+        label={t("Atualizar Visão geral")}
+        tooltip={t("Atualizar")}
         icon={<RefreshCw size={17} aria-hidden="true" className={refreshing ? "dash-spin" : undefined} />}
         disabled={refreshing}
         onClick={onRefresh}
@@ -94,7 +95,7 @@ export default function DashboardHeaderActions({ period, showPeriod, refreshing,
       <QuickActions />
       {can("Development:create") && (
         <Link to="/automations/build?action=new" className={buttonClassName({ variant: "primary", className: "dash-actions__create" })}>
-          <Plus size={17} aria-hidden="true" />Criar automação
+          <Plus size={17} aria-hidden="true" />{t("Criar automação")}
         </Link>
       )}
     </div>

@@ -7,6 +7,7 @@ import type { DashboardOverview } from "../../types/dashboard";
 import { capacity, explainCapacity, explainFailures, failureTrend, periodLabel } from "../../utils/dashboardOverview";
 import InfoTip from "../ui/InfoTip";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 interface DashboardSummaryCardsProps {
   overview: DashboardOverview;
@@ -44,7 +45,7 @@ function Indicator({ label, value, detail, detailTitle, help, trend, icon: Icon,
         <strong className="dash-kpi__value">{value === undefined ? "—" : value.toLocaleString(intlLocale())}</strong>
         {trend}
       </span>
-      <span className="dash-kpi__detail" title={value === undefined ? undefined : detailTitle ?? detail}>{value === undefined ? "Indisponível agora" : detail}</span>
+      <span className="dash-kpi__detail" title={value === undefined ? undefined : detailTitle ?? detail}>{value === undefined ? t("Indisponível agora") : detail}</span>
     </>
   );
   const className = `dash-kpi dash-kpi--${tone}`;
@@ -64,23 +65,23 @@ export default function DashboardSummaryCards({ overview, running, queued, execu
   const TrendIcon = trend?.direction === "up" ? ArrowUpRight : trend?.direction === "down" ? ArrowDownRight : Minus;
 
   return (
-    <section className="dash-kpis" aria-label="Indicadores da operação">
-      <Indicator label="Dispositivos" tone="device" icon={Monitor} to="/devices" permission="Agents:view"
-        value={devices.total} detail={devices.total === 1 ? "Cadastrado" : "Cadastrados"}
-        help="Todos os dispositivos cadastrados, em qualquer situação: disponíveis, ocupados, em manutenção, sem conexão e só para IA." />
-      <Indicator label="Disponíveis" tone="available" icon={MonitorCheck} to="/devices" permission="Agents:view"
-        value={capacity(devices.states).available} detail="Prontos para executar" help={explainCapacity(devices.states)} />
-      <Indicator label="Automações" tone="automation" icon={Workflow} to="/automations/catalog/robots" permission="Robots:view"
-        value={overview.robots_total} detail="Publicadas no catálogo"
-        help="Automações publicadas no catálogo de robôs. Projetos que ainda estão em desenvolvimento não entram." />
+    <section className="dash-kpis" aria-label={t("Indicadores da operação")}>
+      <Indicator label={t("Dispositivos")} tone="device" icon={Monitor} to="/devices" permission="Agents:view"
+        value={devices.total} detail={devices.total === 1 ? t("Cadastrado") : t("Cadastrados")}
+        help={t("Todos os dispositivos cadastrados, em qualquer situação: disponíveis, ocupados, em manutenção, sem conexão e só para IA.")} />
+      <Indicator label={t("Disponíveis")} tone="available" icon={MonitorCheck} to="/devices" permission="Agents:view"
+        value={capacity(devices.states).available} detail={t("Prontos para executar")} help={explainCapacity(devices.states)} />
+      <Indicator label={t("Automações")} tone="automation" icon={Workflow} to="/automations/catalog/robots" permission="Robots:view"
+        value={overview.robots_total} detail={t("Publicadas no catálogo")}
+        help={t("Automações publicadas no catálogo de robôs. Projetos que ainda estão em desenvolvimento não entram.")} />
       {running !== null && (
-        <Indicator label="Em execução" tone="running" icon={Activity} to="/executions" permission="Executions:view"
-          value={running} detail={executionsStaleSince ? "Desatualizado" : queued === 0 ? "Nenhuma na fila" : `${queued} na fila`}
-          detailTitle={executionsStaleSince ? `Desatualizado desde ${executionsStaleSince}` : undefined}
-          help="Execuções em andamento agora. Cada execução da fila espera o dispositivo escolhido para ela: outro dispositivo livre não a recebe." />
+        <Indicator label={t("Em execução")} tone="running" icon={Activity} to="/executions" permission="Executions:view"
+          value={running} detail={executionsStaleSince ? t("Desatualizado") : queued === 0 ? t("Nenhuma na fila") : t("{queued} na fila", { queued })}
+          detailTitle={executionsStaleSince ? t("Desatualizado desde {executionsStaleSince}", { executionsStaleSince }) : undefined}
+          help={t("Execuções em andamento agora. Cada execução da fila espera o dispositivo escolhido para ela: outro dispositivo livre não a recebe.")} />
       )}
       {history && trend && (
-        <Indicator label="Falhas" tone="failure" icon={CircleAlert} to="/history" permission="History:view"
+        <Indicator label={t("Falhas")} tone="failure" icon={CircleAlert} to="/history" permission="History:view"
           value={history.totals.error}
           detail={periodLabel(history.period)}
           help={explainFailures(history)}

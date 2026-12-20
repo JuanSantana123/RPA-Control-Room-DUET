@@ -1,4 +1,5 @@
 import { intlLocale } from "../i18n/index.ts";
+import { t } from "../i18n/index.ts";
 
 // ============================================================
 // SAVANNAZ CORE - EXECUTIONS - FORMATTERS
@@ -142,33 +143,33 @@ export function formatarStatus(
     switch (status) {
 
         case "success":
-            return "Sucesso";
+            return t("Sucesso");
 
 
         case "error":
-            return "Erro";
+            return t("Erro");
 
 
         case "stopped":
-            return "Parado";
+            return t("Parado");
 
 
         case "running":
-            return "Executando";
+            return t("Executando");
 
 
         case "queued":
-            return "Na fila";
+            return t("Na fila");
 
 
         case "cancelled":
-            return "Cancelado";
+            return t("Cancelado");
 
 
         default:
             return (
                 status ||
-                "Desconhecido"
+                t("Desconhecido")
             );
     }
 }
@@ -179,12 +180,12 @@ export function calcularTempoDeFila(queuedAt: string | null, agora: number | nul
     label: string;
 } {
     if (!queuedAt || agora === null) {
-        return { seconds: 0, label: "Aguardando despacho" };
+        return { seconds: 0, label: t("Aguardando despacho") };
     }
 
     const timestamp = new Date(queuedAt).getTime();
     if (!Number.isFinite(timestamp)) {
-        return { seconds: 0, label: "Aguardando despacho" };
+        return { seconds: 0, label: t("Aguardando despacho") };
     }
 
     const seconds = Math.max(0, Math.floor((agora - timestamp) / 1000));
@@ -192,22 +193,22 @@ export function calcularTempoDeFila(queuedAt: string | null, agora: number | nul
     const minutes = Math.floor((seconds % 3600) / 60);
 
     if (hours > 0) {
-        return { seconds, label: `${hours}h ${minutes}min na fila` };
+        return { seconds, label: t("{hours}h {minutes}min na fila", { hours, minutes }) };
     }
 
     if (minutes > 0) {
-        return { seconds, label: `${minutes}min na fila` };
+        return { seconds, label: t("{minutes}min na fila", { minutes }) };
     }
 
-    return { seconds, label: "Menos de 1min na fila" };
+    return { seconds, label: t("Menos de 1min na fila") };
 }
 
 
 export function formatarPrioridade(priority: string): string {
     switch (priority) {
-        case "urgent": return "Urgente";
-        case "high": return "Alta";
-        case "low": return "Baixa";
-        default: return "Normal";
+        case "urgent": return t("Urgente");
+        case "high": return t("Alta");
+        case "low": return t("Baixa");
+        default: return t("Normal");
     }
 }

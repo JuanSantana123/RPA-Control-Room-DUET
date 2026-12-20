@@ -7,15 +7,16 @@ import EmptyState from "../ui/EmptyState";
 import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 type Series = keyof DashboardOutcomes;
 
 /** Da base para o topo. O cinza separa o verde do vermelho para quem não os distingue. */
 const SERIES: { key: Series; label: string }[] = [
-  { key: "success", label: "Sucesso" },
-  { key: "cancelled", label: "Canceladas ou paradas" },
-  { key: "unknown", label: "Sem resultado confirmado" },
-  { key: "error", label: "Falha" },
+  { key: "success", get label() { return t("Sucesso"); } },
+  { key: "cancelled", get label() { return t("Canceladas ou paradas"); } },
+  { key: "unknown", get label() { return t("Sem resultado confirmado"); } },
+  { key: "error", get label() { return t("Falha"); } },
 ];
 
 interface DashboardExecutionsChartProps {
@@ -64,22 +65,22 @@ export default function DashboardExecutionsChart({ history, until, outdated }: D
     <section className="dash-panel dash-chart" aria-busy={outdated || undefined}>
       <PanelHeader
         icon={<ChartColumn size={18} aria-hidden="true" />}
-        title="Execuções por período"
-        description={`${periodLabel(history.period)}, pela hora em que terminaram`}
+        title={t("Execuções por período")}
+        description={t("{period}, pela hora em que terminaram", { period: periodLabel(history.period) })}
         actions={finished > 0 && (
           <>
             <p className="dash-chart__summary">
-              <strong>{rate === null ? "—" : `${rate}%`}</strong><span>de sucesso</span>
+              <strong>{rate === null ? "—" : `${rate}%`}</strong><span>{t("de sucesso")}</span>
             </p>
-            <InfoTip subject="Taxa de sucesso" text={explainSuccessRate(history)} />
+            <InfoTip subject={t("Taxa de sucesso")} text={explainSuccessRate(history)} />
           </>
         )}
       />
       {finished === 0 ? (
-        <EmptyState fill icon={<ChartColumn size={22} aria-hidden="true" />} title="Nenhuma execução terminou neste período" description="Os resultados aparecem aqui quando um robô terminar." />
+        <EmptyState fill icon={<ChartColumn size={22} aria-hidden="true" />} title={t("Nenhuma execução terminou neste período")} description={t("Os resultados aparecem aqui quando um robô terminar.")} />
       ) : (
         <div className="dash-chart__body">
-          <div className="dash-legend" role="group" aria-label="Mostrar ou ocultar resultados">
+          <div className="dash-legend" role="group" aria-label={t("Mostrar ou ocultar resultados")}>
             {series.map((item) => (
               <button key={item.key} type="button" className={`dash-legend__item dash-series--${item.key}`} aria-pressed={visible.includes(item)} onClick={() => toggle(item.key)}>
                 <span className="dash-swatch" aria-hidden="true" />{item.label}<strong>{totals[item.key].toLocaleString(intlLocale())}</strong>
@@ -90,7 +91,7 @@ export default function DashboardExecutionsChart({ history, until, outdated }: D
             className={`dash-plot${days.length > 0 ? " dash-plot--days" : ""}`}
             role="group"
             tabIndex={0}
-            aria-label={`Gráfico de execuções. Use as setas para percorrer ${unit === "hour" ? "as horas" : "os dias"}.`}
+            aria-label={unit === "hour" ? t("Gráfico de execuções. Use as setas para percorrer as horas.") : t("Gráfico de execuções. Use as setas para percorrer os dias.")}
             onKeyDown={onKeyDown}
             onBlur={() => setActive(null)}
             onPointerLeave={() => setActive(null)}
@@ -127,8 +128,8 @@ export default function DashboardExecutionsChart({ history, until, outdated }: D
           </div>
           <div className="sr-only">
             <table>
-              <caption>Execuções terminadas por {unit === "hour" ? "hora" : "dia"}</caption>
-              <thead><tr><th scope="col">Quando</th>{series.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}</tr></thead>
+              <caption>{unit === "hour" ? t("Execuções terminadas por hora") : t("Execuções terminadas por dia")}</caption>
+              <thead><tr><th scope="col">{t("Quando")}</th>{series.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}</tr></thead>
               <tbody>
                 {buckets.map((bucket) => (
                   <tr key={bucket.start}><th scope="row">{bucketTitle(bucket.start, unit, history.start, until)}</th>{series.map(({ key }) => <td key={key}>{bucket[key]}</td>)}</tr>

@@ -39,6 +39,7 @@ import type {
     Execution,
     ExecutionReleaseResponse,
 } from "../../types/executions";
+import { t } from "../../i18n/index.ts";
 
 
 /** `enabled: false` não consulta o servidor: quem não pode ver execuções não gera pedidos negados. */
@@ -242,7 +243,7 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
                 setError(getApiErrorMessage(
                     err,
-                    "Não foi possível carregar as execuções.",
+                    t("Não foi possível carregar as execuções."),
                 ));
 
             } finally {
@@ -290,12 +291,12 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
         agentId: string,
     ) => {
         const confirmar = await confirm({
-            title: `Liberar a máquina da execução #${executionId}?`,
-            description: "Use quando o robô travou ou a máquina ficou ocupada sem motivo. Se o robô ainda estiver aberto, ele será encerrado.",
-            detail: "O robô pode ter feito parte do trabalho. Sem confirmação da máquina, a execução termina como Desconhecido e o próximo robô da fila pode começar.",
-            confirmLabel: "Liberar máquina",
+            title: t("Liberar a máquina da execução #{executionId}?", { executionId }),
+            description: t("Use quando o robô travou ou a máquina ficou ocupada sem motivo. Se o robô ainda estiver aberto, ele será encerrado."),
+            detail: t("O robô pode ter feito parte do trabalho. Sem confirmação da máquina, a execução termina como Desconhecido e o próximo robô da fila pode começar."),
+            confirmLabel: t("Liberar máquina"),
             tone: "danger",
-            requireText: { expected: "LIBERAR" },
+            requireText: { expected: t("LIBERAR") },
         });
         if (!confirmar) return;
 
@@ -308,19 +309,19 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
             );
             await carregarExecucoes();
             if (data.status !== "success") {
-                notify({ tone: "danger", title: "Máquina não liberada", message: data.message });
+                notify({ tone: "danger", title: t("Máquina não liberada"), message: data.message });
             } else if (data.release_status === "database_only") {
-                notify({ tone: "warning", title: "Fila liberada sem confirmação da máquina", message: data.message });
+                notify({ tone: "warning", title: t("Fila liberada sem confirmação da máquina"), message: data.message });
             } else if (data.release_status === "stopping") {
-                notify({ tone: "info", title: "Encerrando o robô", message: data.message });
+                notify({ tone: "info", title: t("Encerrando o robô"), message: data.message });
             } else {
-                notify({ tone: "success", title: "Máquina liberada", message: data.message });
+                notify({ tone: "success", title: t("Máquina liberada"), message: data.message });
             }
         } catch {
             notify({
                 tone: "danger",
-                title: "Falha de comunicação",
-                message: "Não foi possível confirmar se a máquina foi liberada. Atualize a lista e confira.",
+                title: t("Falha de comunicação"),
+                message: t("Não foi possível confirmar se a máquina foi liberada. Atualize a lista e confira."),
             });
         } finally {
             setLiberandoExecucao(null);
@@ -334,10 +335,10 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
         ) => {
 
             const confirmar = await confirm({
-                title: `Parar execução #${executionId}?`,
-                description: "O Device receberá um comando para interromper o processo em andamento.",
-                detail: "A interrupção pode deixar alterações externas incompletas. Confirme somente após avaliar o impacto operacional.",
-                confirmLabel: "Parar execução",
+                title: t("Parar execução #{executionId}?", { executionId }),
+                description: t("O Device receberá um comando para interromper o processo em andamento."),
+                detail: t("A interrupção pode deixar alterações externas incompletas. Confirme somente após avaliar o impacto operacional."),
+                confirmLabel: t("Parar execução"),
                 tone: "danger",
             });
 
@@ -405,11 +406,11 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
                 notify({
                     tone: "danger",
-                    title: "A execução não foi interrompida",
+                    title: t("A execução não foi interrompida"),
                     message:
                         data.message
                         || data.error
-                        || "O Control Room recusou o comando de parada.",
+                        || t("O Control Room recusou o comando de parada."),
                 });
 
                 return;
@@ -438,7 +439,7 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
                     notify({
                         tone: "warning",
-                        title: "Execução encerrada sem confirmação do Robot",
+                        title: t("Execução encerrada sem confirmação do Robot"),
                         message: data.message,
                     });
 
@@ -449,9 +450,9 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
                 notify({
                     tone: "success",
-                    title: "Parada solicitada",
+                    title: t("Parada solicitada"),
                     message:
-                        `A execução #${executionId} está sendo interrompida.`,
+                        t("A execução #{executionId} está sendo interrompida.", { executionId }),
                 });
 
             } catch (err) {
@@ -479,10 +480,9 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
                 notify({
                     tone: "danger",
-                    title: "Falha de comunicação",
+                    title: t("Falha de comunicação"),
                     message:
-                        "Não foi possível enviar o comando de parada "
-                        + "ao Control Room.",
+                        t("Não foi possível enviar o comando de parada ao Control Room."),
                 });
             }
         };
@@ -498,9 +498,9 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
         ) => {
 
             const confirmar = await confirm({
-                title: `Cancelar execução #${executionId}?`,
-                description: "A solicitação será retirada da fila antes de iniciar em um Device.",
-                confirmLabel: "Cancelar execução",
+                title: t("Cancelar execução #{executionId}?", { executionId }),
+                description: t("A solicitação será retirada da fila antes de iniciar em um Device."),
+                confirmLabel: t("Cancelar execução"),
                 tone: "danger",
             });
 
@@ -535,8 +535,8 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
                     notify({
                         tone: "danger",
-                        title: "A execução não foi cancelada",
-                        message: data.message || data.error || "O Control Room recusou o cancelamento.",
+                        title: t("A execução não foi cancelada"),
+                        message: data.message || data.error || t("O Control Room recusou o cancelamento."),
                     });
 
 
@@ -545,7 +545,7 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
 
 
                 await carregarExecucoes();
-                notify({ tone: "success", title: "Execução cancelada", message: `A execução #${executionId} foi retirada da fila.` });
+                notify({ tone: "success", title: t("Execução cancelada"), message: t("A execução #{executionId} foi retirada da fila.", { executionId }) });
 
             } catch (err) {
 
@@ -555,7 +555,7 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
                 );
 
 
-                notify({ tone: "danger", title: "Falha de comunicação", message: "Não foi possível cancelar a execução no Control Room." });
+                notify({ tone: "danger", title: t("Falha de comunicação"), message: t("Não foi possível cancelar a execução no Control Room.") });
 
             } finally {
 
@@ -580,8 +580,8 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
             if (response.status < 200 || response.status >= 300 || response.data.status !== "success") {
                 notify({
                     tone: "danger",
-                    title: "A prioridade não foi alterada",
-                    message: response.data.message || "O Control Room recusou a alteração da fila.",
+                    title: t("A prioridade não foi alterada"),
+                    message: response.data.message || t("O Control Room recusou a alteração da fila."),
                 });
                 return;
             }
@@ -594,14 +594,14 @@ export function useExecutionsData({ enabled = true }: { enabled?: boolean } = {}
             await carregarExecucoes();
             notify({
                 tone: "success",
-                title: "Prioridade atualizada",
-                message: `A execução #${executionId} foi reposicionada na fila.`,
+                title: t("Prioridade atualizada"),
+                message: t("A execução #{executionId} foi reposicionada na fila.", { executionId }),
             });
         } catch (err) {
             notify({
                 tone: "danger",
-                title: "Não foi possível alterar a prioridade",
-                message: getApiErrorMessage(err, "Falha de comunicação com o Control Room."),
+                title: t("Não foi possível alterar a prioridade"),
+                message: getApiErrorMessage(err, t("Falha de comunicação com o Control Room.")),
             });
         } finally {
             setUpdatingPriority(null);

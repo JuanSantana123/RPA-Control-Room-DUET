@@ -50,6 +50,7 @@ import ExecutionDetailsModal from "../components/executions/ExecutionDetailsModa
 import FeedbackBanner from "../components/ui/FeedbackBanner";
 import { calcularTempoDeFila } from "../utils/executionFormatters";
 import { useAuth } from "../context/useAuth";
+import { t } from "../i18n/index.ts";
 
 
 
@@ -238,11 +239,11 @@ function Executions() {
             {error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Não foi possível atualizar as execuções"
+                    title={t("Não foi possível atualizar as execuções")}
                     message={error}
-                    hint="A lista existente foi preservada e pode estar desatualizada."
+                    hint={t("A lista existente foi preservada e pode estar desatualizada.")}
                     action={{
-                        label: "Atualizar agora",
+                        label: t("Atualizar agora"),
                         onClick: carregarExecucoes,
                         busy: refreshing,
                     }}

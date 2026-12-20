@@ -48,6 +48,7 @@ import {
     useHistoryData,
 } from "../hooks/history/useHistoryData";
 import FeedbackBanner from "../components/ui/FeedbackBanner";
+import { t } from "../i18n/index.ts";
 
 
 // ============================================================
@@ -97,11 +98,11 @@ function History() {
             {error && (
                 <FeedbackBanner
                     tone="error"
-                    title="Não foi possível atualizar o histórico"
+                    title={t("Não foi possível atualizar o histórico")}
                     message={error}
-                    hint="Os registros já carregados continuam visíveis abaixo."
+                    hint={t("Os registros já carregados continuam visíveis abaixo.")}
                     action={{
-                        label: "Atualizar agora",
+                        label: t("Atualizar agora"),
                         onClick: carregarHistorico,
                         busy: refreshing,
                     }}

@@ -1,15 +1,16 @@
 import type { Execution, ExecutionQueueWait } from "../../types/executions";
+import { t } from "../../i18n/index.ts";
 
 const TEXTOS: Record<ExecutionQueueWait["reason"], string> = {
-  agent_offline: "Máquina offline. Começa quando ela voltar.",
-  agent_maintenance: "Máquina em manutenção. Começa quando for liberada.",
-  agent_workload_role: "Esta máquina não aceita robôs. Reveja a Função do dispositivo.",
-  agent_unreachable: "O Cheetah não respondeu. Nova tentativa em instantes.",
-  agent_status_http_error: "O Cheetah respondeu com erro. Nova tentativa em instantes.",
-  agent_invalid_json: "O Cheetah respondeu de forma inesperada. Nova tentativa em instantes.",
-  agent_busy: "Máquina ocupada.",
-  agent_reserved: "Máquina ocupada.",
-  unknown: "Aguardando a máquina ficar disponível.",
+  get agent_offline() { return t("Máquina offline. Começa quando ela voltar."); },
+  get agent_maintenance() { return t("Máquina em manutenção. Começa quando for liberada."); },
+  get agent_workload_role() { return t("Esta máquina não aceita robôs. Reveja a Função do dispositivo."); },
+  get agent_unreachable() { return t("O Cheetah não respondeu. Nova tentativa em instantes."); },
+  get agent_status_http_error() { return t("O Cheetah respondeu com erro. Nova tentativa em instantes."); },
+  get agent_invalid_json() { return t("O Cheetah respondeu de forma inesperada. Nova tentativa em instantes."); },
+  get agent_busy() { return t("Máquina ocupada."); },
+  get agent_reserved() { return t("Máquina ocupada."); },
+  get unknown() { return t("Aguardando a máquina ficar disponível."); },
 };
 
 /** Execução já encerrada aqui que a máquina ainda segura. */
@@ -22,7 +23,7 @@ export function execucaoPresa(execution: Execution): number | null {
 export function explicarEspera(wait: ExecutionQueueWait | null | undefined, dispositivo: string | null | undefined): string {
   const motivo = wait ? descreverEspera(wait) : TEXTOS.unknown;
   if (!dispositivo) return motivo;
-  return `${motivo} Esta execução foi enviada para ${dispositivo} e só roda nele, mesmo que outro dispositivo esteja livre.`;
+  return t("{motivo} Esta execução foi enviada para {dispositivo} e só roda nele, mesmo que outro dispositivo esteja livre.", { motivo, dispositivo });
 }
 
 export function descreverEspera(wait: ExecutionQueueWait): string {
@@ -30,9 +31,9 @@ export function descreverEspera(wait: ExecutionQueueWait): string {
     return TEXTOS[wait.reason];
   }
   if (wait.execution_id === null) {
-    return "Máquina ocupada por uma execução não identificada. Se persistir, reinicie o serviço do Cheetah.";
+    return t("Máquina ocupada por uma execução não identificada. Se persistir, reinicie o serviço do Cheetah.");
   }
   return wait.execution_active
-    ? `Máquina ocupada pela execução #${wait.execution_id}.`
-    : `A máquina ainda segura a execução #${wait.execution_id}, já encerrada aqui.`;
+    ? t("Máquina ocupada pela execução #{execution_id}.", { execution_id: wait.execution_id })
+    : t("A máquina ainda segura a execução #{execution_id}, já encerrada aqui.", { execution_id: wait.execution_id });
 }

@@ -9,30 +9,31 @@
 // ============================================================
 
 import type { SystemLog } from "../../types/logs";
+import { t } from "../../i18n/index.ts";
 
 const COLUMNS: Array<{ key: keyof SystemLog; header: string }> = [
-  { key: "timestamp", header: "Horário (UTC)" },
-  { key: "level", header: "Nível" },
-  { key: "category", header: "Categoria" },
-  { key: "component", header: "Componente" },
-  { key: "event", header: "Evento" },
-  { key: "message", header: "Mensagem" },
-  { key: "status", header: "Status" },
-  { key: "actor_username", header: "Usuário" },
-  { key: "action", header: "Ação" },
-  { key: "resource_type", header: "Tipo de recurso" },
-  { key: "resource_id", header: "ID do recurso" },
-  { key: "resource_name", header: "Recurso" },
-  { key: "client_ip", header: "IP de origem" },
-  { key: "http_method", header: "Método HTTP" },
-  { key: "endpoint", header: "Endpoint" },
-  { key: "http_status", header: "Status HTTP" },
-  { key: "duration_ms", header: "Duração (ms)" },
-  { key: "error_type", header: "Tipo de erro" },
-  { key: "error_message", header: "Erro" },
-  { key: "request_id", header: "Request ID" },
-  { key: "trace_id", header: "Trace ID" },
-  { key: "service", header: "Serviço" },
+  { key: "timestamp", get header() { return t("Horário (UTC)"); } },
+  { key: "level", get header() { return t("Nível"); } },
+  { key: "category", get header() { return t("Categoria"); } },
+  { key: "component", get header() { return t("Componente"); } },
+  { key: "event", get header() { return t("Evento"); } },
+  { key: "message", get header() { return t("Mensagem"); } },
+  { key: "status", get header() { return t("Status"); } },
+  { key: "actor_username", get header() { return t("Usuário"); } },
+  { key: "action", get header() { return t("Ação"); } },
+  { key: "resource_type", get header() { return t("Tipo de recurso"); } },
+  { key: "resource_id", get header() { return t("ID do recurso"); } },
+  { key: "resource_name", get header() { return t("Recurso"); } },
+  { key: "client_ip", get header() { return t("IP de origem"); } },
+  { key: "http_method", get header() { return t("Método HTTP"); } },
+  { key: "endpoint", get header() { return t("Endpoint"); } },
+  { key: "http_status", get header() { return t("Status HTTP"); } },
+  { key: "duration_ms", get header() { return t("Duração (ms)"); } },
+  { key: "error_type", get header() { return t("Tipo de erro"); } },
+  { key: "error_message", get header() { return t("Erro"); } },
+  { key: "request_id", get header() { return t("Request ID"); } },
+  { key: "trace_id", get header() { return t("Trace ID"); } },
+  { key: "service", get header() { return t("Serviço"); } },
 ];
 
 // Excel e LibreOffice usam ";" como separador em pt-BR.

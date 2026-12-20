@@ -20,6 +20,7 @@
 import { RefreshCw } from "lucide-react";
 import { Button } from "../ui/Button";
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 
 // ============================================================
 // COMPONENTE
@@ -33,16 +34,16 @@ interface HistoryHeaderProps {
 function HistoryHeader({ refreshing = false, onRefresh }: HistoryHeaderProps) {
 
     return <PageHeader
-        eyebrow="HISTÓRICO DE EXECUÇÕES"
-        title="Histórico"
-        description="Consulte as automações finalizadas e investigue seus resultados."
+        eyebrow={t("HISTÓRICO DE EXECUÇÕES")}
+        title={t("Histórico")}
+        description={t("Consulte as automações finalizadas e investigue seus resultados.")}
         actions={<Button
                 onClick={onRefresh}
                 busy={refreshing}
-                loadingLabel="Atualizando histórico"
+                loadingLabel={t("Atualizando histórico")}
             >
                 <RefreshCw size={16} aria-hidden="true" />
-                Atualizar
+                {t("Atualizar")}
             </Button>}
     />;
 }

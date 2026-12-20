@@ -11,7 +11,7 @@ const CAPITALIZED = /^[A-ZÀ-Ú][a-zà-ú]{2,}(?:[.:…?!]+)?$/u;
 // Marcas, siglas e nomes técnicos não mudam de idioma.
 const NEVER = /^(?:SAVANNAZ|Savannaz|Lion|Cheetah|Baboon|Python|Windows|Excel|Microsoft|Google|Gmail|OpenAI|Anthropic|Bearer|Escape|Enter|Home|End|Tab|Backspace|Delete|Shift|Control|Space|Content|Authorization|Promise|Object|Error|File|Blob|Ctrl K|Cron|Markdown)$/;
 // Atributos e propriedades que o navegador ou o código lê, não a pessoa.
-const CODE_NAMES = /^(?:class|className|\w+Class(?:Name)?|style|d|viewBox|transform|points|id|key|type|name|role|href|to|path|src|htmlFor|autoComplete|rel|target|method|variant|tone|size|as|sizes|accept|pattern|font\w*|lineHeight|language|theme|headers?|Accept|media|gridTemplate\w*|boxShadow|background\w*|color|border\w*|transition|animation|sandbox|allow|slug|icon|locale|timeZone|wordWrap|\w*Selector)$|^data-|^aria-(?:live|controls|current|haspopup|labelledby|describedby|autocomplete|sort|orientation|pressed|expanded)$/;
+const CODE_NAMES = /^(?:class|className|\w+Class(?:Name)?|style|d|viewBox|transform|points|id|key|type|role|href|to|path|src|htmlFor|autoComplete|rel|target|method|variant|tone|size|as|sizes|accept|pattern|font\w*|lineHeight|language|theme|headers|Accept|media|gridTemplate\w*|boxShadow|background\w*|color|border\w*|transition|animation|sandbox|allow|slug|icon|locale|timeZone|wordWrap|\w*Selector)$|^data-(?!label$)|^aria-(?:live|controls|current|haspopup|labelledby|describedby|autocomplete|sort|orientation|pressed|expanded)$/;
 const CODE_CALLS = /^(?:t|msg|console\.\w+|.*\.(?:includes|startsWith|endsWith|indexOf|split|querySelector(?:All)?|closest|matches|matchMedia|addEventListener|removeEventListener|getItem|setItem|removeItem|setProperty|getPropertyValue|getAttribute|setAttribute|createElement|get|append|localeCompare|replace|replaceAll|test|match|execCommand|defineTheme|setTheme|has|getElementById)|RegExp|URL|Set|Map|import|require|matchMedia|Intl\.\w+|clsx|cx|classNames)$/;
 
 const nameOf = (node) => {
@@ -117,9 +117,16 @@ export function findTexts(program) {
       if (LETTER.test(text) && !NEVER.test(text)) found.push({ node, parents: [...parents], kind: "jsx", text });
     } else if (node.type === "Literal" && typeof node.value === "string") {
       if (looksLikeText(node.value) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "literal", text: node.value });
+      // Título em maiúsculas: eyebrow="INFRAESTRUTURA".
+      else if (parent?.type === "JSXAttribute" && /^[A-ZÀ-Ú]{4,}$/.test(node.value) && nameOf(parent.name) !== "value" && !NEVER.test(node.value) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "literal", text: node.value });
       // "item"/"itens": palavra solta escolhida por uma condição dentro da tela.
       else if (parent?.type === "ConditionalExpression" && node !== parent.test && /^\s?[a-zà-ú]{1,}$/.test(node.value) && !codePosition(node, parents)
         && parents.some((item) => item.type === "TemplateLiteral" || (item.type === "JSXExpressionContainer" && parents[parents.indexOf(item) - 1]?.type !== "JSXAttribute"))) {
+        found.push({ node, parents: [...parents], kind: "piece", text: node.value });
+      }
+      // n === 1 ? "falha" : "falhas", mesmo longe da tela.
+      else if (parent?.type === "ConditionalExpression" && node !== parent.test && /^[a-zà-ú]{3,}$/.test(node.value) && [parent.consequent, parent.alternate].every((item) => item.type === "Literal" && typeof item.value === "string")
+        && parent.consequent.value !== parent.alternate.value && /s$/.test(parent.alternate.value) && parent.consequent.value.slice(0, 3) === parent.alternate.value.slice(0, 3)) {
         found.push({ node, parents: [...parents], kind: "piece", text: node.value });
       }
     } else if (node.type === "TemplateLiteral") {
@@ -127,6 +134,8 @@ export function findTexts(program) {
       const words = node.quasis.map((quasi) => quasi.value.cooked).join(" ");
       const solid = words.trim();
       if (solid && (looksLikeText(solid) || /(?:^|\s)\p{L}{3,}(?:\s|$)/u.test(solid)) && !/^[\w./:?&=%-]*$/.test(solid.replace(/\s/g, "")) === false && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
+      // `${n} falhas`, `${a} de ${b}`: palavra comum solta entre valores.
+      else if (/(?:^|\s)(?!(?:ms|h|min|s)(?:\s|$))[a-zà-ú]{1,}(?:\s|$)/.test(words) && !/[/<>=]|--|px|var\(|\w:\s*$/.test(words) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
       else if (looksLikeText(solid) && !codePosition(node, parents)) found.push({ node, parents: [...parents], kind: "template", text });
     }
     return undefined;

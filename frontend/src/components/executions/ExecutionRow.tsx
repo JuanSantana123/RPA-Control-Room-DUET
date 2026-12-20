@@ -52,6 +52,7 @@ import ExecutionStatusBadge from "./ExecutionStatusBadge";
 import { Button, IconButton } from "../ui/Button";
 import InfoTip from "../ui/InfoTip";
 import { descreverEspera, execucaoPresa, explicarEspera } from "./queueWait";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -163,7 +164,7 @@ function ExecutionRow({
             <td>
                 <div className="execution-folder-cell">
                     {execution.folder_name ||
-                        "Pasta raiz"}
+                        t("Pasta raiz")}
                 </div>
             </td>
 
@@ -178,7 +179,7 @@ function ExecutionRow({
                     <strong>
                         {execution.user_name ||
                             execution.username ||
-                            "Usuário desconhecido"}
+                            t("Usuário desconhecido")}
                     </strong>
 
                     {execution.username &&
@@ -275,12 +276,12 @@ function ExecutionRow({
                                 <span className={`execution-priority execution-priority--${execution.priority}`}>
                                     {formatarPrioridade(execution.priority)}
                                 </span>
-                                {execution.queue_position && <span>#{execution.queue_position} no dispositivo</span>}
+                                {execution.queue_position && <span>{t("#{queue_position} no dispositivo", { queue_position: execution.queue_position })}</span>}
                                 <span>{wait.label}</span>
                                 {execution.queue_wait && (
                                     <span className="execution-queue-reason">
                                         {descreverEspera(execution.queue_wait)}{" "}
-                                        <InfoTip subject={`Espera da execução ${execution.id}`} text={explicarEspera(execution.queue_wait, execution.agent_name)} />
+                                        <InfoTip subject={t("Espera da execução {id}", { id: execution.id })} text={explicarEspera(execution.queue_wait, execution.agent_name)} />
                                     </span>
                                 )}
                             </div>
@@ -300,8 +301,8 @@ function ExecutionRow({
                     {/* Detalhes */}
                     <IconButton
                         size="sm"
-                        label={`Ver detalhes da execução ${execution.id}`}
-                        tooltip="Ver detalhes"
+                        label={t("Ver detalhes da execução {id}", { id: execution.id })}
+                        tooltip={t("Ver detalhes")}
                         icon={<Eye size={16} aria-hidden="true" />}
                         onClick={() =>
                             onViewDetails(
@@ -325,10 +326,10 @@ function ExecutionRow({
                                 )
                             }
                             busy={parandoExecucao === execution.id}
-                            loadingLabel="Parando execução"
+                            loadingLabel={t("Parando execução")}
                         >
                             <CircleStop size={14} aria-hidden="true" />
-                            Parar
+                            {t("Parar")}
                         </Button>
                     )}
 
@@ -340,10 +341,10 @@ function ExecutionRow({
                             variant="secondary"
                             onClick={() => onReleaseMachine(presa, execution.agent_id)}
                             busy={releasingExecutionId === presa}
-                            loadingLabel="Liberando máquina"
+                            loadingLabel={t("Liberando máquina")}
                         >
                             <Unlock size={14} aria-hidden="true" />
-                            Liberar máquina
+                            {t("Liberar máquina")}
                         </Button>
                     )}
 
@@ -362,9 +363,9 @@ function ExecutionRow({
                                 )
                             }
                             busy={cancelandoExecucao === execution.id}
-                            loadingLabel="Cancelando execução"
+                            loadingLabel={t("Cancelando execução")}
                         >
-                            Cancelar
+                            {t("Cancelar")}
                         </Button>
                     )}
 

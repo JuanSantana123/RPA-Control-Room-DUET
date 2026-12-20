@@ -28,6 +28,7 @@ import {
     ListOrdered,
     Server,
 } from "lucide-react";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -77,7 +78,7 @@ function ExecutionsSummary({
 
                 <div>
                     <span>
-                        Execuções visíveis
+                        {t("Execuções visíveis")}
                     </span>
 
                     <strong>
@@ -92,11 +93,11 @@ function ExecutionsSummary({
                     <ListOrdered size={19} />
                 </div>
                 <div>
-                    <span>Na fila</span>
+                    <span>{t("Na fila")}</span>
                     <strong>{queuedExecutionsCount}</strong>
                     <small>{delayedExecutionsCount > 0
-                        ? `${delayedExecutionsCount} acima da janela de atenção`
-                        : "Dentro da janela de atenção"}</small>
+                        ? t("{delayedExecutionsCount} acima da janela de atenção", { delayedExecutionsCount })
+                        : t("Dentro da janela de atenção")}</small>
                 </div>
             </div>
 
@@ -114,7 +115,7 @@ function ExecutionsSummary({
 
                 <div>
                     <span>
-                        Agents ativos
+                        {t("Agents ativos")}
                     </span>
 
                     <strong>
@@ -138,7 +139,7 @@ function ExecutionsSummary({
 
                 <div>
                     <span>
-                        Em execução
+                        {t("Em execução")}
                     </span>
 
                     <strong>

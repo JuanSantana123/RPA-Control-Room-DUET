@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Button } from "../ui/Button";
 import PageHeader from "../ui/PageHeader";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -51,18 +52,18 @@ function ExecutionsHeader({
 }: ExecutionsHeaderProps) {
 
     return <PageHeader
-        eyebrow="MONITORAMENTO OPERACIONAL"
-        title="Execuções"
-        description="Acompanhe as automações em andamento e intervenha quando necessário."
+        eyebrow={t("MONITORAMENTO OPERACIONAL")}
+        title={t("Execuções")}
+        description={t("Acompanhe as automações em andamento e intervenha quando necessário.")}
         actions={<Button
                 onClick={onRefresh}
-                title="Atualizar execuções"
+                title={t("Atualizar execuções")}
                 busy={refreshing}
-                loadingLabel="Atualizando execuções"
+                loadingLabel={t("Atualizando execuções")}
             >
                 <RefreshCw size={16} />
 
-                Atualizar
+                {t("Atualizar")}
             </Button>}
     />;
 }

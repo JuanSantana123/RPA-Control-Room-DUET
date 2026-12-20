@@ -24,6 +24,7 @@ import {
     formatHistoryDate,
 } from "../../utils/historyFormatters";
 import ExecutionStatusBadge from "../executions/ExecutionStatusBadge";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -64,7 +65,7 @@ function HistoryRow({
 
                 <div className="history-folder-cell">
                     {execution.folder_name ||
-                        "Pasta raiz"}
+                        t("Pasta raiz")}
                 </div>
 
             </td>
@@ -76,7 +77,7 @@ function HistoryRow({
                 <div className="history-user-cell">
                     {execution.user_name ||
                         execution.username ||
-                        "Usuário desconhecido"}
+                        t("Usuário desconhecido")}
                 </div>
 
             </td>

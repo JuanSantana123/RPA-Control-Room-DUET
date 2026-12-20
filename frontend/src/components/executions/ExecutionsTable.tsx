@@ -38,6 +38,7 @@ import ExecutionRow from "./ExecutionRow";
 import EmptyState from "../ui/EmptyState";
 import AccessModeBadge from "../ui/AccessModeBadge";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -111,14 +112,14 @@ function ExecutionsTable({
             <PanelHeader
                 className="executions-table-header"
                 icon={<Activity />}
-                title="Execuções em andamento"
-                description="Atualização automática a cada 5 segundos"
+                title={t("Execuções em andamento")}
+                description={t("Atualização automática a cada 5 segundos")}
                 actions={(
                     <div className="executions-table-header__status">
                         {!canStop && !canCancel && <AccessModeBadge />}
                         <span className="execution-live-indicator">
                             <span />
-                            Ao vivo
+                            {t("Ao vivo")}
                         </span>
                     </div>
                 )}
@@ -135,16 +136,16 @@ function ExecutionsTable({
 
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Robô</th>
-                            <th>Pasta</th>
-                            <th>Usuário</th>
-                            <th>Agent</th>
-                            <th>PID</th>
-                            <th>Início</th>
-                            <th>Duração</th>
-                            <th>Status</th>
-                            <th>Ações</th>
+                            <th>{t("ID")}</th>
+                            <th>{t("Robô")}</th>
+                            <th>{t("Pasta")}</th>
+                            <th>{t("Usuário")}</th>
+                            <th>{t("Agent")}</th>
+                            <th>{t("PID")}</th>
+                            <th>{t("Início")}</th>
+                            <th>{t("Duração")}</th>
+                            <th>{t("Status")}</th>
+                            <th>{t("Ações")}</th>
                         </tr>
                     </thead>
 
@@ -176,8 +177,8 @@ function ExecutionsTable({
 
                                     <EmptyState
                                         icon={<Activity />}
-                                        title="Nenhuma execução em andamento"
-                                        description="Quando um robô for iniciado, seu progresso e dispositivo aparecerão aqui em tempo real."
+                                        title={t("Nenhuma execução em andamento")}
+                                        description={t("Quando um robô for iniciado, seu progresso e dispositivo aparecerão aqui em tempo real.")}
                                     />
 
                                 </td>

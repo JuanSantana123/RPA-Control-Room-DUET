@@ -43,6 +43,7 @@ import type {
 import {
     formatarStatus,
 } from "../../utils/executionFormatters";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -87,7 +88,7 @@ function ExecutionStatusBadge({
     > = {
 
         success: {
-            label: "Sucesso",
+            label: t("Sucesso"),
             className:
                 "execution-status success",
             icon: (
@@ -97,7 +98,7 @@ function ExecutionStatusBadge({
 
 
         error: {
-            label: "Erro",
+            label: t("Erro"),
             className:
                 "execution-status error",
             icon: (
@@ -107,7 +108,7 @@ function ExecutionStatusBadge({
 
 
         stopped: {
-            label: "Parado",
+            label: t("Parado"),
             className:
                 "execution-status stopped",
             icon: (
@@ -117,7 +118,7 @@ function ExecutionStatusBadge({
 
 
         running: {
-            label: "Executando",
+            label: t("Executando"),
             className:
                 "execution-status running",
             icon: (
@@ -127,7 +128,7 @@ function ExecutionStatusBadge({
 
 
         queued: {
-            label: "Na fila",
+            label: t("Na fila"),
             className:
                 "execution-status queued",
             icon: (
@@ -137,7 +138,7 @@ function ExecutionStatusBadge({
 
 
         cancelled: {
-            label: "Cancelado",
+            label: t("Cancelado"),
             className:
                 "execution-status cancelled",
             icon: (

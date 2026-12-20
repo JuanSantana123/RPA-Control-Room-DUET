@@ -7,6 +7,7 @@ import { formatDateTime, formatRemaining } from "../../utils/dashboardOverview";
 import { buttonClassName } from "../ui/buttonClasses";
 import EmptyState from "../ui/EmptyState";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 interface DashboardUpcomingProps {
   schedules: NonNullable<DashboardOverview["schedules"]>;
@@ -21,12 +22,12 @@ export default function DashboardUpcoming({ schedules, generatedAt, receivedAt }
     <section className="dash-panel">
       <PanelHeader
         icon={<CalendarClock size={18} aria-hidden="true" />}
-        title="Próximos agendamentos"
-        description={schedules.total_active === 0 ? "Nenhum agendamento ativo" : schedules.total_active === 1 ? "1 agendamento ativo" : `${schedules.total_active} agendamentos ativos`}
-        actions={<Link to="/schedules" className={buttonClassName({ variant: "ghost", size: "sm" })}>Ver agendamentos</Link>}
+        title={t("Próximos agendamentos")}
+        description={schedules.total_active === 0 ? t("Nenhum agendamento ativo") : schedules.total_active === 1 ? t("1 agendamento ativo") : t("{total_active} agendamentos ativos", { total_active: schedules.total_active })}
+        actions={<Link to="/schedules" className={buttonClassName({ variant: "ghost", size: "sm" })}>{t("Ver agendamentos")}</Link>}
       />
       {schedules.upcoming.length === 0 ? (
-        <EmptyState compact icon={<CalendarClock size={22} aria-hidden="true" />} title="Nenhum agendamento próximo" description="Os horários marcados aparecem aqui." />
+        <EmptyState compact icon={<CalendarClock size={22} aria-hidden="true" />} title={t("Nenhum agendamento próximo")} description={t("Os horários marcados aparecem aqui.")} />
       ) : (
         <ul className="dash-list">
           {schedules.upcoming.map((schedule) => (

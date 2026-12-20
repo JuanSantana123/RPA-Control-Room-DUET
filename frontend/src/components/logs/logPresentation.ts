@@ -16,6 +16,7 @@
 // ============================================================
 
 import type { SystemLog } from "../../types/logs";
+import { t } from "../../i18n/index.ts";
 
 export interface LogPresentation {
     headline: string;
@@ -39,43 +40,43 @@ function getStatusLabel(status?: string | null): string | undefined {
 
     switch (status.toLowerCase()) {
         case "success":
-            return "Sucesso";
+            return t("Sucesso");
 
         case "error":
         case "failed":
         case "failure":
-            return "Falha";
+            return t("Falha");
 
         case "warning":
-            return "Atenção";
+            return t("Atenção");
 
         case "stopped":
         case "cancelled":
         case "canceled":
-            return "Interrompida";
+            return t("Interrompida");
 
         case "running":
-            return "Em execução";
+            return t("Em execução");
 
         case "queued":
-            return "Na fila";
+            return t("Na fila");
 
         case "reconciled":
-            return "Reconciliada";
+            return t("Reconciliada");
 
         case "ready":
-            return "Pronto";
+            return t("Pronto");
 
         // Auditoria de ações: "aceita" indica que o servidor aceitou
         // a solicitação, não que uma execução terminou.
         case "accepted":
-            return "Aceita";
+            return t("Aceita");
 
         case "denied":
-            return "Negada";
+            return t("Negada");
 
         case "rejected":
-            return "Recusada";
+            return t("Recusada");
 
         default:
             return status;
@@ -98,29 +99,29 @@ function getStatusLabel(status?: string | null): string | undefined {
 function getResourceLabel(resourceType?: string | null): string {
     switch (resourceType?.toLowerCase()) {
         case "user":
-            return "usuário afetado";
+            return t("usuário afetado");
 
         case "agent":
-            return "Agent afetado";
+            return t("Agent afetado");
 
         case "robot":
-            return "robô afetado";
+            return t("robô afetado");
 
         case "library":
-            return "biblioteca afetada";
+            return t("biblioteca afetada");
 
         case "project":
         case "automation_project":
-            return "projeto afetado";
+            return t("projeto afetado");
 
         case "template":
-            return "Template afetado";
+            return t("Template afetado");
 
         case "role":
-            return "Role afetada";
+            return t("Role afetada");
 
         default:
-            return "recurso afetado";
+            return t("recurso afetado");
     }
 }
 
@@ -164,7 +165,7 @@ export function getLogPresentation(log: SystemLog): LogPresentation {
 
     const basePresentation: LogPresentation = {
         headline: log.message,
-        actorLabel: "executado por",
+        actorLabel: t("executado por"),
         resourceLabel: getResourceLabel(log.resource_type),
         statusLabel: getStatusLabel(log.status),
     };
@@ -178,7 +179,7 @@ export function getLogPresentation(log: SystemLog): LogPresentation {
             return {
                 ...basePresentation,
 
-                headline: `${actor} alterou as Roles de ${resource}`,
+                headline: t("{actor} alterou as Roles de {resource}", { actor, resource }),
 
                 detail: extractRolesTransition(log.message),
             };
@@ -192,7 +193,7 @@ export function getLogPresentation(log: SystemLog): LogPresentation {
             return {
                 ...basePresentation,
 
-                headline: `${actor} desativou o usuário ${resource}`,
+                headline: t("{actor} desativou o usuário {resource}", { actor, resource }),
             };
         }
 
@@ -204,7 +205,7 @@ export function getLogPresentation(log: SystemLog): LogPresentation {
             return {
                 ...basePresentation,
 
-                headline: `${actor} ativou o usuário ${resource}`,
+                headline: t("{actor} ativou o usuário {resource}", { actor, resource }),
             };
         }
 
@@ -216,7 +217,7 @@ export function getLogPresentation(log: SystemLog): LogPresentation {
             return {
                 ...basePresentation,
 
-                headline: `${actor} alterou a senha de ${resource}`,
+                headline: t("{actor} alterou a senha de {resource}", { actor, resource }),
             };
         }
 

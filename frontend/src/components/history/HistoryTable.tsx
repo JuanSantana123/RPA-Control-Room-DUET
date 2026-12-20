@@ -38,6 +38,7 @@ import PanelHeader from "../ui/PanelHeader";
 import type {
     HistoryExecution,
 } from "../../types/history";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -98,8 +99,8 @@ function HistoryTable({
 
             <PanelHeader
                 icon={<FileClock />}
-                title="Execuções finalizadas"
-                description="Consulte o histórico das automações executadas."
+                title={t("Execuções finalizadas")}
+                description={t("Consulte o histórico das automações executadas.")}
                 actions={(
                     <span className="history-result-count">
                         {hasFilters ? `${filteredExecutions.length}/${executions.length}` : executions.length}
@@ -108,25 +109,25 @@ function HistoryTable({
             />
 
             {executions.length > 0 && (
-                <div className="history-filterbar" aria-label="Filtros do histórico">
+                <div className="history-filterbar" aria-label={t("Filtros do histórico")}>
                     <SearchField
-                        label="Pesquisar no histórico"
+                        label={t("Pesquisar no histórico")}
                         value={search}
-                        placeholder="Pesquisar por robô, pasta, usuário, Device ou ID..."
+                        placeholder={t("Pesquisar por robô, pasta, usuário, Device ou ID...")}
                         onValueChange={setSearch}
                     />
                     <PremiumSelect
                         value={status}
-                        aria-label="Filtrar histórico por situação"
+                        aria-label={t("Filtrar histórico por situação")}
                         onChange={(event) => setStatus(event.target.value)}
                     >
-                        <option value="all">Todas as situações</option>
-                        <option value="success">Sucesso</option>
-                        <option value="error">Erro</option>
-                        <option value="stopped">Parado</option>
+                        <option value="all">{t("Todas as situações")}</option>
+                        <option value="success">{t("Sucesso")}</option>
+                        <option value="error">{t("Erro")}</option>
+                        <option value="stopped">{t("Parado")}</option>
                     </PremiumSelect>
                     <Button size="sm" variant="ghost" disabled={!hasFilters} onClick={clearFilters}>
-                        Limpar filtros
+                        {t("Limpar filtros")}
                     </Button>
                 </div>
             )}
@@ -144,25 +145,25 @@ function HistoryTable({
 
                         <tr>
 
-                            <th>ID</th>
+                            <th>{t("ID")}</th>
 
-                            <th>Robô</th>
+                            <th>{t("Robô")}</th>
 
-                            <th>Pasta</th>
+                            <th>{t("Pasta")}</th>
 
-                            <th>Usuário</th>
+                            <th>{t("Usuário")}</th>
 
-                            <th>Dispositivo</th>
+                            <th>{t("Dispositivo")}</th>
 
-                            <th>Início</th>
+                            <th>{t("Início")}</th>
 
-                            <th>Fim</th>
+                            <th>{t("Fim")}</th>
 
-                            <th>Duração</th>
+                            <th>{t("Duração")}</th>
 
-                            <th>Situação</th>
+                            <th>{t("Situação")}</th>
 
-                            <th>Erro</th>
+                            <th>{t("Erro")}</th>
 
                         </tr>
 
@@ -200,8 +201,8 @@ function HistoryTable({
                                     <td colSpan={10}>
                                         <EmptyState
                                             icon={<FileClock />}
-                                            title="Nenhuma execução finalizada"
-                                            description="As automações concluídas aparecerão aqui com duração, resultado e rastreabilidade."
+                                            title={t("Nenhuma execução finalizada")}
+                                            description={t("As automações concluídas aparecerão aqui com duração, resultado e rastreabilidade.")}
                                         />
                                     </td>
 
@@ -214,9 +215,9 @@ function HistoryTable({
                                 <td colSpan={10}>
                                     <EmptyState
                                         icon={<FileClock />}
-                                        title="Nenhuma execução corresponde aos filtros"
-                                        description="Ajuste a pesquisa ou a situação para consultar outros registros."
-                                        action={<Button size="sm" onClick={clearFilters}>Limpar filtros</Button>}
+                                        title={t("Nenhuma execução corresponde aos filtros")}
+                                        description={t("Ajuste a pesquisa ou a situação para consultar outros registros.")}
+                                        action={<Button size="sm" onClick={clearFilters}>{t("Limpar filtros")}</Button>}
                                     />
                                 </td>
                             </tr>

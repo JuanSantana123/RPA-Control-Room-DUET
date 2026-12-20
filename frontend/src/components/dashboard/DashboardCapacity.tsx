@@ -6,15 +6,16 @@ import EmptyState from "../ui/EmptyState";
 import InfoTip from "../ui/InfoTip";
 import PanelHeader from "../ui/PanelHeader";
 import { intlLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 /** Estados exclusivos: cada dispositivo aparece em um só. */
 const STATES: { key: keyof DashboardDeviceStates; label: string; hint: string; always?: boolean }[] = [
-  { key: "available", label: "Disponíveis", hint: "Conectados e livres para executar um robô", always: true },
-  { key: "busy", label: "Ocupados", hint: "Executando ou reservados para uma execução", always: true },
-  { key: "maintenance", label: "Em manutenção", hint: "Pausados por um operador", always: true },
-  { key: "stale", label: "Sem sinal recente", hint: "Constam conectados, mas pararam de responder" },
-  { key: "offline", label: "Desconectados", hint: "Sem conexão com o Control Room", always: true },
-  { key: "ai_only", label: "Só para IA", hint: "Não recebem robôs e ficam fora do percentual" },
+  { key: "available", get label() { return t("Disponíveis"); }, get hint() { return t("Conectados e livres para executar um robô"); }, always: true },
+  { key: "busy", get label() { return t("Ocupados"); }, get hint() { return t("Executando ou reservados para uma execução"); }, always: true },
+  { key: "maintenance", get label() { return t("Em manutenção"); }, get hint() { return t("Pausados por um operador"); }, always: true },
+  { key: "stale", get label() { return t("Sem sinal recente"); }, get hint() { return t("Constam conectados, mas pararam de responder"); } },
+  { key: "offline", get label() { return t("Desconectados"); }, get hint() { return t("Sem conexão com o Control Room"); }, always: true },
+  { key: "ai_only", get label() { return t("Só para IA"); }, get hint() { return t("Não recebem robôs e ficam fora do percentual"); } },
 ];
 
 const RADIUS = 42;
@@ -30,10 +31,10 @@ export default function DashboardCapacity({ devices }: { devices: DashboardOverv
 
   return (
     <section className="dash-panel dash-capacity">
-      <PanelHeader icon={<Gauge size={18} aria-hidden="true" />} title="Capacidade dos dispositivos" description="Agora, um robô por dispositivo"
-        actions={<InfoTip subject="Capacidade dos dispositivos" text={explainCapacity(states)} />} />
+      <PanelHeader icon={<Gauge size={18} aria-hidden="true" />} title={t("Capacidade dos dispositivos")} description={t("Agora, um robô por dispositivo")}
+        actions={<InfoTip subject={t("Capacidade dos dispositivos")} text={explainCapacity(states)} />} />
       {devices.total === 0 ? (
-        <EmptyState fill icon={<Monitor size={22} aria-hidden="true" />} title="Nenhum dispositivo cadastrado" description="Cadastre um dispositivo para executar automações." />
+        <EmptyState fill icon={<Monitor size={22} aria-hidden="true" />} title={t("Nenhum dispositivo cadastrado")} description={t("Cadastre um dispositivo para executar automações.")} />
       ) : (
         <div className="dash-capacity__body">
           <div className="dash-donut">
@@ -50,7 +51,7 @@ export default function DashboardCapacity({ devices }: { devices: DashboardOverv
             </svg>
             <p className="dash-donut__center">
               <strong>{ready.percent === null ? "—" : `${ready.percent}%`}</strong>
-              <span>disponível</span>
+              <span>{t("disponível")}</span>
             </p>
           </div>
           <ul className="dash-states">

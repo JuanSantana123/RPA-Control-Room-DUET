@@ -17,6 +17,7 @@ import { useDashboardOverview } from "../hooks/dashboard/useDashboardOverview";
 import { useExecutionsData } from "../hooks/executions/useExecutionsData";
 import type { DashboardPeriod } from "../types/dashboard";
 import { DEFAULT_DASHBOARD_PERIOD, formatClock, parsePeriod, serverTimeAt } from "../utils/dashboardOverview";
+import { t } from "../i18n/index.ts";
 
 /**
  * Visão geral: o agora (dispositivos, execuções, agenda e alertas) e os
@@ -49,8 +50,8 @@ export default function Dashboard() {
 
   const header = (
     <PageHeader
-      title="Visão geral"
-      description="Acompanhe sua operação em tempo real."
+      title={t("Visão geral")}
+      description={t("Acompanhe sua operação em tempo real.")}
       actions={<DashboardHeaderActions period={period} showPeriod={can("History:view")} refreshing={refreshing} onPeriodChange={changePeriod} onRefresh={refresh} />}
     />
   );
@@ -75,7 +76,7 @@ export default function Dashboard() {
     : null;
   const blockedReason = frozenAt === null
     ? null
-    : `Execuções desatualizadas: última leitura às ${formatClock(frozenAt)}. Parar, cancelar, liberar e mudar prioridade voltam quando a conexão for restabelecida.`;
+    : t("Execuções desatualizadas: última leitura às {frozenAt}. Parar, cancelar, liberar e mudar prioridade voltam quando a conexão for restabelecida.", { frozenAt: formatClock(frozenAt) });
 
   return (
     <div className="page-container dashboard-page">
@@ -83,7 +84,7 @@ export default function Dashboard() {
 
       {error
         ? <DashboardStale message={error} updatedAt={updatedAt} nextAttemptAt={nextAttemptAt} refreshing={refreshing} onRetry={refresh} />
-        : <p className="dash-live"><span aria-hidden="true" />Atualizado às {updatedAt}</p>}
+        : <p className="dash-live"><span aria-hidden="true" />{t("Atualizado às {updatedAt}", { updatedAt })}</p>}
 
       <DashboardSummaryCards
         overview={overview}

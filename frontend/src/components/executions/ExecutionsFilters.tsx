@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import PremiumSelect from "../ui/PremiumSelect";
 import { Button } from "../ui/Button";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -87,11 +88,11 @@ function ExecutionsFilters({
                 <Filter size={17} />
 
                 <span>
-                    Filtros
+                    {t("Filtros")}
                 </span>
 
                 {activeFilters > 0 && (
-                    <span className="executions-toolbar-count" aria-label={`${activeFilters} filtros ativos`}>
+                    <span className="executions-toolbar-count" aria-label={t("{activeFilters} filtros ativos", { activeFilters })}>
                         {activeFilters}
                     </span>
                 )}
@@ -106,7 +107,7 @@ function ExecutionsFilters({
             <div className="execution-filter-group">
 
                 <label htmlFor="filtro-robo">
-                    Robô
+                    {t("Robô")}
                 </label>
 
 
@@ -120,7 +121,7 @@ function ExecutionsFilters({
                     }
                 >
                     <option value="">
-                        Todos os robôs
+                        {t("Todos os robôs")}
                     </option>
 
 
@@ -147,7 +148,7 @@ function ExecutionsFilters({
             <div className="execution-filter-group">
 
                 <label htmlFor="filtro-agent">
-                    Agent
+                    {t("Agent")}
                 </label>
 
 
@@ -161,7 +162,7 @@ function ExecutionsFilters({
                     }
                 >
                     <option value="">
-                        Todos os Agents
+                        {t("Todos os Agents")}
                     </option>
 
 
@@ -190,7 +191,7 @@ function ExecutionsFilters({
                 onClick={onClearFilters}
                 disabled={activeFilters === 0}
             >
-                Limpar filtros
+                {t("Limpar filtros")}
             </Button>
 
         </div>

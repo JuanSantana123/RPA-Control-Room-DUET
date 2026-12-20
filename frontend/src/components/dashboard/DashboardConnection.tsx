@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../ui/Button";
 import EmptyState from "../ui/EmptyState";
 import FeedbackBanner from "../ui/FeedbackBanner";
+import { t } from "../../i18n/index.ts";
 
 interface ConnectionProps {
   message: string;
@@ -20,18 +21,18 @@ function NextAttempt({ at }: { at: number | null }) {
     return () => window.clearInterval(timer);
   }, []);
   const seconds = at === null ? 0 : Math.ceil((at - now) / 1000);
-  return <>{seconds > 0 ? `Próxima tentativa automática em ${seconds} s` : "Tentando conectar agora"}</>;
+  return <>{seconds > 0 ? t("Próxima tentativa automática em {seconds} s", { seconds }) : t("Tentando conectar agora")}</>;
 }
 
 /** Nenhum dado recebido nesta sessão: a página inteira depende da conexão. */
 export function DashboardUnavailable({ message, nextAttemptAt, refreshing, onRetry }: ConnectionProps) {
   return (
-    <section className="dash-panel dash-unavailable" aria-label="Conexão interrompida">
+    <section className="dash-panel dash-unavailable" aria-label={t("Conexão interrompida")}>
       <EmptyState
         icon={<WifiOff size={26} aria-hidden="true" />}
-        title="Não foi possível carregar a Visão geral"
+        title={t("Não foi possível carregar a Visão geral")}
         description={message}
-        action={<Button variant="primary" busy={refreshing} loadingLabel="Tentando novamente" onClick={onRetry}>Tentar novamente</Button>}
+        action={<Button variant="primary" busy={refreshing} loadingLabel={t("Tentando novamente")} onClick={onRetry}>{t("Tentar novamente")}</Button>}
       />
       <p className="dash-unavailable__next"><NextAttempt at={nextAttemptAt} /></p>
     </section>
@@ -44,13 +45,13 @@ export function DashboardStale({ message, nextAttemptAt, refreshing, onRetry, up
     <div className="dash-stale">
       <FeedbackBanner
         tone="warning"
-        title="Comunicação com o servidor interrompida"
-        message={`Indicadores, gráficos, agenda e alertas estão desatualizados: são os últimos recebidos, às ${updatedAt}.`}
+        title={t("Comunicação com o servidor interrompida")}
+        message={t("Indicadores, gráficos, agenda e alertas estão desatualizados: são os últimos recebidos, às {updatedAt}.", { updatedAt })}
         hint={message}
-        action={{ label: "Tentar novamente", onClick: onRetry, busy: refreshing }}
+        action={{ label: t("Tentar novamente"), onClick: onRetry, busy: refreshing }}
       />
       <p className="dash-live dash-live--stale">
-        <span aria-hidden="true" /><strong>Desatualizado</strong>Última atualização às {updatedAt}. <NextAttempt at={nextAttemptAt} />
+        <span aria-hidden="true" /><strong>{t("Desatualizado")}</strong>{t("Última atualização às {updatedAt}.", { updatedAt })} <NextAttempt at={nextAttemptAt} />
       </p>
     </div>
   );

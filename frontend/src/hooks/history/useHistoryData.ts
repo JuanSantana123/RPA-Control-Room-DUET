@@ -36,6 +36,7 @@ import type {
 } from "../../types/history";
 import { usePollingTask } from "../async/usePollingTask";
 import { getApiErrorMessage } from "../../utils/apiErrors";
+import { t } from "../../i18n/index.ts";
 
 
 // ============================================================
@@ -134,7 +135,7 @@ export function useHistoryData() {
 
                     setError(getApiErrorMessage(
                         err,
-                        "Não foi possível carregar o histórico.",
+                        t("Não foi possível carregar o histórico."),
                     ));
 
                 } finally {

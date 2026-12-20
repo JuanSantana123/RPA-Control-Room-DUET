@@ -1,4 +1,4 @@
-import { intlLocale } from "../i18n/index.ts";
+import { intlLocale, t } from "../i18n/index.ts";
 
 // ============================================================
 // UTILITÁRIOS - DATA E HORA
@@ -128,6 +128,11 @@ export const formatCardDate = (
     }
 
 
+    if (intlLocale() !== "pt-BR") {
+        return new Date(Number(year), Number(month) - 1, Number(day))
+            .toLocaleDateString(intlLocale(), { month: "short", day: "numeric" });
+    }
+
     return `${day}/${month}`;
 };
 
@@ -141,7 +146,7 @@ export const formatDeletedAt = (
 ): string => {
 
     if (!value) {
-        return "Data não registrada";
+        return t("Data não registrada");
     }
 
 
@@ -152,7 +157,7 @@ export const formatDeletedAt = (
 
 
     if (!date) {
-        return "Data não registrada";
+        return t("Data não registrada");
     }
 
 

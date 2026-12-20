@@ -11,11 +11,15 @@ const executablePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Ch
 const outputDir = path.resolve("..", ".e2e", "frontend-rebuild");
 // Textos em português que têm inglês diferente: não podem sobrar numa tela em inglês.
 const PORTUGUESE_TEXTS = [];
+const PORTUGUESE_PATTERNS = [];
 for (const file of readdirSync("src/i18n/en").filter((name) => name !== "index.ts")) {
   walk(parse(`src/i18n/en/${file}`).program, (node) => {
     if (node.type !== "Property" || !node.value.value) return;
     const key = node.key.value ?? node.key.name;
-    if (key !== node.value.value && !key.includes("{")) PORTUGUESE_TEXTS.push(key);
+    if (key === node.value.value) return;
+    if (!key.includes("{")) PORTUGUESE_TEXTS.push(key);
+    // Com parâmetros, a frase vira um padrão; só se sobrar uma palavra de verdade.
+    else if (/\p{L}{4,}/u.test(key.replace(/\{\w+\}/g, " "))) PORTUGUESE_PATTERNS.push(`^${key.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`);
   });
 }
 const ENGLISH_TEXTS = new Set();
@@ -286,6 +290,17 @@ const allCases = [
   { name: "dashboard-period-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-period" },
   { name: "dashboard-details-1440-dark", route: "/", width: 1440, height: 900, colorScheme: "dark", authenticated: true, dashboard: "default", interaction: "dashboard-details" },
 ];
+// Os mesmos casos, trocando para inglês com a tela já aberta: nada pode ficar em português.
+const ENGLISH_CASES = [
+  "dashboard-full-1440-light", "dashboard-full-390-dark", "dashboard-full-320-light", "dashboard-failures-1440-dark", "dashboard-empty-390-light", "dashboard-down-1440-dark", "dashboard-many-1440-light",
+  "executions-1440-light", "executions-queue-details-1440-dark", "executions-queue-details-390-light", "executions-empty-1440-light",
+  "history-1440-dark", "logs-390-light", "logs-explorer-1440-dark",
+];
+for (const name of ENGLISH_CASES) {
+  const base = allCases.find((item) => item.name === name);
+  if (!base) throw new Error(`Caso em inglês sem original: ${name}`);
+  allCases.push({ ...base, name: `en-${name}`, switchLocale: true, endLocale: "en" });
+}
 const requestedCase = process.env.SAVANNAZ_VISUAL_CASE;
 const cases = requestedCase
   ? allCases.filter((testCase) => testCase.name === requestedCase)
@@ -2345,16 +2360,19 @@ try {
       await page.waitForTimeout(180);
     }
 
+    if (testCase.switchLocale) {
+      await page.evaluate(() => import("/src/i18n/index.ts").then((i18n) => i18n.setLocale("en")));
+    }
     if ((testCase.endLocale ?? testCase.locale) === "en") {
       await page.waitForTimeout(150);
-      const left = await page.evaluate(({ portuguese, english }) => {
-        const known = new Set(portuguese), valid = new Set(english), found = new Set();
-        const check = (text) => { const clean = text?.trim(); if (clean && known.has(clean) && !valid.has(clean)) found.add(clean); };
+      const left = await page.evaluate(({ portuguese, patterns, english }) => {
+        const known = new Set(portuguese), valid = new Set(english), found = new Set(), templates = patterns.map((pattern) => new RegExp(pattern, "u"));
+        const check = (text) => { const clean = text?.trim(); if (clean && !valid.has(clean) && (known.has(clean) || templates.some((template) => template.test(clean)))) found.add(clean); };
         const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         while (texts.nextNode()) if (!texts.currentNode.parentElement.closest("script, style, .ui-notification, .notification")) check(texts.currentNode.data);
         for (const element of document.querySelectorAll("[aria-label], [title], [placeholder]")) for (const name of ["aria-label", "title", "placeholder"]) check(element.getAttribute(name));
         return [...found];
-      }, { portuguese: PORTUGUESE_TEXTS, english: [...ENGLISH_TEXTS] });
+      }, { portuguese: PORTUGUESE_TEXTS, patterns: PORTUGUESE_PATTERNS, english: [...ENGLISH_TEXTS] });
       if (await page.evaluate(() => document.documentElement.lang) !== "en") throw new Error("A página não se declarou em inglês.");
       if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) throw new Error("A tela em inglês passou da largura.");
       if (left.length) throw new Error(`Sobrou português na tela em inglês: ${left.slice(0, 12).join(" | ")}`);

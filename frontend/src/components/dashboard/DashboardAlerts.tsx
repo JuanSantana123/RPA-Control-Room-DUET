@@ -6,15 +6,16 @@ import type { DashboardAlert } from "../../types/dashboard";
 import { alertsSummary, describeAlert, formatDateTime } from "../../utils/dashboardOverview";
 import EmptyState from "../ui/EmptyState";
 import PanelHeader from "../ui/PanelHeader";
+import { t } from "../../i18n/index.ts";
 
 export default function DashboardAlerts({ alerts }: { alerts: DashboardAlert[] }) {
   const { can } = useAuth();
 
   return (
     <section className="dash-panel">
-      <PanelHeader icon={<BellRing size={18} aria-hidden="true" />} title="Alertas operacionais" description={alertsSummary(alerts)} />
+      <PanelHeader icon={<BellRing size={18} aria-hidden="true" />} title={t("Alertas operacionais")} description={alertsSummary(alerts)} />
       {alerts.length === 0 ? (
-        <EmptyState compact icon={<CircleCheck size={22} aria-hidden="true" />} title="Nenhum alerta operacional no momento." description="Dispositivos, fila e agenda sem pendências." />
+        <EmptyState compact icon={<CircleCheck size={22} aria-hidden="true" />} title={t("Nenhum alerta operacional no momento.")} description={t("Dispositivos, fila e agenda sem pendências.")} />
       ) : (
         <ul className="dash-list">
           {alerts.map((alert) => {
@@ -29,7 +30,7 @@ export default function DashboardAlerts({ alerts }: { alerts: DashboardAlert[] }
                   <strong title={title}>{title}</strong>
                   <small title={when}>{when}</small>
                 </span>
-                <span className="dash-alert__level">{critical ? "Crítico" : "Atenção"}</span>
+                <span className="dash-alert__level">{critical ? t("Crítico") : t("Atenção")}</span>
               </>
             );
             const className = `dash-list__row dash-alert dash-alert--${alert.severity}`;
