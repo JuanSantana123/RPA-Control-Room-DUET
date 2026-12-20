@@ -185,6 +185,7 @@ from api.baboon import router as baboon_router
 from api.baboon_assistants import router as baboon_assistants_router
 # Variáveis globais entregues aos Robots que as declaram.
 from api.email_settings import router as email_settings_router
+from api.locale import router as locale_router
 from api.variables import router as variables_router
 from api.variables import variables_agent_router
 
@@ -322,6 +323,7 @@ app.include_router(baboon_router)
 app.include_router(baboon_assistants_router)
 # Registra as variáveis globais (cadastro e histórico).
 app.include_router(email_settings_router)
+app.include_router(locale_router)
 app.include_router(variables_router)
 app.include_router(variables_agent_router)
 # ============================================================

@@ -96,6 +96,9 @@ class User(Base):
     # totp = aplicativo autenticador; email = código enviado por e-mail.
     second_factor = Column(String(length=16), nullable=False, default="totp", server_default=text("'totp'"))
 
+    # Idioma escolhido pela pessoa; vazio segue o padrão da empresa.
+    locale = Column(String(length=16), nullable=True)
+
     # Guarda automaticamente a data e hora
     # em que o usuário foi criado.
     created_at = Column(

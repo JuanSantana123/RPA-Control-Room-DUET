@@ -99,6 +99,7 @@ from models.mcp import (  # noqa: F401
     McpToolSetting,
 )
 from models.email_settings import EmailSettings  # noqa: F401
+from models.locale_settings import LocaleSettings  # noqa: F401
 from models.variables import (  # noqa: F401
     GlobalVariable,
     GlobalVariableEvent,

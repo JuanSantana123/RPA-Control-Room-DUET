@@ -33,6 +33,7 @@ from auth.authentication_audit import (
     registrar_token_api_emitido,
     registrar_token_api_negado,
 )
+from core.locale_settings import default_locale, user_locale
 from models import (
     User,
     UserSession,
@@ -704,6 +705,8 @@ def usuario_atual_service(
             "must_change_password": bool(usuario.must_change_password),
             "mfa_required": bool(usuario.mfa_required),
             "mfa_enabled": bool(usuario.mfa_enabled),
+            "locale": user_locale(usuario),
+            "default_locale": default_locale(db),
         },
     }
 
