@@ -1328,7 +1328,7 @@
   width: 46px; height: 46px; border-radius: var(--radius-lg);
   color: var(--color-primary); background: var(--color-primary-soft);
 }
-.mcp-server-icon { display: block; width: 28px; height: 28px; border-radius: var(--radius-sm); object-fit: contain; }
+.mcp-server-icon { display: block; flex: none; border-radius: var(--radius-sm); object-fit: contain; }
 .agent-entity__corner { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
 .agent-entity__body { display: grid; gap: 6px; min-width: 0; margin-top: var(--space-3); }
 .agent-entity__title {
@@ -1404,8 +1404,14 @@
 .agent-action-menu {
   position: fixed; z-index: var(--z-modal);
   display: grid; gap: 2px; min-width: 200px; max-width: min(320px, calc(100vw - 16px));
+  max-height: min(420px, calc(100dvh - 16px)); overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-1);
 }
+.agent-action-menu__group {
+  padding: 8px 10px 4px; overflow-wrap: anywhere;
+  color: var(--color-text-secondary); font-size: 0.75rem; font-weight: 600;
+}
+.agent-action-menu__item > span { min-width: 0; overflow-wrap: anywhere; }
 .agent-action-menu__item {
   display: flex; align-items: center; gap: var(--space-2); width: 100%;
   padding: 8px 10px; border: 0;

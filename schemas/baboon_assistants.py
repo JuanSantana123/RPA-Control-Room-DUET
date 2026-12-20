@@ -569,6 +569,17 @@ class FavoriteSave(BaseModel):
 # Conversa
 # ------------------------------------------------------------
 
+class AssistantToolGroup(BaseModel):
+    """Um grupo do botão Ferramentas: Documentos, Fontes ou um servidor MCP."""
+
+    kind: Literal["knowledge", "source", "mcp"]
+    # Nome do servidor MCP; None em Documentos e Fontes.
+    name: str | None = None
+    # Ícone conferido que o servidor MCP mandou (data:image).
+    icon: str | None = None
+    items: list[str]
+
+
 class AssistantPublicItem(BaseModel):
     id: int
     name: str
@@ -581,8 +592,10 @@ class AssistantPublicItem(BaseModel):
     answered_by: AnsweredBy = "lion_ai"
     # Tempo total da pergunta neste assistente, em segundos.
     answer_deadline_seconds: int = 150
-    # Tipos de ferramenta da versão publicada, sem nomes nem ids.
+    # Tipos de ferramenta da versão publicada.
     tool_kinds: list[Literal["knowledge", "source", "mcp"]] = Field(default_factory=list)
+    # Nomes do que está liberado hoje para esta pessoa, sem ids nem endereços.
+    tool_groups: list[AssistantToolGroup] = Field(default_factory=list)
 
 
 class ConversationSummary(BaseModel):

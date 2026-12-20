@@ -261,7 +261,7 @@ def listar_disponiveis(
 ):
     mapa = service.mapa_pastas(db)
     return [
-        AssistantPublicItem(**service.serializar_assistente_publico(db, a, mapa))
+        AssistantPublicItem(**service.serializar_assistente_publico(db, a, mapa, usuario=usuario))
         for a in service.assistentes_disponiveis(db, usuario)
     ]
 

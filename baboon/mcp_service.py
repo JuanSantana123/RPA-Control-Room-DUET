@@ -964,14 +964,13 @@ class KitMcp:
         return ai_provider.ToolOutcome(text=texto, images=imagens)
 
 
-def kit_do_agente(db: Session, usuario: User | None, config, avisos: list[str] | None = None) -> KitMcp:
-    """Monta as ferramentas MCP da versão (ou rascunho) para esta pergunta.
+def ferramentas_da_versao(db: Session, config, avisos: list[str] | None = None):
+    """(servidor, [(ferramenta de hoje, política)]) de cada servidor.
 
     Vale a política mais restrita entre a versão e o servidor hoje.
     Ferramenta que sumiu do servidor ou está desligada fica de fora.
     """
 
-    kit = KitMcp(db=db, usuario=usuario)
     for item in getattr(config, "mcp_servers", None) or []:
         if not isinstance(item, dict):
             continue
@@ -983,16 +982,24 @@ def kit_do_agente(db: Session, usuario: User | None, config, avisos: list[str] |
         atuais = {t.get("name"): t for t in servidor.tools or [] if isinstance(t, dict)}
         politicas_hoje = servidor.tool_policies or {}
         politicas_versao = item.get("policies") or {}
-        maquinas = maquinas_do_servidor(db, servidor.id) or list(getattr(config, "ai_devices", None) or [])
+        liberadas = []
         for tool in item.get("tools") or []:
-            atual = atuais.get(tool)
-            if atual is None:
-                continue
             politica = _mais_restrita(
                 politicas_versao.get(tool, POLITICA_PADRAO), politicas_hoje.get(tool, POLITICA_PADRAO)
             )
-            if politica == "off":
-                continue
+            if atuais.get(tool) is not None and politica != "off":
+                liberadas.append((atuais[tool], politica))
+        yield servidor, liberadas
+
+
+def kit_do_agente(db: Session, usuario: User | None, config, avisos: list[str] | None = None) -> KitMcp:
+    """Monta as ferramentas MCP da versão (ou rascunho) para esta pergunta."""
+
+    kit = KitMcp(db=db, usuario=usuario)
+    for servidor, liberadas in ferramentas_da_versao(db, config, avisos):
+        maquinas = maquinas_do_servidor(db, servidor.id) or list(getattr(config, "ai_devices", None) or [])
+        for atual, politica in liberadas:
+            tool = atual["name"]
             nome = nome_da_ferramenta(servidor.id, tool)
             titulo = atual.get("title") or tool
             descricao = f"[{servidor.name}] {titulo}. {atual.get('description') or ''}".strip()[:1100]

@@ -539,7 +539,7 @@ try {
                   ] }
               : pathname === "/baboon/assistants/available"
                 ? [
-                    { id: 1, name: "Assistente de Normas Internas", description: "Responde com base nas normas e procedimentos da pasta de rede da Qualidade.", icon: "file-text", starter_prompts: ["Qual o prazo para aprovar uma compra?", "Onde está a norma de férias?"], folder_path: ["Qualidade", "Normas"], answered_by: "lion_ai", answer_deadline_seconds: 150, tool_kinds: ["knowledge", "source", "mcp"] },
+                    { id: 1, name: "Assistente de Normas Internas", description: "Responde com base nas normas e procedimentos da pasta de rede da Qualidade.", icon: "file-text", starter_prompts: ["Qual o prazo para aprovar uma compra?", "Onde está a norma de férias?"], folder_path: ["Qualidade", "Normas"], answered_by: "lion_ai", answer_deadline_seconds: 150, tool_kinds: ["knowledge", "source", "mcp"], tool_groups: [{ kind: "knowledge", name: null, icon: null, items: ["Normas da Qualidade", "Políticas de RH"] }, { kind: "source", name: null, icon: null, items: ["Pasta de rede da Qualidade"] }, { kind: "mcp", name: "Microsoft Learn", icon: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", items: ["Pesquisar na documentação", "Abrir página"] }, { kind: "mcp", name: "Planilhas", icon: null, items: ["Ler planilha"] }] },
                     { id: 3, name: "Agente de RH", description: null, icon: null, starter_prompts: [], folder_path: ["RH"], answered_by: "source_code", answer_deadline_seconds: 150 },
                     { id: 4, name: "Normas ISO 9001", description: "Requisitos da ISO 9001 e auditorias internas.", icon: null, starter_prompts: [], folder_path: ["Qualidade", "Normas", "ISO"], answered_by: "lion_ai", answer_deadline_seconds: 150 },
                     { id: 6, name: "Dúvidas gerais", description: "Perguntas do dia a dia sobre o Lion.", icon: "bot", starter_prompts: [], folder_path: [], answered_by: "lion_ai", answer_deadline_seconds: 150 },
@@ -995,8 +995,12 @@ try {
       const menu = page.getByRole("menu", { name: "Ferramentas do agente" });
       const edge = await menu.boundingBox();
       if (!edge || edge.x < 0 || edge.x + edge.width > testCase.width) throw new Error("O menu de ferramentas saiu da tela");
-      await menu.getByRole("menuitem", { name: "Consultar documentos" }).click();
+      if (await menu.getByRole("menuitem").count() !== 6) throw new Error("O menu não listou as 6 ferramentas pelo nome");
+      for (const group of ["Documentos", "Fontes", "Microsoft Learn", "Planilhas"]) await menu.getByText(group, { exact: true }).waitFor();
+      await page.screenshot({ path: path.join(outputDir, `${testCase.name}-menu.png`) });
+      await menu.getByRole("menuitem", { name: "Pesquisar na documentação" }).click();
       await page.waitForTimeout(60);
+      if (!(await box.inputValue()).includes('Use a ferramenta "Pesquisar na documentação" para')) throw new Error("O nome da ferramenta não foi para a caixa");
       if (!(await box.inputValue()).startsWith("Meu rascunho\n")) throw new Error("A ferramenta apagou o rascunho");
       await box.fill("");
       if (asked) throw new Error("A sugestão enviou a pergunta sozinha");

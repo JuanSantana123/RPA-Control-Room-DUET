@@ -530,7 +530,9 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 
 **Sugestões.** A conversa vazia mostra primeiro as perguntas prontas do agente. Sem elas, mostra só o que a versão publicada consegue fazer (conhecimento, fonte ou MCP). Sugestão e menu "Ferramentas" só preenchem a caixa, sem apagar o que a pessoa já escreveu; quem envia é a pessoa.
 
-**Ajuste de backend.** Dois campos novos e opcionais para a tela: `AssistantPublicItem.tool_kinds` (só os tipos de ferramenta, sem nome de servidor ou função) e `ConversationDetail.last_run` (estado, início, duração e ferramentas usadas na última pergunta da própria conversa, sem máquina nem erro técnico).
+**Ajuste de backend.** Dois campos novos e opcionais para a tela: `AssistantPublicItem.tool_kinds` (só os tipos de ferramenta) e `ConversationDetail.last_run` (estado, início, duração e ferramentas usadas na última pergunta da própria conversa, sem máquina nem erro técnico).
+
+**Nomes das ferramentas (pedido do usuário).** `AssistantPublicItem.tool_groups` traz os nomes do que está liberado hoje na versão publicada: documentos que a pessoa pode ler, fontes e cada servidor MCP com o ícone dele. Ids, endereços e ferramentas desligadas não saem do servidor. O menu "Ferramentas" mostra os grupos e só preenche a caixa; sem o campo (Lion antigo), continua mostrando os tipos.
 
 **Evidências.** Casos visuais `assistants-chat-*`, `assistants-acting-chat-*` e `assistants-rename-*`, além de `tests/test_baboon_assistant_runs.py` e `tests/test_baboon_agent_profile.py`.
 

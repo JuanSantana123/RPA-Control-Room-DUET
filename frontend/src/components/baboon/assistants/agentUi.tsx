@@ -21,6 +21,7 @@
 
 import {
     createContext,
+    Fragment,
     useCallback,
     useContext,
     useEffect,
@@ -231,6 +232,8 @@ export function AgentCatalogBar<T extends string>({
 
 export interface AgentMenuItem {
     label: string;
+    // Título do grupo. Aparece quando muda de um item para o outro.
+    group?: string;
     icon?: ReactNode;
     onSelect: () => void;
     danger?: boolean;
@@ -368,9 +371,12 @@ export function AgentActionMenu({ label, items, disabled, trigger }: {
                         : { visibility: "hidden", top: 0, right: 0 }}
                     onKeyDown={onMenuKeyDown}
                 >
-                    {items.map((item) => (
+                    {items.map((item, index) => (
+                        <Fragment key={`${index}-${item.label}`}>
+                        {item.group && item.group !== items[index - 1]?.group && (
+                            <span className="agent-action-menu__group" role="presentation">{item.group}</span>
+                        )}
                         <button
-                            key={item.label}
                             type="button"
                             role="menuitem"
                             tabIndex={-1}
@@ -384,6 +390,7 @@ export function AgentActionMenu({ label, items, disabled, trigger }: {
                             {item.icon}
                             <span>{item.label}</span>
                         </button>
+                        </Fragment>
                     ))}
                 </div>,
                 document.body,

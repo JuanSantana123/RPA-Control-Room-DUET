@@ -576,6 +576,26 @@ class FerramentasNoAgenteTests(_ComPonte):
         kit = mcp_service.kit_do_agente(self.db, self.ana, service._config_publicada(self.db, self.assistente))
         self.assertEqual(sorted(f for _, f in kit.mapa.values()), ["apagar relatório"])
 
+    def test_quem_conversa_ve_os_nomes_liberados_com_o_icone(self):
+        self._ligar(["listar_relatorios", "apagar relatório"])
+        self.servidor.icon = "data:image/png;base64,AAAA"
+        self.db.commit()
+        publico = service.serializar_assistente_publico(self.db, self.assistente, usuario=self.ana)
+        grupo = next(g for g in publico["tool_groups"] if g["kind"] == "mcp")
+        titulos = {t["name"]: t.get("title") or t["name"] for t in self.servidor.tools}
+        self.assertEqual(grupo, {
+            "kind": "mcp", "name": "Power BI", "icon": "data:image/png;base64,AAAA",
+            "items": [titulos["apagar relatório"], titulos["listar_relatorios"]],
+        })
+        # Desligada hoje some da lista, mesmo publicada.
+        self._salvar(server_id=self.servidor.id, tool_policies={"listar_relatorios": "off", "apagar relatório": "act"})
+        publico = service.serializar_assistente_publico(self.db, self.assistente, usuario=self.ana)
+        grupo = next(g for g in publico["tool_groups"] if g["kind"] == "mcp")
+        self.assertEqual(grupo["items"], [titulos["apagar relatório"]])
+        self._salvar(server_id=self.servidor.id, tool_policies={"listar_relatorios": "off", "apagar relatório": "off"})
+        publico = service.serializar_assistente_publico(self.db, self.assistente, usuario=self.ana)
+        self.assertNotIn("mcp", [g["kind"] for g in publico["tool_groups"]])
+
     def test_politica_mais_restrita_vale(self):
         self._ligar(["listar_relatorios", "apagar relatório"])
         # Publicada "act"; hoje "read": continua pedindo aprovação.

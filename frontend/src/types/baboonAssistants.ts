@@ -510,6 +510,14 @@ export interface FavoriteSave {
 
 export type AssistantToolKind = "knowledge" | "source" | "mcp";
 
+export interface AssistantToolGroup {
+    kind: AssistantToolKind;
+    // Nome do servidor MCP; null em Documentos e Fontes.
+    name: string | null;
+    icon: string | null;
+    items: string[];
+}
+
 export interface AssistantPublicItem {
     id: number;
     name: string;
@@ -524,6 +532,8 @@ export interface AssistantPublicItem {
     answer_deadline_seconds: number;
     // Tipos de ferramenta da versão publicada. Lion antigo não manda.
     tool_kinds?: AssistantToolKind[];
+    // Nomes do que está liberado para a pessoa. Lion antigo não manda.
+    tool_groups?: AssistantToolGroup[];
 }
 
 export interface ConversationSummary {

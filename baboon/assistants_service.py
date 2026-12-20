@@ -3609,7 +3609,7 @@ def autorizar_assistente(db: Session, usuario: User, assistant_id: int) -> Baboo
 
 
 def _tipos_de_ferramenta(config: _Config) -> list[str]:
-    """O que o agente pode usar, só por tipo: nomes e ids não saem daqui."""
+    """O que o agente pode usar, só por tipo."""
 
     tipos = []
     if config.knowledge_base_ids:
@@ -3621,10 +3621,35 @@ def _tipos_de_ferramenta(config: _Config) -> list[str]:
     return tipos
 
 
+def _grupos_de_ferramentas(db: Session, usuario: User | None, config: _Config) -> list[dict]:
+    """Nomes do que o agente pode usar para esta pessoa. Ids e endereços não saem daqui.
+
+    Base que a pessoa não lê fica de fora, como na busca.
+    """
+
+    from baboon import mcp_service  # import tardio: mcp_service importa este módulo
+
+    grupos = []
+
+    def _grupo(tipo: str, itens: list[str], nome: str | None = None, icone: str | None = None) -> None:
+        if itens:
+            grupos.append({"kind": tipo, "name": nome, "icon": icone, "items": sorted(itens, key=str.casefold)})
+
+    if config.knowledge_base_ids and usuario is not None:
+        bases = [db.get(BaboonKnowledgeBase, i) for i in _bases_que_le(db, usuario, config.knowledge_base_ids)]
+        _grupo("knowledge", [b.name for b in bases if b])
+    _grupo("source", [fonte.name for fonte, _ in _fontes_da_config(db, config)])
+    for servidor, liberadas in mcp_service.ferramentas_da_versao(db, config):
+        _grupo("mcp", [t.get("title") or t["name"] for t, _ in liberadas], servidor.name, servidor.icon)
+    return grupos
+
+
 def serializar_assistente_publico(
     db: Session,
     assistente: BaboonAssistant,
     mapa: dict[int, tuple[str, int | None]] | None = None,
+    *,
+    usuario: User | None = None,
 ) -> dict:
     """Sem ids de fontes, perfis ou provedor: só o que a pessoa precisa ver."""
 
@@ -3648,6 +3673,7 @@ def serializar_assistente_publico(
         # Só as da versão publicada.
         "starter_prompts": list(config.starter_prompts),
         "tool_kinds": _tipos_de_ferramenta(config),
+        "tool_groups": _grupos_de_ferramentas(db, usuario, config),
     }
 
 

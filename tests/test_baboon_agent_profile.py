@@ -25,7 +25,9 @@ from models import (
     BaboonAssistantAuditEvent,
     BaboonChatAttachment,
     BaboonConversation,
+    BaboonKnowledgeBase,
 )
+from schemas.baboon_assistants import AssistantPublicItem
 
 
 class IconeEResponsavelTests(e2._Base):
@@ -91,6 +93,30 @@ class PerguntasProntasTests(e2._Base):
         self.assertEqual(service._tipos_de_ferramenta(config), ["knowledge", "mcp"])
         config.mcp_servers = [{"server_id": 8, "tools": []}]
         self.assertEqual(service._tipos_de_ferramenta(config), ["knowledge"])
+
+    def test_quem_conversa_ve_o_nome_da_fonte_publicada(self):
+        publico = service.serializar_assistente_publico(self.db, self.assistente, usuario=self.ana)
+        fonte = service._fontes_da_config(self.db, service._config_publicada(self.db, self.assistente))[0][0]
+        self.assertEqual(
+            publico["tool_groups"],
+            [{"kind": "source", "name": None, "icon": None, "items": [fonte.name]}],
+        )
+        AssistantPublicItem(**publico)
+
+    def test_base_que_a_pessoa_nao_le_nao_aparece(self):
+        config = service._Config(
+            instructions="", max_tool_calls=None, answer_deadline_seconds=None, can_act=False,
+            provider=None, sources=[], knowledge_base_ids=[1, 2],
+        )
+        self.db.add_all([
+            BaboonKnowledgeBase(id=1, name="Normas"), BaboonKnowledgeBase(id=2, name="Sigilosa"),
+        ])
+        self.db.commit()
+        with mock.patch.object(service, "_bases_que_le", return_value=[1]):
+            grupos = service._grupos_de_ferramentas(self.db, self.ana, config)
+        self.assertEqual(grupos, [{"kind": "knowledge", "name": None, "icon": None, "items": ["Normas"]}])
+        # Sem saber quem é a pessoa, nenhum nome de base sai.
+        self.assertEqual(service._grupos_de_ferramentas(self.db, None, config), [])
 
     def test_versao_antiga_sem_os_campos_novos_nao_fica_alterada(self):
         self.assertFalse(self._admin_item(self.admin, self.assistente)["draft_changed"])

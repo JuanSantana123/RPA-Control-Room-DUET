@@ -47,6 +47,7 @@ import { AgentActionMenu, AgentCard, AgentCatalogBar, AgentChip, AgentHeaderActi
 import AssistantFormDialog from "./AssistantFormDialog";
 import { CheckList } from "./AssistantFormParts";
 import { formatAssistantDate } from "./assistantFormat";
+import McpServerIcon from "./McpServerIcon";
 import { MCP_POLICY_LABELS, mcpAnnotationHint, mcpReturnUri } from "./mcpFormat";
 
 const MCP_VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
@@ -662,15 +663,6 @@ function McpToolsDialog({ current, onSave, onClose }: {
 }
 
 type McpTab = "all" | "local" | "remote" | "untested";
-
-const ICON_DATA = /^data:image\/(png|jpeg|webp);base64,/;
-
-/** Ícone que o próprio servidor mandou; sem ele (ou se não abrir), o mesmo genérico para todos. */
-function McpServerIcon({ src }: { src?: string | null }) {
-    const [failed, setFailed] = useState(false);
-    if (!src || failed || !ICON_DATA.test(src)) return <Plug size={22} strokeWidth={1.8} />;
-    return <img className="mcp-server-icon" src={src} alt="" width={28} height={28} onError={() => setFailed(true)} />;
-}
 
 export default function AssistantMcpServersPanel({ canCreate }: { canCreate: boolean }) {
     const { confirm, notify } = useInteraction();

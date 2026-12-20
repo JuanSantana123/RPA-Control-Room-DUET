@@ -47,8 +47,9 @@ import AssistantChatDetails from "./AssistantChatDetails";
 import AssistantChatSidebar from "./AssistantChatSidebar";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
+import McpServerIcon from "./McpServerIcon";
 import { readRecentAssistants, rememberRecentAssistant } from "./assistantRecents";
-import { chatSuggestions, toolSuggestions, type ChatSuggestion } from "./chatSuggestions";
+import { chatSuggestions, toolChoices, type ChatSuggestion } from "./chatSuggestions";
 
 const QUESTION_LIMIT = 4000;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
@@ -126,7 +127,7 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
 
     const pendingAction = conversation?.pending_action ?? null;
     const blocked = sending || selectedId === null || pendingAction !== null || deciding !== null;
-    const tools = toolSuggestions(selected);
+    const tools = toolChoices(selected);
 
     // Uma única releitura por pedido, quando ele vence: o servidor nega
     // sozinho ao ler a conversa. Se o relógio deste computador estiver
@@ -486,7 +487,10 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
                                 disabled={blocked}
                                 items={tools.map((item) => ({
                                     label: item.title,
-                                    icon: <SuggestionIcon kind={item.kind} />,
+                                    group: item.group,
+                                    icon: item.kind === "mcp"
+                                        ? <McpServerIcon src={item.icon} size={16} />
+                                        : <SuggestionIcon kind={item.kind} />,
                                     onSelect: () => fillQuestion(item.text),
                                 }))}
                             />
