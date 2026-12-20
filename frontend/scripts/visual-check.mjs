@@ -150,6 +150,13 @@ const allCases = [
   { name: "assistants-admin-1024-dark", route: "/agentes", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true },
   { name: "assistants-edit-1024-light", route: "/agentes", width: 1024, height: 768, colorScheme: "light", authenticated: true, assistantData: true, interaction: "assistant-edit" },
   { name: "assistants-audit-1024-dark", route: "/agentes/auditoria", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true },
+  { name: "assistants-chat-new-1440-light", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-new" },
+  { name: "assistants-chat-new-1440-dark", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-new" },
+  { name: "assistants-chat-new-320-light", route: "/agentes/conversas", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-new" },
+  { name: "assistants-chat-details-1440-light", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-details" },
+  { name: "assistants-chat-details-1366-dark", route: "/agentes/conversas", width: 1366, height: 768, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-details" },
+  { name: "assistants-chat-details-1024-dark", route: "/agentes/conversas", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-details" },
+  { name: "assistants-chat-details-320-light", route: "/agentes/conversas", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-details" },
   { name: "assistants-chat-zoom200-dark", route: "/agentes/conversas", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-open-conversation" },
   { name: "assistants-admin-zoom200-light", route: "/agentes", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "light", authenticated: true, assistantData: true },
   { name: "assistants-edit-zoom200-dark", route: "/agentes", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "dark", authenticated: true, assistantData: true, interaction: "assistant-edit" },
@@ -263,6 +270,12 @@ function expectedProductForRoute(route) {
 }
 
 await mkdir(outputDir, { recursive: true });
+// Conversas: escolhe o agente pela lista suspensa.
+async function chooseChatAgent(page, name) {
+  await page.getByRole("combobox", { name: "Agente" }).click();
+  await page.getByRole("option", { name, exact: true }).click();
+}
+
 const browser = await chromium.launch({ executablePath, headless: true });
 const results = [];
 
@@ -526,18 +539,18 @@ try {
                   ] }
               : pathname === "/baboon/assistants/available"
                 ? [
-                    { id: 1, name: "Assistente de Normas Internas", description: "Responde com base nas normas e procedimentos da pasta de rede da Qualidade.", icon: "file-text", starter_prompts: ["Qual o prazo para aprovar uma compra?", "Onde está a norma de férias?"], folder_path: ["Qualidade", "Normas"], answered_by: "lion_ai", answer_deadline_seconds: 150 },
+                    { id: 1, name: "Assistente de Normas Internas", description: "Responde com base nas normas e procedimentos da pasta de rede da Qualidade.", icon: "file-text", starter_prompts: ["Qual o prazo para aprovar uma compra?", "Onde está a norma de férias?"], folder_path: ["Qualidade", "Normas"], answered_by: "lion_ai", answer_deadline_seconds: 150, tool_kinds: ["knowledge", "source", "mcp"] },
                     { id: 3, name: "Agente de RH", description: null, icon: null, starter_prompts: [], folder_path: ["RH"], answered_by: "source_code", answer_deadline_seconds: 150 },
                     { id: 4, name: "Normas ISO 9001", description: "Requisitos da ISO 9001 e auditorias internas.", icon: null, starter_prompts: [], folder_path: ["Qualidade", "Normas", "ISO"], answered_by: "lion_ai", answer_deadline_seconds: 150 },
                     { id: 6, name: "Dúvidas gerais", description: "Perguntas do dia a dia sobre o Lion.", icon: "bot", starter_prompts: [], folder_path: [], answered_by: "lion_ai", answer_deadline_seconds: 150 },
                   ]
               : pathname === "/baboon/assistants/available/1/conversations"
                 ? [
-                    { id: 5, assistant_id: 1, title: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", updated_at: "2026-12-13T14:20:00" },
+                    { id: 5, assistant_id: 1, title: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", updated_at: new Date().toISOString() },
                     { id: 4, assistant_id: 1, title: "Política de férias", updated_at: "2026-12-10T09:00:00" },
                   ]
               : pathname === "/baboon/assistants/conversations/5"
-                ? { id: 5, assistant_id: 1, title: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", updated_at: "2026-12-13T14:20:00", messages: [
+                ? { id: 5, assistant_id: 1, title: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", updated_at: "2026-12-13T14:20:00", last_run: { status: "concluida", started_at: "2026-12-13T14:19:40", duration_ms: 3400, tools: [{ kind: "fonte", name: "buscar_normas" }, { kind: "conhecimento", name: null }] }, messages: [
                     { id: 21, role: "user", content: "Qual o prazo para aprovar uma solicitação de compra acima do limite?", files: [], notices: [], created_at: "2026-12-13T14:19:40" },
                     { id: 22, role: "assistant", content: "Pelo procedimento de compras, o prazo é de 3 dias úteis.\nAcima de R$ 50 mil a aprovação também passa pela diretoria.", files: [{ id: 31, name: "PR-COMPRAS-007 Aprovação de solicitações com nome bem longo.docx" }, { id: 32, name: "Tabela de alçadas.csv" }], notices: ["A fonte Arquivo morto não respondeu a tempo; a resposta usou só as outras fontes."], created_at: "2026-12-13T14:20:00" },
                   ] }
@@ -955,8 +968,9 @@ try {
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-open-conversation") {
-      // Busca o assistente dentro de Qualidade / Normas, escolhe e limpa a
+      // Abre as pastas, busca dentro de Qualidade / Normas, escolhe e limpa a
       // busca: a árvore fica aberta no caminho dele (pastas dentro de pastas).
+      await page.getByRole("button", { name: "Pastas de agentes" }).click();
       const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
       await search.fill("Normas Internas");
       await page.locator(".assistant-picker__assistant", { hasText: "Assistente de Normas Internas" }).first().click();
@@ -965,12 +979,51 @@ try {
       await page.locator(".assistant-message--assistant").first().waitFor();
       await page.waitForTimeout(180);
     }
+    if (testCase.interaction === "assistant-chat-new") {
+      await chooseChatAgent(page, "Assistente de Normas Internas");
+      let asked = false;
+      page.on("request", (request) => { if (request.url().endsWith("/ask")) asked = true; });
+      const box = page.getByRole("textbox", { name: "Sua pergunta" });
+      const ready = "Onde está a norma de férias?";
+      await page.getByRole("button", { name: ready }).click();
+      await page.waitForTimeout(120);
+      if (await box.inputValue() !== ready) throw new Error("A sugestão não preencheu a caixa");
+      if (!await box.evaluate((node) => node === document.activeElement)) throw new Error("A caixa não recebeu o foco");
+      // O que a pessoa escreveu continua quando ela escolhe uma ferramenta.
+      await box.fill("Meu rascunho");
+      await page.getByRole("button", { name: "Ferramentas do agente" }).click();
+      const menu = page.getByRole("menu", { name: "Ferramentas do agente" });
+      const edge = await menu.boundingBox();
+      if (!edge || edge.x < 0 || edge.x + edge.width > testCase.width) throw new Error("O menu de ferramentas saiu da tela");
+      await menu.getByRole("menuitem", { name: "Consultar documentos" }).click();
+      await page.waitForTimeout(60);
+      if (!(await box.inputValue()).startsWith("Meu rascunho\n")) throw new Error("A ferramenta apagou o rascunho");
+      await box.fill("");
+      if (asked) throw new Error("A sugestão enviou a pergunta sozinha");
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-chat-details") {
+      await chooseChatAgent(page, "Assistente de Normas Internas");
+      const history = page.locator(".assistant-chat__history");
+      await history.getByRole("heading", { name: "Hoje" }).waitFor();
+      await history.getByRole("heading", { name: "Mais antigas" }).waitFor();
+      const find = page.getByRole("searchbox", { name: "Buscar conversas" });
+      await find.fill("politica");
+      if (await page.locator(".assistant-conversation__open").count() !== 1) throw new Error("Busca de conversas não filtrou");
+      await find.fill("");
+      await page.locator(".assistant-conversation__open").first().click();
+      await page.locator(".assistant-message--assistant").first().waitFor();
+      const panel = page.getByRole("complementary", { name: "Detalhes da conversa" });
+      if (await panel.count()) throw new Error("Detalhes deveria começar fechado");
+      await page.getByRole("button", { name: "Detalhes", exact: true }).click();
+      for (const text of ["Concluída", "3,4 s", "buscar_normas", "Tabela de alçadas.csv"]) await panel.getByText(text).waitFor();
+      await panel.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
     if (testCase.interaction === "assistant-rename-conversation" || testCase.interaction === "assistant-rename-saved") {
-      const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
-      await search.fill("Normas Internas");
-      await page.locator(".assistant-picker__assistant", { hasText: "Assistente de Normas Internas" }).first().click();
-      await search.fill("");
-      await page.getByRole("button", { name: "Renomear conversa Política de férias" }).click();
+      await chooseChatAgent(page, "Assistente de Normas Internas");
+      await page.getByRole("button", { name: "Ações da conversa Política de férias" }).click();
+      await page.getByRole("menuitem", { name: "Renomear" }).click();
       const dialog = page.getByRole("dialog", { name: "Renomear conversa" });
       await dialog.waitFor();
       await dialog.getByRole("textbox").fill("Férias 2027");
@@ -981,7 +1034,7 @@ try {
         const body = (await saved).postDataJSON();
         if (body?.title !== "Férias 2027") throw new Error(`Título enviado errado: ${JSON.stringify(body)}`);
         await dialog.waitFor({ state: "detached" });
-        await page.getByRole("button", { name: "Renomear conversa Férias 2027" }).waitFor();
+        await page.getByRole("button", { name: "Ações da conversa Férias 2027" }).waitFor();
       }
       await page.waitForTimeout(180);
     }
@@ -1076,10 +1129,7 @@ try {
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-chat-cancel") {
-      const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
-      await search.fill("Normas Internas");
-      await page.locator(".assistant-picker__assistant", { hasText: "Assistente de Normas Internas" }).first().click();
-      await search.fill("");
+      await chooseChatAgent(page, "Assistente de Normas Internas");
       const asked = page.waitForRequest((request) => request.method() === "POST"
         && /\/baboon\/assistants\/available\/\d+\/ask$/.test(new URL(request.url()).pathname));
       await page.getByRole("textbox", { name: "Sua pergunta" }).fill("Qual o prazo de férias?");
@@ -1319,9 +1369,7 @@ try {
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-pending-action") {
-      const search = page.getByRole("searchbox", { name: "Buscar agente ou pasta" });
-      await search.fill("Dúvidas gerais");
-      await page.locator(".assistant-picker__assistant", { hasText: "Dúvidas gerais" }).first().click();
+      await chooseChatAgent(page, "Dúvidas gerais");
       await page.locator(".assistant-conversation__open").first().click();
       await page.locator(".assistant-pending").first().waitFor();
       await page.waitForTimeout(180);

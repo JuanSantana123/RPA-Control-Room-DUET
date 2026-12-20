@@ -523,3 +523,15 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 **Ajuste de backend.** "Testar conexão" lê o ícone na máquina de IA: imagem embutida ou endereço `https` do mesmo host, sem login, até 128 KB, só PNG, JPEG e WebP (SVG não). O Lion confere de novo e guarda a cópia em `baboon_mcp_servers.icon` (migração `b7d3f1a6e294`, coluna opcional). A tela nunca busca imagem em endereço externo. Trocar o endereço ou o comando limpa o ícone até o próximo teste. O campo `icon` da resposta é opcional.
 
 **Limites.** Servidores já cadastrados precisam de um novo teste de conexão para trazer o ícone.
+
+### Conversas e painel Detalhes
+
+**Tela.** Três áreas: agente em lista suspensa com histórico por período (Hoje, Ontem, Últimos 7 dias, Mais antigas) e busca; a conversa no centro; "Detalhes" à direita, fechado até a pessoa abrir. As pastas de agentes continuam num bloco que abre na mesma coluna. Renomear e apagar ficam no menu de cada conversa. Na tela larga o quadro tem a altura da janela e cada área rola sozinha; no estreito as áreas empilham.
+
+**Sugestões.** A conversa vazia mostra primeiro as perguntas prontas do agente. Sem elas, mostra só o que a versão publicada consegue fazer (conhecimento, fonte ou MCP). Sugestão e menu "Ferramentas" só preenchem a caixa, sem apagar o que a pessoa já escreveu; quem envia é a pessoa.
+
+**Ajuste de backend.** Dois campos novos e opcionais para a tela: `AssistantPublicItem.tool_kinds` (só os tipos de ferramenta, sem nome de servidor ou função) e `ConversationDetail.last_run` (estado, início, duração e ferramentas usadas na última pergunta da própria conversa, sem máquina nem erro técnico).
+
+**Evidências.** Casos visuais `assistants-chat-*`, `assistants-acting-chat-*` e `assistants-rename-*`, além de `tests/test_baboon_assistant_runs.py` e `tests/test_baboon_agent_profile.py`.
+
+**Limites.** Sem resposta em partes (streaming) nem consumo de tokens. Falta validar com servidor real e leitor de tela.

@@ -10,20 +10,20 @@
 //   download; aqui só exibimos o que a API devolveu.
 // - Todo texto da IA e das fontes é exibido como texto simples.
 // - Avisos de fonte indisponível aparecem junto da resposta.
-// - Três colunas: assistentes por pasta (pastas dentro de pastas,
-//   busca e recentes), o assistente escolhido com as conversas dele
-//   e a conversa aberta. Abaixo de 1100 px as colunas empilham.
-// - Cada assistente diz quem escreve a resposta: a IA do Lion ou o
-//   código da fonte.
+// - Três áreas: agente e histórico por período à esquerda, a conversa
+//   no centro e "Detalhes" à direita, fechado até a pessoa abrir.
+//   No estreito as áreas empilham.
+// - As sugestões da conversa vazia só preenchem a caixa; quem envia é
+//   a pessoa.
 // - Assistente que age: a ação espera Aprovar ou Negar. Enquanto
 //   espera, não dá para perguntar de novo. Se a ação já venceu ou
 //   já foi decidida (409), recarregamos a conversa do servidor.
 // - Com a chave "Telas novas de Agentes": anexos privados por pedido
-//   (clipe ao lado da pergunta), "Guardar numa base" e as perguntas
-//   prontas do agente na conversa vazia (um clique envia).
+//   (clipe na caixa da pergunta), "Guardar numa base" e as perguntas
+//   prontas do agente na conversa vazia.
 // ============================================================
 
-import { MessageSquarePlus, MessagesSquare, PencilLine, RefreshCw, Send, Square, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpen, ChevronDown, MessageCircle, MessagesSquare, PanelRight, PencilLine, RefreshCw, Search, Square, Wrench } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import { useInteraction } from "../../../context/useInteraction";
@@ -31,30 +31,35 @@ import { useChatAttachments } from "../../../hooks/baboon/useChatAttachments";
 import { useMcpResource } from "../../../hooks/baboon/useMcpResource";
 import { useRunCancel } from "../../../hooks/baboon/useRunCancel";
 import { baboonAssistantsApi } from "../../../services/baboonAssistantsApi";
-import type { AssistantPublicItem, ConversationDetail, MessageAttachment, MessageFile } from "../../../types/baboonAssistants";
+import type { ConversationDetail, MessageAttachment, MessageFile } from "../../../types/baboonAssistants";
 import { getApiErrorMessage, getApiErrorStatus } from "../../../utils/apiErrors";
 import { downloadBlob } from "../../../utils/browserDownload";
-import { Button, IconButton } from "../../ui/Button";
+import { ProductMark } from "../../brand/ProductMark";
+import { Button } from "../../ui/Button";
 import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
 import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
-import { AgentIcon } from "./agentIcons";
+import { AgentActionMenu } from "./agentUi";
 import { AttachButton, IncorporateDialog, PendingAttachments } from "./AssistantChatAttachments";
+import AssistantChatDetails from "./AssistantChatDetails";
+import AssistantChatSidebar from "./AssistantChatSidebar";
 import AssistantFormDialog from "./AssistantFormDialog";
-import { formatAssistantDate } from "./assistantFormat";
 import { MessageBubble, PendingActionCard } from "./AssistantMessageParts";
-import AssistantPicker from "./AssistantPicker";
 import { readRecentAssistants, rememberRecentAssistant } from "./assistantRecents";
+import { chatSuggestions, toolSuggestions, type ChatSuggestion } from "./chatSuggestions";
 
 const QUESTION_LIMIT = 4000;
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
 
-function answeredByText(item: AssistantPublicItem): string {
-    return item.answered_by === "source_code"
-        ? "Quem responde: o código da fonte"
-        : "Quem responde: a IA do Lion";
+const DETAILS_ID = "assistant-chat-details";
+
+const SUGGESTION_ICONS = { knowledge: BookOpen, source: Search, mcp: Wrench, general: MessageCircle } as const;
+
+function SuggestionIcon({ kind }: { kind: ChatSuggestion["kind"] }) {
+    const Icon = SUGGESTION_ICONS[kind];
+    return <Icon size={18} aria-hidden="true" />;
 }
 
 export default function AssistantChatPanel({ newScreens = false }: { newScreens?: boolean }) {
@@ -98,7 +103,9 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
     const [deciding, setDeciding] = useState<"approve" | "deny" | null>(null);
     const [decisionError, setDecisionError] = useState("");
     const [incorporating, setIncorporating] = useState<MessageAttachment | null>(null);
+    const [detailsOpen, setDetailsOpen] = useState(false);
     const endRef = useRef<HTMLDivElement | null>(null);
+    const questionRef = useRef<HTMLTextAreaElement | null>(null);
     const attachments = useChatAttachments(selectedId, false, newScreens);
     const run = useRunCancel();
 
@@ -113,10 +120,13 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
     }, [selectedId]);
 
     useEffect(() => {
-        endRef.current?.scrollIntoView?.({ block: "end" });
+        // Conversa vazia não rola a página.
+        if (conversation?.messages.length || pendingQuestion) endRef.current?.scrollIntoView?.({ block: "end" });
     }, [conversation?.messages.length, pendingQuestion, conversation?.pending_action]);
 
     const pendingAction = conversation?.pending_action ?? null;
+    const blocked = sending || selectedId === null || pendingAction !== null || deciding !== null;
+    const tools = toolSuggestions(selected);
 
     // Uma única releitura por pedido, quando ele vence: o servidor nega
     // sozinho ao ler a conversa. Se o relógio deste computador estiver
@@ -180,8 +190,8 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
         }
     };
 
-    const ask = async (prompt?: string) => {
-        const text = (prompt ?? question).trim();
+    const ask = async () => {
+        const text = question.trim();
         if (!text || sending || attachments.uploading || selectedId === null || pendingAction) return;
         setSending(true);
         setAskError("");
@@ -257,6 +267,27 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
         }
     };
 
+    const fillQuestion = (suggestion: string) => {
+        // O que a pessoa já escreveu não se perde; outra sugestão é trocada.
+        const draft = question.trim();
+        const replaceable = !draft || [...chatSuggestions(selected, newScreens), ...tools].some((item) => item.text.trim() === draft);
+        const text = replaceable ? suggestion : `${question.trimEnd()}\n${suggestion}`.slice(0, QUESTION_LIMIT);
+        setQuestion(text);
+        // A caixa recebe o foco com o cursor no fim, depois de o texto entrar.
+        window.setTimeout(() => {
+            questionRef.current?.focus();
+            questionRef.current?.setSelectionRange(text.length, text.length);
+        }, 0);
+    };
+
+    const startConversation = () => {
+        setConversation(null);
+        setConversationError("");
+        setAskError("");
+        setDecisionError("");
+        questionRef.current?.focus();
+    };
+
     const chooseAssistant = (id: number) => {
         setAssistantId(id);
         setRecentIds(rememberRecentAssistant(id));
@@ -309,109 +340,46 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
     }
 
     const messages = conversation?.messages ?? [];
-    const conversationList = conversations.data ?? [];
 
     return (
         <div className="assistant-chat">
-            <aside className="mcp-panel assistant-chat__picker" aria-labelledby="assistant-chat-picker-title">
-                <PanelHeader
-                    titleId="assistant-chat-picker-title"
-                    title="Agentes"
-                    description={assistants.loading && available.length === 0 ? "Carregando…" : `${available.length} disponíve${available.length === 1 ? "l" : "is"}`}
-                    icon={<AgentIcon name={null} size={18} />}
-                />
-                {assistants.error && (
-                    <FeedbackBanner
-                        tone="error"
-                        title="Agentes desatualizados"
-                        message={assistants.error}
-                        action={{ label: "Tentar de novo", onClick: assistants.reload, busy: assistants.loading }}
-                    />
-                )}
-                {available.length > 0 && (
-                    <AssistantPicker
-                        assistants={available}
-                        selectedId={selectedId}
-                        recentIds={recentIds}
-                        disabled={sending}
-                        onSelect={chooseAssistant}
-                    />
-                )}
-            </aside>
-
-            <section className="mcp-panel assistant-chat__sidebar" aria-labelledby="assistant-chat-list-title">
-                {selected && (
-                    <p className="assistant-chat__path">
-                        {selected.folder_path.length ? selected.folder_path.join(" / ") : "Sem pasta"}
-                    </p>
-                )}
-                <PanelHeader
-                    titleId="assistant-chat-list-title"
-                    title={selected?.name ?? "Agente"}
-                    icon={<AgentIcon name={selected?.icon} size={18} />}
-                />
-                {selected && <p className="assistant-chat__answered">{answeredByText(selected)}</p>}
-                {selected?.description && <p className="assistant-chat__description">{selected.description}</p>}
-                <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={selectedId === null || sending}
-                    onClick={() => { setConversation(null); setAskError(""); setDecisionError(""); }}
-                >
-                    <MessageSquarePlus size={15} aria-hidden="true" />Nova conversa
-                </Button>
-                <h3 className="assistant-chat__label">Conversas com este agente</h3>
-                {conversations.error && (
-                    <FeedbackBanner
-                        tone="error"
-                        title="Conversas desatualizadas"
-                        message={conversations.error}
-                        action={{ label: "Tentar de novo", onClick: conversations.reload, busy: conversations.loading }}
-                    />
-                )}
-                {!conversations.loading && conversationList.length === 0 ? (
-                    <p className="assistant-chat__hint">Nenhuma conversa ainda. Faça a primeira pergunta.</p>
-                ) : (
-                    <ul className="assistant-conversation-list" aria-busy={conversations.loading}>
-                        {conversationList.map((item) => (
-                            <li key={item.id} className={`assistant-conversation${conversation?.id === item.id ? " is-active" : ""}`}>
-                                <button
-                                    type="button"
-                                    className="assistant-conversation__open"
-                                    aria-current={conversation?.id === item.id ? "true" : undefined}
-                                    disabled={sending || openingId !== null}
-                                    onClick={() => void openConversation(item.id)}
-                                >
-                                    <strong>{item.title}</strong>
-                                    <small>{formatAssistantDate(item.updated_at)}</small>
-                                </button>
-                                <IconButton
-                                    label={`Renomear conversa ${item.title}`}
-                                    icon={<PencilLine size={15} aria-hidden="true" />}
-                                    disabled={sending}
-                                    onClick={() => setRenaming({ id: item.id, title: item.title })}
-                                />
-                                <IconButton
-                                    label={`Apagar conversa ${item.title}`}
-                                    icon={<Trash2 size={15} aria-hidden="true" />}
-                                    disabled={sending}
-                                    onClick={() => void removeConversation(item.id, item.title)}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </section>
+            <AssistantChatSidebar
+                agents={available}
+                agentsState={assistants}
+                selected={selected}
+                recentIds={recentIds}
+                conversations={conversations.data ?? []}
+                conversationsState={conversations}
+                activeId={conversation?.id ?? null}
+                busy={sending}
+                opening={openingId !== null}
+                onSelectAgent={chooseAssistant}
+                onNew={startConversation}
+                onOpen={(id) => void openConversation(id)}
+                onRename={(item) => setRenaming({ id: item.id, title: item.title })}
+                onRemove={(item) => void removeConversation(item.id, item.title)}
+            />
 
             <section className="mcp-panel assistant-chat__main" aria-labelledby="assistant-chat-title">
                 <PanelHeader
                     titleId="assistant-chat-title"
-                    title={conversation?.title ?? (selected ? `Nova conversa com ${selected.name}` : "Conversa")}
-                    description={selected?.answered_by === "source_code"
-                        ? "Respostas escritas pelo código da fonte. Confira os arquivos indicados."
-                        : "Respostas baseadas nas fontes do agente. Confira os arquivos citados."}
-                    icon={<MessagesSquare size={18} strokeWidth={1.8} />}
+                    title={conversation?.title ?? "Nova conversa"}
+                    description={selected?.name}
+                    actions={(
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            aria-expanded={detailsOpen}
+                            aria-controls={detailsOpen ? DETAILS_ID : undefined}
+                            onClick={() => setDetailsOpen((value) => !value)}
+                        >
+                            <PanelRight size={16} aria-hidden="true" />Detalhes
+                        </Button>
+                    )}
                 />
+                <div className={`assistant-chat__body${detailsOpen ? " has-details" : ""}`}>
+                {detailsOpen && <AssistantChatDetails id={DETAILS_ID} agent={selected} conversation={conversation} />}
+                <div className="assistant-chat__conversation">
                 {conversationError && (
                     <FeedbackBanner tone="error" title="Conversa não aberta" message={conversationError} onDismiss={() => setConversationError("")} />
                 )}
@@ -421,28 +389,21 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
 
                 <div className="assistant-chat__messages" aria-live="polite" aria-busy={sending || openingId !== null}>
                     {messages.length === 0 && !pendingQuestion ? (
-                        <EmptyState
-                            fill
-                            icon={<MessagesSquare size={20} strokeWidth={1.8} />}
-                            title="Faça uma pergunta"
-                            description="O agente busca nas fontes dele e responde citando os arquivos."
-                            action={newScreens && (selected?.starter_prompts ?? []).length > 0 ? (
-                                <ul className="assistant-starters" aria-label="Perguntas prontas">
-                                    {(selected?.starter_prompts ?? []).map((prompt) => (
-                                        <li key={prompt}>
-                                            <Button
-                                                variant="secondary"
-                                                size="sm"
-                                                disabled={sending || attachments.uploading || pendingAction !== null}
-                                                onClick={() => void ask(prompt)}
-                                            >
-                                                {prompt}
-                                            </Button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : undefined}
-                        />
+                        <div className="assistant-chat-welcome">
+                            <ProductMark product="lion" size={72} />
+                            <h3>Como posso ajudar hoje?</h3>
+                            <p>Escolha uma sugestão ou escreva sua pergunta.</p>
+                            <ul className="assistant-starters" aria-label="Sugestões">
+                                {chatSuggestions(selected, newScreens).map((item) => (
+                                    <li key={item.title}>
+                                        <button type="button" disabled={blocked} onClick={() => fillQuestion(item.text)}>
+                                            <SuggestionIcon kind={item.kind} />
+                                            <span><strong>{item.title}</strong>{item.hint && <small>{item.hint}</small>}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
                     ) : (
                         <ol className="assistant-message-list">
                             {messages.map((message) => (
@@ -493,43 +454,66 @@ export default function AssistantChatPanel({ newScreens = false }: { newScreens?
 
                 {newScreens && <PendingAttachments state={attachments} disabled={sending} />}
                 <form className="assistant-chat__composer" onSubmit={submit}>
-                    {newScreens && (
-                        <AttachButton
-                            id="assistant-chat-attach"
-                            uploading={attachments.uploading}
-                            disabled={sending || selectedId === null || pendingAction !== null || deciding !== null}
-                            onFiles={(files) => void attachments.upload(files)}
-                        />
-                    )}
                     <TextAreaField
+                        ref={questionRef}
                         id="assistant-chat-question"
                         label="Sua pergunta"
                         labelHidden
+                        aria-describedby="assistant-chat-keys"
                         placeholder={pendingAction
                             ? "Aprove ou negue a ação acima para continuar."
-                            : "Escreva sua pergunta. Enter envia; Shift+Enter quebra a linha."}
-                        rows={3}
+                            : "Escreva sua mensagem…"}
+                        rows={2}
                         maxLength={QUESTION_LIMIT}
                         value={question}
-                        disabled={sending || selectedId === null || pendingAction !== null || deciding !== null}
+                        disabled={blocked}
                         onChange={(event) => setQuestion(event.target.value)}
                         onKeyDown={onQuestionKeyDown}
                     />
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        busy={sending}
-                        loadingLabel="Enviando"
-                        disabled={!question.trim() || attachments.uploading || selectedId === null || pendingAction !== null || deciding !== null}
-                    >
-                        <Send size={15} aria-hidden="true" />Enviar
-                    </Button>
-                    {newScreens && sending && (
-                        <Button variant="danger" busy={run.canceling} loadingLabel="Cancelando" onClick={() => void run.cancel()}>
-                            <Square size={14} aria-hidden="true" />Cancelar
+                    <div className="assistant-chat__composer-bar">
+                        {newScreens && (
+                            <AttachButton
+                                id="assistant-chat-attach"
+                                uploading={attachments.uploading}
+                                disabled={blocked}
+                                onFiles={(files) => void attachments.upload(files)}
+                            />
+                        )}
+                        {tools.length > 0 && (
+                            <AgentActionMenu
+                                label="Ferramentas do agente"
+                                trigger={<><Wrench size={16} aria-hidden="true" />Ferramentas<ChevronDown size={15} aria-hidden="true" /></>}
+                                disabled={blocked}
+                                items={tools.map((item) => ({
+                                    label: item.title,
+                                    icon: <SuggestionIcon kind={item.kind} />,
+                                    onSelect: () => fillQuestion(item.text),
+                                }))}
+                            />
+                        )}
+                        <span className="assistant-chat__composer-space" />
+                        {newScreens && sending && (
+                            <Button variant="danger" size="sm" busy={run.canceling} loadingLabel="Cancelando" onClick={() => void run.cancel()}>
+                                <Square size={14} aria-hidden="true" />Cancelar
+                            </Button>
+                        )}
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            className="assistant-chat__send"
+                            aria-label="Enviar"
+                            title="Enviar"
+                            busy={sending}
+                            loadingLabel="Enviando"
+                            disabled={!question.trim() || attachments.uploading || blocked}
+                        >
+                            <ArrowUp size={19} aria-hidden="true" />
                         </Button>
-                    )}
+                    </div>
                 </form>
+                <p id="assistant-chat-keys" className="assistant-chat__keys">Enter para enviar · Shift + Enter para quebrar linha</p>
+                </div>
+                </div>
             </section>
 
             {incorporating && (

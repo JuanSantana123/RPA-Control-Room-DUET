@@ -508,6 +508,8 @@ export interface FavoriteSave {
     favorite: boolean;
 }
 
+export type AssistantToolKind = "knowledge" | "source" | "mcp";
+
 export interface AssistantPublicItem {
     id: number;
     name: string;
@@ -520,6 +522,8 @@ export interface AssistantPublicItem {
     answered_by: AnsweredBy;
     // Tempo total da pergunta neste assistente, em segundos.
     answer_deadline_seconds: number;
+    // Tipos de ferramenta da versão publicada. Lion antigo não manda.
+    tool_kinds?: AssistantToolKind[];
 }
 
 export interface ConversationSummary {
@@ -569,9 +573,18 @@ export interface PendingAction {
     can_approve: boolean;
 }
 
+// Última pergunta da conversa: estado, tempo e ferramentas usadas.
+export interface ConversationRunSummary {
+    status: AssistantRunStatus;
+    started_at: string;
+    duration_ms: number | null;
+    tools: { kind: AssistantRunStepKind; name: string | null }[];
+}
+
 export interface ConversationDetail extends ConversationSummary {
     messages: MessageItem[];
     pending_action: PendingAction | null;
+    last_run?: ConversationRunSummary | null;
 }
 
 export interface AskRequest {

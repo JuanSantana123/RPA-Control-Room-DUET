@@ -3608,6 +3608,19 @@ def autorizar_assistente(db: Session, usuario: User, assistant_id: int) -> Baboo
     raise AssistantServiceError(404, "Agente não encontrado.")
 
 
+def _tipos_de_ferramenta(config: _Config) -> list[str]:
+    """O que o agente pode usar, só por tipo: nomes e ids não saem daqui."""
+
+    tipos = []
+    if config.knowledge_base_ids:
+        tipos.append("knowledge")
+    if config.sources:
+        tipos.append("source")
+    if any(item.get("tools") for item in config.mcp_servers):
+        tipos.append("mcp")
+    return tipos
+
+
 def serializar_assistente_publico(
     db: Session,
     assistente: BaboonAssistant,
@@ -3634,6 +3647,7 @@ def serializar_assistente_publico(
         "icon": assistente.icon,
         # Só as da versão publicada.
         "starter_prompts": list(config.starter_prompts),
+        "tool_kinds": _tipos_de_ferramenta(config),
     }
 
 
@@ -3765,6 +3779,38 @@ def _acao_pendente(conversa: BaboonConversation) -> dict | None:
     }
 
 
+def _ultima_execucao(db: Session, conversa: BaboonConversation) -> dict | None:
+    """Estado, tempo e ferramentas usadas na última pergunta da conversa.
+
+    Quem chama já conferiu que a conversa é da pessoa.
+    """
+
+    linha = (
+        db.query(BaboonAssistantRun)
+        .filter(BaboonAssistantRun.conversation_id == conversa.id)
+        .order_by(BaboonAssistantRun.id.desc())
+        .first()
+    )
+    if linha is None:
+        return None
+    etapas = (
+        db.query(BaboonAssistantRunStep.kind, BaboonAssistantRunStep.name)
+        .filter(
+            BaboonAssistantRunStep.run_id == linha.id,
+            BaboonAssistantRunStep.kind.in_(("fonte", "conhecimento", "mcp", "leitor_pdf")),
+        )
+        .order_by(BaboonAssistantRunStep.id)
+        .all()
+    )
+    return {
+        "status": linha.status,
+        "started_at": linha.started_at.isoformat(),
+        "duration_ms": linha.duration_ms,
+        # dict.fromkeys: cada ferramenta uma vez, na ordem de uso.
+        "tools": [{"kind": tipo, "name": nome} for tipo, nome in dict.fromkeys((e.kind, e.name) for e in etapas)],
+    }
+
+
 def obter_conversa(db: Session, usuario: User, conversation_id: int) -> dict:
     conversa = _conversa_da_pessoa(db, usuario, conversation_id)
     if conversa.is_draft:
@@ -3783,6 +3829,7 @@ def obter_conversa(db: Session, usuario: User, conversation_id: int) -> dict:
         **serializar_conversa_resumo(conversa),
         "messages": [_serializar_mensagem(db, m) for m in mensagens],
         "pending_action": _acao_pendente(conversa),
+        "last_run": _ultima_execucao(db, conversa),
     }
 
 

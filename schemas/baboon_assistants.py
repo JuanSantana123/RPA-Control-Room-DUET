@@ -581,6 +581,8 @@ class AssistantPublicItem(BaseModel):
     answered_by: AnsweredBy = "lion_ai"
     # Tempo total da pergunta neste assistente, em segundos.
     answer_deadline_seconds: int = 150
+    # Tipos de ferramenta da versão publicada, sem nomes nem ids.
+    tool_kinds: list[Literal["knowledge", "source", "mcp"]] = Field(default_factory=list)
 
 
 class ConversationSummary(BaseModel):
@@ -633,9 +635,30 @@ class PendingAction(BaseModel):
     can_approve: bool = True
 
 
+AssistantRunStatus = Literal[
+    "na_fila", "rodando", "aguardando_aprovacao", "concluida", "falhou", "cancelada", "interrompida",
+]
+AssistantRunStepKind = Literal["ia", "fonte", "conhecimento", "aprovacao", "mcp", "leitor_pdf"]
+
+
+class ConversationRunTool(BaseModel):
+    kind: AssistantRunStepKind
+    name: str | None = None
+
+
+class ConversationRunSummary(BaseModel):
+    """Última execução da conversa: sem máquina, erro técnico nem ids."""
+
+    status: AssistantRunStatus
+    started_at: datetime
+    duration_ms: int | None = None
+    tools: list[ConversationRunTool] = Field(default_factory=list)
+
+
 class ConversationDetail(ConversationSummary):
     messages: list[MessageItem]
     pending_action: PendingAction | None = None
+    last_run: ConversationRunSummary | None = None
 
 
 class AskRequest(BaseModel):
@@ -1018,10 +1041,6 @@ class AssistantAuditPage(BaseModel):
 # EXECUÇÕES E OCUPAÇÃO DAS MÁQUINAS
 # ============================================================
 
-AssistantRunStatus = Literal[
-    "na_fila", "rodando", "aguardando_aprovacao", "concluida", "falhou", "cancelada", "interrompida",
-]
-AssistantRunStepKind = Literal["ia", "fonte", "conhecimento", "aprovacao", "mcp", "leitor_pdf"]
 AssistantRunStepStatus = Literal[
     "rodando", "ok", "falhou", "cancelada", "aguardando", "aprovada", "negada", "interrompida",
 ]

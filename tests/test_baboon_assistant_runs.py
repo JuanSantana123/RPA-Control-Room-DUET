@@ -18,6 +18,7 @@ from baboon import assistant_runs as runs
 from baboon import source_remote, sources
 from baboon import assistants_service as service
 from models import BaboonAssistantRun, BaboonAssistantRunStep
+from schemas.baboon_assistants import ConversationDetail
 
 
 def _device(agent_id):
@@ -126,6 +127,34 @@ class AssistantRunsTests(unittest.TestCase):
         [execucao] = self._execucoes()
         fontes = [e for e in self._etapas(execucao.id) if e.kind == "fonte"]
         self.assertEqual([(e.name, e.status) for e in fontes], [("buscar_ferias", "ok")])
+
+    def test_conversa_traz_a_ultima_execucao_da_propria_pessoa(self):
+        def ferramenta(sha, nome, permitidas, texto, config, credencial, timeout=20, executor=None, age=False):
+            for _ in range(2):
+                executor(sha, {"operacao": "ferramenta", "funcao": "buscar_ferias"}, timeout, 1000)
+            return sources.ToolOutput(resultados=[])
+
+        resposta = self._com(
+            self._maquinas(_device(base.MAQUINA)) + [
+                mock.patch.object(service.sources, "executar_ferramenta", ferramenta),
+            ],
+            lambda: self._perguntar(self.ana),
+        )
+        conversa = service.obter_conversa(self.db, self.ana, resposta["conversation"]["id"])
+        ultima = ConversationDetail(**conversa).last_run
+        self.assertEqual(ultima.status, "concluida")
+        self.assertIsNotNone(ultima.duration_ms)
+        # A mesma função chamada duas vezes aparece uma vez; nada de máquina nem erro técnico.
+        self.assertEqual([(t.kind, t.name) for t in ultima.tools], [("fonte", "buscar_ferias")])
+        self.assertEqual(set(conversa["last_run"]), {"status", "started_at", "duration_ms", "tools"})
+
+    def test_conversa_sem_execucao_guardada_fica_sem_resumo(self):
+        resposta = self._perguntar(self.ana)
+        self.db.query(BaboonAssistantRunStep).delete()
+        self.db.query(BaboonAssistantRun).delete()
+        self.db.commit()
+        conversa = service.obter_conversa(self.db, self.ana, resposta["conversation"]["id"])
+        self.assertIsNone(ConversationDetail(**conversa).last_run)
 
     def test_tentativa_em_outra_maquina_fica_registrada(self):
         def executar(conversa, *_a):

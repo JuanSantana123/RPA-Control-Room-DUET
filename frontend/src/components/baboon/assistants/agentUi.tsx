@@ -237,7 +237,13 @@ export interface AgentMenuItem {
     disabled?: boolean;
 }
 
-export function AgentActionMenu({ label, items, disabled }: { label: string; items: AgentMenuItem[]; disabled?: boolean }) {
+export function AgentActionMenu({ label, items, disabled, trigger }: {
+    label: string;
+    items: AgentMenuItem[];
+    disabled?: boolean;
+    // Texto do botão. Sem ele, o botão é o de três pontos.
+    trigger?: ReactNode;
+}) {
     const [open, setOpen] = useState(false);
     const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -258,7 +264,9 @@ export function AgentActionMenu({ label, items, disabled }: { label: string; ite
         const top = menuHeight && below + menuHeight > window.innerHeight - 8
             ? Math.max(8, rect.top - menuHeight - 4)
             : below;
-        setPosition({ top, right: Math.max(8, window.innerWidth - rect.right) });
+        // Perto da borda esquerda, o menu anda para a direita até caber.
+        const widest = window.innerWidth - (menuRef.current?.offsetWidth ?? 0) - 8;
+        setPosition({ top, right: Math.max(8, Math.min(window.innerWidth - rect.right, widest)) });
     }, []);
 
     useLayoutEffect(() => {
@@ -320,26 +328,34 @@ export function AgentActionMenu({ label, items, disabled }: { label: string; ite
         }
     };
 
+    const triggerProps = {
+        "aria-haspopup": "menu" as const,
+        "aria-expanded": open,
+        "aria-controls": open ? menuId : undefined,
+        disabled,
+        onClick: () => setOpen((value) => !value),
+        onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+            if (event.key === "ArrowDown" && !open) {
+                event.preventDefault();
+                setOpen(true);
+            }
+        },
+    };
+
     return (
         <>
-            <IconButton
-                ref={triggerRef}
-                size="sm"
-                label={label}
-                tooltip="Mais ações"
-                icon={<MoreHorizontal size={16} aria-hidden="true" />}
-                aria-haspopup="menu"
-                aria-expanded={open}
-                aria-controls={open ? menuId : undefined}
-                disabled={disabled}
-                onClick={() => setOpen((value) => !value)}
-                onKeyDown={(event) => {
-                    if (event.key === "ArrowDown" && !open) {
-                        event.preventDefault();
-                        setOpen(true);
-                    }
-                }}
-            />
+            {trigger ? (
+                <Button ref={triggerRef} size="sm" variant="ghost" aria-label={label} {...triggerProps}>{trigger}</Button>
+            ) : (
+                <IconButton
+                    ref={triggerRef}
+                    size="sm"
+                    label={label}
+                    tooltip="Mais ações"
+                    icon={<MoreHorizontal size={16} aria-hidden="true" />}
+                    {...triggerProps}
+                />
+            )}
             {open && createPortal(
                 <div
                     ref={menuRef}

@@ -80,6 +80,18 @@ class PerguntasProntasTests(e2._Base):
         self.assertEqual(publico["starter_prompts"], ["Primeira"])
         self.assertTrue(self._admin_item(self.admin, self.assistente)["draft_changed"])
 
+    def test_quem_conversa_ve_so_os_tipos_de_ferramenta(self):
+        tipos = service.serializar_assistente_publico(self.db, self.assistente)["tool_kinds"]
+        self.assertEqual(tipos, ["source"])
+        config = service._Config(
+            instructions="", max_tool_calls=None, answer_deadline_seconds=None, can_act=False,
+            provider=None, sources=[], knowledge_base_ids=[1],
+            mcp_servers=[{"server_id": 9, "tools": ["apagar"], "policies": {}}, {"server_id": 8, "tools": []}],
+        )
+        self.assertEqual(service._tipos_de_ferramenta(config), ["knowledge", "mcp"])
+        config.mcp_servers = [{"server_id": 8, "tools": []}]
+        self.assertEqual(service._tipos_de_ferramenta(config), ["knowledge"])
+
     def test_versao_antiga_sem_os_campos_novos_nao_fica_alterada(self):
         self.assertFalse(self._admin_item(self.admin, self.assistente)["draft_changed"])
         self.assertEqual(service.serializar_assistente_publico(self.db, self.assistente)["starter_prompts"], [])
