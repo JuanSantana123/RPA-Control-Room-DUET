@@ -13,7 +13,7 @@ import {
 // Importa a instância do Axios utilizada pelo Frontend.
 import api from "../services/api";
 import { AuthContext, type AuthUser } from "./auth-context";
-import type { AccessResult, AccessStep, LoginResult, MfaSetup } from "./auth-context";
+import type { AccessResult, AccessStep, EmailCodeState, LoginResult, MfaSetup } from "./auth-context";
 import { classifyLoginError, invalidCredentialsFailure } from "../utils/loginError";
 import { onSessionEnded, sessionEndedNotice } from "../services/sessionEvents";
 import { useSessionActivity } from "../hooks/auth/useSessionActivity";
@@ -75,9 +75,21 @@ export function AuthProvider({
             "password_change_required",
             "mfa_enrollment_required",
             "mfa_required",
+            "email_code_required",
             "recovery_codes_required",
         ];
         return values.find((value) => value === status);
+    };
+
+    const emailCodeState = (data: Record<string, unknown>): EmailCodeState | undefined => {
+        if ((data.next_step ?? data.status) !== "email_code_required") return undefined;
+        return {
+            message: typeof data.message === "string" ? data.message : "",
+            emailHint: typeof data.email_hint === "string" ? data.email_hint : "",
+            emailSent: data.email_sent === true,
+            resendIn: typeof data.resend_in === "number" ? data.resend_in : 0,
+            codeExpiresIn: typeof data.code_expires_in === "number" ? data.code_expires_in : 0,
+        };
     };
 
     const accessError = (error: unknown): string => {
@@ -138,7 +150,7 @@ export function AuthProvider({
             // Verifica se o Backend confirmou o login.
             const nextStep = continuation(response.data.status);
             if (nextStep) {
-                return { ok: true, nextStep };
+                return { ok: true, nextStep, emailCode: emailCodeState(response.data) };
             }
             if (response.data.status !== "success") {
                 return { ok: false, failure: invalidCredentialsFailure() };
@@ -174,6 +186,7 @@ export function AuthProvider({
             recoveryCodes: Array.isArray(response.data.recovery_codes)
                 ? response.data.recovery_codes.filter((value): value is string => typeof value === "string")
                 : undefined,
+            emailCode: emailCodeState(response.data),
         };
     };
 
@@ -219,6 +232,22 @@ export function AuthProvider({
     const verifyMfa = async (code: string): Promise<AccessResult> => {
         try {
             return await finishAccess(await api.post("/auth/mfa/verify", { code }));
+        } catch (error) {
+            return { ok: false, message: accessError(error) };
+        }
+    };
+
+    const verifyEmailCode = async (code: string): Promise<AccessResult> => {
+        try {
+            return await finishAccess(await api.post("/auth/email-code/verify", { code }));
+        } catch (error) {
+            return { ok: false, message: accessError(error) };
+        }
+    };
+
+    const resendEmailCode = async (): Promise<AccessResult> => {
+        try {
+            return await finishAccess(await api.post("/auth/email-code/resend"));
         } catch (error) {
             return { ok: false, message: accessError(error) };
         }
@@ -291,6 +320,8 @@ export function AuthProvider({
                 loadMfaSetup,
                 confirmMfaEnrollment,
                 verifyMfa,
+                verifyEmailCode,
+                resendEmailCode,
                 acknowledgeRecoveryCodes,
                 logout,
                 can,

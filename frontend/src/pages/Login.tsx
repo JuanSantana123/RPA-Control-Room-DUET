@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import {
-  Check, Clock, Copy, Download, Eye, EyeOff, KeyRound, LockKeyhole,
+  Check, Clock, Copy, Download, Eye, EyeOff, KeyRound, LockKeyhole, MailCheck, MailWarning,
   ScanLine, ShieldCheck, UserRound,
 } from "lucide-react";
 import { AccessBrandPanel } from "../components/auth/AccessBrandPanel";
@@ -57,7 +57,7 @@ function PasswordField(props: {
 
 function Progress({ view }: { view: AccessView }) {
   const index = Math.max(0, STEP_ORDER.indexOf(view));
-  const stage = view === "mfa_required" ? 2 : Math.min(index, 3);
+  const stage = view === "mfa_required" || view === "email_code_required" ? 2 : Math.min(index, 3);
   return (
     <div className="access-progress" aria-label={`Etapa ${stage + 1} de 4`}>
       {[0, 1, 2, 3].map((value) => (
@@ -65,6 +65,11 @@ function Progress({ view }: { view: AccessView }) {
       ))}
     </div>
   );
+}
+
+function expiry(seconds: number) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes === 1 ? "1 minuto" : `${minutes} minutos`;
 }
 
 function ErrorMessage({ message }: { message: string }) {
@@ -167,7 +172,7 @@ export default function Login() {
                 </div>
                 <PasswordField id="password-confirmation" label="Confirmar nova senha" value={access.confirmation} onChange={access.setConfirmation} autoComplete="new-password" />
                 <ErrorMessage message={access.errorMessage} />
-                <Button type="submit" variant="primary" size="lg" fullWidth busy={access.isSubmitting} disabled={!access.canChangePassword}>Salvar e ativar 2FA</Button>
+                <Button type="submit" variant="primary" size="lg" fullWidth busy={access.isSubmitting} disabled={!access.canChangePassword}>Salvar e continuar</Button>
               </form>
             </section>
           )}
@@ -205,6 +210,49 @@ export default function Login() {
                     {access.recoveryMode ? "Usar código do autenticador" : "Usar um código de recuperação"}
                   </button>
                 )}
+              </form>
+            </section>
+          )}
+
+          {access.view === "email_code_required" && access.emailCode && (
+            <section className="access-view">
+              <span className="access-eyebrow">Verificação em duas etapas</span>
+              <h2 id="access-title">Confira seu e-mail.</h2>
+              {access.emailCode.emailSent ? (
+                <div className="access-notice access-notice--info" role="status">
+                  <MailCheck size={19} aria-hidden="true" />
+                  <span>
+                    <strong>Código enviado para {access.emailCode.emailHint}</strong>
+                    Digite os 6 números. O código vale por {expiry(access.emailCode.codeExpiresIn)}. Se não achar, olhe a caixa de spam.
+                  </span>
+                </div>
+              ) : (
+                <div className="access-notice" role="status">
+                  <MailWarning size={19} aria-hidden="true" />
+                  <span><strong>O e-mail não saiu</strong>{access.emailCode.message}</span>
+                </div>
+              )}
+              <form onSubmit={access.handleEmailCode} noValidate>
+                <TextField
+                  id="email-code"
+                  label={access.recoveryMode ? "Código de recuperação" : "Código do e-mail"}
+                  value={access.code}
+                  onChange={(event) => access.setCode(access.recoveryMode ? event.target.value.toUpperCase().slice(0, 16) : event.target.value.replace(/\D/g, "").slice(0, 6))}
+                  inputMode={access.recoveryMode ? "text" : "numeric"}
+                  autoComplete={access.recoveryMode ? "off" : "one-time-code"}
+                  leadingIcon={access.recoveryMode ? <KeyRound size={18} /> : <ScanLine size={18} />}
+                  containerClassName={`access-field ${access.recoveryMode ? "" : "access-code"}`}
+                  required
+                  autoFocus
+                />
+                <ErrorMessage message={access.errorMessage} />
+                <Button type="submit" variant="primary" size="lg" fullWidth busy={access.isSubmitting} disabled={access.recoveryMode ? access.code.trim().length < 10 : access.code.length !== 6}>Verificar e continuar</Button>
+                <button type="button" className="access-alternate" disabled={access.resendLeft > 0 || access.isResending} onClick={access.handleResendEmailCode}>
+                  {access.isResending ? "Enviando…" : access.resendLeft > 0 ? `Reenviar código em ${access.resendLeft} s` : "Reenviar código"}
+                </button>
+                <button type="button" className="access-alternate" onClick={() => { access.setRecoveryMode(!access.recoveryMode); access.setCode(""); }}>
+                  {access.recoveryMode ? "Usar o código do e-mail" : "Usar um código de recuperação"}
+                </button>
               </form>
             </section>
           )}

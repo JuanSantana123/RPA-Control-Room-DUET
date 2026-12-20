@@ -16,7 +16,18 @@ export type AccessStep =
     | "password_change_required"
     | "mfa_enrollment_required"
     | "mfa_required"
+    | "email_code_required"
     | "recovery_codes_required";
+
+/** Situação do código enviado por e-mail, como o servidor informou. */
+export interface EmailCodeState {
+    message: string;
+    emailHint: string;
+    /** Há um código válido para digitar. */
+    emailSent: boolean;
+    resendIn: number;
+    codeExpiresIn: number;
+}
 
 export interface MfaSetup {
     secret: string;
@@ -35,17 +46,19 @@ export interface AuthContextValue {
     loadMfaSetup: () => Promise<MfaSetup>;
     confirmMfaEnrollment: (code: string) => Promise<AccessResult>;
     verifyMfa: (code: string) => Promise<AccessResult>;
+    verifyEmailCode: (code: string) => Promise<AccessResult>;
+    resendEmailCode: () => Promise<AccessResult>;
     acknowledgeRecoveryCodes: () => Promise<AccessResult>;
     logout: () => Promise<void>;
 }
 
 export type LoginResult =
-    | { ok: true; nextStep?: AccessStep }
+    | { ok: true; nextStep?: AccessStep; emailCode?: EmailCodeState }
     | { ok: false; failure: LoginFailure };
 
 export type AccessResult =
     | { ok: true; authenticated: true }
-    | { ok: true; authenticated: false; nextStep: AccessStep; recoveryCodes?: string[] }
+    | { ok: true; authenticated: false; nextStep: AccessStep; recoveryCodes?: string[]; emailCode?: EmailCodeState }
     | { ok: false; message: string };
 
 export const AuthContext = createContext<AuthContextValue | undefined>(

@@ -99,7 +99,7 @@ try {
   await page.getByRole("heading", { name: "Proteja sua conta." }).waitFor();
   const newPassword = page.locator("#new-password");
   const confirmation = page.locator("#password-confirmation");
-  const save = page.getByRole("button", { name: "Salvar e ativar 2FA" });
+  const save = page.getByRole("button", { name: "Salvar e continuar" });
 
   for (const [password, repeated] of [
     ["Qa!123abc", "Qa!123abc"],
@@ -125,7 +125,64 @@ try {
   await page.getByRole("heading", { name: "Adicione uma segunda camada." }).waitFor();
   assert.equal(passwordRequests, 2);
   await context.close();
-  console.log("login visual contract: 3 viewports + first access");
+
+  // Segundo passo por e-mail: código, reenvio com espera, erro do servidor e queda do envio.
+  const emailContext = await browser.newContext({ locale: "pt-BR", viewport: { width: 320, height: 720 } });
+  const emailPage = await emailContext.newPage();
+  const emailStep = (overrides = {}) => ({
+    status: "email_code_required", next_step: "email_code_required",
+    message: "Enviamos um código para o seu e-mail.", email_hint: "A***@empresa.test",
+    email_sent: true, resend_in: 2, code_expires_in: 600, ...overrides,
+  });
+  let signedIn = false;
+  let resends = 0;
+  const codes = [];
+  await emailPage.route("**/auth/me", (route) => signedIn
+    ? route.fulfill({ json: { status: "success", user: { id: 1, username: "ana", name: "Ana", is_active: 1, permissions: [] } } })
+    : route.fulfill({ status: 401, json: {} }));
+  await emailPage.route("**/auth/login", (route) => route.fulfill({ json: emailStep() }));
+  await emailPage.route("**/auth/email-code/resend", (route) => {
+    resends += 1;
+    return route.fulfill({ json: emailStep({ email_sent: false, resend_in: 60, message: "Não foi possível enviar o código agora. Avise o administrador." }) });
+  });
+  await emailPage.route("**/auth/email-code/verify", (route) => {
+    codes.push(route.request().postDataJSON().code);
+    if (codes.length === 1) return route.fulfill({ status: 401, json: { detail: "Código inválido ou vencido." } });
+    signedIn = true;
+    return route.fulfill({ json: { status: "success" } });
+  });
+  await emailPage.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
+  await emailPage.locator("#username").fill("ana");
+  await emailPage.locator("#password").fill("Temporary-qa-42!");
+  await emailPage.getByRole("button", { name: "Entrar com segurança" }).click();
+  await emailPage.getByRole("heading", { name: "Confira seu e-mail." }).waitFor();
+  await emailPage.getByText("A***@empresa.test").waitFor();
+  await emailPage.getByText(/10 minutos/).waitFor();
+  assert.equal(await emailPage.getByText(/autenticador/i).count(), 0, "o código por e-mail não fala em autenticador");
+  const resend = emailPage.getByRole("button", { name: /Reenviar código/ });
+  assert.equal(await resend.isDisabled(), true, "o reenvio espera o tempo do servidor");
+  const verify = emailPage.getByRole("button", { name: "Verificar e continuar" });
+  assert.equal(await verify.isDisabled(), true);
+  await emailPage.locator("#email-code").fill("12a34 56");
+  await verify.click();
+  await emailPage.getByRole("alert").getByText("Código inválido ou vencido.").waitFor();
+  await emailPage.getByRole("button", { name: "Reenviar código", exact: true }).click();
+  await emailPage.getByText(/Não foi possível enviar o código agora/).waitFor();
+  assert.equal(resends, 1);
+  assert.equal(await resend.isDisabled(), true, "depois de reenviar, a espera recomeça");
+  assert.equal(await emailPage.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
+  // Sem e-mail, quem guardou códigos de recuperação ainda entra.
+  await emailPage.getByRole("button", { name: "Usar um código de recuperação" }).click();
+  await emailPage.locator("#email-code").fill("ab12-cd34-ef");
+  assert.equal(await emailPage.locator("#email-code").inputValue(), "AB12-CD34-EF");
+  assert.equal(await verify.isDisabled(), false);
+  await emailPage.getByRole("button", { name: "Usar o código do e-mail" }).click();
+  await emailPage.locator("#email-code").fill("654321");
+  await verify.click();
+  await emailPage.waitForURL((url) => url.pathname !== "/login");
+  assert.deepEqual(codes, ["123456", "654321"]);
+  await emailContext.close();
+  console.log("login visual contract: 3 viewports + first access + e-mail code");
 } finally {
   await browser.close();
 }

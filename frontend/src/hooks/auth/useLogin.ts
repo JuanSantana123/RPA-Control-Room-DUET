@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
-import type { AccessStep, MfaSetup } from "../../context/auth-context";
+import type { AccessStep, EmailCodeState, MfaSetup } from "../../context/auth-context";
 
 export type AccessView = "login" | AccessStep;
 
@@ -18,6 +18,10 @@ export function useLogin() {
   const [setup, setSetup] = useState<MfaSetup | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [recoveryAcknowledged, setRecoveryAcknowledged] = useState(false);
+  const [emailCode, setEmailCode] = useState<EmailCodeState | null>(null);
+  const [resendAt, setResendAt] = useState(0);
+  const [resendLeft, setResendLeft] = useState(0);
+  const [isResending, setIsResending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -37,7 +41,27 @@ export function useLogin() {
       .catch(() => setErrorMessage("Não foi possível preparar o autenticador. Entre novamente."));
   }, [auth, setup, view]);
 
-  const moveTo = (nextStep: AccessStep, codes?: string[]) => {
+  // Conta pelo relógio, para a espera não atrasar com a aba em segundo plano.
+  useEffect(() => {
+    if (!resendAt) return;
+    const timer = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setResendLeft(left);
+      if (!left) window.clearInterval(timer);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [resendAt]);
+
+  const showEmailCode = (state?: EmailCodeState) => {
+    if (!state) return;
+    setEmailCode(state);
+    setResendLeft(state.resendIn);
+    setResendAt(Date.now() + state.resendIn * 1000);
+  };
+
+  const moveTo = (nextStep: AccessStep, codes?: string[], email?: EmailCodeState) => {
+    showEmailCode(email);
+    setRecoveryMode(false);
     setErrorMessage("");
     setCode("");
     setView(nextStep);
@@ -52,7 +76,7 @@ export function useLogin() {
     try {
       const result = await auth.login(username.trim(), password);
       if (!result.ok) setErrorMessage(result.failure.message);
-      else if (result.nextStep) moveTo(result.nextStep);
+      else if (result.nextStep) moveTo(result.nextStep, undefined, result.emailCode);
       else navigate("/");
     } finally {
       setIsSubmitting(false);
@@ -71,7 +95,7 @@ export function useLogin() {
         setNewPassword("");
         setConfirmation("");
         if (result.authenticated) navigate("/");
-        else moveTo(result.nextStep, result.recoveryCodes);
+        else moveTo(result.nextStep, result.recoveryCodes, result.emailCode);
       }
     } finally {
       setIsSubmitting(false);
@@ -93,6 +117,36 @@ export function useLogin() {
       else moveTo(result.nextStep, result.recoveryCodes);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleEmailCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const typed = code.trim();
+    if (isSubmitting || isResending || (recoveryMode ? typed.length < 10 : typed.length !== 6)) return;
+    setErrorMessage("");
+    setIsSubmitting(true);
+    try {
+      const result = await auth.verifyEmailCode(typed);
+      if (!result.ok) setErrorMessage(result.message);
+      else if (result.authenticated) navigate("/");
+      else moveTo(result.nextStep, result.recoveryCodes, result.emailCode);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendEmailCode = async () => {
+    if (isSubmitting || isResending || resendLeft > 0) return;
+    setErrorMessage("");
+    setIsResending(true);
+    try {
+      const result = await auth.resendEmailCode();
+      if (!result.ok) setErrorMessage(result.message);
+      else if (result.authenticated) navigate("/");
+      else moveTo(result.nextStep, result.recoveryCodes, result.emailCode);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -124,12 +178,17 @@ export function useLogin() {
     setup,
     recoveryCodes,
     recoveryAcknowledged, setRecoveryAcknowledged,
+    emailCode,
+    resendLeft,
+    isResending,
     errorMessage,
     sessionNotice: auth.sessionNotice,
     isSubmitting,
     handleLogin,
     handlePasswordChange,
     handleMfa,
+    handleEmailCode,
+    handleResendEmailCode,
     handleRecoveryAcknowledgement,
   };
 }
