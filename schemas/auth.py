@@ -11,7 +11,7 @@
 # Não existe registro de endpoints FastAPI neste arquivo.
 # ============================================================
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -35,13 +35,75 @@ class UserCreate(BaseModel):
     """
 
     username: str
-    password: str
+    # Vazia: o Lion gera a senha inicial. Integrações ainda podem informar.
+    password: str | None = None
     name: str
     role_id: int | None = None
     email: str | None = Field(default=None, max_length=254)
     second_factor: Literal["totp", "email"] = "totp"
 
     _valid_email = field_validator("email")(_optional_email)
+
+
+class InitialPasswordRequest(BaseModel):
+    """email = enviar para a pessoa; show = mostrar ao administrador."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    delivery: Literal["email", "show"]
+
+
+class InitialPasswordMailed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    delivery: Literal["email_sent", "email_failed"]
+    email_hint: str
+    expires_in_minutes: int
+
+
+class InitialPasswordShown(BaseModel):
+    """Única resposta que leva a senha, e uma vez só."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    delivery: Literal["shown"]
+    password: str
+    expires_in_minutes: int
+
+
+InitialPasswordResult = Annotated[
+    InitialPasswordMailed | InitialPasswordShown, Field(discriminator="delivery")
+]
+
+
+class InitialPasswordResponse(BaseModel):
+    status: Literal["success"]
+    initial_password: InitialPasswordResult
+
+
+class UserCreatedData(BaseModel):
+    id: int
+    username: str
+    name: str
+    is_active: int
+
+
+class UserCreatedResponse(BaseModel):
+    status: Literal["success"]
+    message: str
+    user: UserCreatedData
+    # None quando a senha veio no pedido.
+    initial_password: InitialPasswordResult | None
+
+
+class UserCreateErrorResponse(BaseModel):
+    status: Literal["error"]
+    message: str
+
+
+UserCreateResponse = Annotated[
+    UserCreatedResponse | UserCreateErrorResponse, Field(discriminator="status")
+]
 
 
 class UserSignInUpdate(BaseModel):

@@ -88,6 +88,8 @@ class User(Base):
     mfa_recovery_codes_hashes = Column(Text, nullable=True)
     mfa_enrolled_at = Column(DateTime, nullable=True)
     password_changed_at = Column(DateTime, nullable=True)
+    # Validade da senha inicial. Preenchida = ainda não fez o primeiro acesso.
+    initial_password_expires_at = Column(DateTime, nullable=True)
 
     # Código de acesso por e-mail. ``email_normalized`` (minúsculas) é a
     # cópia única; ``email`` fica como a pessoa digitou.

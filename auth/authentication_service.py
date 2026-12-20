@@ -29,6 +29,7 @@ from auth.authentication_audit import (
     registrar_login_conta_inativa,
     registrar_login_falho,
     registrar_logout,
+    registrar_senha_inicial_vencida,
     registrar_senha_validada,
     registrar_token_api_emitido,
     registrar_token_api_negado,
@@ -72,8 +73,9 @@ from auth.rate_limit import (
     resetar_rate_limit_autenticacao,
 )
 from auth.email_code_service import start_email_code
+from auth.initial_password_service import initial_password_expired
 from auth.preauth_service import issue_challenge
-from auth.secure_access_service import create_browser_session
+from auth.secure_access_service import INITIAL_PASSWORD_EXPIRED, create_browser_session
 from auth.session_credentials import (
     MOTIVO_LOGOUT,
     MOTIVO_SUBSTITUIDA,
@@ -286,6 +288,13 @@ def gerar_token_api_service(
 
 
    
+    # Senha inicial só serve para a tela, onde a pessoa cria a própria.
+    if usuario.initial_password_expires_at is not None:
+        return {
+            "status": "error",
+            "message": "Entre pela tela do SAVANNAZ e crie sua senha antes de gerar um token.",
+        }
+
     # --------------------------------------------------------
     # VALIDAR PERMISSÃO API:access
     # --------------------------------------------------------
@@ -583,6 +592,11 @@ def fazer_login_service(
         username=request.username,
         ip_origem=ip_origem,
     )
+    # Só quem acertou a senha fica sabendo que ela venceu.
+    if initial_password_expired(usuario):
+        registrar_senha_inicial_vencida(user_id=usuario.id, username=usuario.username)
+        return {"status": "error", "message": INITIAL_PASSWORD_EXPIRED}
+
     # Uma senha correta não cria sessão enquanto houver uma etapa obrigatória.
     proxima_etapa = (
         "password_change" if usuario.must_change_password

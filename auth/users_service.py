@@ -11,7 +11,7 @@
 # do router api/auth.py.
 # ============================================================
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 
 from fastapi import HTTPException
@@ -40,6 +40,12 @@ from auth.security import (
 from auth.rbac_safety import (
     obter_permission_ids_usuario,
     validar_admin_funcional_restante,
+)
+from auth.initial_password_service import (
+    VALID_MINUTES,
+    deliver_initial_password,
+    first_access_state,
+    generate_initial_password,
 )
 from mailer.service import is_ready as email_pronto
 
@@ -285,6 +291,7 @@ def alterar_status_usuario_service(
 def criar_usuario_service(
     request: UserCreate,
     db: Session,
+    usuario_executor: User | None = None,
 ):
     """
     Cria um usuário e, opcionalmente, associa uma Role.
@@ -318,8 +325,11 @@ def criar_usuario_service(
     # passar por todas as validações.
     # --------------------------------------------------------
 
+    # Sem senha no pedido, o Lion gera uma que ninguém escolheu.
+    senha = request.password if request.password is not None else generate_initial_password()
+
     senha_valida, mensagem_erro = validar_politica_senha(
-        request.password
+        senha
     )
 
     if not senha_valida:
@@ -331,7 +341,7 @@ def criar_usuario_service(
     # O bcrypt 5 recusa entradas acima de 72 bytes; por isso o
     # hash só é gerado depois da política de senha aprovada.
     senha_hash = gerar_hash_senha(
-        request.password
+        senha
     )
 
     if request.second_factor == "email" and (not request.email or not email_pronto(db)):
@@ -351,6 +361,9 @@ def criar_usuario_service(
         password_hash=senha_hash,
         name=request.name,
         is_active=1,
+        # A pessoa cria a própria senha no primeiro acesso.
+        must_change_password=1,
+        initial_password_expires_at=datetime.utcnow() + timedelta(minutes=VALID_MINUTES),
     )
 
     db.add(usuario)
@@ -385,15 +398,24 @@ def criar_usuario_service(
     db.commit()
     db.refresh(usuario)
 
+    dados = {
+        "id": usuario.id,
+        "username": usuario.username,
+        "name": usuario.name,
+        "is_active": usuario.is_active,
+    }
+    entrega = None
+    if request.password is None:
+        entrega = deliver_initial_password(
+            db, usuario, senha, usuario_executor,
+            by_email=bool(usuario.email) and email_pronto(db),
+        )
+
     return {
         "status": "success",
         "message": "Usuário criado com sucesso.",
-        "user": {
-            "id": usuario.id,
-            "username": usuario.username,
-            "name": usuario.name,
-            "is_active": usuario.is_active,
-        },
+        "user": dados,
+        "initial_password": entrega,
     }
 
 
@@ -508,6 +530,7 @@ def alterar_senha_usuario_service(
     # Uma redefinição administrativa entrega uma credencial temporária. O
     # próprio titular precisa substituí-la antes de obter uma nova sessão.
     usuario_alvo.must_change_password = 1
+    usuario_alvo.initial_password_expires_at = None
 
     # --------------------------------------------------------
     # REVOGAR SESSÕES E TOKENS EXISTENTES
@@ -604,6 +627,7 @@ def listar_usuarios_service(
     )
 
     resultado = []
+    agora = datetime.utcnow()
 
     for user in usuarios:
 
@@ -643,6 +667,7 @@ def listar_usuarios_service(
                 "is_active": user.is_active,
                 "email": user.email,
                 "second_factor": user.second_factor,
+                "first_access": first_access_state(user, agora),
                 "roles": roles,
             }
         )
@@ -702,6 +727,9 @@ def alterar_forma_de_acesso_service(
 
     anterior = alvo.second_factor
     mudou = (alvo.email, anterior) != (request.email, request.second_factor)
+    if alvo.email != request.email and alvo.initial_password_expires_at is not None:
+        # A senha inicial pode ter ido para o endereço errado: deixa de valer.
+        alvo.initial_password_expires_at = datetime.utcnow()
     alvo.email = request.email
     alvo.email_normalized = request.email.lower() if request.email else None
     alvo.second_factor = request.second_factor

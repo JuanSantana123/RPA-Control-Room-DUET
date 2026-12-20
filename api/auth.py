@@ -51,7 +51,10 @@ from auth.permissions import require_permission
 from auth.security import cookie_secure_habilitado
 
 from schemas.auth import (
+    InitialPasswordRequest,
+    InitialPasswordResponse,
     UserCreate,
+    UserCreateResponse,
     UserStatusUpdate,
     UserPasswordUpdate,
     UserRolesUpdate,
@@ -66,6 +69,7 @@ from schemas.auth import (
     SessionActivityResponse,
 )
 
+from auth.initial_password_service import reissue_initial_password
 from auth.users_service import (
     alterar_forma_de_acesso_service,
     alterar_status_usuario_service,
@@ -202,6 +206,7 @@ def get_db():
 
 @router.post(
     "/users",
+    response_model=UserCreateResponse,
     summary="Criar usuário",
     description=(
         "Cria um novo usuário no Control Room. "
@@ -212,6 +217,7 @@ def get_db():
 )
 def criar_usuario(
     request: UserCreate,
+    response: Response,
     usuario=Depends(
         require_permission(
             "Users",
@@ -226,9 +232,11 @@ def criar_usuario(
     db = SessionLocal()
 
     try:
+        response.headers["Cache-Control"] = "no-store"
         return criar_usuario_service(
             request=request,
             db=db,
+            usuario_executor=usuario,
         )
 
     finally:
@@ -369,6 +377,29 @@ def alterar_status_usuario(
             usuario_executor=usuario,
         )
 
+    finally:
+        db.close()
+
+
+# ============================================================
+# SENHA INICIAL
+# ============================================================
+
+@router.post(
+    "/users/{user_id}/initial-password",
+    response_model=InitialPasswordResponse,
+    summary="Enviar ou mostrar outra senha inicial",
+)
+def emitir_senha_inicial(
+    user_id: int,
+    request: InitialPasswordRequest,
+    response: Response,
+    usuario=Depends(require_permission("Users", "edit")),
+):
+    db = SessionLocal()
+    try:
+        response.headers["Cache-Control"] = "no-store"
+        return reissue_initial_password(db, user_id, request, usuario)
     finally:
         db.close()
 

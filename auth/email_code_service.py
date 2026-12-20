@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import secrets
+from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException
@@ -148,12 +149,12 @@ def _code_message(code: str, minutes: int, locale: str) -> dict[str, str]:
     }
 
 
-def _deliver(db: Session, user: User, code: str, minutes: int) -> str | None:
-    """Envia sem segurar transação. Devolve o motivo controlado da falha."""
+def deliver_to_user(db: Session, user: User, compose: Callable[[str], dict[str, str]]) -> str | None:
+    """Envia no idioma da pessoa, sem segurar transação. Devolve o motivo controlado da falha."""
 
     try:
         server, address = mail_server(db), user.email
-        message = _code_message(code, minutes, effective_locale(db, user))
+        message = compose(effective_locale(db, user))
         db.commit()
         if not address:
             return "address"
@@ -164,9 +165,13 @@ def _deliver(db: Session, user: User, code: str, minutes: int) -> str | None:
     except HTTPException as error:
         return f"settings_{error.status_code}"
     except Exception as error:
-        # O login não pode quebrar nem mostrar detalhe por causa do e-mail.
-        logger.error("Código por e-mail: falha inesperada no envio (%s).", type(error).__name__)
+        # O acesso não pode quebrar nem mostrar detalhe por causa do e-mail.
+        logger.error("E-mail de acesso: falha inesperada no envio (%s).", type(error).__name__)
         return "unexpected"
+
+
+def _deliver(db: Session, user: User, code: str, minutes: int) -> str | None:
+    return deliver_to_user(db, user, lambda locale: _code_message(code, minutes, locale))
 
 
 def _send(db: Session, user: User, challenge: UserAuthChallenge) -> dict:

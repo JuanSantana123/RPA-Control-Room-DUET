@@ -262,6 +262,18 @@ def registrar_codigo_email_nao_enviado(*, user_id: int, username: str, motivo: s
     )
 
 
+def registrar_senha_inicial_vencida(*, user_id: int, username: str) -> None:
+    _registrar_evento_acesso(
+        "Acesso recusado: a senha inicial venceu",
+        event="auth.initial_password.expired",
+        status="failed",
+        action="login",
+        user_id=user_id,
+        username=username,
+        level=logging.WARNING,
+    )
+
+
 def registrar_codigo_recuperacao_usado(*, user_id: int, username: str, restantes: int) -> None:
     _registrar_evento_acesso(
         f"Código de recuperação utilizado no lugar do autenticador "

@@ -42,6 +42,9 @@ from auth.security import gerar_hash_senha, validar_politica_senha, verificar_se
 from models import User, UserAuthChallenge, UserSession
 
 
+INITIAL_PASSWORD_EXPIRED = "A senha inicial venceu. Peça ao administrador para enviar outra."
+
+
 class SecureAccessError(RuntimeError):
     """Erro de negócio seguro para o fluxo anterior à sessão."""
 
@@ -130,6 +133,8 @@ def change_initial_password(
 ) -> tuple[str, str | None]:
     challenge = resolve_challenge(db, challenge_token, expected_phases={"password_change"})
     user = _user_for_challenge(db, challenge)
+    if user.initial_password_expires_at is not None and user.initial_password_expires_at <= datetime.utcnow():
+        raise SecureAccessError(INITIAL_PASSWORD_EXPIRED)
     if new_password != confirmation:
         raise SecureAccessError("As senhas informadas não conferem.")
     valid, message = validar_politica_senha(new_password)
@@ -140,6 +145,7 @@ def change_initial_password(
 
     user.password_hash = gerar_hash_senha(new_password)
     user.must_change_password = 0
+    user.initial_password_expires_at = None
     user.password_changed_at = datetime.utcnow()
     db.query(UserSession).filter(
         UserSession.user_id == user.id,
