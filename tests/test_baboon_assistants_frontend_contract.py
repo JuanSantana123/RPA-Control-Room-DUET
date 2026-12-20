@@ -21,6 +21,15 @@ TYPES_FILE = ROOT / "frontend" / "src" / "types" / "baboonAssistants.ts"
 SERVICE_FILE = ROOT / "frontend" / "src" / "services" / "baboonAssistantsApi.ts"
 
 MODELS = [
+    "AIPriceSave",
+    "AIPriceItem",
+    "AIUsageTokens",
+    "AIUsageCost",
+    "AIUsageTotals",
+    "AIUsageCall",
+    "AIRunUsage",
+    "AIUsageGroup",
+    "AIUsageSummary",
     "ProviderSave",
     "ProviderItem",
     "ProviderModelOption",

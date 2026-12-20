@@ -231,6 +231,8 @@ export interface AssistantSave {
     memory_mode?: MemoryMode | null;
     memory_turns?: number | null;
     fallback_model?: string | null;
+    // Fixo estrito: só o modelo escolhido, sem reservas. Ausente mantém.
+    strict_model?: boolean | null;
     // Na ordem de uso. Ausente mantém; [] tira todos.
     fallback_providers?: FallbackProvider[];
     chat_files_mode?: ChatFilesMode | null;
@@ -331,6 +333,7 @@ export interface AssistantAdminItem {
     memory_mode: MemoryMode;
     memory_turns: number | null;
     fallback_model: string | null;
+    strict_model: boolean;
     fallback_providers: FallbackProvider[];
     chat_files_mode: ChatFilesMode;
     chat_files_base_id: number | null;
@@ -725,6 +728,107 @@ export interface SourceErrorDetail {
 
 export interface AssistantRunDetail extends AssistantRunItem {
     steps: AssistantRunStep[];
+    // Tokens e custo de cada chamada à IA nesta execução.
+    usage?: AIRunUsage | null;
+}
+
+// ------------------------------------------------------------
+// Uso da IA e preços. Valores decimais chegam como texto.
+// ------------------------------------------------------------
+
+export type AIUsageKind = "conversa" | "reserva" | "resumo" | "conserto_json" | "embeddings" | "teste_conexao";
+export type AIUsageOrigin = "medido" | "estimado" | "desconhecido";
+
+export interface AIPriceSave {
+    provider_id: number;
+    model: string;
+    currency: string;
+    input_per_million?: string | null;
+    output_per_million?: string | null;
+    cache_read_per_million?: string | null;
+    cache_write_per_million?: string | null;
+    valid_from?: string | null;
+}
+
+export interface AIPriceItem {
+    id: number;
+    provider_id: number | null;
+    provider_name: string | null;
+    model: string;
+    version: number;
+    currency: string;
+    valid_from: string;
+    created_at: string | null;
+    current: boolean;
+    input_per_million: string | null;
+    output_per_million: string | null;
+    cache_read_per_million: string | null;
+    cache_write_per_million: string | null;
+}
+
+export interface AIUsageTokens {
+    calls: number;
+    input_tokens: number;
+    input_uncached_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+    output_tokens: number;
+    reasoning_tokens: number;
+}
+
+export interface AIUsageCost {
+    currency: string;
+    amount: string;
+}
+
+export interface AIUsageTotals {
+    calls: number;
+    measured: AIUsageTokens;
+    estimated: AIUsageTokens;
+    unknown_calls: number;
+    calls_without_cost: number;
+    costs: AIUsageCost[];
+}
+
+export interface AIUsageCall {
+    id: number;
+    kind: AIUsageKind;
+    attempt: number | null;
+    provider_name: string | null;
+    model_requested: string | null;
+    model_used: string | null;
+    origin: AIUsageOrigin;
+    input_tokens: number | null;
+    input_uncached_tokens: number | null;
+    cache_read_tokens: number | null;
+    cache_write_tokens: number | null;
+    output_tokens: number | null;
+    reasoning_tokens: number | null;
+    cost: string | null;
+    currency: string | null;
+    created_at: string;
+}
+
+export interface AIRunUsage {
+    cost_visible: boolean;
+    calls: AIUsageCall[];
+    totals: AIUsageTotals;
+}
+
+export interface AIUsageGroup {
+    assistant_id: number | null;
+    assistant_name: string | null;
+    provider_name: string | null;
+    model: string | null;
+    totals: AIUsageTotals;
+}
+
+export interface AIUsageSummary {
+    days: number;
+    start: string;
+    end: string;
+    totals: AIUsageTotals;
+    groups: AIUsageGroup[];
 }
 
 export interface AssistantRunPage {

@@ -13,6 +13,7 @@
 # ============================================================
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -1062,6 +1063,112 @@ AssistantRunStepStatus = Literal[
 ]
 
 
+# ============================================================
+# USO DA IA E PREÇOS
+# ============================================================
+
+UsageKind = Literal["conversa", "reserva", "resumo", "conserto_json", "embeddings", "teste_conexao"]
+UsageOrigin = Literal["medido", "estimado", "desconhecido"]
+
+
+class AIPriceSave(BaseModel):
+    """Nova versão do preço por milhão de tokens. Preço vazio fica sem custo, nunca 0."""
+
+    provider_id: int
+    model: str = Field(max_length=80)
+    currency: str = Field(max_length=3)
+    input_per_million: Decimal | str | None = None
+    output_per_million: Decimal | str | None = None
+    cache_read_per_million: Decimal | str | None = None
+    cache_write_per_million: Decimal | str | None = None
+    valid_from: datetime | None = None
+
+
+class AIPriceItem(BaseModel):
+    id: int
+    provider_id: int | None
+    provider_name: str | None
+    model: str
+    version: int
+    currency: str
+    valid_from: datetime
+    created_at: datetime | None
+    current: bool
+    input_per_million: Decimal | None
+    output_per_million: Decimal | None
+    cache_read_per_million: Decimal | None
+    cache_write_per_million: Decimal | None
+
+
+class AIUsageTokens(BaseModel):
+    calls: int
+    input_tokens: int
+    input_uncached_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    output_tokens: int
+    reasoning_tokens: int
+
+
+class AIUsageCost(BaseModel):
+    currency: str
+    amount: Decimal
+
+
+class AIUsageTotals(BaseModel):
+    """Medido e estimado separados; desconhecido só conta a chamada."""
+
+    calls: int
+    measured: AIUsageTokens
+    estimated: AIUsageTokens
+    unknown_calls: int
+    calls_without_cost: int
+    costs: list[AIUsageCost]
+
+
+class AIUsageCall(BaseModel):
+    id: int
+    kind: UsageKind
+    attempt: int | None
+    provider_name: str | None
+    model_requested: str | None
+    model_used: str | None
+    origin: UsageOrigin
+    input_tokens: int | None
+    input_uncached_tokens: int | None
+    cache_read_tokens: int | None
+    cache_write_tokens: int | None
+    output_tokens: int | None
+    reasoning_tokens: int | None
+    cost: Decimal | None
+    currency: str | None
+    created_at: datetime
+
+
+class AIRunUsage(BaseModel):
+    """Custo só para quem vê os preços ('AIConnections:view')."""
+
+    cost_visible: bool
+    calls: list[AIUsageCall]
+    totals: AIUsageTotals
+
+
+class AIUsageGroup(BaseModel):
+    assistant_id: int | None
+    assistant_name: str | None
+    provider_name: str | None
+    model: str | None
+    totals: AIUsageTotals
+
+
+class AIUsageSummary(BaseModel):
+    days: int
+    start: datetime
+    end: datetime
+    totals: AIUsageTotals
+    groups: list[AIUsageGroup]
+
+
 class AssistantRunItem(BaseModel):
     """Uma pergunta a um agente. Nunca traz o texto da pergunta nem da resposta."""
 
@@ -1120,6 +1227,8 @@ class SourceErrorDetail(BaseModel):
 
 class AssistantRunDetail(AssistantRunItem):
     steps: list[AssistantRunStep]
+    # Tokens e custo de cada chamada à IA nesta execução.
+    usage: AIRunUsage | None = None
 
 
 class AssistantRunPage(BaseModel):

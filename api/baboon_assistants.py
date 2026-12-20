@@ -32,9 +32,13 @@ from auth.permissions import get_db, get_usuario_atual, require_permission, usua
 from baboon import ai_access
 from baboon import assistants_service as service
 from baboon import chat_attachments, knowledge_service, sources
-from baboon import mcp_service, pdf_custom, pdf_remote, vector_store_service
+from baboon import mcp_service, pdf_custom, pdf_remote, pricing, usage_report, vector_store_service
 from models import Role, User, VaultCredential
 from schemas.baboon_assistants import (
+    AIPriceItem,
+    AIPriceSave,
+    AIRunUsage,
+    AIUsageSummary,
     ActionResult,
     AdminCapabilities,
     AffectedAgent,
@@ -1551,6 +1555,59 @@ def previa_agentes_afetados(
 
 
 # ============================================================
+# PREÇOS E USO DA IA
+# ============================================================
+
+@router.get(
+    "/admin/ai-prices",
+    response_model=list[AIPriceItem],
+    summary="Listar preços dos modelos",
+    description="Todas as versões; por provedor e modelo, a vigente primeiro. Requer 'AIConnections:view'.",
+)
+def listar_precos_da_ia(
+    provider_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
+):
+    return [AIPriceItem(**p) for p in pricing.listar_precos(db, provider_id)]
+
+
+@router.post(
+    "/admin/ai-prices",
+    response_model=AIPriceItem,
+    status_code=201,
+    summary="Criar nova versão de preço",
+    description="O preço vale para as chamadas daqui para frente; o custo já gravado não muda. Requer 'AIConnections:manage'.",
+)
+def criar_preco_da_ia(
+    payload: AIPriceSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
+):
+    try:
+        preco = pricing.criar_preco(db, usuario, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    [item] = [p for p in pricing.listar_precos(db, preco.provider_id) if p["id"] == preco.id]
+    return AIPriceItem(**item)
+
+
+@router.get(
+    "/admin/ai-usage/summary",
+    response_model=AIUsageSummary,
+    summary="Resumo de uso e custo da IA",
+    description="Medido e estimado separados; sem preço fica sem custo, nunca 0. Requer 'AIConnections:view'.",
+)
+def resumo_de_uso_da_ia(
+    days: int = Query(default=30, ge=1, le=usage_report.MAX_DIAS),
+    assistant_id: int | None = Query(default=None),
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
+):
+    return AIUsageSummary(**usage_report.resumo(db, dias=days, assistant_id=assistant_id))
+
+
+# ============================================================
 # BANCOS DE VETORES (CONHECIMENTO)
 # ============================================================
 
@@ -2020,9 +2077,12 @@ def obter_execucao(
         linha, etapas = service.obter_execucao(db, usuario, run_id)
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    return AssistantRunDetail(**service.serializar_execucao(
+    dados = service.serializar_execucao(
         linha, etapas, pode_cancelar=service.pode_cancelar_execucao(db, usuario, linha),
-    ))
+    )
+    com_custo = ai_access.pode(db, usuario, ai_access.CONEXOES, "view")
+    dados["usage"] = AIRunUsage(**usage_report.uso_da_execucao(db, linha.id, com_custo=com_custo))
+    return AssistantRunDetail(**dados)
 
 
 @router.get(

@@ -1409,6 +1409,8 @@ export default {
   "Anexo incorporado à base": "Attachment added to the collection",
   "Agente alterado": "Agent changed",
   "\"Pode agir\" alterado": "\"Can act\" changed",
+  "\"Fixo estrito\" alterado": "\"Strict fixed\" changed",
+  "Preço de modelo criado": "Model price created",
   "Publicação de agente": "Agent publication",
   "Publicação esperando máquinas": "Publication waiting for machines",
   "Versão entrou no ar": "Version went live",
