@@ -441,7 +441,7 @@ O escopo de reconstrução e validação local do frontend está concluído sem 
 - **Topo:** caminho da página, busca `Ctrl+K` só com páginas que a pessoa pode abrir e troca de tema.
 - **Visão geral:** a tabela de execuções em andamento ganhou o espaçamento padrão das outras tabelas.
 - **Evidência:** casos visuais `shell-rail-*`, `shell-search-*`, `shell-user-menu-*`, `assistants-nav-*` e a matriz visual completa.
-- **Falta validar:** VM real, leitor de tela e as próximas etapas (Ferramentas, Conversas, Detalhes e demais telas).
+- **Falta validar:** VM real, leitor de tela e as etapas seguintes, descritas abaixo.
 
 ## Visão geral reestruturada (2026-12-19)
 
@@ -535,3 +535,10 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 **Evidências.** Casos visuais `assistants-chat-*`, `assistants-acting-chat-*` e `assistants-rename-*`, além de `tests/test_baboon_assistant_runs.py` e `tests/test_baboon_agent_profile.py`.
 
 **Limites.** Sem resposta em partes (streaming) nem consumo de tokens. Falta validar com servidor real e leitor de tela.
+
+### Revisão das demais telas
+
+- **Execuções:** em 1440 px todas as colunas cabem. Em telas menores a tabela rola e as ações ficam presas à direita. O nome da pasta não quebra mais no meio da palavra.
+- **Outras:** respiro na busca de Desenvolvimento, rótulo e ajuda padrão em "Nova subpasta" e no token MCP, campo "Pessoa" alinhado na Auditoria de IA, texto normal no Histórico vazio e um só anel de foco na caixa de mensagem.
+- **Evidência:** a matriz visual agora falha se um botão de ação sair da tabela de Execuções ou se ela precisar rolar em 1440 px ou mais.
+- **Falta validar:** VM real e leitor de tela.

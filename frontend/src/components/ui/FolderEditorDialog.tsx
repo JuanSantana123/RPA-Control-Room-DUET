@@ -126,7 +126,7 @@ export function FolderEditorDialog({
 
                     {isCreate && (
                         <div className="ui-field folder-editor-dialog__destination-field">
-                            <label htmlFor={`${idPrefix}-parent`}>Criar dentro de</label>
+                            <label className="ui-field__label" htmlFor={`${idPrefix}-parent`}>Criar dentro de</label>
                             <PremiumSelect
                                 id={`${idPrefix}-parent`}
                                 value={parentId === null ? "root" : String(parentId)}
@@ -146,7 +146,7 @@ export function FolderEditorDialog({
                                     </option>
                                 ))}
                             </PremiumSelect>
-                            <span className="ui-field__hint">
+                            <span className="ui-field__description">
                                 Crie na raiz ou dentro de qualquer pasta existente.
                             </span>
                         </div>

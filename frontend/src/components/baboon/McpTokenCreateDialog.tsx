@@ -179,7 +179,7 @@ export default function McpTokenCreateDialog({ onCreate, onClose }: McpTokenCrea
                                 <option value="read">{SCOPE_LABELS.read}</option>
                                 <option value="read_execute">{SCOPE_LABELS.read_execute}</option>
                             </PremiumSelect>
-                            <span className="ui-field__hint">
+                            <span className="ui-field__description">
                                 Leitura e execução permite iniciar robôs, se a ferramenta estiver ligada e seu perfil permitir.
                             </span>
                         </div>

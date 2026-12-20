@@ -729,7 +729,9 @@
   transition: border-color 150ms ease;
 }
 .assistant-chat__composer:focus-within { border-color: var(--color-border-focus); box-shadow: var(--shadow-focus); }
-.assistant-chat__composer .ui-textarea.ui-textarea { min-height: 56px; border-color: transparent; background: transparent; box-shadow: none; resize: none; }
+.assistant-chat__composer .ui-textarea.ui-textarea { min-height: 56px; border-color: transparent; background: transparent !important; box-shadow: none; resize: none; }
+/* O foco aparece na caixa inteira; a regra global de textarea usa !important. */
+.assistant-chat__composer .ui-textarea.ui-textarea:focus { border-color: transparent !important; box-shadow: none !important; }
 .assistant-chat__composer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
 .assistant-chat__composer-space { flex: 1 1 auto; }
 .ui-button.assistant-chat__send { width: var(--control-height-md); min-width: 0; padding: 0; }

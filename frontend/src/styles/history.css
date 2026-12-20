@@ -123,7 +123,7 @@
 
 /* ID */
 .history-table th:first-child,
-.history-table td:first-child {
+.history-table td:first-child:not([colspan]) {
     width: 70px;
     color: var(--color-text-secondary);
     font-weight: 600;

@@ -1916,6 +1916,13 @@ try {
         return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
       };
       const horizontalOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+      // Botões da linha de uma execução ficam inteiros dentro da tabela.
+      const tableBox = document.querySelector(".executions-table-wrapper")?.getBoundingClientRect();
+      const cutRowActions = !tableBox || innerWidth < 721 ? 0 : [...document.querySelectorAll(".execution-actions button")]
+        .filter((node) => { const box = node.getBoundingClientRect(); return box.left < tableBox.left - 1 || box.right > tableBox.right + 1; }).length;
+      // Em 1440 px todas as colunas de Execuções cabem sem rolar, para as ações fixas não cobrirem o status.
+      const tableWrapper = document.querySelector(".executions-table-wrapper");
+      const hiddenTableWidth = tableWrapper && innerWidth >= 1440 ? tableWrapper.scrollWidth - tableWrapper.clientWidth : 0;
       const dialogElements = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')];
       const overflowingDialogs = dialogElements
         .filter((element) => visible(element) && element.scrollWidth > element.clientWidth + 1).length;
@@ -2014,6 +2021,8 @@ try {
       });
       return {
         horizontalOverflow,
+        cutRowActions,
+        hiddenTableWidth,
         language: document.documentElement.lang,
         theme: document.documentElement.dataset.theme,
         unlabelledFields: [...document.querySelectorAll("input, select, textarea")]
@@ -2196,7 +2205,7 @@ try {
   await browser.close();
 }
 
-const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false || result.variableHiddenWorks === false);
+const failures = results.filter((result) => result.rendered === false || result.horizontalOverflow || result.cutRowActions || result.hiddenTableWidth > 0 || result.overflowingDialogs || result.modalContractViolations?.length || result.unlabelledFields || result.unnamedButtons || result.visibleNativeFileInputs || result.stackedButtonContent?.length || result.undersizedTargets?.length || result.decorativeHeaderIcons || result.sharedPageHeader === false || result.inconsistentPanelHeaders || result.legacyPanelHeaders || result.executionSummaryGridAligned === false || result.unstyledSearchFields || result.legacyEmptyStates || result.misalignedFillEmptyStates || result.incompleteCompositeTargets?.length || !result.reducedMotionSafe || result.language !== "pt-BR" || result.consoleErrors.length || result.pageErrors.length || result.mobileNavigation === false || result.productContextMatches === false || result.navigationPermissionWorks === false || result.longShellLabelsFit === false || result.rootUploadAvailable === false || result.schedulePolicyWorks === false || result.scheduleRecoveryWorks === false || result.robotFolderCreateWorks === false || result.robotFolderHitAreaWorks === false || result.robotFolderHierarchyWorks === false || result.robotVersionsWorks === false || result.kanbanSpacingWorks === false || result.activityTimelineWorks === false || result.vaultAutomationWorks === false || result.vaultReadOnlyWorks === false || result.libraryFolderHierarchyWorks === false || result.capabilityReadOnlyWorks === false || result.filterNavigationWorks === false || result.executionDetailsWorks === false || result.executionQueueDetailsWorks === false || result.logsExplorerWorks === false || result.agentMaintenanceWorks === false || result.agentMaintenanceEditorWorks === false || result.agentHealthAttentionWorks === false || result.agentCreateErrorPersists === false || result.agentProvisioningWorks === false || result.agentDisplayEditorWorks === false || result.agentAiSettingsWorks === false || result.historyFilterWorks === false || result.baboonAccessOnlyWorks === false || result.variableHiddenWorks === false);
 const report = { results, failures: failures.length };
 await writeFile(path.join(outputDir, "audit.json"), JSON.stringify(report, null, 2), "utf8");
 console.log(JSON.stringify(report, null, 2));

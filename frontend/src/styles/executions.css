@@ -277,7 +277,7 @@
 
 .executions-table thead th {
     height: 43px;
-    padding: 0 18px;
+    padding: 0 10px;
     color: var(--color-text-muted);
     font-size: 10px;
     font-weight: 700;
@@ -291,12 +291,15 @@
 
 .executions-table tbody td {
     height: 68px;
-    padding: 10px 18px;
+    padding: 10px;
     color: var(--color-text-secondary);
     font-size: 12px;
     vertical-align: middle;
     border-bottom: 1px solid var(--color-surface-subtle);
 }
+
+.executions-table tr > :first-child { padding-left: 20px; }
+.executions-table tr > :last-child { padding-right: 20px; }
 
 .executions-table tbody tr:last-child td {
     border-bottom: none;
@@ -387,9 +390,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 5px;
     min-width: 78px;
     padding: 5px 9px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1;
     border-radius: 20px;
@@ -432,7 +436,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 7px;
-    min-width: 150px;
+    min-width: 132px;
 }
 
 .execution-queue-context {
@@ -487,9 +491,24 @@
 
 .execution-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 7px;
+    min-width: 118px;
     white-space: nowrap;
+}
+
+/* As ações ficam presas à direita: a tabela rola por baixo delas. */
+@media (min-width: 721px) {
+    .executions-table tbody tr { background: var(--color-surface); }
+    .executions-table tbody tr:hover { background: var(--color-surface-subtle); }
+    .executions-table th:last-child,
+    .executions-table td:last-child:not([colspan]) {
+        position: sticky;
+        right: 0;
+        border-left: 1px solid var(--color-border-light);
+    }
+    .executions-table td:last-child:not([colspan]) { background: inherit; }
 }
 
 .execution-actions .icon-button {
@@ -995,12 +1014,13 @@
 }
 /* Célula que exibe o caminho da pasta do robô. */
 .execution-folder-cell {
+    min-width: 96px;
     max-width: 220px;
     color: var(--color-text-secondary);
     font-size: 12px;
     line-height: 1.4;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 /* Célula que exibe o usuário responsável pela execução. */

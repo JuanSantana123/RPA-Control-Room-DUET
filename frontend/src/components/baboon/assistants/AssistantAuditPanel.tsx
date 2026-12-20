@@ -164,8 +164,7 @@ export default function AssistantAuditPanel({ showDuration = false }: { showDura
                 </div>
                 <TextField
                     id="assistant-audit-actor"
-                    label="Pessoa"
-                    description="Parte do login."
+                    label="Pessoa (parte do login)"
                     maxLength={150}
                     autoComplete="off"
                     value={draft.actor}
