@@ -13,7 +13,13 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from schemas.email_settings import clean_email
+
+
+def _optional_email(value: str | None) -> str | None:
+    return clean_email(value) if value and value.strip() else None
 
 
 # ============================================================
@@ -32,6 +38,33 @@ class UserCreate(BaseModel):
     password: str
     name: str
     role_id: int | None = None
+    email: str | None = Field(default=None, max_length=254)
+    second_factor: Literal["totp", "email"] = "totp"
+
+    _valid_email = field_validator("email")(_optional_email)
+
+
+class UserSignInUpdate(BaseModel):
+    """E-mail e segundo passo do acesso de um usuário."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    email: str | None = Field(max_length=254)
+    second_factor: Literal["totp", "email"]
+
+    _valid_email = field_validator("email")(_optional_email)
+
+
+class UserSignInData(BaseModel):
+    id: int
+    email: str | None
+    second_factor: Literal["totp", "email"]
+
+
+class UserSignInResponse(BaseModel):
+    status: Literal["success"]
+    message: str
+    user: UserSignInData
 
 
 # ============================================================
@@ -124,6 +157,11 @@ class AuthFlowResponse(BaseModel):
     provisioning_uri: str | None = None
     qr_svg: str | None = None
     recovery_codes: list[str] | None = None
+    # Código por e-mail: para onde foi (mascarado) e os prazos em segundos.
+    email_hint: str | None = None
+    email_sent: bool | None = None
+    resend_in: int | None = None
+    code_expires_in: int | None = None
 
 
 class SessionActivityResponse(BaseModel):

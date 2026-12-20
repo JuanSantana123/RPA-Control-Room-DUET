@@ -11,12 +11,17 @@
 # do router api/auth.py.
 # ============================================================
 
-from sqlalchemy.orm import Session
+from datetime import datetime
 import logging
+
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 from models import (
     User,
     UserRole,
     Role,
+    UserAuthChallenge,
     UserSession,
 )
 from auth.security import (
@@ -33,15 +38,18 @@ from auth.security import (
 # ============================================================
 
 from auth.rbac_safety import (
+    obter_permission_ids_usuario,
     validar_admin_funcional_restante,
 )
+from mailer.service import is_ready as email_pronto
 
 # Emissão centralizada de eventos estruturados de auditoria.
 from core.event_logger import log_event
 from schemas.auth import (
     UserCreate,
-    UserStatusUpdate,
     UserPasswordUpdate,
+    UserSignInUpdate,
+    UserStatusUpdate,
 )
 
 
@@ -326,8 +334,20 @@ def criar_usuario_service(
         request.password
     )
 
+    if request.second_factor == "email" and (not request.email or not email_pronto(db)):
+        return {
+            "status": "error",
+            "message": _EMAIL_NAO_PRONTO if request.email else _EMAIL_OBRIGATORIO,
+        }
+
+    if request.email and _email_em_uso(db, request.email):
+        return {"status": "error", "message": _EMAIL_EM_USO}
+
     usuario = User(
         username=request.username,
+        email=request.email,
+        email_normalized=request.email.lower() if request.email else None,
+        second_factor=request.second_factor,
         password_hash=senha_hash,
         name=request.name,
         is_active=1,
@@ -621,11 +641,103 @@ def listar_usuarios_service(
                 "username": user.username,
                 "name": user.name,
                 "is_active": user.is_active,
+                "email": user.email,
+                "second_factor": user.second_factor,
                 "roles": roles,
             }
         )
 
     return resultado
+
+
+# ============================================================
+# FORMA DE ACESSO (E-MAIL E SEGUNDO PASSO)
+# ============================================================
+
+_EMAIL_OBRIGATORIO = "Informe o e-mail para usar o código por e-mail."
+_EMAIL_NAO_PRONTO = (
+    "Configure e teste o envio em Administração > Configurações > "
+    "E-mail antes de usar o código por e-mail."
+)
+_EMAIL_EM_USO = "Este e-mail já é de outro usuário."
+
+
+def _email_em_uso(db: Session, email: str, exceto: int | None = None) -> bool:
+    consulta = db.query(User.id).filter(User.email_normalized == email.lower())
+    if exceto is not None:
+        consulta = consulta.filter(User.id != exceto)
+    return consulta.first() is not None
+
+
+def alterar_forma_de_acesso_service(
+    user_id: int,
+    request: UserSignInUpdate,
+    db: Session,
+    usuario_executor: User,
+) -> dict:
+    """Troca o e-mail e o segundo passo do acesso.
+
+    O e-mail recebe o código de acesso, então só altera quem já tem
+    todas as permissões do usuário alvo: senão seria um caminho para
+    entrar na conta de alguém com mais acesso.
+    """
+
+    alvo = db.query(User).filter(User.id == user_id).populate_existing().with_for_update().one_or_none()
+    if alvo is None:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado.")
+    if not obter_permission_ids_usuario(alvo, db) <= obter_permission_ids_usuario(usuario_executor, db):
+        raise HTTPException(
+            status_code=403, detail="Você não pode alterar o acesso de quem tem mais permissões que você."
+        )
+    por_email = request.second_factor == "email"
+    if por_email and not request.email:
+        raise HTTPException(status_code=422, detail=_EMAIL_OBRIGATORIO)
+    if request.email and _email_em_uso(db, request.email, exceto=alvo.id):
+        raise HTTPException(status_code=409, detail=_EMAIL_EM_USO)
+    if por_email and alvo.second_factor != "email":
+        if not email_pronto(db):
+            raise HTTPException(status_code=409, detail=_EMAIL_NAO_PRONTO)
+        if alvo.is_active == 1:
+            validar_admin_funcional_restante(db=db, user_id_alvo=alvo.id, role_ids_finais_usuario=set())
+
+    anterior = alvo.second_factor
+    mudou = (alvo.email, anterior) != (request.email, request.second_factor)
+    alvo.email = request.email
+    alvo.email_normalized = request.email.lower() if request.email else None
+    alvo.second_factor = request.second_factor
+    if anterior == "email" and not por_email:
+        # Sair do e-mail nunca deixa a conta só com a senha.
+        alvo.mfa_required = 1
+    if mudou:
+        db.query(UserAuthChallenge).filter(
+            UserAuthChallenge.user_id == alvo.id, UserAuthChallenge.consumed_at.is_(None)
+        ).update({UserAuthChallenge.consumed_at: datetime.utcnow()}, synchronize_session=False)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=_EMAIL_EM_USO) from None
+    if mudou:
+        nomes = {"totp": "aplicativo autenticador", "email": "código por e-mail"}
+        log_event(
+            f"Forma de acesso alterada: {nomes[alvo.second_factor]} (antes: {nomes.get(anterior, anterior)})",
+            event="user.sign_in.updated",
+            category="SECURITY",
+            component="users",
+            status="success",
+            actor_user_id=usuario_executor.id,
+            actor_username=usuario_executor.username,
+            action="update",
+            resource_type="user",
+            resource_id=alvo.id,
+            resource_name=alvo.username,
+            ui_visible=True,
+        )
+    return {
+        "status": "success",
+        "message": "Forma de acesso atualizada.",
+        "user": {"id": alvo.id, "email": alvo.email, "second_factor": alvo.second_factor},
+    }
 
 
 # ============================================================

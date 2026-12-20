@@ -115,6 +115,23 @@ def provisioning_uri(secret: str, username: str, *, issuer: str = "SAVANNAZ Lion
     return f"otpauth://totp/{label}?{query}"
 
 
+def hash_email_code(challenge_id: int, user_id: int, code: str) -> str:
+    """HMAC do código enviado por e-mail, preso a um desafio e a uma pessoa.
+
+    São só seis dígitos: sem a chave do servidor, um hash comum seria
+    descoberto testando o milhão de combinações.
+    """
+
+    _identity_fernet()  # recusa chave ausente ou inválida
+    key = os.environ[IDENTITY_KEY_ENV].strip().encode("ascii")
+    message = f"savannaz:email-code:{challenge_id}:{user_id}:{code}".encode("utf-8")
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def email_code_matches(challenge_id: int, user_id: int, code: str, stored_hash: str) -> bool:
+    return hmac.compare_digest(hash_email_code(challenge_id, user_id, code), stored_hash)
+
+
 def _normalize_recovery_code(code: str) -> str:
     return "".join(character for character in code.upper() if character.isalnum())
 

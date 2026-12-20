@@ -70,6 +70,7 @@ from auth.rate_limit import (
     registrar_falha_autenticacao,
     resetar_rate_limit_autenticacao,
 )
+from auth.email_code_service import start_email_code
 from auth.preauth_service import issue_challenge
 from auth.secure_access_service import create_browser_session
 from auth.session_credentials import (
@@ -584,6 +585,7 @@ def fazer_login_service(
     # Uma senha correta não cria sessão enquanto houver uma etapa obrigatória.
     proxima_etapa = (
         "password_change" if usuario.must_change_password
+        else "email_code" if usuario.second_factor == "email"
         else "mfa_enrollment" if usuario.mfa_required and not usuario.mfa_enabled
         else "mfa_verify" if usuario.mfa_enabled
         else None
@@ -601,6 +603,10 @@ def fazer_login_service(
             "message": "Substitua a senha temporária para continuar.",
             "challenge_token": issue_challenge(db, usuario.id, "password_change"),
         }
+
+    if usuario.second_factor == "email":
+        challenge_token, estado = start_email_code(db, usuario)
+        return {**estado, "challenge_token": challenge_token}
 
     if usuario.mfa_required and not usuario.mfa_enabled:
         return {

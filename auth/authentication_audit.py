@@ -150,6 +150,7 @@ def registrar_senha_validada(*, user_id: int, username: str, proxima_etapa: str)
         "password_change": "troca da senha temporária",
         "mfa_enrollment": "configuração do autenticador",
         "mfa_verify": "código do autenticador",
+        "email_code": "código enviado por e-mail",
     }
     _registrar_evento_acesso(
         f"Senha validada; acesso aguardando {etapas.get(proxima_etapa, proxima_etapa)}",
@@ -221,14 +222,40 @@ def registrar_codigo_mfa_recusado(
 ) -> None:
     """Código do autenticador recusado; informa o contador do desafio."""
 
-    acao = "mfa_enroll" if etapa == "mfa_enrollment" else "mfa_verify"
+    acao = {"mfa_enrollment": "mfa_enroll", "email_code": "email_code_verify"}.get(etapa, "mfa_verify")
+    origem = "enviado por e-mail" if etapa == "email_code" else "do autenticador"
     esgotado = tentativa >= maximo
     _registrar_evento_acesso(
-        f"Código do autenticador recusado (tentativa {tentativa} de {maximo})"
+        f"Código {origem} recusado (tentativa {tentativa} de {maximo})"
         + ("; desafio encerrado, é necessário entrar novamente" if esgotado else ""),
         event="auth.mfa.challenge_exhausted" if esgotado else "auth.mfa.code_rejected",
         status="blocked" if esgotado else "failed",
         action=acao,
+        user_id=user_id,
+        username=username,
+        level=logging.WARNING,
+    )
+
+
+def registrar_codigo_email_enviado(*, user_id: int, username: str) -> None:
+    _registrar_evento_acesso(
+        "Código de acesso enviado por e-mail",
+        event="auth.email_code.sent",
+        status="success",
+        action="email_code_send",
+        user_id=user_id,
+        username=username,
+    )
+
+
+def registrar_codigo_email_nao_enviado(*, user_id: int, username: str, motivo: str) -> None:
+    """``motivo`` é um nome controlado, nunca a resposta do servidor."""
+
+    _registrar_evento_acesso(
+        f"Código de acesso não enviado por e-mail (motivo: {motivo})",
+        event="auth.email_code.send_failed",
+        status="failed",
+        action="email_code_send",
         user_id=user_id,
         username=username,
         level=logging.WARNING,

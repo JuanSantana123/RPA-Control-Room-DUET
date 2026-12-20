@@ -147,7 +147,12 @@ def change_initial_password(
     ).update({UserSession.revoked: 1}, synchronize_session=False)
     registrar_senha_inicial_trocada(user_id=user.id, username=user.username)
 
-    next_phase = "mfa_enrollment" if user.mfa_required and not user.mfa_enabled else "mfa_verify" if user.mfa_enabled else "complete"
+    next_phase = (
+        "email_code" if user.second_factor == "email"
+        else "mfa_enrollment" if user.mfa_required and not user.mfa_enabled
+        else "mfa_verify" if user.mfa_enabled
+        else "complete"
+    )
     if next_phase == "complete":
         consume_challenge(db, challenge)
         return next_phase, create_browser_session(db, user)

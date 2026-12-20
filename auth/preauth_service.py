@@ -75,6 +75,25 @@ def resolve_challenge(
     return challenge
 
 
+def find_challenge_user(db: Session, token: str) -> int:
+    """Dono do desafio, sem travar: quem chama trava a pessoa primeiro."""
+
+    user_id = (
+        db.query(UserAuthChallenge.user_id).filter(UserAuthChallenge.token_hash == _token_hash(token)).scalar()
+    )
+    if user_id is None:
+        raise ChallengeError("Desafio de acesso inválido ou já utilizado.")
+    return user_id
+
+
+def rotate_challenge_token(challenge: UserAuthChallenge) -> str:
+    """Troca só o token do desafio; quem chama confirma a transação."""
+
+    token = secrets.token_urlsafe(32)
+    challenge.token_hash = _token_hash(token)
+    return token
+
+
 def advance_challenge(db: Session, challenge: UserAuthChallenge, phase: str) -> None:
     challenge.phase = phase
     challenge.attempts = 0

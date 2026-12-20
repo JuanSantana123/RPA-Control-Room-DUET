@@ -374,7 +374,9 @@ def validar_admin_funcional_restante(
 
     usuarios_ativos = (
         db.query(User)
-        .filter(User.is_active == 1)
+        # Quem entra por código de e-mail não conta: se o e-mail parar,
+        # alguém com autenticador precisa conseguir entrar e arrumar.
+        .filter(User.is_active == 1, User.second_factor != "email")
         .all()
     )
 
@@ -447,7 +449,8 @@ def validar_admin_funcional_restante(
         status_code=409,
         detail=(
             "Esta alteração não pode ser concluída porque "
-            "deixaria o SAVANNAZ sem nenhum usuário ativo capaz "
-            "de administrar perfis e permissões."
+            "deixaria o SAVANNAZ sem nenhum usuário ativo, com "
+            "aplicativo autenticador, capaz de administrar perfis "
+            "e permissões."
         ),
     )

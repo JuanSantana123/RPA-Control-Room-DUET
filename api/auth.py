@@ -58,6 +58,8 @@ from schemas.auth import (
     UserLogin,
     InitialPasswordChange,
     FirstAccessPasswordValidationError,
+    UserSignInResponse,
+    UserSignInUpdate,
     MfaCodeVerification,
     RecoveryCodesAcknowledgement,
     AuthFlowResponse,
@@ -65,6 +67,7 @@ from schemas.auth import (
 )
 
 from auth.users_service import (
+    alterar_forma_de_acesso_service,
     alterar_status_usuario_service,
     criar_usuario_service,
     alterar_senha_usuario_service,
@@ -91,6 +94,7 @@ from auth.authentication_service import (
     fazer_logout_service,
 )
 from auth.authentication_audit import registrar_desafio_recusado
+from auth.email_code_service import resend_email_code, verify_email_code
 from auth.preauth_service import ChallengeError
 from auth.mfa_security import IdentitySecurityError
 from auth.secure_access_service import (
@@ -106,15 +110,21 @@ from auth.secure_access_service import (
 PREAUTH_COOKIE = "savannaz_auth_challenge"
 
 
-def _set_preauth_cookie(response: Response, value: str) -> None:
+def _set_preauth_cookie(response: Response, value: str, max_age: int = 600) -> None:
     response.set_cookie(
         key=PREAUTH_COOKIE,
         value=value,
-        max_age=600,
+        max_age=max_age,
         httponly=True,
         samesite="lax",
         secure=cookie_secure_habilitado(),
     )
+
+
+def _preauth_max_age(estado: dict) -> int:
+    """O cookie dura o código por e-mail mais dez minutos para pedir outro."""
+
+    return 600 + int(estado.get("code_expires_in") or 0)
 
 
 def _set_session_cookie(response: Response, value: str) -> None:
@@ -364,6 +374,27 @@ def alterar_status_usuario(
 
 
 # ============================================================
+# FORMA DE ACESSO (E-MAIL E SEGUNDO PASSO)
+# ============================================================
+
+@router.patch(
+    "/users/{user_id}/sign-in",
+    response_model=UserSignInResponse,
+    summary="Alterar e-mail e segundo passo do acesso",
+)
+def alterar_forma_de_acesso(
+    user_id: int,
+    request: UserSignInUpdate,
+    usuario=Depends(require_permission("Users", "edit")),
+):
+    db = SessionLocal()
+    try:
+        return alterar_forma_de_acesso_service(user_id, request, db, usuario)
+    finally:
+        db.close()
+
+
+# ============================================================
 # CONSULTAR ROLES DE UM USUÁRIO
 # ============================================================
 
@@ -602,7 +633,7 @@ def fazer_login(
 
         if resultado.get("status") != "success":
             challenge_token = resultado.pop("challenge_token")
-            _set_preauth_cookie(response, challenge_token)
+            _set_preauth_cookie(response, challenge_token, _preauth_max_age(resultado))
             return {
                 **resultado,
                 "next_step": resultado["status"],
@@ -828,6 +859,10 @@ def trocar_senha_inicial(
             _set_session_cookie(response, session_id)
             response.delete_cookie(PREAUTH_COOKIE)
             return {"status": "success", "message": "Senha atualizada com segurança."}
+        if phase == "email_code":
+            estado = resend_email_code(db, challenge_token)
+            _set_preauth_cookie(response, challenge_token, _preauth_max_age(estado))
+            return {**estado, "message": f"Senha atualizada. {estado['message']}"}
         status_value = "mfa_enrollment_required" if phase == "mfa_enrollment" else "mfa_required"
         return {
             "status": status_value,
@@ -920,6 +955,44 @@ def verificar_mfa(
         _set_session_cookie(response, session_id)
         response.delete_cookie(PREAUTH_COOKIE)
         return {"status": "success", "message": "Autenticação concluída com segurança."}
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
+    finally:
+        db.close()
+
+
+@router.post("/email-code/verify", response_model=AuthFlowResponse)
+def verificar_codigo_email(
+    request: MfaCodeVerification,
+    response: Response,
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O acesso expirou. Entre novamente.")
+    db = SessionLocal()
+    try:
+        session_id = verify_email_code(db, challenge_token, request.code)
+        _set_session_cookie(response, session_id)
+        response.delete_cookie(PREAUTH_COOKIE)
+        return {"status": "success", "message": "Autenticação concluída com segurança."}
+    except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
+        raise _challenge_error(error) from None
+    finally:
+        db.close()
+
+
+@router.post("/email-code/resend", response_model=AuthFlowResponse)
+def reenviar_codigo_email(
+    response: Response,
+    challenge_token: str | None = Cookie(default=None, alias=PREAUTH_COOKIE),
+):
+    if not challenge_token:
+        raise HTTPException(status_code=401, detail="O acesso expirou. Entre novamente.")
+    db = SessionLocal()
+    try:
+        estado = resend_email_code(db, challenge_token)
+        _set_preauth_cookie(response, challenge_token, _preauth_max_age(estado))
+        return estado
     except (ChallengeError, SecureAccessError, IdentitySecurityError) as error:
         raise _challenge_error(error) from None
     finally:
