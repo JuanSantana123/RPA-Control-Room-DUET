@@ -120,13 +120,21 @@ class DatabaseMigrationTests(unittest.TestCase):
             config.attributes["connection"] = connection
             action(config, revision)
 
+    def _old_schema_user(self, username):
+        """Insere por SQL: o modelo atual tem colunas que o esquema antigo ainda não tem."""
+        with engine.begin() as connection:
+            return connection.execute(
+                text(
+                    "INSERT INTO users (username, name, password_hash, is_active, "
+                    "must_change_password, mfa_required, mfa_enabled, created_at) VALUES "
+                    "(:username, 'Operator', 'test-only', 1, 0, 1, 0, now()) RETURNING id"
+                ),
+                {"username": username},
+            ).scalar_one()
+
     def test_session_credentials_are_hashed_in_place_and_downgrade_revokes(self):
         self._alembic(command.upgrade, "c4e8a1f6d2b9")
-        with Session(engine) as session:
-            user = User(username="test-operator", name="Operator", password_hash="test-only")
-            session.add(user)
-            session.commit()
-            user_id = user.id
+        user_id = self._old_schema_user("test-operator")
         with engine.begin() as connection:
             connection.execute(
                 text(
@@ -274,9 +282,7 @@ class DatabaseMigrationTests(unittest.TestCase):
         self._alembic(command.downgrade, "e9b4c1d7a350")
         with engine.connect() as connection:
             self.assertNotIn("baboon_assistant_defaults", inspect(connection).get_table_names())
-        with Session(engine) as session:
-            session.add(User(username="ja-usava", name="Operador", password_hash="test-only"))
-            session.commit()
+        self._old_schema_user("ja-usava")
         self._alembic(command.upgrade, "head")
         self.assertEqual(self._lugar_de_leitura(), "lion")
 
