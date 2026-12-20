@@ -90,7 +90,6 @@ function Sidebar({ tree, open, rail, onClose }: SidebarProps) {
         })}
       </nav>
       <div className="sidebar-footer">
-        {tree.settings && <SidebarLink item={tree.settings} rail={rail} onClose={onClose} />}
         <SidebarUserMenu rail={rail} />
       </div>
     </aside>

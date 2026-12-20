@@ -28,8 +28,6 @@ export interface NavigationGroup {
 
 export interface NavigationTree {
   groups: NavigationGroup[];
-  /** Página de configurações de IA, fixa no rodapé do menu. */
-  settings: NavigationItem | null;
 }
 
 const navigationGroups: NavigationGroup[] = [
@@ -65,7 +63,8 @@ const navigationGroups: NavigationGroup[] = [
 export function allowedNavigation(
   can: (permission: string) => boolean,
   agentItems: NavigationItem[],
-  settings: NavigationItem | null,
+  /** Configurações de IA: sempre a última página do grupo de IA. */
+  agentSettings: NavigationItem | null,
 ): NavigationTree {
   const allowed = (item: NavigationItem) => item.permissions.some(can);
   const groups = navigationGroups
@@ -74,10 +73,11 @@ export function allowedNavigation(
       items: [
         ...(group.agentPages ? agentItems : []),
         ...group.items.filter(allowed).map((item) => ({ ...item, children: item.children?.filter(allowed) })),
+        ...(group.agentPages && agentSettings ? [agentSettings] : []),
       ],
     }))
     .filter((group) => group.items.length > 0);
-  return { groups, settings };
+  return { groups };
 }
 
 export function matchesPath(item: NavigationItem, pathname: string): boolean {
@@ -92,16 +92,15 @@ export function navigationTrail(tree: NavigationTree, pathname: string): string[
     const child = item.children?.find((entry) => matchesPath(entry, pathname));
     return [group.label, item.label, child?.label ?? ""].filter(Boolean);
   }
-  return tree.settings && matchesPath(tree.settings, pathname) ? [t("Inteligência artificial"), tree.settings.label] : [];
+  return [];
 }
 
 export interface PageEntry { item: NavigationItem; group: string }
 
 /** Lista corrida de páginas, para a busca. */
 export function listPages(tree: NavigationTree): PageEntry[] {
-  const pages = tree.groups.flatMap((group) => group.items.flatMap((item) => [
+  return tree.groups.flatMap((group) => group.items.flatMap((item) => [
     { item, group: group.label },
     ...(item.children ?? []).map((child) => ({ item: child, group: `${group.label} / ${item.label}` })),
   ]));
-  return tree.settings ? [...pages, { item: tree.settings, group: t("Inteligência artificial") }] : pages;
 }

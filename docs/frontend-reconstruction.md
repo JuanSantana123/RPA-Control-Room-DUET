@@ -574,4 +574,4 @@ atrasado, com fim ainda posterior ao início, não é detectável e continua ace
 
 ### Menu por assunto (2026-12-20)
 
-Execuções e Histórico mostram só robôs e foram para Automação; os agentes de IA têm as próprias execuções no grupo Inteligência artificial. Logs do sistema mostra o Lion inteiro e foi para Administração. O grupo Monitoramento deixou de existir. Endereços, telas e permissões não mudaram; `npm run test:ui-contract` confere os grupos.
+Execuções e Histórico mostram só robôs e foram para Automação; os agentes de IA têm as próprias execuções no grupo Inteligência artificial. Logs do sistema mostra o Lion inteiro e foi para Administração. O grupo Monitoramento deixou de existir. As Configurações de IA saíram do rodapé e são a última página do grupo Inteligência artificial; o rodapé mostra só a pessoa. Endereços, telas e permissões não mudaram; `npm run test:ui-contract` confere os grupos.

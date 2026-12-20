@@ -1163,6 +1163,10 @@ try {
       const expected = ["/agentes", "/agentes/conversas", "/agentes/conhecimento", "/agentes/ferramentas", "/agentes/provedores", "/agentes/execucoes", "/agentes/auditoria", "/agentes/configuracoes"];
       const hrefs = await nav.locator('a[href^="/agentes"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
       if (JSON.stringify(hrefs) !== JSON.stringify(expected)) throw new Error(`Menu dos Agentes diferente do esperado: ${hrefs.join(", ")}`);
+      // As configurações de IA fecham o grupo de IA; o rodapé fica só com a pessoa.
+      const lastOfGroup = await nav.locator("#nav-group-ia a").last().getAttribute("href", { timeout: 5000 });
+      const footerLinks = await nav.locator(".sidebar-footer a").count();
+      if (lastOfGroup !== "/agentes/configuracoes" || footerLinks !== 0) throw new Error(`Configurações de IA fora do grupo: último ${lastOfGroup}, rodapé com ${footerLinks}.`);
       const catalogLink = nav.locator('a[href="/agentes"]');
       if (!(await catalogLink.getAttribute("class"))?.includes("active")) throw new Error("Item Agentes não ficou marcado em /agentes.");
       const toggle = nav.getByRole("button", { name: "Inteligência artificial" });
