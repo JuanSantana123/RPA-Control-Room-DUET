@@ -341,4 +341,3 @@ class SemCreditoTests(unittest.TestCase):
         ):
             with self.subTest(status=status, texto=texto):
                 self.assertEqual(ai_provider._erro_http(status, texto).code, codigo)
-
