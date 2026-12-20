@@ -22,12 +22,14 @@
 // ============================================================
 
 import type {
+    SecondFactor,
     UserAvailableRole,
 } from "../../types/users";
 import PremiumSelect from "../ui/PremiumSelect";
 import { UserRound } from "lucide-react";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/TextField";
+import { SignInFields } from "./SignInFields";
 
 
 // ============================================================
@@ -49,6 +51,12 @@ interface UserCreatePanelProps {
 
     setPassword:
         (value: string) => void;
+
+    email: string;
+    setEmail: (value: string) => void;
+    secondFactor: SecondFactor;
+    setSecondFactor: (value: SecondFactor) => void;
+    emailReady: boolean | null;
 
     roles:
         UserAvailableRole[];
@@ -75,6 +83,11 @@ function UserCreatePanel({
     setName,
     password,
     setPassword,
+    email,
+    setEmail,
+    secondFactor,
+    setSecondFactor,
+    emailReady,
     roles,
     selectedRoleId,
     setSelectedRoleId,
@@ -208,6 +221,15 @@ function UserCreatePanel({
                         </PremiumSelect>
 
                     </div>
+
+                    <SignInFields
+                        idPrefix="new-user"
+                        email={email}
+                        onEmailChange={setEmail}
+                        secondFactor={secondFactor}
+                        onSecondFactorChange={setSecondFactor}
+                        emailReady={emailReady}
+                    />
 
                 </div>
 

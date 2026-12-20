@@ -3,7 +3,7 @@
 // lista. A autoridade continua sendo o servidor.
 import {
   Bot, CalendarClock, FileText, History, KeyRound, LayoutDashboard, LayoutTemplate, Library,
-  Monitor, PlayCircle, ShieldCheck, Sparkles, Users, Variable, Workflow, Wrench, type LucideIcon,
+  Monitor, PlayCircle, Settings, ShieldCheck, Sparkles, Users, Variable, Workflow, Wrench, type LucideIcon,
 } from "lucide-react";
 
 export interface NavigationItem {
@@ -60,6 +60,7 @@ const navigationGroups: NavigationGroup[] = [
     { to: "/vault", label: "Credenciais", permissions: ["Vault:view"], icon: KeyRound },
     { to: "/roles", label: "Perfis de acesso", permissions: ["Roles:view"], icon: ShieldCheck },
     { to: "/users", label: "Usuários", permissions: ["Users:view"], icon: Users },
+    { to: "/settings", label: "Configurações", permissions: ["Settings:view"], icon: Settings },
   ]},
 ];
 

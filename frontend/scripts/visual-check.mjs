@@ -91,6 +91,15 @@ const allCases = [
   { name: "roles-1440-dark", route: "/roles", width: 1440, height: 1000, colorScheme: "dark", authenticated: true },
   { name: "roles-readonly-1440-light", route: "/roles", width: 1440, height: 1000, colorScheme: "light", authenticated: true, roleData: true, readOnlyDomain: "Roles", interaction: "capability-readonly" },
   { name: "users-390-light", route: "/users", width: 390, height: 844, colorScheme: "light", authenticated: true },
+  { name: "users-sign-in-320-light", route: "/users", width: 320, height: 760, colorScheme: "light", authenticated: true, userData: true, emailReady: true, interaction: "user-sign-in" },
+  { name: "users-sign-in-1440-dark", route: "/users", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, userData: true, emailReady: true, interaction: "user-sign-in" },
+  { name: "users-email-not-ready-1440-light", route: "/users", width: 1440, height: 1000, colorScheme: "light", authenticated: true, userData: true, emailReady: false, interaction: "user-email-not-ready" },
+  { name: "settings-email-320-light", route: "/settings", width: 320, height: 760, colorScheme: "light", authenticated: true, emailSettings: "ready" },
+  { name: "settings-email-768-dark", route: "/settings", width: 768, height: 1000, colorScheme: "dark", authenticated: true, emailSettings: "ready" },
+  { name: "settings-email-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", interaction: "email-settings-test" },
+  { name: "settings-email-new-390-dark", route: "/settings", width: 390, height: 844, colorScheme: "dark", authenticated: true, emailSettings: "empty", interaction: "email-settings-new" },
+  { name: "settings-email-new-1440-dark", route: "/settings", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, emailSettings: "empty", interaction: "email-settings-new" },
+  { name: "settings-email-readonly-1440-light", route: "/settings", width: 1440, height: 1000, colorScheme: "light", authenticated: true, emailSettings: "ready", readOnlyDomain: "Settings", interaction: "capability-readonly" },
   { name: "users-readonly-1440-dark", route: "/users", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, userData: true, readOnlyDomain: "Users", interaction: "capability-readonly" },
   { name: "logs-390-light", route: "/logs", width: 390, height: 844, colorScheme: "light", authenticated: true },
   { name: "logs-explorer-1440-dark", route: "/logs", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, interaction: "logs-filter" },
@@ -259,6 +268,25 @@ const cases = requestedCase
   ? allCases.filter((testCase) => testCase.name === requestedCase)
   : allCases;
 
+function emailSettingsMock(testCase) {
+  const ready = testCase.emailSettings === "ready";
+  return {
+    configured: ready, ready,
+    host: ready ? "smtp.office365.com" : "", port: 587, security: "starttls",
+    from_name: ready ? "SAVANNAZ" : "", from_address: ready ? "automacoes@empresa.example" : "",
+    auth_mode: ready ? "oauth" : "password", secret_source: ready ? "credential" : "typed",
+    username: ready ? "automacoes@empresa.example" : "", has_secret: false,
+    credential_id: ready ? 4 : null, credential_username_field: null, credential_secret_field: ready ? "segredo" : null,
+    oauth_token_url: ready ? "https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/oauth2/v2.0/token" : "",
+    oauth_client_id: ready ? "11111111-1111-1111-1111-111111111111" : "",
+    oauth_scope: ready ? "https://outlook.office365.com/.default" : "",
+    code_minutes: 10, code_attempts: 5, resend_seconds: 60,
+    tested_at: ready ? "2026-09-26T18:30:00Z" : null, updated_at: ready ? "2026-09-26T18:29:00Z" : null,
+    users_by_email: ready ? 3 : 0,
+    credentials: [{ id: 4, name: "E-mail da ferramenta", fields: ["usuario", "segredo"] }],
+  };
+}
+
 function expectedProductForRoute(route) {
   if (route === "/login" || /\/development\/\d+\/studio/.test(route)) return null;
   if (route.startsWith("/devices") || route.startsWith("/agents")) return "cheetah";
@@ -317,6 +345,7 @@ try {
     let executionsFail = testCase.interaction === "dashboard-partial-first";
     let dashboardStatus = 503;
     let sessionReplaced = false;
+    let emailSaved = null;
     // Conta conectada no servidor simulado: 0 é sem sessão.
     let viewer = 1;
     const mockApi = async (route) => {
@@ -336,10 +365,14 @@ try {
           "Assistants:use", "Assistants:create", "Assistants:manage", "Assistants:audit", "Assistants:act",
           "AITools:view", "AITools:create", "AITools:manage", "AIConnections:view", "AIConnections:manage",
           "Variables:view", "Variables:create", "Variables:edit", "Variables:delete", "Variables:reveal",
+          "Settings:view", "Settings:manage",
         ].filter((permission) => {
           // As permissões do Baboon só entram nos casos do Baboon, para não mudar o menu dos demais.
           if (/^MCP:/.test(permission) && !testCase.baboonData) return false;
           if (/^(?:Assistants|AITools|AIConnections):/.test(permission) && !testCase.assistantData) return false;
+          // Configurações só nos casos da tela /settings, pelo mesmo motivo.
+          if (/^Settings:/.test(permission) && !testCase.emailSettings) return false;
+          if (testCase.readOnlyDomain === "Settings" && permission === "Settings:manage") return false;
           // Variáveis só nos casos da tela /variables, para não mudar o menu dos demais.
           if (/^Variables:/.test(permission) && testCase.variableData === undefined) return false;
           if (testCase.readOnlyDomain === "Variables" && /^Variables:(?:create|edit|delete|reveal)$/.test(permission)) return false;
@@ -498,8 +531,18 @@ try {
               ? testCase.roleData ? [{ id: 1, resource: "Robots", action: "view" }] : []
             : pathname === "/roles"
               ? testCase.roleData ? [{ id: 7, name: "Operação assistida", description: "Consulta execuções e dispositivos sem alterar configurações." }] : []
+            : pathname === "/settings/email/status"
+              ? { ready: testCase.emailReady ?? true }
+            : pathname === "/settings/email/test"
+              ? { status: "success", message: "E-mail de teste enviado.", tested_at: "2026-09-26T18:40:00Z" }
+            : pathname === "/settings/email"
+              ? method === "PUT"
+                ? (emailSaved = { ...emailSettingsMock(testCase), ...JSON.parse(route.request().postData() || "{}"), configured: true, ready: false, has_secret: true, tested_at: null })
+                : emailSaved ?? emailSettingsMock(testCase)
+            : /^\/auth\/users\/\d+\/sign-in$/.test(pathname)
+              ? { status: "success", message: "Forma de acesso atualizada.", user: { id: 12, email: "ana@empresa.example", second_factor: "totp" } }
             : pathname === "/auth/users"
-              ? testCase.userData ? [{ id: 12, username: "ana.operacao", name: "Ana Operação", is_active: 1, roles: [{ id: 7, name: "Operação assistida" }] }] : []
+              ? testCase.userData ? [{ id: 12, username: "ana.operacao", name: "Ana Operação", is_active: 1, email: "ana@empresa.example", second_factor: "email", roles: [{ id: 7, name: "Operação assistida" }] }] : []
             : pathname === "/executions"
               ? { status: "success", total: testCase.forceEmpty ? 0 : 1, queue_warning_seconds: 900, executions: testCase.forceEmpty ? [] : [{ id: 142, source_type: "robot", robot_id: 9, robot_version: 3, project_id: null, robot_name: "Conciliação financeira", filename: "conciliacao.zip", folder_name: "Financeiro / Fechamento", user_id: 1, username: "operador", user_name: "Operador SAVANNAZ", agent_id: "runner-03", agent_name: "Financeiro 03", schedule_id: null, schedule_run_id: null, pid: testCase.queueData ? null : 4872, status: testCase.queueData ? "queued" : "running", priority: testCase.queueData ? "urgent" : "normal", queued_at: testCase.queueData ? "2026-09-26T10:00:00Z" : null, queue_position: testCase.queueData ? 1 : null, queue_wait: testCase.queueData ? { reason: "agent_busy", execution_id: 139, execution_active: false } : null, started_at: testCase.queueData ? null : "2026-09-26T14:45:00Z", finished_at: null, error_message: null }] }
               : pathname === "/executions/history"
@@ -1899,6 +1942,12 @@ try {
           && await page.getByRole("button", { name: /Nova variável|Editar |Excluir |Revelar valor/ }).count() === 0
           && await page.getByLabel("Valor escondido").isVisible();
       }
+      if (testCase.readOnlyDomain === "Settings") {
+        await page.getByRole("heading", { name: "Servidor de envio" }).waitFor();
+        capabilityReadOnlyWorks = await page.getByText("Somente leitura", { exact: true }).count() === 1
+          && await page.locator("#email-host").isDisabled()
+          && await page.getByRole("button", { name: /^Salvar|Enviar teste/ }).count() === 0;
+      }
       if (testCase.readOnlyDomain === "Users") {
         await page.getByText("Ana Operação", { exact: true }).waitFor();
         const search = page.getByRole("searchbox", { name: "Pesquisar usuários" });
@@ -1908,7 +1957,7 @@ try {
         const userFilterWorks = await page.getByText("Ana Operação", { exact: true }).isVisible();
         capabilityReadOnlyWorks = userFilterWorks
           && await page.getByText("Somente leitura", { exact: true }).count() >= 1
-          && await page.getByRole("button", { name: /Editar perfis|Alterar senha|Excluir|Desativar|Ativar/ }).count() === 0
+          && await page.getByRole("button", { name: /Editar perfis|Alterar senha|Forma de acesso|Excluir|Desativar|Ativar/ }).count() === 0
           && await page.getByText("Consulta", { exact: true }).isVisible();
       }
       await page.waitForTimeout(180);
@@ -2147,6 +2196,59 @@ try {
       if (width > 80) throw new Error(`menu não encolheu: ${width}`);
       const unnamed = await page.locator("#primary-navigation .nav-item").evaluateAll((items) => items.filter((item) => !item.textContent?.trim() || !item.getAttribute("title")).length);
       if (unnamed) throw new Error(`${unnamed} itens sem nome no menu encolhido`);
+    }
+    if (testCase.interaction === "user-sign-in") {
+      await page.getByText("Código por e-mail · ana@empresa.example").waitFor();
+      await page.getByRole("button", { name: "Forma de acesso" }).click();
+      await page.getByRole("heading", { name: "Forma de acesso" }).waitFor();
+      const email = page.locator("#edit-user-sign-in-email");
+      if (await email.inputValue() !== "ana@empresa.example") throw new Error("O painel não trouxe o e-mail atual.");
+      await email.fill("");
+      await page.getByRole("button", { name: "Salvar forma de acesso" }).click();
+      await page.getByText("Informe o e-mail que vai receber o código.").waitFor();
+      await email.fill("ana@empresa.example");
+      const sent = page.waitForRequest((request) => request.method() === "PATCH" && request.url().endsWith("/auth/users/12/sign-in"));
+      await page.getByRole("button", { name: "Salvar forma de acesso" }).click();
+      const body = (await sent).postDataJSON();
+      if (body.email !== "ana@empresa.example" || body.second_factor !== "email") throw new Error("A forma de acesso foi enviada errada.");
+      await page.getByText("Forma de acesso de Ana Operação atualizada.").waitFor();
+      await page.getByRole("button", { name: "Forma de acesso" }).click();
+      await page.getByRole("heading", { name: "Forma de acesso" }).scrollIntoViewIfNeeded();
+    }
+    if (testCase.interaction === "user-email-not-ready") {
+      await page.getByText(/configure e teste o envio em Administração/).first().waitFor();
+      await page.getByRole("combobox", { name: "Segundo passo do login" }).click();
+      const option = page.getByRole("option", { name: "Código por e-mail" });
+      await option.waitFor();
+      if (await option.getAttribute("aria-disabled") !== "true" && await option.isEnabled()) throw new Error("Sem envio pronto, a opção por e-mail deveria estar bloqueada.");
+      await page.keyboard.press("Escape");
+    }
+    if (testCase.interaction === "email-settings-test") {
+      await page.getByText("3 pessoas entram com código por e-mail.", { exact: false }).waitFor();
+      await page.locator("#email-test-to").fill("pessoa@empresa.example");
+      await page.getByRole("button", { name: "Enviar teste" }).click();
+      await page.getByText("E-mail de teste enviado.").first().waitFor();
+      // Com mudança sem salvar, o teste provaria a configuração antiga.
+      await page.locator("#email-from-name").fill("Outro nome");
+      if (await page.getByRole("button", { name: "Enviar teste" }).isEnabled()) throw new Error("O teste deveria esperar o salvamento.");
+    }
+    if (testCase.interaction === "email-settings-new") {
+      await page.getByText("Envio não configurado", { exact: true }).waitFor();
+      const choose = async (label, name) => {
+        await page.getByRole("combobox", { name: label }).click();
+        await page.getByRole("option", { name }).click();
+      };
+      await choose("Provedor", "Gmail");
+      if (await page.locator("#email-host").inputValue() !== "smtp.gmail.com") throw new Error("O modelo Gmail não preencheu o servidor.");
+      await page.locator("#email-from-address").fill("robo@empresa.example");
+      await page.locator("#email-username").fill("robo@empresa.example");
+      await page.locator("#email-secret").fill("valor-de-teste");
+      const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/settings/email"));
+      await page.getByRole("button", { name: "Salvar configuração" }).click();
+      const body = (await sent).postDataJSON();
+      if (body.host !== "smtp.gmail.com" || body.port !== 587 || body.auth_mode !== "password" || body.secret !== "valor-de-teste" || "credentials" in body) throw new Error("A configuração foi enviada errada.");
+      await page.getByText("Falta testar o envio", { exact: true }).waitFor();
+      if (await page.locator("#email-secret").inputValue() !== "") throw new Error("A senha ficou na tela depois de salvar.");
     }
     if (testCase.interaction === "shell-search") {
       await page.keyboard.press("Control+k");

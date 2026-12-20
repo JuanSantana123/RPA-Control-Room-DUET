@@ -10,6 +10,7 @@
 @import "./styles/variables.css";
 @import "./styles/roles.css";
 @import "./styles/users.css";
+@import "./styles/settings.css";
 @import "./styles/logs.css";
 @import "./styles/baboon.css";
 @import "./styles/theme-overrides.css";

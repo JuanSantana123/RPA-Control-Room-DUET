@@ -57,6 +57,8 @@ import UserRolesEditPanel
 import UserPasswordPanel
     from "../components/users/UserPasswordPanel";
 
+import UserSignInPanel
+    from "../components/users/UserSignInPanel";
 import UsersTable
     from "../components/users/UsersTable";
 
@@ -71,6 +73,7 @@ import {
 import {
     useUserPassword,
 } from "../hooks/users/useUserPassword";
+import { useUserSignIn } from "../hooks/users/useUserSignIn";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 
@@ -122,6 +125,10 @@ function Users() {
 
         password,
         setPassword,
+        email,
+        setEmail,
+        secondFactor,
+        setSecondFactor,
 
         roles,
 
@@ -190,6 +197,12 @@ function Users() {
     // o comportamento anterior: se o usuário removido estiver
     // com suas Roles em edição, o modo de edição é encerrado.
     // ========================================================
+
+    const {
+        signInUser, startSignInEdit, cancelSignInEdit, saveSignIn,
+        signInEmail, setSignInEmail, signInFactor, setSignInFactor,
+        savingSignIn, emailReady,
+    } = useUserSignIn({ setError, setSuccess, reloadUsers: carregarUsuarios });
 
     const handleDeleteUser =
         async (
@@ -285,6 +298,11 @@ function Users() {
                         setPassword={
                             setPassword
                         }
+                        email={email}
+                        setEmail={setEmail}
+                        secondFactor={secondFactor}
+                        setSecondFactor={setSecondFactor}
+                        emailReady={emailReady}
                         roles={
                             roles
                         }
@@ -358,6 +376,20 @@ function Users() {
 
             )}
 
+            {canEditUsers && signInUser !== null && (
+                <UserSignInPanel
+                    user={signInUser}
+                    email={signInEmail}
+                    setEmail={setSignInEmail}
+                    secondFactor={signInFactor}
+                    setSecondFactor={setSignInFactor}
+                    emailReady={emailReady}
+                    saving={savingSignIn}
+                    onCancel={cancelSignInEdit}
+                    onSave={saveSignIn}
+                />
+            )}
+
 
             {/* ==================================================
                 LISTA DE USUÁRIOS
@@ -387,6 +419,7 @@ function Users() {
                         onChangePassword={
                             iniciarAlteracaoSenha
                         }
+                        onEditSignIn={startSignInEdit}
                         onDelete={
                             handleDeleteUser
                         }

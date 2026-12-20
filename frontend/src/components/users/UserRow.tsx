@@ -45,6 +45,8 @@ interface UserRowProps {
     onChangePassword:
         (user: User) => void;
 
+    onEditSignIn: (user: User) => void;
+
     onDelete:
         (userId: number) => void | Promise<void>;
 
@@ -63,6 +65,7 @@ function UserRow({
     user,
     onEditRoles,
     onChangePassword,
+    onEditSignIn,
     onDelete,
     onChangeStatus,
 }: UserRowProps) {
@@ -101,6 +104,11 @@ function UserRow({
 
                         <span className="users-identity-username">
                             @{user.username}
+                        </span>
+
+                        <span className="users-identity-username" title={user.email ?? undefined}>
+                            {user.second_factor === "email" ? "Código por e-mail" : "Autenticador"}
+                            {user.email ? ` · ${user.email}` : ""}
                         </span>
 
                     </div>
@@ -217,6 +225,16 @@ function UserRow({
                             Alterar senha
                         </Button>
 
+                    )}
+
+                    {canEdit && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => onEditSignIn(user)}
+                        >
+                            Forma de acesso
+                        </Button>
                     )}
 
 

@@ -168,3 +168,10 @@ def test_devices_route_keeps_the_old_address_as_redirect():
     sidebar = (root / "components" / "navigation" / "navigationModel.ts").read_text(encoding="utf-8")
     assert 'to: "/devices"' in sidebar
     assert 'to: "/agents"' not in sidebar
+
+
+def test_settings_page_opens_on_reload_without_shadowing_its_api():
+    from core.frontend_assets import SPA_NAVIGATION_PATHS
+
+    assert SPA_NAVIGATION_PATHS.match("/settings")
+    assert not SPA_NAVIGATION_PATHS.match("/settings/email")

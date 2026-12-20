@@ -42,6 +42,7 @@ import { useInteraction } from "../../context/useInteraction";
 import { useAuth } from "../../context/useAuth";
 
 import type {
+    SecondFactor,
     User,
     UserAvailableRole,
 } from "../../types/users";
@@ -120,6 +121,9 @@ export function useUsersData() {
     // ========================================================
     // ROLES DISPONÍVEIS
     // ========================================================
+
+    const [email, setEmail] = useState("");
+    const [secondFactor, setSecondFactor] = useState<SecondFactor>("totp");
 
     const [
         roles,
@@ -299,6 +303,11 @@ export function useUsersData() {
                 return;
             }
 
+            if (secondFactor === "email" && !email.trim()) {
+                setError("Informe o e-mail que vai receber o código.");
+                return;
+            }
+
 
             try {
 
@@ -320,6 +329,9 @@ export function useUsersData() {
                                     : Number(
                                         selectedRoleId
                                     ),
+
+                            email: email.trim() || null,
+                            second_factor: secondFactor,
                         }
                     );
 
@@ -337,6 +349,8 @@ export function useUsersData() {
                     setUsername("");
                     setName("");
                     setPassword("");
+                    setEmail("");
+                    setSecondFactor("totp");
 
 
                     await carregarUsuarios();
@@ -526,6 +540,10 @@ export function useUsersData() {
 
         password,
         setPassword,
+        email,
+        setEmail,
+        secondFactor,
+        setSecondFactor,
 
         roles,
 

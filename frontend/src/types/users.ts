@@ -21,6 +21,9 @@
 // ROLE ASSOCIADA AO USUÁRIO
 // ============================================================
 
+/** Segundo passo do login: aplicativo autenticador ou código por e-mail. */
+export type SecondFactor = "totp" | "email";
+
 export interface UserRole {
     id: number;
     name: string;
@@ -36,6 +39,8 @@ export interface User {
     username: string;
     name: string;
     is_active: number;
+    email?: string | null;
+    second_factor?: SecondFactor;
     roles: UserRole[];
 }
 

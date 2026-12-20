@@ -20,6 +20,7 @@ const Vault = lazy(() => import("./pages/Vault"));
 const Variables = lazy(() => import("./pages/Variables"));
 const Roles = lazy(() => import("./pages/Roles"));
 const Users = lazy(() => import("./pages/Users"));
+const Settings = lazy(() => import("./pages/Settings"));
 const Templates = lazy(() => import("./pages/Templates"));
 const Baboon = lazy(() => import("./pages/Baboon"));
 const BaboonAssistants = lazy(() => import("./pages/BaboonAssistants"));
@@ -81,6 +82,7 @@ function App() {
               <Route path="/vault" element={<LazyPage><Vault /></LazyPage>} />
               <Route path="/roles" element={<LazyPage><Roles /></LazyPage>} />
               <Route path="/users" element={<LazyPage><Users /></LazyPage>} />
+              <Route path="/settings" element={<LazyPage><Settings /></LazyPage>} />
               <Route path="/templates" element={<LazyPage><Templates /></LazyPage>} />
               <Route path="/baboon" element={<BaboonHome />} />
               <Route path="/baboon/mcp" element={<LazyPage><Baboon /></LazyPage>} />

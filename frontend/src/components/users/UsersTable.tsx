@@ -59,6 +59,8 @@ interface UsersTableProps {
     onChangePassword:
         (user: User) => void;
 
+    onEditSignIn: (user: User) => void;
+
     onDelete:
         (userId: number) => void | Promise<void>;
 
@@ -78,6 +80,7 @@ function UsersTable({
     loading,
     onEditRoles,
     onChangePassword,
+    onEditSignIn,
     onDelete,
     onChangeStatus,
 }: UsersTableProps) {
@@ -93,6 +96,7 @@ function UsersTable({
             const matchesSearch = !term || [
                 user.name,
                 user.username,
+                user.email ?? "",
                 String(user.id),
                 ...user.roles.map((role) => role.name),
             ].some((value) => value.toLocaleLowerCase("pt-BR").includes(term));
@@ -227,6 +231,8 @@ function UsersTable({
                                         onChangePassword={
                                             onChangePassword
                                         }
+                                        onEditSignIn={onEditSignIn}
+
                                         onDelete={
                                             onDelete
                                         }
