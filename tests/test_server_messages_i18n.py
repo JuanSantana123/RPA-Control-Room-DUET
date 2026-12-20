@@ -51,6 +51,10 @@ NAO_VAO_PARA_A_TELA = {
     "arquivo criado dentro do projeto do robô": {
         "development/repository.py": ("# =====", "# Dependências específicas"),
     },
+    "e-mail, que sai do servidor já no idioma da pessoa": {
+        "auth/email_code_service.py": ("Código de acesso do SAVANNAZ", "Seu código de acesso ao SAVANNAZ é"),
+        "mailer/service.py": ("Teste de e-mail do SAVANNAZ", "Este é um teste. O SAVANNAZ"),
+    },
     "começo de mensagem usado só para comparar": {
         "executions/service.py": ("Nome do ", "Formato de robô "),
     },

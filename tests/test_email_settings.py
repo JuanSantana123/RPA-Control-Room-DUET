@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from mailer import service
 from mailer.transport import MailError
-from models import Base, EmailSettings, User, VaultCredential, VaultField
+from models import Base, EmailSettings, LocaleSettings, User, VaultCredential, VaultField
 from schemas.email_settings import EmailSettingsRequest, EmailSettingsResponse
 
 SECRET = "segredo-falso-digitado"
@@ -25,7 +25,7 @@ def db(monkeypatch):
     engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(
         engine,
-        tables=[model.__table__ for model in (User, VaultCredential, VaultField, EmailSettings)],
+        tables=[model.__table__ for model in (User, VaultCredential, VaultField, EmailSettings, LocaleSettings)],
     )
     with sessionmaker(bind=engine)() as session:
         session.add(User(id=1, username="admin", password_hash="x", name="Admin", is_active=1))
@@ -174,6 +174,17 @@ def test_pronto_so_depois_do_teste_e_mudar_o_envio_pede_novo_teste(db, monkeypat
     # Mudar só o tempo do código não mexe no envio.
     assert _save(db, secret=None, code_minutes=15)["ready"] is True
     assert _save(db, secret=None, from_address="novo@empresa.test")["ready"] is False
+
+
+def test_email_de_teste_sai_no_idioma_de_quem_testa(db, monkeypatch):
+    sent = []
+    monkeypatch.setattr(service, "send_mail", lambda server, **message: sent.append(message))
+    _save(db)
+    _actor(db).locale = "en"
+    db.commit()
+    service.send_test(db, _actor(db), "pessoa@empresa.test")
+    assert sent[0]["subject"] == "SAVANNAZ email test"
+    assert sent[0]["text"] == "This is a test. SAVANNAZ was able to send email with these settings.\n"
 
 
 def test_teste_que_falha_mostra_motivo_controlado(db, monkeypatch):

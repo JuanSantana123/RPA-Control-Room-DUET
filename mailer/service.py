@@ -9,6 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from core.event_logger import log_event
+from core.locale_settings import effective_locale
 from mailer.transport import MailError, MailServer, send_mail
 from models import EmailSettings, User, VaultCredential, VaultField
 from schemas.email_settings import EmailSettingsRequest
@@ -204,6 +205,7 @@ def send_test(db: Session, actor: User, to: str) -> dict:
     server = mail_server(db)
     version = get_settings(db).updated_at
     actor_id, actor_name = actor.id, actor.username
+    english = effective_locale(db, actor) == "en"
     db.commit()  # não segura a transação enquanto o servidor responde
 
     def record(status: str, message: str) -> None:
@@ -215,8 +217,11 @@ def send_test(db: Session, actor: User, to: str) -> dict:
 
     try:
         send_mail(
-            server, to=to, subject="Teste de e-mail do SAVANNAZ",
-            text="Este é um teste. O SAVANNAZ conseguiu enviar e-mail com esta configuração.\n",
+            server, to=to, subject="SAVANNAZ email test" if english else "Teste de e-mail do SAVANNAZ",
+            text=(
+                "This is a test. SAVANNAZ was able to send email with these settings.\n" if english
+                else "Este é um teste. O SAVANNAZ conseguiu enviar e-mail com esta configuração.\n"
+            ),
         )
     except MailError as error:
         record("failed", f"Teste de e-mail falhou (motivo: {error.kind}, código: {error.smtp_code or '-'})")

@@ -19,7 +19,7 @@ from auth.secure_access_service import SecureAccessError, change_initial_passwor
 from auth.security import gerar_hash_senha
 from mailer.transport import MailError
 from models import (
-    AuthRateLimit, Base, EmailSettings, Permission, Role, RolePermission, User, UserAuthChallenge, UserRole, UserSession,
+    AuthRateLimit, Base, EmailSettings, LocaleSettings, Permission, Role, RolePermission, User, UserAuthChallenge, UserRole, UserSession,
 )
 
 PASSWORD = "Temporary-passphrase-42"
@@ -37,7 +37,7 @@ def db():
     engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool, connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, tables=[
         model.__table__ for model in (
-            User, UserSession, UserAuthChallenge, AuthRateLimit, EmailSettings, Role, Permission, RolePermission, UserRole,
+            User, UserSession, UserAuthChallenge, AuthRateLimit, EmailSettings, LocaleSettings, Role, Permission, RolePermission, UserRole,
         )
     ])
     with patch.dict(os.environ, {"SAVANNAZ_IDENTITY_KEY": Fernet.generate_key().decode()}):
@@ -91,6 +91,22 @@ def test_envia_o_codigo_e_ele_abre_a_sessao_uma_vez(db, sent):
     assert codes.verify_email_code(db, token, code)
     with pytest.raises(ChallengeError):
         codes.verify_email_code(db, token, code)
+
+
+def test_email_do_codigo_sai_no_idioma_da_pessoa(db, sent):
+    user = _user(db)
+    codes.start_email_code(db, user)
+    assert sent[-1]["subject"] == "Código de acesso do SAVANNAZ"
+    assert "Ele vale por 10 minutos" in sent[-1]["text"]
+
+    _later(db, 60)
+    user.locale = "en"
+    db.commit()
+    codes.start_email_code(db, user)
+    assert sent[-1]["subject"] == "SAVANNAZ access code"
+    assert f"Your SAVANNAZ access code is {_code(sent)}." in sent[-1]["text"]
+    assert "It is valid for 10 minutes and can only be used once." in sent[-1]["text"]
+    assert "código" not in sent[-1]["text"]
 
 
 def test_codigo_errado_conta_e_esgota(db, sent):

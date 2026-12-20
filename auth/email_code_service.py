@@ -37,6 +37,7 @@ from auth.preauth_service import (
     rotate_challenge_token,
 )
 from auth.secure_access_service import SecureAccessError, create_browser_session
+from core.locale_settings import effective_locale
 from mailer.service import get_settings, mail_server
 from mailer.transport import MailError, send_mail
 from models import User, UserAuthChallenge
@@ -125,24 +126,38 @@ def _state(db: Session, user: User, challenge: UserAuthChallenge, message: str) 
     }
 
 
+def _code_message(code: str, minutes: int, locale: str) -> dict[str, str]:
+    """Assunto e texto no idioma da pessoa: o e-mail não passa pelo navegador."""
+
+    if locale == "en":
+        return {
+            "subject": "SAVANNAZ access code",
+            "text": (
+                f"Your SAVANNAZ access code is {code}.\n\n"
+                f"It is valid for {minutes} minute{'s' if minutes != 1 else ''} and can only be used once.\n"
+                "If you did not try to sign in, change your password and tell the administrator.\n"
+            ),
+        }
+    return {
+        "subject": "Código de acesso do SAVANNAZ",
+        "text": (
+            f"Seu código de acesso ao SAVANNAZ é {code}.\n\n"
+            f"Ele vale por {minutes} minuto{'s' if minutes != 1 else ''} e só pode ser usado uma vez.\n"
+            "Se você não tentou entrar, troque sua senha e avise o administrador.\n"
+        ),
+    }
+
+
 def _deliver(db: Session, user: User, code: str, minutes: int) -> str | None:
     """Envia sem segurar transação. Devolve o motivo controlado da falha."""
 
     try:
         server, address = mail_server(db), user.email
+        message = _code_message(code, minutes, effective_locale(db, user))
         db.commit()
         if not address:
             return "address"
-        send_mail(
-            server,
-            to=address,
-            subject="Código de acesso do SAVANNAZ",
-            text=(
-                f"Seu código de acesso ao SAVANNAZ é {code}.\n\n"
-                f"Ele vale por {minutes} minuto{'s' if minutes != 1 else ''} e só pode ser usado uma vez.\n"
-                "Se você não tentou entrar, troque sua senha e avise o administrador.\n"
-            ),
-        )
+        send_mail(server, to=address, **message)
         return None
     except MailError as error:
         return error.kind
