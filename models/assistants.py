@@ -32,6 +32,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
     Numeric,
     String,
     Text,
@@ -1530,10 +1531,24 @@ class BaboonAiBudget(Base):
     # Só quando unit = money.
     currency = Column(String(3), nullable=True)
     limit_value = Column(Numeric(20, 6), nullable=False)
+    # E-mail quando chega ao limite (baboon/budget_alerts.py). O texto é do cliente.
+    email_enabled = Column(Boolean, nullable=False, default=False)
+    email_to = Column(JSON, nullable=True)
+    email_subject = Column(String(200), nullable=True)
+    email_body = Column(Text, nullable=True)
+    # Começo do período (UTC) do último aviso: um aviso por período.
+    email_period = Column(DateTime, nullable=True)
+    email_status = Column(String(10), nullable=True)
+    email_attempts = Column(Integer, nullable=False, default=0)
+    email_attempted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
     __table_args__ = (
+        CheckConstraint(
+            "email_status IS NULL OR email_status IN ('sending', 'sent', 'partial', 'failed')",
+            name="ck_baboon_ai_budget_email_status",
+        ),
         CheckConstraint("scope IN ('agent', 'folder', 'global')", name="ck_baboon_ai_budget_scope"),
         CheckConstraint("period IN ('day', 'month')", name="ck_baboon_ai_budget_period"),
         CheckConstraint("unit IN ('tokens', 'money')", name="ck_baboon_ai_budget_unit"),

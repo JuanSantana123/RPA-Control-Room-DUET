@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session, object_session
 from agents.workload import AI_ROLES
 from auth.permissions import usuario_tem_permissao
 from baboon import (
-    ai_access, ai_provider, ai_remote, assistant_runs, budgets, document_provider, document_template,
+    ai_access, ai_provider, ai_remote, assistant_runs, document_provider, document_template,
     embedding_provider, embedding_template, knowledge_extract, pdf_reading, provider_session, provider_template,
     provider_values,
     optimization, release_devices, source_errors, source_remote, sources, usage, usage_store,
@@ -4617,8 +4617,7 @@ def _enviar_pergunta(
     if not provedor:
         raise AssistantServiceError(409, "Este agente está sem provedor de IA. Avise a TI.")
 
-    # Uma vez por pergunta, antes de gastar: a que já começou termina.
-    avisos: list[str] = budgets.conferir(db, assistente)
+    avisos: list[str] = []
     kit = _Ferramentas.montar(
         config, prontas, avisos, _conhecimento_da_config(db, usuario, config),
         mcp=_mcp().kit_do_agente(db, usuario, config, avisos),

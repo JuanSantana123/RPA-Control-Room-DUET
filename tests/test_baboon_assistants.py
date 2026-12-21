@@ -68,8 +68,10 @@ from models import (
     BaboonSource,
     BaboonSourceVersion,
     Base,
+    EmailSettings,
     GlobalVariable,
     GlobalVariableEvent,
+    LocaleSettings,
     Permission,
     Role,
     RolePermission,
@@ -143,6 +145,8 @@ class AssistantsServiceTests(unittest.TestCase):
         Base.metadata.create_all(
             self.engine,
             tables=[
+                EmailSettings.__table__,
+                LocaleSettings.__table__,
                 User.__table__,
                 Role.__table__,
                 UserRole.__table__,

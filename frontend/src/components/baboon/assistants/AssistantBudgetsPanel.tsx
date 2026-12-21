@@ -4,7 +4,8 @@
 //
 // Aviso quando o uso chega a um limite de tokens ou de dinheiro por
 // dia ou por mês, para um agente, uma pasta (com as subpastas) ou a
-// empresa toda. É só uma indicação: o agente continua respondendo.
+// empresa toda. É só uma indicação: o agente continua respondendo e
+// quem pergunta não vê nada. O e-mail é opcional.
 // ============================================================
 
 import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
@@ -21,6 +22,8 @@ import EmptyState from "../../ui/EmptyState";
 import FeedbackBanner from "../../ui/FeedbackBanner";
 import PanelHeader from "../../ui/PanelHeader";
 import PremiumSelect from "../../ui/PremiumSelect";
+import { Switch } from "../../ui/Switch";
+import { TextAreaField } from "../../ui/TextAreaField";
 import { TextField } from "../../ui/TextField";
 import AssistantFormDialog from "./AssistantFormDialog";
 import { formatCost, formatTokens } from "./aiUsageFormat";
@@ -45,6 +48,15 @@ function BudgetStatus({ budget }: { budget: AIBudgetItem }) {
     return <span className="mcp-status mcp-status--warning">{t("Limite atingido")}</span>;
 }
 
+function emailText(budget: AIBudgetItem): string {
+    if (!budget.email.enabled) return "";
+    if (budget.email.status === "sent") return t("E-mail enviado");
+    if (budget.email.status === "sending") return t("Enviando e-mail");
+    if (budget.email.status === "partial") return t("E-mail enviado só para parte da lista");
+    if (budget.email.status === "failed") return t("E-mail não enviado. Confira o e-mail do Lion.");
+    return t("Avisa por e-mail");
+}
+
 interface Props {
     canManage: boolean;
 }
@@ -66,7 +78,7 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
     async function remove(budget: AIBudgetItem) {
         const accepted = await confirm({
             title: t("Excluir orçamento?"),
-            description: t("O aviso deixa de aparecer na próxima pergunta. O uso já gravado não muda."),
+            description: t("O aviso deixa de valer. O uso já gravado não muda."),
             detail: targetText(budget),
             confirmLabel: t("Excluir orçamento"),
             tone: "danger",
@@ -145,7 +157,10 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
                                     <td>{periodText(budget.period)}</td>
                                     <td className="ai-usage-table__number">{amountText(budget.spent, budget)}</td>
                                     <td className="ai-usage-table__number">{amountText(budget.limit_value, budget)}</td>
-                                    <td><BudgetStatus budget={budget} /></td>
+                                    <td>
+                                        <BudgetStatus budget={budget} />
+                                        {budget.email.enabled && <small className="ai-budget-uncounted">{emailText(budget)}</small>}
+                                    </td>
                                     {canManage && (
                                         <td>
                                             <span className="ai-budget-actions">
@@ -164,7 +179,7 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
             {editing && (
                 <BudgetDialog
                     base={editing === "new" ? null : editing}
-                    targets={targets.data ?? { agents: [], folders: [] }}
+                    targets={targets.data ?? { agents: [], folders: [], email_ready: true }}
                     targetsError={targets.error}
                     onClose={() => setEditing(null)}
                     onSave={async (payload) => {
@@ -189,6 +204,25 @@ interface DialogProps {
     onSave: (payload: AIBudgetSave) => Promise<void>;
 }
 
+const EMAIL_FIELDS = ["{{nome}}", "{{gasto}}", "{{limite}}", "{{periodo}}"].join(", ");
+
+function defaultSubject(): string {
+    return t("Limite de IA atingido: {name}", { name: "{{nome}}" });
+}
+
+function defaultBody(): string {
+    return [
+        t("O uso de IA chegou ao limite."),
+        "",
+        t("Onde vale: {name}", { name: "{{nome}}" }),
+        t("Gasto: {spent}", { spent: "{{gasto}}" }),
+        t("Limite: {limit}", { limit: "{{limite}}" }),
+        t("Período: {period}", { period: "{{periodo}}" }),
+        "",
+        t("Este valor é uma estimativa. O valor oficial está no provedor da IA."),
+    ].join("\n");
+}
+
 const TOKENS = /^[1-9]\d{0,11}$/;
 const MONEY = /^\d{1,12}([.,]\d{1,6})?$/;
 
@@ -201,6 +235,14 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
     // O servidor manda "100.000000"; quem edita vê "100".
     const [limit, setLimit] = useState(base ? String(Number(base.limit_value)) : "");
 
+    const [emailOn, setEmailOn] = useState(base?.email.enabled ?? false);
+    const [emailTo, setEmailTo] = useState((base?.email.to ?? []).join("\n"));
+    const [subject, setSubject] = useState(base?.email.subject || defaultSubject());
+    const [body, setBody] = useState(base?.email.body || defaultBody());
+
+    const recipients = emailTo.split(/[\s,;]+/).filter(Boolean);
+    const emailIncomplete = emailOn && (!recipients.length || !subject.trim() || !body.trim());
+
     const options = scope === "agent" ? targets.agents : targets.folders;
     const limitText = limit.trim();
     const limitOk = unit === "tokens"
@@ -210,14 +252,14 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
         ? t("Use um número inteiro maior que 0, sem pontos.")
         : t("Use um número maior que 0, como 50 ou 0,25.");
     const currencyError = unit === "tokens" || /^[A-Za-z]{3}$/.test(currency.trim()) ? "" : t("Use o código de 3 letras, como USD ou BRL.");
-    const incomplete = !limitOk || Boolean(currencyError) || (scope !== "global" && targetId === null);
+    const incomplete = !limitOk || Boolean(currencyError) || (scope !== "global" && targetId === null) || emailIncomplete;
 
     return (
         <AssistantFormDialog
             idPrefix="ai-budget"
             eyebrow={base ? t("Editar orçamento") : t("Novo orçamento")}
             title={base ? targetText(base) : t("Cadastrar orçamento de IA")}
-            description={t("O agente mostra um aviso e continua respondendo. Para barrar o gasto, configure o limite no provedor da IA.")}
+            description={t("O agente continua respondendo e quem pergunta não vê o aviso. Para barrar o gasto, configure o limite no provedor da IA.")}
             submitLabel={t("Salvar orçamento")}
             errorTitle={t("Orçamento não salvo")}
             submitDisabled={incomplete}
@@ -230,6 +272,7 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
                 unit,
                 currency: unit === "money" ? currency.trim().toUpperCase() : null,
                 limit_value: limitText.replace(",", "."),
+                email: { enabled: emailOn, to: recipients, subject, body },
             })}
         >
             {targetsError && <FeedbackBanner tone="error" title={t("Agentes e pastas indisponíveis")} message={targetsError} />}
@@ -288,6 +331,47 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
                 error={limitError || undefined}
                 onChange={(event) => setLimit(event.target.value)}
             />
+            <Switch
+                label={t("Enviar e-mail")}
+                description={t("Envia uma vez por período, quando o uso chega ao limite.")}
+                checked={emailOn}
+                onChange={(event) => setEmailOn(event.target.checked)}
+            />
+            {emailOn && (
+                <>
+                    {!targetsError && !targets.email_ready && (
+                        <FeedbackBanner
+                            tone="warning"
+                            title={t("E-mail do Lion não configurado")}
+                            message={t("O aviso só sai depois de configurar e testar em Administração > Configurações > E-mail.")}
+                        />
+                    )}
+                    <TextAreaField
+                        id="ai-budget-email-to"
+                        label={t("Quem recebe")}
+                        description={t("Um e-mail por linha, até 20.")}
+                        rows={3}
+                        value={emailTo}
+                        onChange={(event) => setEmailTo(event.target.value)}
+                    />
+                    <TextField
+                        id="ai-budget-email-subject"
+                        label={t("Assunto")}
+                        value={subject}
+                        maxLength={200}
+                        onChange={(event) => setSubject(event.target.value)}
+                    />
+                    <TextAreaField
+                        id="ai-budget-email-body"
+                        label={t("Texto do e-mail")}
+                        description={t("O Lion preenche estes campos no assunto e no texto: {fields}.", { fields: EMAIL_FIELDS })}
+                        rows={9}
+                        value={body}
+                        maxLength={5000}
+                        onChange={(event) => setBody(event.target.value)}
+                    />
+                </>
+            )}
         </AssistantFormDialog>
     );
 }

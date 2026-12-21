@@ -1621,7 +1621,12 @@ def listar_orcamentos_da_ia(
     db: Session = Depends(get_db),
     usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
 ):
-    return [AIBudgetItem(**o) for o in budgets.listar(db)]
+    itens = budgets.listar(db)
+    # Quem só consulta não precisa saber quem recebe nem o texto.
+    if not ai_access.pode(db, usuario, ai_access.CONEXOES, "manage"):
+        for item in itens:
+            item["email"].update(to=[], subject="", body="")
+    return [AIBudgetItem(**item) for item in itens]
 
 
 @router.get(

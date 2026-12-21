@@ -1,7 +1,7 @@
 """Agentes: orçamento de IA (agente, pasta ou empresa; dia ou mês).
 
-Orçamento só avisa: a pergunta nunca é recusada por causa dele. Quem
-barra o gasto é o provedor da IA. Tudo com banco SQLite em memória e valores falsos.
+Orçamento só avisa quem cuida: a pergunta nunca é recusada e o chat não
+mostra nada. Quem barra o gasto é o provedor da IA. Tudo com banco SQLite em memória e valores falsos.
 """
 
 import unittest
@@ -62,19 +62,8 @@ class ConferirTests(_Orcamento):
         for _ in range(2):
             resposta = self._perguntar(self.ana)["message"]
             self.assertTrue(resposta["content"])
-            self.assertEqual(len(resposta["notices"]), 1)
-
-    def test_abaixo_do_limite_responde_sem_aviso(self):
-        self._criar(limit_value="101")
-        self._uso()
-        self.assertEqual(self._perguntar(self.ana)["message"]["notices"], [])
-
-    def test_avisar_responde_com_aviso_sem_mostrar_valores(self):
-        self._criar()
-        self._uso()
-        [aviso] = self._perguntar(self.ana)["message"]["notices"]
-        self.assertIn("orçamento de IA", aviso)
-        self.assertNotIn("100", aviso)
+            # Quem pergunta não fica sabendo do orçamento.
+            self.assertEqual(resposta["notices"], [])
 
     def test_uso_de_outro_periodo_ou_agente_nao_conta(self):
         orcamento = self._criar()
@@ -103,8 +92,6 @@ class ConferirTests(_Orcamento):
         self._uso()
         self.assertEqual((self._gasto(do_pai)["spent"], self._gasto(da_outra)["spent"]), (100, 0))
         self.assertEqual(self._gasto(do_pai)["target_name"], "Financeiro")
-        [aviso] = self._perguntar(self.ana)["message"]["notices"]
-        self.assertIn("pasta", aviso)
 
     def test_dinheiro_soma_so_a_mesma_moeda_e_conta_o_que_ficou_fora(self):
         orcamento = self._criar(unit="money", currency="usd", limit_value="0,50")
@@ -113,9 +100,8 @@ class ConferirTests(_Orcamento):
         self._uso(no_cost_reason="modelo_sem_preco")
         item = self._gasto(orcamento)
         self.assertEqual((item["spent"], item["uncounted_calls"], item["reached"]), (Decimal("0.30"), 2, False))
-        self.assertEqual(self._perguntar(self.ana)["message"]["notices"], [])
         self._uso(cost=Decimal("0.20"), currency="USD")
-        self.assertEqual(len(self._perguntar(self.ana)["message"]["notices"]), 1)
+        self.assertTrue(self._gasto(orcamento)["reached"])
 
 
 class SalvarTests(_Orcamento):
@@ -135,9 +121,6 @@ class SalvarTests(_Orcamento):
         self._criar()
         self.assertEqual(self._status(lambda: self._criar()), 409)
         self._criar(limit_value="80")
-        # Dois avisos do mesmo alvo mostram uma frase só para quem pergunta.
-        self._uso()
-        self.assertEqual(len(self._perguntar(self.ana)["message"]["notices"]), 1)
 
     def test_edita_exclui_e_audita(self):
         orcamento = self._criar()
@@ -166,7 +149,13 @@ class OrcamentoApiTests(uso_api.UsoApiTests):
         numero = criado.json()["id"]
         editado = cliente.put(f"{URL}/{numero}", json={**corpo, "limit_value": "2000"})
         self.assertEqual(Decimal(editado.json()["limit_value"]), 2000)
-        self.assertEqual(set(cliente.get(f"{URL}/targets").json()), {"agents", "folders"})
+        self.assertEqual(set(cliente.get(f"{URL}/targets").json()), {"agents", "folders", "email_ready"})
+        self.assertFalse(editado.json()["email"]["enabled"])
+        email = {"enabled": True, "to": ["ti@empresa.test"], "subject": "Limite: {{nome}}", "body": "{{gasto}}"}
+        com_email = cliente.put(f"{URL}/{numero}", json={**corpo, "email": email})
+        self.assertEqual(com_email.status_code, 200, com_email.text)
+        self.assertEqual({k: com_email.json()["email"][k] for k in email}, email)
+        self.assertIsNone(com_email.json()["email"]["status"])
         comum = self._user("sem-ia", self._role("SemIA", []))
         self.assertEqual(self._como(comum).get(URL).status_code, 403)
         self.assertEqual(self._como(comum).post(URL, json=corpo).status_code, 403)

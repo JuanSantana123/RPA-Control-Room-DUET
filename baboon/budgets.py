@@ -7,7 +7,8 @@ Regras:
 - sem orçamento cadastrado, nada muda;
 - é só uma indicação: o agente continua respondendo depois do limite.
   Quem barra o gasto é o provedor da IA, na conta do cliente;
-- a conferência é uma só, antes de cada pergunta;
+- quem pergunta não vê nada: o aviso fica na tela de orçamentos e, se
+  ligado, vai por e-mail (baboon/budget_alerts.py);
 - dinheiro soma só as chamadas com custo na mesma moeda. Modelo sem
   preço não entra na conta: para ele, só o limite em tokens vale;
 - a pasta vale pela pasta de hoje do agente: ao mudar de pasta, o
@@ -16,7 +17,7 @@ Regras:
 """
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import and_, func, or_
@@ -73,6 +74,10 @@ def _gasto(db: Session, orcamento: BaboonAiBudget, pais: dict, agora: datetime |
     consulta = db.query(
         func.sum(valor).filter(conta), func.count(BaboonAiUsage.id), func.count(BaboonAiUsage.id).filter(conta),
     ).filter(BaboonAiUsage.created_at >= inicio_do_periodo(orcamento.period, agora))
+    if agora is not None:
+        # Até o fim do dia: usos gravados ao mesmo tempo somam, e o dia seguinte não entra.
+        dia_seguinte = inicio_do_periodo("day", inicio_do_periodo("day", agora) + timedelta(hours=26))
+        consulta = consulta.filter(BaboonAiUsage.created_at < dia_seguinte)
     if orcamento.scope == "agent":
         consulta = consulta.filter(BaboonAiUsage.assistant_id == orcamento.assistant_id)
     elif orcamento.scope == "folder":
@@ -84,43 +89,20 @@ def _gasto(db: Session, orcamento: BaboonAiBudget, pais: dict, agora: datetime |
     return Decimal(str(soma or 0)), todas - contadas
 
 
-def _que_valem_para(db: Session, assistente: BaboonAssistant, pais: dict) -> list[BaboonAiBudget]:
-    acima: list[int] = []
-    atual = assistente.folder_id
-    while atual is not None and atual not in acima:
-        acima.append(atual)
-        atual = pais.get(atual)
-    return (
-        db.query(BaboonAiBudget)
-        .filter(or_(
-            BaboonAiBudget.scope == "global",
-            and_(BaboonAiBudget.scope == "agent", BaboonAiBudget.assistant_id == assistente.id),
-            and_(BaboonAiBudget.scope == "folder", BaboonAiBudget.folder_id.in_(acima)),
-        ))
-        .order_by(BaboonAiBudget.id)
-        .all()
-    )
+def gasto_no_periodo(db: Session, orcamento: BaboonAiBudget, agora: datetime | None = None) -> Decimal:
+    return _gasto(db, orcamento, _pais(db), agora)[0]
 
 
-def _aviso(scope: str) -> str:
-    if scope == "agent":
-        return "O orçamento de IA deste agente chegou ao limite."
-    if scope == "folder":
-        return "O orçamento de IA da pasta deste agente chegou ao limite."
-    return "O orçamento de IA da empresa chegou ao limite."
+def nome_do_alvo(db: Session, orcamento: BaboonAiBudget) -> str | None:
+    """Nome do agente ou caminho da pasta. Empresa toda não tem nome."""
 
+    from baboon.assistants_service import caminho_da_pasta, mapa_pastas
 
-def conferir(db: Session, assistente: BaboonAssistant) -> list[str]:
-    """Avisos para esta pergunta. Quem pergunta não vê os valores."""
-
-    pais = _pais(db)
-    avisos: list[str] = []
-    for orcamento in _que_valem_para(db, assistente, pais):
-        gasto, _ = _gasto(db, orcamento, pais, None)
-        aviso = _aviso(orcamento.scope)
-        if gasto >= orcamento.limit_value and aviso not in avisos:
-            avisos.append(aviso)
-    return avisos
+    if orcamento.scope == "agent":
+        return db.query(BaboonAssistant.name).filter(BaboonAssistant.id == orcamento.assistant_id).scalar()
+    if orcamento.scope == "folder":
+        return " / ".join(caminho_da_pasta(mapa_pastas(db), orcamento.folder_id)) or None
+    return None
 
 
 # ============================================================
@@ -152,14 +134,19 @@ def _detalhe(orcamento: BaboonAiBudget) -> str:
     return (
         f"orcamento={orcamento.id}; escopo={orcamento.scope}; agente={orcamento.assistant_id or '-'}; "
         f"pasta={orcamento.folder_id or '-'}; periodo={orcamento.period}; unidade={orcamento.unit}; "
-        f"moeda={orcamento.currency or '-'}; limite={orcamento.limit_value}"
+        f"moeda={orcamento.currency or '-'}; limite={orcamento.limit_value}; "
+        # Sem os endereços: só se está ligado e para quantos vai.
+        f"email={'ligado' if orcamento.email_enabled else 'desligado'}; "
+        f"destinatarios={len(orcamento.email_to or [])}"
     )
 
 
 def salvar(
     db: Session, actor: User, *, budget_id: int | None, scope: str, assistant_id: int | None = None,
     folder_id: int | None = None, period: str, unit: str, currency: str | None = None, limit_value,
+    email: dict | None = None,
 ) -> BaboonAiBudget:
+    from baboon import budget_alerts
     from baboon.assistants_service import registrar_auditoria
 
     if scope not in AI_BUDGET_SCOPES or period not in AI_BUDGET_PERIODS or unit not in AI_BUDGET_UNITS:
@@ -177,6 +164,8 @@ def salvar(
         if not _MOEDA.match(moeda):
             raise _erro(422, "Moeda: use o código de 3 letras, como BRL ou USD.")
     limite = _limite(unit, limit_value)
+    # Sem o e-mail no pedido, o que está salvo fica como está.
+    novo_email = budget_alerts.limpar_email(email) if email is not None else None
 
     orcamento = _obter(db, budget_id) if budget_id is not None else BaboonAiBudget()
     repetido = db.query(BaboonAiBudget.id).filter(
@@ -190,6 +179,16 @@ def salvar(
     if repetido.first():
         raise _erro(409, "Já existe um orçamento igual a este. Edite o que existe.")
 
+    regra = (scope, assistant_id, folder_id, period, unit, moeda, limite)
+    antes = (orcamento.scope, orcamento.assistant_id, orcamento.folder_id, orcamento.period,
+             orcamento.unit, orcamento.currency, orcamento.limit_value)
+    # Regra nova avisa de novo. E-mail corrigido depois de falhar também tenta de novo.
+    if regra != antes or (novo_email is not None and orcamento.email_status == "failed"):
+        orcamento.email_period = orcamento.email_status = orcamento.email_attempted_at = None
+        orcamento.email_attempts = 0
+    if novo_email is not None:
+        orcamento.email_enabled, orcamento.email_to = novo_email["enabled"], novo_email["to"]
+        orcamento.email_subject, orcamento.email_body = novo_email["subject"], novo_email["body"]
     orcamento.scope, orcamento.assistant_id, orcamento.folder_id = scope, assistant_id, folder_id
     orcamento.period, orcamento.unit, orcamento.currency = period, unit, moeda
     orcamento.limit_value = limite
@@ -244,6 +243,13 @@ def listar(db: Session) -> list[dict]:
             "unit": orcamento.unit, "currency": orcamento.currency, "limit_value": orcamento.limit_value,
             "spent": gasto, "uncounted_calls": fora,
             "reached": gasto >= orcamento.limit_value,
+            "email": {
+                "enabled": orcamento.email_enabled, "to": list(orcamento.email_to or []),
+                "subject": orcamento.email_subject or "", "body": orcamento.email_body or "",
+                # Só o aviso do período de agora.
+                "status": orcamento.email_status
+                if orcamento.email_period == inicio_do_periodo(orcamento.period) else None,
+            },
         })
     return itens
 
@@ -252,6 +258,7 @@ def alvos(db: Session) -> dict:
     """Agentes e pastas para escolher no cadastro: só número e nome."""
 
     from baboon.assistants_service import caminho_da_pasta, mapa_pastas
+    from mailer import service as mailer
 
     mapa = mapa_pastas(db)
     pastas = [{"id": pasta, "name": " / ".join(caminho_da_pasta(mapa, pasta))} for pasta in mapa]
@@ -259,4 +266,5 @@ def alvos(db: Session) -> dict:
     return {
         "agents": [{"id": numero, "name": nome} for numero, nome in agentes],
         "folders": sorted(pastas, key=lambda p: p["name"].lower()),
+        "email_ready": mailer.is_ready(db),
     }

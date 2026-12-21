@@ -9,11 +9,12 @@ depender do commit da pergunta, e nunca derruba a pergunta (quem chama
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Callable
 
 from sqlalchemy.orm import Session
 
-from baboon import assistant_runs, pricing, usage
+from baboon import assistant_runs, budget_alerts, pricing, usage
 from models import BaboonAiUsage
 
 
@@ -38,6 +39,7 @@ def gravador(
         if medida.origem != "desconhecido":
             preco = pricing.preco_vigente(db, provider_id, medida.modelo_usado or medida.modelo_pedido)
         valor, motivo = pricing.calcular(uso, preco)
+        agora = datetime.utcnow()
         _inserir(db, BaboonAiUsage(
             run_id=atual.id if atual is not None else None,
             step_id=assistant_runs.tomar_passo_ia(),
@@ -51,7 +53,9 @@ def gravador(
             origin=medida.origem,
             price_id=getattr(preco, "id", None), cost=valor,
             currency=preco.currency if valor is not None else None,
-            input_parts=medida.partes, no_cost_reason=motivo, strategy=estrategia,
+            input_parts=medida.partes, no_cost_reason=motivo, strategy=estrategia, created_at=agora,
         ))
+        # A mesma hora da linha: uso das 23:59 conta no dia dele.
+        budget_alerts.conferir_depois_do_uso(db, agora)
 
     return gravar

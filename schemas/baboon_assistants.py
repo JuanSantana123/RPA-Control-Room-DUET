@@ -1119,6 +1119,20 @@ BudgetPeriod = Literal["day", "month"]
 BudgetUnit = Literal["tokens", "money"]
 
 
+class AIBudgetEmail(BaseModel):
+    """E-mail do orçamento. Assunto e texto aceitam {{nome}}, {{gasto}}, {{limite}} e {{periodo}}."""
+
+    enabled: bool = False
+    to: list[str] = Field(default_factory=list, max_length=100)
+    subject: str = Field(default="", max_length=1000)
+    body: str = Field(default="", max_length=20000)
+
+
+class AIBudgetEmailItem(AIBudgetEmail):
+    # Envio do período de agora; vazio quando ainda não houve.
+    status: Literal["sending", "sent", "partial", "failed"] | None
+
+
 class AIBudgetSave(BaseModel):
     """Limite de tokens ou de dinheiro para avisar. Só o alvo do scope escolhido vale."""
 
@@ -1129,6 +1143,8 @@ class AIBudgetSave(BaseModel):
     unit: BudgetUnit
     currency: str | None = Field(default=None, max_length=3)
     limit_value: Decimal | str
+    # Ausente: o e-mail salvo não muda.
+    email: AIBudgetEmail | None = None
 
 
 class AIBudgetItem(BaseModel):
@@ -1147,6 +1163,7 @@ class AIBudgetItem(BaseModel):
     # Chamadas do período sem custo nesta moeda ou sem medida de tokens.
     uncounted_calls: int
     reached: bool
+    email: AIBudgetEmailItem
 
 
 class AIBudgetTarget(BaseModel):
@@ -1157,6 +1174,8 @@ class AIBudgetTarget(BaseModel):
 class AIBudgetTargets(BaseModel):
     agents: list[AIBudgetTarget]
     folders: list[AIBudgetTarget]
+    # E-mail do Lion configurado e testado.
+    email_ready: bool
 
 
 class AIUsageTokens(BaseModel):

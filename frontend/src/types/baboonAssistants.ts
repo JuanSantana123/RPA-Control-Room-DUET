@@ -778,6 +778,13 @@ export interface AIPriceItem {
     cache_write_per_million: string | null;
 }
 
+export interface AIBudgetEmail {
+    enabled: boolean;
+    to: string[];
+    subject: string;
+    body: string;
+}
+
 export interface AIBudgetSave {
     scope: "agent" | "folder" | "global";
     assistant_id?: number | null;
@@ -786,6 +793,7 @@ export interface AIBudgetSave {
     unit: "tokens" | "money";
     currency?: string | null;
     limit_value: string;
+    email?: AIBudgetEmail;
 }
 
 export interface AIBudgetItem {
@@ -801,6 +809,8 @@ export interface AIBudgetItem {
     spent: string;
     uncounted_calls: number;
     reached: boolean;
+    // Vazio em to, subject e body para quem só consulta.
+    email: AIBudgetEmail & { status: "sending" | "sent" | "partial" | "failed" | null };
 }
 
 export interface AIBudgetTarget {
@@ -811,6 +821,7 @@ export interface AIBudgetTarget {
 export interface AIBudgetTargets {
     agents: AIBudgetTarget[];
     folders: AIBudgetTarget[];
+    email_ready: boolean;
 }
 
 export interface AIUsageTokens {
