@@ -32,9 +32,12 @@ from auth.permissions import get_db, get_usuario_atual, require_permission, usua
 from baboon import ai_access
 from baboon import assistants_service as service
 from baboon import chat_attachments, knowledge_service, sources
-from baboon import mcp_service, pdf_custom, pdf_remote, pricing, usage_report, vector_store_service
+from baboon import budgets, mcp_service, pdf_custom, pdf_remote, pricing, usage_report, vector_store_service
 from models import Role, User, VaultCredential
 from schemas.baboon_assistants import (
+    AIBudgetItem,
+    AIBudgetSave,
+    AIBudgetTargets,
     AIPriceItem,
     AIPriceSave,
     AIRunUsage,
@@ -1606,6 +1609,89 @@ def resumo_de_uso_da_ia(
     usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
 ):
     return AIUsageSummary(**usage_report.resumo(db, dias=days, assistant_id=assistant_id))
+
+
+@router.get(
+    "/admin/ai-budgets",
+    response_model=list[AIBudgetItem],
+    summary="Listar orçamentos de IA",
+    description="Com o que já foi gasto no dia ou no mês de agora. Requer 'AIConnections:view'.",
+)
+def listar_orcamentos_da_ia(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "view")),
+):
+    return [AIBudgetItem(**o) for o in budgets.listar(db)]
+
+
+@router.get(
+    "/admin/ai-budgets/targets",
+    response_model=AIBudgetTargets,
+    summary="Agentes e pastas para escolher no orçamento",
+    description="Só número e nome. Requer 'AIConnections:manage'.",
+)
+def listar_alvos_de_orcamento(
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
+):
+    return AIBudgetTargets(**budgets.alvos(db))
+
+
+def _salvar_orcamento(db: Session, usuario, payload: AIBudgetSave, budget_id: int | None) -> AIBudgetItem:
+    try:
+        orcamento = budgets.salvar(db, usuario, budget_id=budget_id, **payload.model_dump())
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    [item] = [o for o in budgets.listar(db) if o["id"] == orcamento.id]
+    return AIBudgetItem(**item)
+
+
+@router.post(
+    "/admin/ai-budgets",
+    response_model=AIBudgetItem,
+    status_code=201,
+    summary="Criar orçamento de IA",
+    description="Vale para as próximas perguntas. Requer 'AIConnections:manage'.",
+)
+def criar_orcamento_da_ia(
+    payload: AIBudgetSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
+):
+    return _salvar_orcamento(db, usuario, payload, None)
+
+
+@router.put(
+    "/admin/ai-budgets/{budget_id}",
+    response_model=AIBudgetItem,
+    summary="Alterar orçamento de IA",
+    description="Requer 'AIConnections:manage'.",
+)
+def alterar_orcamento_da_ia(
+    budget_id: int,
+    payload: AIBudgetSave,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
+):
+    return _salvar_orcamento(db, usuario, payload, budget_id)
+
+
+@router.delete(
+    "/admin/ai-budgets/{budget_id}",
+    response_model=ActionResult,
+    summary="Excluir orçamento de IA",
+    description="O uso já gravado não muda. Requer 'AIConnections:manage'.",
+)
+def excluir_orcamento_da_ia(
+    budget_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(_exigir_ia(ai_access.CONEXOES, "manage")),
+):
+    try:
+        budgets.excluir(db, usuario, budget_id)
+    except service.AssistantServiceError as erro:
+        raise _erro(erro) from erro
+    return ActionResult(message="Orçamento excluído.")
 
 
 # ============================================================

@@ -23,6 +23,10 @@ SERVICE_FILE = ROOT / "frontend" / "src" / "services" / "baboonAssistantsApi.ts"
 MODELS = [
     "AIPriceSave",
     "AIPriceItem",
+    "AIBudgetSave",
+    "AIBudgetItem",
+    "AIBudgetTarget",
+    "AIBudgetTargets",
     "AIUsageTokens",
     "AIUsageCost",
     "AIUsageTotals",

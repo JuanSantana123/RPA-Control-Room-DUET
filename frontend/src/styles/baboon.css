@@ -1707,6 +1707,17 @@
     margin-left: 8px;
 }
 
+.ai-budget-uncounted {
+    display: block;
+    margin-top: 2px;
+    color: var(--color-text-muted);
+}
+
+.ai-budget-actions {
+    display: inline-flex;
+    gap: 4px;
+}
+
 .ai-price-form__label {
     display: block;
     margin-bottom: 6px;

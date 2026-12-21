@@ -778,6 +778,43 @@ export interface AIPriceItem {
     cache_write_per_million: string | null;
 }
 
+export interface AIBudgetSave {
+    scope: "agent" | "folder" | "global";
+    assistant_id?: number | null;
+    folder_id?: number | null;
+    period: "day" | "month";
+    unit: "tokens" | "money";
+    currency?: string | null;
+    limit_value: string;
+    action: "warn" | "block";
+}
+
+export interface AIBudgetItem {
+    id: number;
+    scope: "agent" | "folder" | "global";
+    assistant_id: number | null;
+    folder_id: number | null;
+    target_name: string | null;
+    period: "day" | "month";
+    unit: "tokens" | "money";
+    currency: string | null;
+    limit_value: string;
+    action: "warn" | "block";
+    spent: string;
+    uncounted_calls: number;
+    reached: boolean;
+}
+
+export interface AIBudgetTarget {
+    id: number;
+    name: string;
+}
+
+export interface AIBudgetTargets {
+    agents: AIBudgetTarget[];
+    folders: AIBudgetTarget[];
+}
+
 export interface AIUsageTokens {
     calls: number;
     input_tokens: number;

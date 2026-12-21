@@ -9,6 +9,9 @@
 import api from "./api";
 import type {
     ActionResult,
+    AIBudgetItem,
+    AIBudgetSave,
+    AIBudgetTargets,
     AIPriceItem,
     AIPriceSave,
     AIUsageSummary,
@@ -419,6 +422,21 @@ export const baboonAssistantsApi = {
 
     createAiPrice: async (payload: AIPriceSave) =>
         (await api.post<AIPriceItem>(`${BASE}/admin/ai-prices`, payload)).data,
+
+    listAiBudgets: async (signal?: AbortSignal) =>
+        (await api.get<AIBudgetItem[]>(`${BASE}/admin/ai-budgets`, { signal })).data,
+
+    listAiBudgetTargets: async (signal?: AbortSignal) =>
+        (await api.get<AIBudgetTargets>(`${BASE}/admin/ai-budgets/targets`, { signal })).data,
+
+    createAiBudget: async (payload: AIBudgetSave) =>
+        (await api.post<AIBudgetItem>(`${BASE}/admin/ai-budgets`, payload)).data,
+
+    updateAiBudget: async (budgetId: number, payload: AIBudgetSave) =>
+        (await api.put<AIBudgetItem>(`${BASE}/admin/ai-budgets/${budgetId}`, payload)).data,
+
+    deleteAiBudget: async (budgetId: number) =>
+        (await api.delete<ActionResult>(`${BASE}/admin/ai-budgets/${budgetId}`)).data,
 
     aiUsageSummary: async (days: number, signal?: AbortSignal) =>
         (await api.get<AIUsageSummary>(`${BASE}/admin/ai-usage/summary`, { params: { days }, signal })).data,

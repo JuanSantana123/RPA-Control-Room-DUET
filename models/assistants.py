@@ -1504,6 +1504,46 @@ class BaboonAiUsage(Base):
     )
 
 
+AI_BUDGET_SCOPES = ("agent", "folder", "global")
+AI_BUDGET_PERIODS = ("day", "month")
+AI_BUDGET_UNITS = ("tokens", "money")
+AI_BUDGET_ACTIONS = ("warn", "block")
+
+
+class BaboonAiBudget(Base):
+    """
+    Orçamento de IA de um agente, de uma pasta (com subpastas) ou da
+    empresa. Tabela vazia = sem limite. Regras em baboon/budgets.py.
+    """
+
+    __tablename__ = "baboon_ai_budgets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    scope = Column(String(10), nullable=False)
+    assistant_id = Column(
+        Integer, ForeignKey("baboon_assistants.id", ondelete="CASCADE"), nullable=True, index=True,
+    )
+    folder_id = Column(
+        Integer, ForeignKey("baboon_assistant_folders.id", ondelete="CASCADE"), nullable=True, index=True,
+    )
+    period = Column(String(10), nullable=False)
+    unit = Column(String(10), nullable=False)
+    # Só quando unit = money.
+    currency = Column(String(3), nullable=True)
+    limit_value = Column(Numeric(20, 6), nullable=False)
+    action = Column(String(10), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (
+        CheckConstraint("scope IN ('agent', 'folder', 'global')", name="ck_baboon_ai_budget_scope"),
+        CheckConstraint("period IN ('day', 'month')", name="ck_baboon_ai_budget_period"),
+        CheckConstraint("unit IN ('tokens', 'money')", name="ck_baboon_ai_budget_unit"),
+        CheckConstraint("action IN ('warn', 'block')", name="ck_baboon_ai_budget_action"),
+        CheckConstraint("limit_value > 0", name="ck_baboon_ai_budget_limit"),
+    )
+
+
 # ============================================================
 # SERVIDORES MCP (ferramentas de fora)
 # ============================================================

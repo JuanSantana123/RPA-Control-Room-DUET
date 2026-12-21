@@ -21,7 +21,7 @@ import { t } from "../../../i18n/index.ts";
 export type AgentPanel =
     | "chat" | "assistants" | "knowledge" | "vectors" | "sources"
     | "readers" | "mcp" | "connections" | "providers" | "settings" | "runs" | "audit"
-    | "usage" | "prices";
+    | "usage" | "prices" | "budgets";
 
 export type AgentSectionId =
     | "catalogo" | "conversas" | "conhecimento" | "ferramentas"
@@ -137,6 +137,7 @@ export const AGENT_SECTIONS: AgentSection[] = [
         panels: [
             { panel: "usage", slug: "", get label() { return t("Uso"); } },
             { panel: "prices", slug: "precos", get label() { return t("Preços"); } },
+            { panel: "budgets", slug: "orcamentos", get label() { return t("Orçamentos"); } },
         ],
     },
     {
@@ -164,6 +165,7 @@ export function panelAllowed(panel: AgentPanel, access: AgentAccess): boolean {
         case "audit": return canAudit;
         case "usage": return viewConnections;
         case "prices": return viewConnections;
+        case "budgets": return viewConnections;
     }
 }
 

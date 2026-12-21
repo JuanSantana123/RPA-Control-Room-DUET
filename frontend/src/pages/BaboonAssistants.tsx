@@ -33,6 +33,7 @@ import AssistantProvidersPanel from "../components/baboon/assistants/AssistantPr
 import AssistantVectorStoresPanel from "../components/baboon/assistants/AssistantVectorStoresPanel";
 import AssistantSettingsPanel from "../components/baboon/assistants/AssistantSettingsPanel";
 import AssistantUsagePanel from "../components/baboon/assistants/AssistantUsagePanel";
+import AssistantBudgetsPanel from "../components/baboon/assistants/AssistantBudgetsPanel";
 import AssistantPricesPanel from "../components/baboon/assistants/AssistantPricesPanel";
 import AssistantSourcesPanel from "../components/baboon/assistants/AssistantSourcesPanel";
 import AssistantsAdminPanel from "../components/baboon/assistants/AssistantsAdminPanel";
@@ -126,6 +127,7 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
             case "audit": return <AssistantAuditPanel showDuration={screens.newScreens} />;
             case "usage": return <AssistantUsagePanel />;
             case "prices": return <AssistantPricesPanel canManage={access.manageConnections} />;
+            case "budgets": return <AssistantBudgetsPanel canManage={access.manageConnections} />;
         }
     };
 

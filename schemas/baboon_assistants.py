@@ -1114,6 +1114,54 @@ class AIPriceItem(BaseModel):
     cache_write_per_million: Decimal | None
 
 
+BudgetScope = Literal["agent", "folder", "global"]
+BudgetPeriod = Literal["day", "month"]
+BudgetUnit = Literal["tokens", "money"]
+BudgetAction = Literal["warn", "block"]
+
+
+class AIBudgetSave(BaseModel):
+    """Limite de tokens ou de dinheiro. Só o alvo do scope escolhido vale."""
+
+    scope: BudgetScope
+    assistant_id: int | None = None
+    folder_id: int | None = None
+    period: BudgetPeriod
+    unit: BudgetUnit
+    currency: str | None = Field(default=None, max_length=3)
+    limit_value: Decimal | str
+    action: BudgetAction
+
+
+class AIBudgetItem(BaseModel):
+    """Orçamento com o que já foi gasto no período de agora."""
+
+    id: int
+    scope: BudgetScope
+    assistant_id: int | None
+    folder_id: int | None
+    target_name: str | None
+    period: BudgetPeriod
+    unit: BudgetUnit
+    currency: str | None
+    limit_value: Decimal
+    action: BudgetAction
+    spent: Decimal
+    # Chamadas do período sem custo nesta moeda ou sem medida de tokens.
+    uncounted_calls: int
+    reached: bool
+
+
+class AIBudgetTarget(BaseModel):
+    id: int
+    name: str
+
+
+class AIBudgetTargets(BaseModel):
+    agents: list[AIBudgetTarget]
+    folders: list[AIBudgetTarget]
+
+
 class AIUsageTokens(BaseModel):
     calls: int
     input_tokens: int
