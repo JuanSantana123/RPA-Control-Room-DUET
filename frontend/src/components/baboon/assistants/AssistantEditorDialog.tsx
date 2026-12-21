@@ -66,6 +66,8 @@ import {
     CREATIVITY_MIN,
     dataWarning,
     GUARDRAILS_MAX_CHARS,
+    HISTORY_MAX_CHARS,
+    HISTORY_MIN_CHARS,
     MEMORY_TURNS_DEFAULT,
     MEMORY_TURNS_MAX,
     STARTER_PROMPT_MAX_CHARS,
@@ -186,6 +188,7 @@ export default function AssistantEditorDialog({
     const [fallbackChoice, setFallbackChoice] = useState(() => initialModelChoice(current?.fallback_model ?? "", initialProvider));
     const [fallbackProviders, setFallbackProviders] = useState<FallbackProvider[]>(current?.fallback_providers ?? []);
     const [strictModel, setStrictModel] = useState(Boolean(current?.strict_model));
+    const [historyMax, setHistoryMax] = useState(current?.history_max_chars != null ? String(current.history_max_chars) : "");
     const [toolResultMax, setToolResultMax] = useState(current?.tool_result_max_chars != null ? String(current.tool_result_max_chars) : "");
     const [icon, setIcon] = useState(current?.icon ?? "");
     const initialOwnerId = current ? current.owner_user_id : null;
@@ -250,6 +253,7 @@ export default function AssistantEditorDialog({
     const fallbackListError = fallbackProvidersError(effectiveFallbackProviders, providers, providerId);
     const promptsError = starterPromptsError(starterPrompts);
     const memoryTurnsError = memoryMode === "none" ? "" : optionalNumberError(memoryTurns, 1, MEMORY_TURNS_MAX);
+    const historyMaxError = responderSource || memoryMode === "none" ? "" : optionalNumberError(historyMax, HISTORY_MIN_CHARS, HISTORY_MAX_CHARS);
     const toolResultMaxError = responderSource ? "" : optionalNumberError(toolResultMax, TOOL_RESULT_MIN_CHARS, TOOL_RESULT_MAX_CHARS);
     const basesById = new Map(knowledgeBases.map((base) => [base.id, base]));
     // Ligadas que você não lê (ou que foram apagadas): aparecem para desmarcar.
@@ -270,7 +274,7 @@ export default function AssistantEditorDialog({
 
     const blocked = Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed
         || (!responderSource && (Boolean(creativityParsed.error) || Boolean(schemaParsed.error) || jsonBlocked
-            || Boolean(modelOtherError) || (!strictModel && (Boolean(fallbackOtherError) || Boolean(fallbackListError))) || Boolean(memoryTurnsError) || Boolean(toolResultMaxError)))
+            || Boolean(modelOtherError) || (!strictModel && (Boolean(fallbackOtherError) || Boolean(fallbackListError))) || Boolean(memoryTurnsError) || Boolean(toolResultMaxError) || Boolean(historyMaxError)))
         || (guardrailsEditable && Boolean(guardrailsError))
         || (canManage && Boolean(contentFilterDraftError(filter, true)))
         || Boolean(promptsError) || Boolean(chatFilesError) || (!responderSource && mcpMissing);
@@ -317,6 +321,7 @@ export default function AssistantEditorDialog({
             memory_turns: memoryMode === "none" ? null : optionalNumber(memoryTurns),
             fallback_model: responderSource ? null : effectiveFallback,
             strict_model: strictModel,
+            history_max_chars: responderSource || memoryMode === "none" ? null : optionalNumber(historyMax),
             tool_result_max_chars: responderSource ? null : optionalNumber(toolResultMax),
             fallback_providers: effectiveFallbackProviders.map((item) => ({ ...item, model: item.model?.trim() || null })),
             knowledge_base_ids: knowledgeIds,
@@ -732,6 +737,18 @@ export default function AssistantEditorDialog({
                             </label>
                         ))}
                     </fieldset>
+                    {memoryMode !== "none" && !responderSource && (
+                        <TextField
+                            id="assistant-editor-history-max"
+                            label={t("Tamanho do histórico, em caracteres (opcional)")}
+                            description={t("De {min} a {max}. As mensagens mais antigas saem primeiro; no modo Resumo, entram no resumo. Vazio: vale só a quantidade. Não vale para provedor que trabalha em sessão.", { min: HISTORY_MIN_CHARS, max: HISTORY_MAX_CHARS })}
+                            inputMode="numeric"
+                            maxLength={7}
+                            value={historyMax}
+                            error={historyMaxError}
+                            onChange={(event) => setHistoryMax(event.target.value)}
+                        />
+                    )}
                     {memoryMode !== "none" && (
                         <TextField
                             id="assistant-editor-memory-turns"

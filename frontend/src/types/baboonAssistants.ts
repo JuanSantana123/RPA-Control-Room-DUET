@@ -241,6 +241,8 @@ export interface AssistantSave {
     strict_model?: boolean | null;
     // Caracteres de cada resultado de ferramenta. null não corta; ausente mantém.
     tool_result_max_chars?: number | null;
+    // Caracteres das mensagens antigas. null: vale só a quantidade; ausente mantém.
+    history_max_chars?: number | null;
     // Na ordem de uso. Ausente mantém; [] tira todos.
     fallback_providers?: FallbackProvider[];
     chat_files_mode?: ChatFilesMode | null;
@@ -343,6 +345,7 @@ export interface AssistantAdminItem {
     fallback_model: string | null;
     strict_model: boolean;
     tool_result_max_chars: number | null;
+    history_max_chars: number | null;
     fallback_providers: FallbackProvider[];
     chat_files_mode: ChatFilesMode;
     chat_files_base_id: number | null;

@@ -11,12 +11,15 @@ import unittest
 from unittest import mock
 
 import httpx2
+import test_baboon_agent_profile as perfil
 import test_baboon_fallback_providers as reservas
 
 from baboon import ai_provider, optimization
 from baboon import assistants_service as service
 from baboon import provider_template as moldes
-from models import BaboonAiUsage, BaboonAssistantAuditEvent, BaboonAssistantRelease
+from models import (
+    BaboonAiUsage, BaboonAssistantAuditEvent, BaboonAssistantRelease, BaboonConversation, BaboonMessage,
+)
 
 Trecho = ai_provider.Excerpt
 
@@ -148,6 +151,102 @@ class LimiteNoAgenteTests(reservas._Reservas):
                 self._perguntar(self.ana)
             linha = self.db.query(BaboonAiUsage).order_by(BaboonAiUsage.id.desc()).first()
             self.assertEqual(linha.strategy, esperado)
+
+
+
+class EncaixarHistoricoTests(unittest.TestCase):
+    def _mensagens(self, *tamanhos):
+        return [(i + 1, "user" if i % 2 == 0 else "assistant", chr(97 + i) * t) for i, t in enumerate(tamanhos)]
+
+    def test_sem_limite_ou_cabendo_nada_muda(self):
+        mensagens = self._mensagens(10, 10, 10, 10)
+        self.assertEqual(optimization.encaixar_historico(mensagens, None), mensagens)
+        self.assertEqual(optimization.encaixar_historico(mensagens, 40), mensagens)
+
+    def test_sai_a_mais_antiga_e_nunca_comeca_pela_resposta(self):
+        mensagens = self._mensagens(10, 10, 10, 10)
+        # 35 deixaria a resposta 2 sem a pergunta 1: a troca sai inteira.
+        self.assertEqual([m[0] for m in optimization.encaixar_historico(mensagens, 35)], [3, 4])
+
+    def test_ultima_troca_maior_que_o_limite_vai_cortada_com_aviso(self):
+        guardadas = optimization.encaixar_historico(self._mensagens(10, 10, 50, 5000), 1000)
+        self.assertEqual([m[0] for m in guardadas], [3, 4])
+        self.assertEqual(guardadas[0][2], "c" * 50)
+        self.assertTrue(guardadas[1][2].startswith("d" * 950 + "\n"))
+        self.assertNotIn("d" * 951, guardadas[1][2])
+        self.assertIn("cortada", guardadas[1][2])
+
+
+class LimiteDoHistoricoTests(perfil._Conversa):
+    def _conversar_longo(self, vezes, **campos):
+        self._editar(**campos)
+        service.publicar_assistente(self.db, self.admin, self.assistente.id, True)
+        conversa = None
+        for numero in range(vezes):
+            resposta = self._perguntar(self.ana, conversa, pergunta=f"P{numero} " + "x" * 600)
+            conversa = resposta["conversation"]["id"]
+        return conversa
+
+    def _perguntas_do_historico(self):
+        return [texto[:2] for papel, texto in self.respostas[-1]["history"] if papel == "user"]
+
+    def test_desligado_vale_so_a_quantidade(self):
+        self._conversar_longo(4)
+        self.assertEqual(self._perguntas_do_historico(), ["P0", "P1", "P2"])
+
+    def test_ligado_corta_pelo_tamanho(self):
+        self._conversar_longo(4, history_max_chars=1400)
+        self.assertEqual(self._perguntas_do_historico(), ["P1", "P2"])
+
+    def test_resumo_recebe_o_que_o_tamanho_tirou(self):
+        # A quantidade (5 trocas) sozinha não tiraria nada da janela.
+        self._conversar_longo(4, memory_mode="summary", memory_turns=5, history_max_chars=1000)
+        resumos = [r["question"] for r in self.respostas if r["instructions"] == service.INSTRUCOES_DO_RESUMO]
+        self.assertEqual(len(resumos), 2)
+        self.assertIn("P0 ", resumos[0])
+        self.assertNotIn("P1 ", resumos[0])
+        self.assertIn("P1 ", resumos[1])
+        self.assertNotIn("P0 ", resumos[1])
+        historico = self.respostas[-1]["history"]
+        self.assertEqual(len(historico), 2)
+        self.assertIn("P2 ", historico[0][1])
+        self.assertNotIn("P1 ", historico[0][1])
+
+    def test_anexo_antigo_so_usa_o_que_sobrou(self):
+        from baboon import chat_attachments
+
+        conversa_id = self._conversar_longo(1, history_max_chars=1000)
+        pergunta = self.db.query(BaboonMessage).filter(BaboonMessage.role == "user").one()
+        anexo = mock.Mock(status=chat_attachments.PRONTO, extracted_text="z" * 5000, filename="a.txt")
+        conversa = self.db.get(BaboonConversation, conversa_id)
+        with mock.patch.object(chat_attachments, "da_mensagem", return_value={pergunta.id: [anexo]}):
+            com = service._historico_da_conversa(self.db, conversa, 60000, 5, 1000)
+            sem = service._historico_da_conversa(self.db, conversa, 60000, 5)
+        self.assertLessEqual(sum(len(t) for _, t in com), 1000)
+        self.assertIn("z" * 5000, sem[0][1])
+
+    def test_salva_mantem_recusa_duplica_e_rotula(self):
+        self._editar(history_max_chars=3000, tool_result_max_chars=2000)
+        self._editar()
+        self.assertEqual(self.assistente.history_max_chars, 3000)
+        self.assertEqual(service.duplicar_assistente(self.db, self.admin, self.assistente.id).history_max_chars, 3000)
+        self.assertEqual(optimization.estrategia(self.assistente), "resultado=2000;historico=3000")
+        for ruim in (0, 999, 1_000_001, "3000", True):
+            with self.subTest(valor=ruim):
+                self.assertEqual(self._status(lambda r=ruim: self._editar(history_max_chars=r)), 422)
+        eventos = self.db.query(BaboonAssistantAuditEvent).filter(
+            BaboonAssistantAuditEvent.event == "assistant.optimization",
+            BaboonAssistantAuditEvent.assistant_id == self.assistente.id,
+        ).all()
+        self.assertEqual(len(eventos), 1)
+        self.assertIn("3000", eventos[0].detail)
+
+    def test_versao_antiga_sem_o_campo_nao_vira_rascunho_mudado(self):
+        self._conversar_longo(1)
+        versao = self.db.get(BaboonAssistantRelease, self.assistente.published_release_id)
+        versao.snapshot = {k: v for k, v in versao.snapshot.items() if k != "history_max_chars"}
+        self.db.commit()
+        self.assertFalse(self._admin_item(self.admin, self.assistente)["draft_changed"])
 
 
 if __name__ == "__main__":

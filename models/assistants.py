@@ -558,6 +558,10 @@ class BaboonAssistant(Base):
     # para a IA. NULL = sem corte.
     tool_result_max_chars = Column(Integer, nullable=True)
 
+    # Otimização: caracteres das mensagens antigas que voltam para a IA.
+    # NULL = vale só a quantidade (memory_turns).
+    history_max_chars = Column(Integer, nullable=True)
+
     # Criatividade (0 a 2) enviada só se o molde do provedor tiver
     # {{criatividade}}. NULL = o padrão do provedor.
     creativity = Column(Float, nullable=True)

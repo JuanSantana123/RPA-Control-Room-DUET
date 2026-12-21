@@ -293,6 +293,7 @@ class AssistantSave(BaseModel):
     strict_model: bool | None = None
     # Caracteres de cada resultado de ferramenta que vão para a IA. null = sem corte.
     tool_result_max_chars: int | None = None
+    history_max_chars: int | None = None
     # Provedores reserva na ordem. Não vir mantém; [] (ou null) tira todos.
     fallback_providers: list[FallbackProvider] | None = Field(default=None, max_length=20)
     chat_files_mode: str | None = Field(default=None, max_length=20)
@@ -394,6 +395,7 @@ class AssistantAdminItem(BaseModel):
     fallback_model: str | None = None
     strict_model: bool = False
     tool_result_max_chars: int | None = None
+    history_max_chars: int | None = None
     fallback_providers: list[FallbackProvider] = Field(default_factory=list)
     chat_files_mode: Literal["request", "base"] = "request"
     chat_files_base_id: int | None = None

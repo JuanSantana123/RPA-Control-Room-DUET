@@ -24,6 +24,7 @@ export const AI_USAGE_KIND_LABELS: Record<AIUsageKind, string> = {
 
 const AI_USAGE_STRATEGY_LABELS: Record<string, string> = {
     get resultado() { return t("Resultado de ferramenta até"); },
+    get historico() { return t("Histórico até"); },
 };
 
 // "resultado=20000" vira "Resultado de ferramenta até 20.000 caracteres".

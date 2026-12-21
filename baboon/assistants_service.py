@@ -2613,6 +2613,7 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "fallback_model": assistente.fallback_model,
         "strict_model": bool(assistente.strict_model),
         "tool_result_max_chars": assistente.tool_result_max_chars,
+        "history_max_chars": assistente.history_max_chars,
         "fallback_providers": _reservas_gravadas(assistente),
         "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
         "chat_files_base_id": assistente.chat_files_base_id,
@@ -2953,6 +2954,7 @@ def salvar_assistente(
     fallback_providers=_MANTER,
     strict_model=_MANTER,
     tool_result_max_chars=_MANTER,
+    history_max_chars=_MANTER,
     chat_files_mode=_MANTER,
     chat_files_base_id=_MANTER,
 ) -> BaboonAssistant:
@@ -3082,6 +3084,10 @@ def salvar_assistente(
     limite_resultado = limite_antes if tool_result_max_chars is _MANTER else _tamanho_opcional(
         tool_result_max_chars, "Tamanho do resultado de ferramenta", optimization.FAIXA_DO_RESULTADO,
     )
+    historico_antes = _atual("history_max_chars")
+    limite_historico = historico_antes if history_max_chars is _MANTER else _tamanho_opcional(
+        history_max_chars, "Tamanho do histórico", optimization.FAIXA_DO_HISTORICO,
+    )
     provedores_reserva = _provedores_reserva(
         db, _atual("fallback_providers") if fallback_providers is _MANTER else fallback_providers, provedor_escolhido,
     )
@@ -3129,6 +3135,7 @@ def salvar_assistente(
     assistente.fallback_providers = provedores_reserva
     assistente.strict_model = estrito
     assistente.tool_result_max_chars = limite_resultado
+    assistente.history_max_chars = limite_historico
     assistente.chat_files_mode = modo_arquivos
     assistente.chat_files_base_id = base_arquivos
     assistente.updated_at = agora
@@ -3171,11 +3178,14 @@ def salvar_assistente(
             message="Fixo estrito do agente alterado.", actor=actor, assistant_id=assistente.id,
             detail=f"{nome}; fixo estrito {'ligado' if estrito else 'desligado'} (rascunho)",
         )
-    if limite_resultado != limite_antes:
+    if (limite_resultado, limite_historico) != (limite_antes, historico_antes):
         registrar_auditoria(
             db, event="assistant.optimization", outcome="changed",
             message="Otimização de tokens do agente alterada.", actor=actor, assistant_id=assistente.id,
-            detail=f"{nome}; resultado de ferramenta={limite_resultado or 'sem limite'} (rascunho)",
+            detail=(
+                f"{nome}; resultado de ferramenta={limite_resultado or 'sem limite'}; "
+                f"histórico={limite_historico or 'sem limite'} (rascunho)"
+            ),
         )
     if pode_agir != ja_age:
         registrar_auditoria(
@@ -3529,6 +3539,7 @@ def duplicar_assistente(db: Session, actor: User, assistant_id: int) -> BaboonAs
         model=original.model, creativity=original.creativity,
         fallback_model=original.fallback_model, strict_model=bool(original.strict_model),
         tool_result_max_chars=original.tool_result_max_chars,
+        history_max_chars=original.history_max_chars,
         fallback_providers=_reservas_para_a_copia(db, original) if provider_id else [],
         output_format=original.output_format, output_schema=original.output_schema,
         # Só as bases que quem duplica lê.
@@ -3954,13 +3965,27 @@ def _turnos_da_config(config: _Config | None) -> int:
 
 def _historico_da_conversa(
     db: Session, conversa: BaboonConversation | None, limite_anexos: int = 0,
-    turnos: int = MAX_HISTORY_MESSAGES // 2,
+    turnos: int = MAX_HISTORY_MESSAGES // 2, limite_tamanho: int | None = None,
 ) -> list[tuple[str, str]]:
     """
     Últimas mensagens (turnos perguntas e respostas). Com limite_anexos,
     o texto dos anexos ainda não vencidos volta junto da pergunta de
     origem, do mais novo ao mais antigo, até o limite de caracteres.
     """
+
+    return [(papel, texto) for _, papel, texto in _janela_da_conversa(
+        db, conversa, limite_anexos, turnos, limite_tamanho,
+    )]
+
+
+def _janela_da_conversa(
+    db: Session, conversa: BaboonConversation | None, limite_anexos: int, turnos: int,
+    limite_tamanho: int | None = None,
+) -> list[tuple[int, str, str]]:
+    """Mensagens (id, papel, texto) que voltam para a IA, da mais antiga à mais nova.
+
+    limite_tamanho (None = sem limite) vale para o texto das mensagens; o
+    dos anexos antigos só usa o que sobrar, sem nunca cortar o bloco."""
 
     if not conversa or turnos <= 0:
         return []
@@ -3971,23 +3996,35 @@ def _historico_da_conversa(
         .limit(turnos * 2)
         .all()
     )
-    conteudos = {m.id: m.content for m in anteriores}
-    if limite_anexos > 0:
-        from baboon import chat_attachments
-
-        por_mensagem = chat_attachments.da_mensagem(db, [m.id for m in anteriores if m.role == "user"])
-        restante = limite_anexos
-        for mensagem in anteriores:
-            lista = [a for a in por_mensagem.get(mensagem.id, []) if a.status != chat_attachments.VENCIDO]
-            if not lista or restante <= 0:
-                continue
-            conteudos[mensagem.id] += "\n\n" + chat_attachments.bloco_de_dados(lista, restante)
-            restante -= sum(len(a.extracted_text or "") for a in lista)
-    historico = [(m.role, conteudos[m.id]) for m in reversed(anteriores)]
+    janela = [(m.id, m.role, m.content) for m in reversed(anteriores)]
     # A API espera começar pela pessoa.
-    while historico and historico[0][0] != "user":
-        historico.pop(0)
-    return historico
+    while janela and janela[0][1] != "user":
+        janela.pop(0)
+    janela = optimization.encaixar_historico(janela, limite_tamanho)
+    if limite_anexos <= 0:
+        return janela
+    from baboon import chat_attachments
+
+    conteudos = {id_: texto for id_, _, texto in janela}
+    por_mensagem = chat_attachments.da_mensagem(db, [id_ for id_, papel, _ in janela if papel == "user"])
+    restante = limite_anexos
+    sobra = None if not limite_tamanho else limite_tamanho - sum(len(t) for t in conteudos.values())
+    for id_, _, _ in reversed(janela):
+        lista = [a for a in por_mensagem.get(id_, []) if a.status != chat_attachments.VENCIDO]
+        if not lista or restante <= 0:
+            continue
+        bloco = "\n\n" + chat_attachments.bloco_de_dados(lista, restante)
+        if sobra is not None and len(bloco) > sobra:
+            # O texto dos arquivos diminui; as marcas do bloco ficam inteiras.
+            moldura = len(chat_attachments.bloco_de_dados(lista, 0)) + 2
+            if sobra <= moldura:
+                continue
+            bloco = "\n\n" + chat_attachments.bloco_de_dados(lista, sobra - moldura)
+        conteudos[id_] += bloco
+        restante -= sum(len(a.extracted_text or "") for a in lista)
+        if sobra is not None:
+            sobra -= len(bloco)
+    return [(id_, papel, conteudos[id_]) for id_, papel, _ in janela]
 
 
 # Memória por resumo: o que sai da janela de turnos é resumido pela IA,
@@ -4016,19 +4053,15 @@ def _memoria_da_conversa(
     db: Session, conversa: BaboonConversation | None, config: _Config, limite_anexos: int,
 ) -> _Memoria:
     turnos = _turnos_da_config(config)
-    historico = _historico_da_conversa(db, conversa, limite_anexos, turnos)
+    janela = _janela_da_conversa(db, conversa, limite_anexos, turnos, config.history_max_chars)
+    historico = [(papel, texto) for _, papel, texto in janela]
     if not conversa or config.memory_mode != MEMORIA_RESUMO:
         return _Memoria(historico)
-    janela = (
-        db.query(BaboonMessage.id)
-        .filter(BaboonMessage.conversation_id == conversa.id)
-        .order_by(BaboonMessage.id.desc())
-        .limit(turnos * 2)
-        .all()
-    )
     if not janela:
         return _Memoria(historico, conversa.memory_summary)
-    primeira_da_janela = janela[-1][0]
+    # A mais antiga que foi mesmo para a IA: o que o limite de tamanho
+    # tirou também entra no resumo.
+    primeira_da_janela = janela[0][0]
     ate = conversa.memory_summary_until or 0
     novas = (
         db.query(BaboonMessage)
@@ -5907,6 +5940,7 @@ def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
             "fallback_model": assistente.fallback_model,
             "strict_model": bool(assistente.strict_model),
             "tool_result_max_chars": assistente.tool_result_max_chars,
+            "history_max_chars": assistente.history_max_chars,
             "fallback_providers": reservas,
             "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
             "chat_files_base_id": assistente.chat_files_base_id,
@@ -5941,6 +5975,7 @@ _PADROES_DA_COPIA = {
     "fallback_model": None,
     "strict_model": False,
     "tool_result_max_chars": None,
+    "history_max_chars": None,
     "fallback_providers": [],
     "chat_files_mode": "request",
     "chat_files_base_id": None,
@@ -5984,6 +6019,7 @@ class _Config:
     strict_model: bool = False
     # Caracteres de cada resultado de ferramenta (None = sem corte).
     tool_result_max_chars: int | None = None
+    history_max_chars: int | None = None
     chat_files_mode: str = "request"
     chat_files_base_id: int | None = None
 
@@ -6017,6 +6053,7 @@ def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Confi
         ],
         strict_model=estrito,
         tool_result_max_chars=snapshot.get("tool_result_max_chars"),
+        history_max_chars=snapshot.get("history_max_chars"),
         chat_files_mode=snapshot.get("chat_files_mode") if snapshot.get("chat_files_mode") in MODOS_DOS_ARQUIVOS else "request",
         chat_files_base_id=snapshot.get("chat_files_base_id"),
     )

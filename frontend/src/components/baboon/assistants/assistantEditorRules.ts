@@ -48,6 +48,8 @@ export const MEMORY_TURNS_DEFAULT = 5;
 // faixas do servidor (baboon/optimization.py); vazio não corta.
 export const TOOL_RESULT_MIN_CHARS = 500;
 export const TOOL_RESULT_MAX_CHARS = 1_000_000;
+export const HISTORY_MIN_CHARS = 1000;
+export const HISTORY_MAX_CHARS = 1_000_000;
 
 // Perguntas prontas: botões no começo da conversa. Os mesmos limites
 // do servidor; linhas vazias e repetidas não vão.
