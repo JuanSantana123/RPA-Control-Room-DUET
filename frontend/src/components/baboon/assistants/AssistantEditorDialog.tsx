@@ -183,6 +183,7 @@ export default function AssistantEditorDialog({
     const [modelChoice, setModelChoice] = useState(() => initialModelChoice(current?.model ?? "", initialProvider));
     const [fallbackChoice, setFallbackChoice] = useState(() => initialModelChoice(current?.fallback_model ?? "", initialProvider));
     const [fallbackProviders, setFallbackProviders] = useState<FallbackProvider[]>(current?.fallback_providers ?? []);
+    const [strictModel, setStrictModel] = useState(Boolean(current?.strict_model));
     const [icon, setIcon] = useState(current?.icon ?? "");
     const initialOwnerId = current ? current.owner_user_id : null;
     const [ownerId, setOwnerId] = useState<number | null>(initialOwnerId);
@@ -265,7 +266,7 @@ export default function AssistantEditorDialog({
 
     const blocked = Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed
         || (!responderSource && (Boolean(creativityParsed.error) || Boolean(schemaParsed.error) || jsonBlocked
-            || Boolean(modelOtherError) || Boolean(fallbackOtherError) || Boolean(fallbackListError) || Boolean(memoryTurnsError)))
+            || Boolean(modelOtherError) || (!strictModel && (Boolean(fallbackOtherError) || Boolean(fallbackListError))) || Boolean(memoryTurnsError)))
         || (guardrailsEditable && Boolean(guardrailsError))
         || (canManage && Boolean(contentFilterDraftError(filter, true)))
         || Boolean(promptsError) || Boolean(chatFilesError) || (!responderSource && mcpMissing);
@@ -311,6 +312,7 @@ export default function AssistantEditorDialog({
             memory_mode: memoryMode,
             memory_turns: memoryMode === "none" ? null : optionalNumber(memoryTurns),
             fallback_model: responderSource ? null : effectiveFallback,
+            strict_model: strictModel,
             fallback_providers: effectiveFallbackProviders.map((item) => ({ ...item, model: item.model?.trim() || null })),
             knowledge_base_ids: knowledgeIds,
             chat_files_mode: chatFilesMode,
@@ -600,6 +602,17 @@ export default function AssistantEditorDialog({
                                     {t("O molde do provedor \"{name}\" não usa {{criatividade}}: o valor fica salvo, mas não muda a resposta.", { name: provider.name })}
                                 </p>
                             )}
+                            <Switch
+                                label={t("Fixo estrito")}
+                                description={t("Ligado: só responde com o modelo escolhido. Sem modelo reserva, sem provedores reserva e sem troca feita pelo provedor; resposta de outro modelo é recusada.")}
+                                checked={strictModel}
+                                onChange={(event) => setStrictModel(event.target.checked)}
+                            />
+                            {strictModel ? (
+                                <p className="assistant-step__hint" role="status">
+                                    {t("Com Fixo estrito ligado, as reservas ficam guardadas, mas não são usadas.")}
+                                </p>
+                            ) : (<>
                             <div className="ui-field">
                                 <label className="ui-field__label" htmlFor="assistant-editor-fallback">{t("Modelo reserva (opcional)")}</label>
                                 <PremiumSelect
@@ -643,6 +656,7 @@ export default function AssistantEditorDialog({
                                     onChange={setFallbackProviders}
                                 />
                             )}
+                            </>)}
                             <fieldset className="assistant-editor__choice">
                                 <legend>{t("Formato da resposta")}</legend>
                                 <label className="mcp-role-option">

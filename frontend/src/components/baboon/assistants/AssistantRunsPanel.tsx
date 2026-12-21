@@ -38,6 +38,7 @@ import {
     runStatusTone,
 } from "./assistantFormat";
 import { AgentHeaderActions } from "./agentUi";
+import AssistantRunUsage from "./AssistantRunUsage";
 import SourceErrorDetails from "./SourceErrorDetails";
 import { t } from "../../../i18n/index.ts";
 import { serverText } from "../../../i18n/server.ts";
@@ -375,6 +376,9 @@ export default function AssistantRunsPanel({ canAudit, canEdit, canManage, canUs
                                                     </li>
                                                 ))}
                                             </ol>
+                                        )}
+                                        {open && detail.data?.id === item.id && detail.data.usage && (
+                                            <AssistantRunUsage runId={item.id} usage={detail.data.usage} />
                                         )}
                                     </div>
                                 )}

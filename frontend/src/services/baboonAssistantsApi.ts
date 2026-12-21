@@ -9,6 +9,9 @@
 import api from "./api";
 import type {
     ActionResult,
+    AIPriceItem,
+    AIPriceSave,
+    AIUsageSummary,
     AdminCapabilities,
     AiDeviceOption,
     AskRequest,
@@ -408,6 +411,16 @@ export const baboonAssistantsApi = {
 
     reprocessKnowledgeDocument: async (documentId: number) =>
         (await api.post<KnowledgeDocumentItem>(`${BASE}/knowledge/documents/${documentId}/reprocess`)).data,
+
+    // Preços dos modelos e uso de tokens (IA > Uso e custos)
+    listAiPrices: async (signal?: AbortSignal) =>
+        (await api.get<AIPriceItem[]>(`${BASE}/admin/ai-prices`, { signal })).data,
+
+    createAiPrice: async (payload: AIPriceSave) =>
+        (await api.post<AIPriceItem>(`${BASE}/admin/ai-prices`, payload)).data,
+
+    aiUsageSummary: async (days: number, signal?: AbortSignal) =>
+        (await api.get<AIUsageSummary>(`${BASE}/admin/ai-usage/summary`, { params: { days }, signal })).data,
 
     // Bancos de vetores do Conhecimento
     listVectorStores: async (signal?: AbortSignal) =>

@@ -11,7 +11,7 @@ foi usada ou quando os números da chamada são desconhecidos.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.orm import Session
@@ -115,6 +115,9 @@ def criar_preco(
         .first()
     )
     agora = datetime.utcnow()
+    if valid_from is not None and valid_from.tzinfo is not None:
+        # O banco guarda UTC sem fuso; uma data com fuso vira o mesmo instante em UTC.
+        valid_from = valid_from.astimezone(timezone.utc).replace(tzinfo=None)
     preco = BaboonAiPrice(
         provider_id=provedor.id, model=modelo, version=(ultima[0] if ultima else 0) + 1, currency=moeda,
         valid_from=valid_from or agora, created_by_user_id=getattr(actor, "id", None), created_at=agora, **valores,

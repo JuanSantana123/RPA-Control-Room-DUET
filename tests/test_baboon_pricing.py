@@ -7,7 +7,7 @@
 """
 
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import test_baboon_assistants as base
@@ -96,6 +96,13 @@ class PrecosTests(unittest.TestCase):
         self._criar(valid_from=datetime.utcnow() + timedelta(days=1))
         linha = self._gravar(usage.Uso(entrada_total=10, entrada_sem_cache=10, saida=1))
         self.assertIsNone(linha.cost)
+
+    def test_data_com_fuso_vira_utc_sem_fuso(self):
+        # A tela manda a data em ISO com fuso (ex.: 2026-01-01T12:00:00-03:00).
+        quando = datetime(2026, 1, 1, 12, 0, tzinfo=timezone(timedelta(hours=-3)))
+        preco = self._criar(valid_from=quando)
+        self.assertEqual(preco.valid_from, datetime(2026, 1, 1, 15, 0))
+        self.assertEqual(len([p for p in pricing.listar_precos(self.db, self.provedor.id) if p["id"] == preco.id]), 1)
 
     def test_recusas(self):
         casos = [

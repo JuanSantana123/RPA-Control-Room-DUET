@@ -13,6 +13,7 @@
 // - /agentes/provedores    -> Provedores de IA;
 // - /agentes/execucoes     -> Execuções;
 // - /agentes/auditoria     -> Auditoria;
+// - /agentes/uso           -> Uso e custos (Uso e Preços);
 // - /agentes/configuracoes -> Configurações.
 //
 // Quem vê o quê fica em agentSections.ts (o mesmo do menu).
@@ -31,6 +32,8 @@ import AssistantRunsPanel from "../components/baboon/assistants/AssistantRunsPan
 import AssistantProvidersPanel from "../components/baboon/assistants/AssistantProvidersPanel";
 import AssistantVectorStoresPanel from "../components/baboon/assistants/AssistantVectorStoresPanel";
 import AssistantSettingsPanel from "../components/baboon/assistants/AssistantSettingsPanel";
+import AssistantUsagePanel from "../components/baboon/assistants/AssistantUsagePanel";
+import AssistantPricesPanel from "../components/baboon/assistants/AssistantPricesPanel";
 import AssistantSourcesPanel from "../components/baboon/assistants/AssistantSourcesPanel";
 import AssistantsAdminPanel from "../components/baboon/assistants/AssistantsAdminPanel";
 import PdfReaderPackages from "../components/baboon/assistants/PdfReaderPackages";
@@ -121,6 +124,8 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
             case "settings": return <AssistantSettingsPanel newScreens={screens.newScreens} onNewScreensChange={screens.save} />;
             case "runs": return <AssistantRunsPanel canAudit={canAudit} canEdit={canCreate || canManage} canManage={canManage} canUse={canUse} />;
             case "audit": return <AssistantAuditPanel showDuration={screens.newScreens} />;
+            case "usage": return <AssistantUsagePanel />;
+            case "prices": return <AssistantPricesPanel canManage={access.manageConnections} />;
         }
     };
 

@@ -248,14 +248,22 @@ const allCases = [
   { name: "assistants-readers-1440-light", route: "/agentes/ferramentas?aba=leitores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "pdf-readers" },
   { name: "assistants-readers-320-dark", route: "/agentes/ferramentas?aba=leitores", width: 320, height: 900, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "pdf-readers" },
   { name: "assistants-dev-tools-390-light", route: "/agentes/ferramentas?aba=fontes", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "Assistants:create", "AITools:create"], expectedNavItems: 5, interaction: "ai-tools-dev" },
-  { name: "assistants-view-only-tools-1440-dark", route: "/agentes/ferramentas", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 4, interaction: "ai-view-only-tools" },
-  { name: "assistants-view-only-connections-1440-light", route: "/agentes/provedores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 4, interaction: "ai-view-only-connections" },
+  { name: "assistants-view-only-tools-1440-dark", route: "/agentes/ferramentas", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 5, interaction: "ai-view-only-tools" },
+  { name: "assistants-view-only-connections-1440-light", route: "/agentes/provedores", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 5, interaction: "ai-view-only-connections" },
   { name: "assistants-settings-files-320-dark", route: "/agentes/configuracoes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true },
   // E3: execuções dos agentes, cancelar pergunta e ocupação das máquinas de IA.
   { name: "assistants-runs-1440-light", route: "/agentes/execucoes", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-steps" },
   { name: "assistants-runs-1024-dark", route: "/agentes/execucoes", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-steps" },
   { name: "assistants-runs-320-dark", route: "/agentes/execucoes", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-steps" },
   { name: "assistants-runs-zoom200-light", route: "/agentes/execucoes", width: 640, height: 360, deviceScaleFactor: 2, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-steps" },
+  { name: "assistants-runs-usage-1440-dark", route: "/agentes/execucoes", width: 1440, height: 1000, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-usage" },
+  { name: "assistants-runs-usage-320-light", route: "/agentes/execucoes", width: 320, height: 720, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-usage" },
+  { name: "assistants-usage-1440-light", route: "/agentes/uso", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-usage" },
+  { name: "assistants-usage-320-dark", route: "/agentes/uso", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-usage" },
+  { name: "assistants-prices-1024-dark", route: "/agentes/uso?aba=precos", width: 1024, height: 768, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-prices" },
+  { name: "assistants-prices-390-light", route: "/agentes/uso?aba=precos", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-prices" },
+  { name: "assistants-prices-readonly-1440-light", route: "/agentes/uso?aba=precos", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, limitedPermissions: ["Dashboard:view", "AITools:view", "AIConnections:view"], expectedNavItems: 5, interaction: "assistant-prices-readonly" },
+  { name: "assistants-prices-new-390-light", route: "/agentes/uso?aba=precos", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-price-new" },
   { name: "assistants-runs-cancel-390-light", route: "/agentes/execucoes", width: 390, height: 844, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-runs-cancel" },
   { name: "assistants-chat-cancel-320-dark", route: "/agentes/conversas", width: 320, height: 720, colorScheme: "dark", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-cancel" },
   { name: "assistants-chat-cancel-1440-light", route: "/agentes/conversas", width: 1440, height: 1000, colorScheme: "light", authenticated: true, assistantData: true, newScreens: true, interaction: "assistant-chat-cancel" },
@@ -813,6 +821,10 @@ try {
                 ? { id: 4, assistant_id: 1, title: "Férias 2027", updated_at: "2026-12-10T09:00:00" }
               : /^\/baboon\/assistants\/available\/\d+\/attachments$/.test(pathname) && method === "GET"
                 ? []
+              : pathname === "/baboon/assistants/admin/ai-usage/summary"
+                ? {"days": 30, "start": "2026-11-20T12:00:00", "end": "2026-12-20T12:00:00", "totals": {"calls": 4, "measured": {"calls": 2, "input_tokens": 18450, "input_uncached_tokens": 6450, "cache_read_tokens": 12000, "cache_write_tokens": 0, "output_tokens": 1320, "reasoning_tokens": 0}, "estimated": {"calls": 1, "input_tokens": 2100, "input_uncached_tokens": 2100, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 240, "reasoning_tokens": 0}, "unknown_calls": 1, "calls_without_cost": 2, "costs": [{"currency": "USD", "amount": "0.041730"}]}, "groups": [{"assistant_id": 6, "assistant_name": "Dúvidas gerais", "provider_name": "Claude (produção)", "model": "claude-sonnet-5-5", "totals": {"calls": 1, "measured": {"calls": 1, "input_tokens": 12300, "input_uncached_tokens": 300, "cache_read_tokens": 12000, "cache_write_tokens": 0, "output_tokens": 880, "reasoning_tokens": 0}, "estimated": {"calls": 0, "input_tokens": 0, "input_uncached_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}, "unknown_calls": 0, "calls_without_cost": 0, "costs": [{"currency": "USD", "amount": "0.030420"}]}}, {"assistant_id": 2, "assistant_name": "Assistente Fiscal (rascunho) com nome de agente bem longo para quebrar linha", "provider_name": "Servidor local", "model": "llama-local", "totals": {"calls": 2, "measured": {"calls": 0, "input_tokens": 0, "input_uncached_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}, "estimated": {"calls": 1, "input_tokens": 2100, "input_uncached_tokens": 2100, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 240, "reasoning_tokens": 0}, "unknown_calls": 1, "calls_without_cost": 2, "costs": []}}, {"assistant_id": null, "assistant_name": null, "provider_name": null, "model": null, "totals": {"calls": 1, "measured": {"calls": 1, "input_tokens": 6150, "input_uncached_tokens": 6150, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 440, "reasoning_tokens": 0}, "estimated": {"calls": 0, "input_tokens": 0, "input_uncached_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}, "unknown_calls": 0, "calls_without_cost": 0, "costs": [{"currency": "BRL", "amount": "0.058900"}]}}]}
+              : pathname === "/baboon/assistants/admin/ai-prices" && method === "GET"
+                ? [{"id": 3, "provider_id": 1, "provider_name": "Claude (produção)", "model": "claude-sonnet-5-5", "version": 2, "currency": "USD", "valid_from": "2026-12-01T00:00:00", "created_at": "2026-12-01T00:00:00", "current": true, "input_per_million": "3", "output_per_million": "15", "cache_read_per_million": "0.3", "cache_write_per_million": "3.75"}, {"id": 1, "provider_id": 1, "provider_name": "Claude (produção)", "model": "claude-sonnet-5-5", "version": 1, "currency": "USD", "valid_from": "2026-10-01T00:00:00", "created_at": "2026-10-01T00:00:00", "current": false, "input_per_million": "2.5", "output_per_million": "12", "cache_read_per_million": null, "cache_write_per_million": null}, {"id": 2, "provider_id": 2, "provider_name": "Servidor local com nome de provedor bem longo", "model": "llama-local", "version": 1, "currency": "BRL", "valid_from": "2026-11-15T00:00:00", "created_at": "2026-11-15T00:00:00", "current": true, "input_per_million": "0", "output_per_million": null, "cache_read_per_million": null, "cache_write_per_million": null}]
               : pathname === "/baboon/assistants/runs/cancel" && method === "POST"
                 ? { id: 41, assistant_id: 1, assistant_name: "Assistente de Normas Internas", user_id: 2, user_name: "ana.operacao", conversation_id: 5, is_draft: false, status: "rodando", error_code: null, error_message: null, cancel_requested: true, queue_devices: [], started_at: "2026-12-17T09:30:00", finished_at: null, duration_ms: null, can_cancel: true }
               : pathname === "/baboon/assistants/runs"
@@ -828,7 +840,7 @@ try {
                     { id: 3, position: 3, kind: "ia", name: null, agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 2, status: "ok", error_code: null, started_at: "2026-12-17T09:10:02", finished_at: "2026-12-17T09:10:06", duration_ms: 4000, has_error_detail: false },
                     { id: 4, position: 4, kind: "fonte", name: "buscar_pedido", agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 1, status: "ok", error_code: null, started_at: "2026-12-17T09:10:03", finished_at: "2026-12-17T09:10:04", duration_ms: 900, has_error_detail: false },
                     { id: 5, position: 5, kind: "fonte", name: "consultar_estoque", agent_id: "ia-02", device_name: "VM RPA e IA 02 com nome de máquina bem longo", attempt: 1, status: "falhou", error_code: "fonte_falhou", started_at: "2026-12-17T09:10:04", finished_at: "2026-12-17T09:10:05", duration_ms: 700, has_error_detail: true },
-                  ] }
+                  ], usage: {"cost_visible": true, "calls": [{"id": 91, "kind": "conversa", "attempt": 1, "provider_name": "Claude (produção)", "model_requested": "claude-sonnet-5-5", "model_used": "claude-sonnet-5-5", "origin": "medido", "input_tokens": 12300, "input_uncached_tokens": 300, "cache_read_tokens": 12000, "cache_write_tokens": 0, "output_tokens": 880, "reasoning_tokens": 0, "cost": "0.030420", "currency": "USD", "created_at": "2026-12-17T09:10:03"}, {"id": 92, "kind": "reserva", "attempt": 2, "provider_name": "Provedor reserva com nome bem longo para quebrar", "model_requested": "modelo-principal", "model_used": "modelo-reserva-mais-barato", "origin": "medido", "input_tokens": 6150, "input_uncached_tokens": 6150, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 440, "reasoning_tokens": 0, "cost": "0.011310", "currency": "USD", "created_at": "2026-12-17T09:10:04"}, {"id": 93, "kind": "resumo", "attempt": null, "provider_name": "Servidor local", "model_requested": "llama-local", "model_used": null, "origin": "estimado", "input_tokens": 2100, "input_uncached_tokens": 2100, "cache_read_tokens": null, "cache_write_tokens": null, "output_tokens": 240, "reasoning_tokens": null, "cost": null, "currency": null, "created_at": "2026-12-17T09:10:05"}, {"id": 94, "kind": "conserto_json", "attempt": null, "provider_name": "Servidor local", "model_requested": "llama-local", "model_used": null, "origin": "desconhecido", "input_tokens": null, "input_uncached_tokens": null, "cache_read_tokens": null, "cache_write_tokens": null, "output_tokens": null, "reasoning_tokens": null, "cost": null, "currency": null, "created_at": "2026-12-17T09:10:06"}], "totals": {"calls": 4, "measured": {"calls": 2, "input_tokens": 18450, "input_uncached_tokens": 6450, "cache_read_tokens": 12000, "cache_write_tokens": 0, "output_tokens": 1320, "reasoning_tokens": 0}, "estimated": {"calls": 1, "input_tokens": 2100, "input_uncached_tokens": 2100, "cache_read_tokens": 0, "cache_write_tokens": 0, "output_tokens": 240, "reasoning_tokens": 0}, "unknown_calls": 1, "calls_without_cost": 2, "costs": [{"currency": "USD", "amount": "0.041730"}]}} }
               : pathname === "/baboon/assistants/admin/run-steps/5/error"
                 ? { step_id: 5, device_name: "VM RPA e IA 02 com nome de máquina bem longo", items: [
                     { when: "2026-12-17T09:10:05", operation: "ferramenta", result: "erro", text: "Traceback (most recent call last):\n  File \"fonte.py\", line 42, in consultar_estoque\n    resposta.raise_for_status()\nErroDeExemplo: 500 <b>erro interno</b> em https://estoque.exemplo.invalid/api/v1/um/caminho/muito/longo/para/quebrar/a/linha" },
@@ -1177,7 +1189,7 @@ try {
     }
     if (testCase.interaction === "assistant-nav") {
       const nav = page.locator("#primary-navigation");
-      const expected = ["/agentes", "/agentes/conversas", "/agentes/conhecimento", "/agentes/ferramentas", "/agentes/provedores", "/agentes/execucoes", "/agentes/auditoria", "/agentes/configuracoes"];
+      const expected = ["/agentes", "/agentes/conversas", "/agentes/conhecimento", "/agentes/ferramentas", "/agentes/provedores", "/agentes/execucoes", "/agentes/auditoria", "/agentes/uso", "/agentes/configuracoes"];
       const hrefs = await nav.locator('a[href^="/agentes"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")));
       if (JSON.stringify(hrefs) !== JSON.stringify(expected)) throw new Error(`Menu dos Agentes diferente do esperado: ${hrefs.join(", ")}`);
       // As configurações de IA fecham o grupo de IA; o rodapé fica só com a pessoa.
@@ -1247,6 +1259,37 @@ try {
       // O texto da Fonte aparece como texto: a marcação não vira HTML.
       await page.getByText("<b>erro interno</b>").waitFor();
       await page.locator(".source-error").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-runs-usage") {
+      const row = page.locator(".mcp-audit-row").filter({ hasText: "Dúvidas gerais" }).first();
+      await row.getByRole("button", { name: "Ver etapas" }).click();
+      const calls = page.getByRole("list", { name: "Chamadas à IA da execução #40" });
+      await calls.waitFor();
+      // Sem preço e sem medida aparecem com o nome, nunca como 0.
+      if (await calls.getByText("Sem preço").count() < 1) throw new Error("Chamada sem preço precisa mostrar \"Sem preço\".");
+      if (await calls.getByText("sem medida").count() < 1) throw new Error("Chamada sem medida precisa mostrar \"sem medida\".");
+      await page.locator(".assistant-run-usage").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-usage") {
+      await page.getByRole("table", { name: "Uso por agente, provedor e modelo" }).waitFor();
+      await page.getByText("Sem preço").first().waitFor();
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-prices-readonly") {
+      await page.getByRole("table", { name: "Preços por provedor e modelo, com as versões" }).waitFor();
+      // Quem só vê conexões vê os preços, mas não cadastra nem cria versão.
+      const actions = await page.getByRole("button", { name: /Novo preço|Nova versão/ }).count();
+      if (actions !== 0) throw new Error("Leitura de preços não pode oferecer cadastro.");
+      await page.waitForTimeout(180);
+    }
+    if (testCase.interaction === "assistant-prices" || testCase.interaction === "assistant-price-new") {
+      await page.getByRole("table", { name: "Preços por provedor e modelo, com as versões" }).waitFor();
+      if (testCase.interaction === "assistant-price-new") {
+        await page.getByRole("button", { name: "Novo preço" }).first().click();
+        await page.getByRole("dialog").filter({ hasText: "Cadastrar preço de modelo" }).waitFor();
+      }
       await page.waitForTimeout(180);
     }
     if (testCase.interaction === "assistant-runs-cancel") {

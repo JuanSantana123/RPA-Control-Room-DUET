@@ -97,6 +97,7 @@ function App() {
               <Route path="/agentes/provedores" element={<LazyPage><BaboonAssistants key="provedores" section="provedores" /></LazyPage>} />
               <Route path="/agentes/execucoes" element={<LazyPage><BaboonAssistants key="execucoes" section="execucoes" /></LazyPage>} />
               <Route path="/agentes/auditoria" element={<LazyPage><BaboonAssistants key="auditoria" section="auditoria" /></LazyPage>} />
+              <Route path="/agentes/uso" element={<LazyPage><BaboonAssistants key="uso" section="uso" /></LazyPage>} />
               <Route path="/agentes/configuracoes" element={<LazyPage><BaboonAssistants key="configuracoes" section="configuracoes" /></LazyPage>} />
               <Route path="/agentes/mcp-retorno" element={<LazyPage><McpLoginReturn /></LazyPage>} />
               {/* Endereço antigo: favoritos e links continuam abrindo a mesma aba. */}

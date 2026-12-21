@@ -15,16 +15,17 @@
 // legacyPanelTarget() diz para onde ele leva agora.
 // ============================================================
 
-import { Activity, Bot, BookOpen, MessagesSquare, PlugZap, ScrollText, Settings2, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Bot, BookOpen, MessagesSquare, PlugZap, ScrollText, Settings2, Wrench, type LucideIcon } from "lucide-react";
 import { t } from "../../../i18n/index.ts";
 
 export type AgentPanel =
     | "chat" | "assistants" | "knowledge" | "vectors" | "sources"
-    | "readers" | "mcp" | "connections" | "providers" | "settings" | "runs" | "audit";
+    | "readers" | "mcp" | "connections" | "providers" | "settings" | "runs" | "audit"
+    | "usage" | "prices";
 
 export type AgentSectionId =
     | "catalogo" | "conversas" | "conhecimento" | "ferramentas"
-    | "provedores" | "execucoes" | "auditoria" | "configuracoes";
+    | "provedores" | "execucoes" | "auditoria" | "uso" | "configuracoes";
 
 export interface AgentAccess {
     canUse: boolean;
@@ -130,6 +131,15 @@ export const AGENT_SECTIONS: AgentSection[] = [
         icon: ScrollText, panels: [{ panel: "audit", slug: "", get label() { return t("Auditoria"); } }],
     },
     {
+        id: "uso", path: "/agentes/uso", get label() { return t("Uso e custos"); }, get title() { return t("Uso e custos"); },
+        get description() { return t("Quantos tokens cada agente gastou, quanto custou e o preço de cada modelo."); },
+        icon: BarChart3,
+        panels: [
+            { panel: "usage", slug: "", get label() { return t("Uso"); } },
+            { panel: "prices", slug: "precos", get label() { return t("Preços"); } },
+        ],
+    },
+    {
         id: "configuracoes", path: "/agentes/configuracoes", get label() { return t("Configurações"); }, get title() { return t("Configurações"); },
         get description() { return t("Limites e tetos das perguntas, valendo para todos os agentes."); },
         icon: Settings2, panels: [{ panel: "settings", slug: "", get label() { return t("Configurações"); } }],
@@ -152,6 +162,8 @@ export function panelAllowed(panel: AgentPanel, access: AgentAccess): boolean {
         case "settings": return canManage;
         case "runs": return anyAccess && newScreens;
         case "audit": return canAudit;
+        case "usage": return viewConnections;
+        case "prices": return viewConnections;
     }
 }
 

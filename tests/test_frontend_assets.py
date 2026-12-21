@@ -123,6 +123,7 @@ def test_agent_pages_open_on_reload_in_the_packaged_frontend(tmp_path: Path, mon
         "/agentes/provedores",
         "/agentes/execucoes",
         "/agentes/auditoria",
+        "/agentes/uso?aba=precos",
         "/agentes/configuracoes",
         "/agentes/mcp-retorno",
     ):
