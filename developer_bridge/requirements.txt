@@ -1,2 +1,2 @@
 requests>=2.32,<3
-watchdog>=6,<7
+watchdog>=7.1.1,<8
