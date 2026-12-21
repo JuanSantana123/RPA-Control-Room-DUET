@@ -4618,7 +4618,7 @@ def _enviar_pergunta(
         raise AssistantServiceError(409, "Este agente está sem provedor de IA. Avise a TI.")
 
     # Uma vez por pergunta, antes de gastar: a que já começou termina.
-    avisos: list[str] = budgets.conferir(db, usuario, assistente)
+    avisos: list[str] = budgets.conferir(db, assistente)
     kit = _Ferramentas.montar(
         config, prontas, avisos, _conhecimento_da_config(db, usuario, config),
         mcp=_mcp().kit_do_agente(db, usuario, config, avisos),

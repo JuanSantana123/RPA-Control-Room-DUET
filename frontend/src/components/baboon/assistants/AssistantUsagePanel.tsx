@@ -98,7 +98,7 @@ export default function AssistantUsagePanel() {
                                 <th scope="col" className="ai-usage-table__number">{t("Medidos (entrada / saída)")}</th>
                                 <th scope="col" className="ai-usage-table__number">{t("Estimados (entrada / saída)")}</th>
                                 <th scope="col" className="ai-usage-table__number">{t("Sem medida")}</th>
-                                <th scope="col" className="ai-usage-table__number">{t("Custo")}</th>
+                                <th scope="col" className="ai-usage-table__number">{t("Custo estimado")}</th>
                             </tr>
                         </thead>
                         <tbody>

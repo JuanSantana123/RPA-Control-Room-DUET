@@ -55,7 +55,7 @@ export default function AssistantRunUsage({ runId, usage }: Props) {
                                 {(call.reasoning_tokens ?? 0) > 0 && <div><dt>{t("Raciocínio")}</dt><dd>{formatTokens(call.reasoning_tokens)}</dd></div>}
                                 {call.strategy && <div><dt>{t("Otimização ligada")}</dt><dd>{strategyText(call.strategy)}</dd></div>}
                                 {usage.cost_visible && (
-                                    <div><dt>{t("Custo")}</dt><dd>{callCostText(call)}</dd></div>
+                                    <div><dt>{t("Custo estimado")}</dt><dd>{callCostText(call)}</dd></div>
                                 )}
                             </dl>
                             {parts && (

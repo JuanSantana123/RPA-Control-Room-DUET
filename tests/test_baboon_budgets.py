@@ -1,7 +1,7 @@
 """Agentes: orçamento de IA (agente, pasta ou empresa; dia ou mês).
 
-Sem orçamento nada muda. "Avisar" responde com aviso; "bloquear" para
-antes de chamar a IA. Tudo com banco SQLite em memória e valores falsos.
+Orçamento só avisa: a pergunta nunca é recusada por causa dele. Quem
+barra o gasto é o provedor da IA. Tudo com banco SQLite em memória e valores falsos.
 """
 
 import unittest
@@ -14,9 +14,8 @@ import test_baboon_agent_profile as perfil
 import test_baboon_usage_api as uso_api
 
 from baboon import budgets
-from baboon import assistants_service as service
 from models import (
-    BaboonAiBudget, BaboonAiUsage, BaboonAssistantAuditEvent, BaboonAssistantFolder, BaboonConversation, BaboonMessage,
+    BaboonAiBudget, BaboonAiUsage, BaboonAssistantAuditEvent, BaboonAssistantFolder,
 )
 
 URL = f"{uso_api.PREFIXO}/admin/ai-budgets"
@@ -34,7 +33,7 @@ class PeriodoTests(unittest.TestCase):
 class _Orcamento(perfil._Conversa):
     def _criar(self, **campos):
         dados = {"scope": "agent", "assistant_id": self.assistente.id, "period": "day", "unit": "tokens",
-                 "limit_value": "100", "action": "block"}
+                 "limit_value": "100"}
         dados.update(campos)
         return budgets.salvar(self.db, self.admin, budget_id=None, **dados)
 
@@ -57,19 +56,13 @@ class ConferirTests(_Orcamento):
         self._uso(input_tokens=10**8)
         self.assertEqual(self._perguntar(self.ana)["message"]["notices"], [])
 
-    def test_bloqueia_antes_de_chamar_a_ia_e_audita(self):
+    def test_muito_acima_do_limite_continua_respondendo(self):
         self._criar()
-        self._uso()
-        chamadas = len(self.respostas)
-        with self.assertRaises(service.AssistantServiceError) as pego:
-            self._perguntar(self.ana)
-        self.assertEqual(pego.exception.status_code, 409)
-        self.assertIn("orçamento de IA", pego.exception.message)
-        self.assertEqual(len(self.respostas), chamadas)
-        # Pergunta parada não deixa conversa vazia nem mensagem sem resposta.
-        self.assertEqual((self.db.query(BaboonConversation).count(), self.db.query(BaboonMessage).count()), (0, 0))
-        evento = self.db.query(BaboonAssistantAuditEvent).filter_by(event="ai_budget.block").one()
-        self.assertEqual((evento.outcome, evento.assistant_id), ("denied", self.assistente.id))
+        self._uso(input_tokens=10**8)
+        for _ in range(2):
+            resposta = self._perguntar(self.ana)["message"]
+            self.assertTrue(resposta["content"])
+            self.assertEqual(len(resposta["notices"]), 1)
 
     def test_abaixo_do_limite_responde_sem_aviso(self):
         self._criar(limit_value="101")
@@ -77,7 +70,7 @@ class ConferirTests(_Orcamento):
         self.assertEqual(self._perguntar(self.ana)["message"]["notices"], [])
 
     def test_avisar_responde_com_aviso_sem_mostrar_valores(self):
-        self._criar(action="warn")
+        self._criar()
         self._uso()
         [aviso] = self._perguntar(self.ana)["message"]["notices"]
         self.assertIn("orçamento de IA", aviso)
@@ -110,7 +103,8 @@ class ConferirTests(_Orcamento):
         self._uso()
         self.assertEqual((self._gasto(do_pai)["spent"], self._gasto(da_outra)["spent"]), (100, 0))
         self.assertEqual(self._gasto(do_pai)["target_name"], "Financeiro")
-        self.assertEqual(self._status(lambda: self._perguntar(self.ana)), 409)
+        [aviso] = self._perguntar(self.ana)["message"]["notices"]
+        self.assertIn("pasta", aviso)
 
     def test_dinheiro_soma_so_a_mesma_moeda_e_conta_o_que_ficou_fora(self):
         orcamento = self._criar(unit="money", currency="usd", limit_value="0,50")
@@ -119,15 +113,15 @@ class ConferirTests(_Orcamento):
         self._uso(no_cost_reason="modelo_sem_preco")
         item = self._gasto(orcamento)
         self.assertEqual((item["spent"], item["uncounted_calls"], item["reached"]), (Decimal("0.30"), 2, False))
-        self._perguntar(self.ana)
+        self.assertEqual(self._perguntar(self.ana)["message"]["notices"], [])
         self._uso(cost=Decimal("0.20"), currency="USD")
-        self.assertEqual(self._status(lambda: self._perguntar(self.ana)), 409)
+        self.assertEqual(len(self._perguntar(self.ana)["message"]["notices"]), 1)
 
 
 class SalvarTests(_Orcamento):
     def test_recusa_dados_errados(self):
         for campos in (
-            {"scope": "outro"}, {"period": "week"}, {"unit": "horas"}, {"action": "nada"},
+            {"scope": "outro"}, {"period": "week"}, {"unit": "horas"},
             {"assistant_id": None}, {"assistant_id": 9999}, {"scope": "folder", "folder_id": None},
             {"limit_value": "0"}, {"limit_value": "-1"}, {"limit_value": "abc"}, {"limit_value": "NaN"},
             {"limit_value": "1.5"}, {"limit_value": "1" + "0" * 13},
@@ -137,16 +131,19 @@ class SalvarTests(_Orcamento):
                 self.assertIn(self._status(lambda c=campos: self._criar(**c)), (404, 422))
         self.assertEqual(self.db.query(BaboonAiBudget).count(), 0)
 
-    def test_repetido_recusa_mas_avisar_e_bloquear_convivem(self):
+    def test_repetido_recusa_mas_limites_diferentes_convivem(self):
         self._criar()
-        self.assertEqual(self._status(lambda: self._criar(limit_value="5")), 409)
-        self._criar(action="warn", limit_value="80")
+        self.assertEqual(self._status(lambda: self._criar()), 409)
+        self._criar(limit_value="80")
+        # Dois avisos do mesmo alvo mostram uma frase só para quem pergunta.
+        self._uso()
+        self.assertEqual(len(self._perguntar(self.ana)["message"]["notices"]), 1)
 
     def test_edita_exclui_e_audita(self):
         orcamento = self._criar()
         budgets.salvar(
             self.db, self.admin, budget_id=orcamento.id, scope="global", assistant_id=self.assistente.id,
-            period="month", unit="tokens", currency="USD", limit_value="500", action="warn",
+            period="month", unit="tokens", currency="USD", limit_value="500",
         )
         # O que não vale para a escolha feita fica vazio.
         self.assertEqual((orcamento.assistant_id, orcamento.currency, orcamento.limit_value), (None, None, 500))
@@ -161,10 +158,11 @@ class SalvarTests(_Orcamento):
 class OrcamentoApiTests(uso_api.UsoApiTests):
     def test_rotas_e_permissao(self):
         cliente = self._como(self.admin)
-        corpo = {"scope": "global", "period": "month", "unit": "tokens", "limit_value": "1000", "action": "warn"}
+        corpo = {"scope": "global", "period": "month", "unit": "tokens", "limit_value": "1000"}
         criado = cliente.post(URL, json=corpo)
         self.assertEqual(criado.status_code, 201, criado.text)
         self.assertFalse(criado.json()["reached"])
+        self.assertNotIn("action", criado.json())
         numero = criado.json()["id"]
         editado = cliente.put(f"{URL}/{numero}", json={**corpo, "limit_value": "2000"})
         self.assertEqual(Decimal(editado.json()["limit_value"]), 2000)

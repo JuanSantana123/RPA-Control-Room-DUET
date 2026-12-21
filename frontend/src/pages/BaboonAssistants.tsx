@@ -140,6 +140,12 @@ export default function BaboonAssistants({ section: sectionId = "catalogo" }: { 
                 actions={<div ref={setHeaderSlot} className="agent-header-actions" />}
             />
             <AgentHeaderSlotProvider value={headerSlot}>
+            {active && section.id === "uso" && (
+                <FeedbackBanner
+                    title={t("Valores de referência")}
+                    message={t("O valor oficial e o limite de gasto ficam no provedor da IA. Configure o limite lá.")}
+                />
+            )}
 
             {!active ? (
                 <FeedbackBanner

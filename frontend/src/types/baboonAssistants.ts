@@ -786,7 +786,6 @@ export interface AIBudgetSave {
     unit: "tokens" | "money";
     currency?: string | null;
     limit_value: string;
-    action: "warn" | "block";
 }
 
 export interface AIBudgetItem {
@@ -799,7 +798,6 @@ export interface AIBudgetItem {
     unit: "tokens" | "money";
     currency: string | null;
     limit_value: string;
-    action: "warn" | "block";
     spent: string;
     uncounted_calls: number;
     reached: boolean;

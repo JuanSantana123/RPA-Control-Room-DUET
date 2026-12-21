@@ -2,10 +2,9 @@
 // SAVANNAZ - IA > USO E CUSTOS > ORÇAMENTOS
 // ============================================================
 //
-// Limite de tokens ou de dinheiro por dia ou por mês, para um
-// agente, uma pasta (com as subpastas) ou a empresa toda.
-// Sem orçamento, nada é limitado. O limite é conferido antes de
-// cada pergunta; a que já começou termina.
+// Aviso quando o uso chega a um limite de tokens ou de dinheiro por
+// dia ou por mês, para um agente, uma pasta (com as subpastas) ou a
+// empresa toda. É só uma indicação: o agente continua respondendo.
 // ============================================================
 
 import { Pencil, Plus, Trash2, Wallet } from "lucide-react";
@@ -43,9 +42,7 @@ function periodText(period: AIBudgetItem["period"]): string {
 
 function BudgetStatus({ budget }: { budget: AIBudgetItem }) {
     if (!budget.reached) return <span className="mcp-status mcp-status--active">{t("Dentro do limite")}</span>;
-    return budget.action === "block"
-        ? <span className="mcp-status mcp-status--revoked">{t("Bloqueando")}</span>
-        : <span className="mcp-status mcp-status--warning">{t("Limite atingido")}</span>;
+    return <span className="mcp-status mcp-status--warning">{t("Limite atingido")}</span>;
 }
 
 interface Props {
@@ -69,7 +66,7 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
     async function remove(budget: AIBudgetItem) {
         const accepted = await confirm({
             title: t("Excluir orçamento?"),
-            description: t("O limite deixa de valer na próxima pergunta. O uso já gravado não muda."),
+            description: t("O aviso deixa de aparecer na próxima pergunta. O uso já gravado não muda."),
             detail: targetText(budget),
             confirmLabel: t("Excluir orçamento"),
             tone: "danger",
@@ -96,7 +93,7 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
             <PanelHeader
                 icon={<Wallet size={18} aria-hidden="true" />}
                 title={t("Orçamentos de IA")}
-                description={t("O limite é conferido antes de cada pergunta. A que já começou termina, então o gasto pode passar um pouco do limite.")}
+                description={t("Um orçamento só avisa quando o uso chega ao limite. O agente continua respondendo.")}
                 actions={newButton}
             />
             {budgets.error && (
@@ -115,7 +112,7 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
                     compact
                     icon={<Wallet size={20} strokeWidth={1.8} />}
                     title={t("Nenhum orçamento")}
-                    description={t("Sem orçamento, os agentes usam a IA sem limite de gasto.")}
+                    description={t("Crie um orçamento para receber um aviso quando o uso chegar ao limite.")}
                     action={newButton}
                 />
             ) : list.length > 0 && (
@@ -128,7 +125,6 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
                                 <th scope="col">{t("Período")}</th>
                                 <th scope="col" className="ai-usage-table__number">{t("Gasto")}</th>
                                 <th scope="col" className="ai-usage-table__number">{t("Limite")}</th>
-                                <th scope="col">{t("No limite")}</th>
                                 <th scope="col">{t("Situação")}</th>
                                 {canManage && <th scope="col"><span className="sr-only">{t("Ações")}</span></th>}
                             </tr>
@@ -149,7 +145,6 @@ export default function AssistantBudgetsPanel({ canManage }: Props) {
                                     <td>{periodText(budget.period)}</td>
                                     <td className="ai-usage-table__number">{amountText(budget.spent, budget)}</td>
                                     <td className="ai-usage-table__number">{amountText(budget.limit_value, budget)}</td>
-                                    <td>{budget.action === "block" ? t("Bloquear") : t("Só avisar")}</td>
                                     <td><BudgetStatus budget={budget} /></td>
                                     {canManage && (
                                         <td>
@@ -205,7 +200,6 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
     const [currency, setCurrency] = useState(base?.currency ?? "USD");
     // O servidor manda "100.000000"; quem edita vê "100".
     const [limit, setLimit] = useState(base ? String(Number(base.limit_value)) : "");
-    const [action, setAction] = useState<AIBudgetSave["action"]>(base?.action ?? "warn");
 
     const options = scope === "agent" ? targets.agents : targets.folders;
     const limitText = limit.trim();
@@ -223,7 +217,7 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
             idPrefix="ai-budget"
             eyebrow={base ? t("Editar orçamento") : t("Novo orçamento")}
             title={base ? targetText(base) : t("Cadastrar orçamento de IA")}
-            description={t("Para avisar antes de bloquear, crie dois orçamentos: um que avisa com valor menor e um que bloqueia.")}
+            description={t("O agente mostra um aviso e continua respondendo. Para barrar o gasto, configure o limite no provedor da IA.")}
             submitLabel={t("Salvar orçamento")}
             errorTitle={t("Orçamento não salvo")}
             submitDisabled={incomplete}
@@ -236,7 +230,6 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
                 unit,
                 currency: unit === "money" ? currency.trim().toUpperCase() : null,
                 limit_value: limitText.replace(",", "."),
-                action,
             })}
         >
             {targetsError && <FeedbackBanner tone="error" title={t("Agentes e pastas indisponíveis")} message={targetsError} />}
@@ -271,7 +264,7 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
                 <option value="day">{t("Por dia")}</option>
                 <option value="month">{t("Por mês")}</option>
             </PremiumSelect>
-            <label className="ai-price-form__label" htmlFor="ai-budget-unit">{t("Limitar por")}</label>
+            <label className="ai-price-form__label" htmlFor="ai-budget-unit">{t("Contar por")}</label>
             <PremiumSelect id="ai-budget-unit" value={unit} onChange={(event) => setUnit(event.target.value as AIBudgetSave["unit"])}>
                 <option value="tokens">{t("Tokens (entrada + saída)")}</option>
                 <option value="money">{t("Dinheiro")}</option>
@@ -295,11 +288,6 @@ function BudgetDialog({ base, targets, targetsError, onClose, onSave }: DialogPr
                 error={limitError || undefined}
                 onChange={(event) => setLimit(event.target.value)}
             />
-            <label className="ai-price-form__label" htmlFor="ai-budget-action">{t("Ao chegar no limite")}</label>
-            <PremiumSelect id="ai-budget-action" value={action} onChange={(event) => setAction(event.target.value as AIBudgetSave["action"])}>
-                <option value="warn">{t("Só avisar: o agente responde com um aviso")}</option>
-                <option value="block">{t("Bloquear: o agente não responde até o próximo período")}</option>
-            </PremiumSelect>
         </AssistantFormDialog>
     );
 }

@@ -39,7 +39,7 @@ export default function AIUsageTotalsFacts({ totals, showCost }: TotalsFactsProp
             {totals.unknown_calls > 0 && (
                 <div><dt>{t("Sem medida")}</dt><dd>{totals.unknown_calls === 1 ? t("1 chamada") : t("{n} chamadas", { n: totals.unknown_calls })}</dd></div>
             )}
-            {showCost && <div><dt>{t("Custo")}</dt><dd>{costText(totals)}</dd></div>}
+            {showCost && <div><dt>{t("Custo estimado")}</dt><dd>{costText(totals)}</dd></div>}
         </dl>
     );
 }

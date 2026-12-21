@@ -1,12 +1,13 @@
 """
-Orçamento de IA: limite de tokens ou de dinheiro por dia ou por mês,
-para um agente, uma pasta (com as subpastas) ou a empresa toda.
+Orçamento de IA: aviso quando o uso chega a um limite de tokens ou de
+dinheiro, por dia ou por mês, para um agente, uma pasta (com as
+subpastas) ou a empresa toda.
 
 Regras:
 - sem orçamento cadastrado, nada muda;
-- a conferência é uma só, antes de cada pergunta: a pergunta que já
-  começou termina, e perguntas ao mesmo tempo podem passar um pouco do
-  limite. Não é um teto exato;
+- é só uma indicação: o agente continua respondendo depois do limite.
+  Quem barra o gasto é o provedor da IA, na conta do cliente;
+- a conferência é uma só, antes de cada pergunta;
 - dinheiro soma só as chamadas com custo na mesma moeda. Modelo sem
   preço não entra na conta: para ele, só o limite em tokens vale;
 - a pasta vale pela pasta de hoje do agente: ao mudar de pasta, o
@@ -23,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from core.timezone import get_control_room_timezone
 from models import (
-    AI_BUDGET_ACTIONS, AI_BUDGET_PERIODS, AI_BUDGET_SCOPES, AI_BUDGET_UNITS, BaboonAiBudget, BaboonAiUsage,
+    AI_BUDGET_PERIODS, AI_BUDGET_SCOPES, AI_BUDGET_UNITS, BaboonAiBudget, BaboonAiUsage,
     BaboonAssistant, BaboonAssistantFolder, User,
 )
 
@@ -109,38 +110,15 @@ def _aviso(scope: str) -> str:
     return "O orçamento de IA da empresa chegou ao limite."
 
 
-def _bloqueio(scope: str) -> str:
-    if scope == "agent":
-        return "O orçamento de IA deste agente chegou ao limite. Avise quem cuida dos agentes."
-    if scope == "folder":
-        return "O orçamento de IA da pasta deste agente chegou ao limite. Avise quem cuida dos agentes."
-    return "O orçamento de IA da empresa chegou ao limite. Avise quem cuida dos agentes."
-
-
-def conferir(db: Session, actor: User, assistente: BaboonAssistant) -> list[str]:
-    """
-    Avisos para esta pergunta, ou erro se um orçamento que bloqueia
-    chegou ao limite. Quem pergunta não vê os valores.
-    """
-
-    from baboon.assistants_service import registrar_auditoria
+def conferir(db: Session, assistente: BaboonAssistant) -> list[str]:
+    """Avisos para esta pergunta. Quem pergunta não vê os valores."""
 
     pais = _pais(db)
     avisos: list[str] = []
     for orcamento in _que_valem_para(db, assistente, pais):
         gasto, _ = _gasto(db, orcamento, pais, None)
-        if gasto < orcamento.limit_value:
-            continue
-        if orcamento.action == "block":
-            mensagem = _bloqueio(orcamento.scope)
-            registrar_auditoria(
-                db, event="ai_budget.block", outcome="denied", message="Pergunta parada pelo orçamento de IA.",
-                actor=actor, assistant_id=assistente.id, detail=f"orcamento={orcamento.id}; escopo={orcamento.scope}",
-            )
-            db.commit()
-            raise _erro(409, mensagem)
         aviso = _aviso(orcamento.scope)
-        if aviso not in avisos:
+        if gasto >= orcamento.limit_value and aviso not in avisos:
             avisos.append(aviso)
     return avisos
 
@@ -174,21 +152,18 @@ def _detalhe(orcamento: BaboonAiBudget) -> str:
     return (
         f"orcamento={orcamento.id}; escopo={orcamento.scope}; agente={orcamento.assistant_id or '-'}; "
         f"pasta={orcamento.folder_id or '-'}; periodo={orcamento.period}; unidade={orcamento.unit}; "
-        f"moeda={orcamento.currency or '-'}; limite={orcamento.limit_value}; acao={orcamento.action}"
+        f"moeda={orcamento.currency or '-'}; limite={orcamento.limit_value}"
     )
 
 
 def salvar(
     db: Session, actor: User, *, budget_id: int | None, scope: str, assistant_id: int | None = None,
-    folder_id: int | None = None, period: str, unit: str, currency: str | None = None, limit_value, action: str,
+    folder_id: int | None = None, period: str, unit: str, currency: str | None = None, limit_value,
 ) -> BaboonAiBudget:
     from baboon.assistants_service import registrar_auditoria
 
-    if (
-        scope not in AI_BUDGET_SCOPES or period not in AI_BUDGET_PERIODS
-        or unit not in AI_BUDGET_UNITS or action not in AI_BUDGET_ACTIONS
-    ):
-        raise _erro(422, "Orçamento inválido: confira onde vale, o período, a unidade e o que fazer no limite.")
+    if scope not in AI_BUDGET_SCOPES or period not in AI_BUDGET_PERIODS or unit not in AI_BUDGET_UNITS:
+        raise _erro(422, "Orçamento inválido: confira onde vale, o período e a unidade.")
     # O que não vale para a escolha feita fica vazio.
     assistant_id = assistant_id if scope == "agent" else None
     folder_id = folder_id if scope == "folder" else None
@@ -208,7 +183,7 @@ def salvar(
         BaboonAiBudget.scope == scope, BaboonAiBudget.assistant_id.is_not_distinct_from(assistant_id),
         BaboonAiBudget.folder_id.is_not_distinct_from(folder_id), BaboonAiBudget.period == period,
         BaboonAiBudget.unit == unit, BaboonAiBudget.currency.is_not_distinct_from(moeda),
-        BaboonAiBudget.action == action,
+        BaboonAiBudget.limit_value == limite,
     )
     if budget_id is not None:
         repetido = repetido.filter(BaboonAiBudget.id != budget_id)
@@ -217,7 +192,7 @@ def salvar(
 
     orcamento.scope, orcamento.assistant_id, orcamento.folder_id = scope, assistant_id, folder_id
     orcamento.period, orcamento.unit, orcamento.currency = period, unit, moeda
-    orcamento.limit_value, orcamento.action = limite, action
+    orcamento.limit_value = limite
     orcamento.updated_at = datetime.utcnow()
     db.add(orcamento)
     db.flush()
@@ -267,7 +242,7 @@ def listar(db: Session) -> list[dict]:
             "id": orcamento.id, "scope": orcamento.scope, "assistant_id": orcamento.assistant_id,
             "folder_id": orcamento.folder_id, "target_name": alvo, "period": orcamento.period,
             "unit": orcamento.unit, "currency": orcamento.currency, "limit_value": orcamento.limit_value,
-            "action": orcamento.action, "spent": gasto, "uncounted_calls": fora,
+            "spent": gasto, "uncounted_calls": fora,
             "reached": gasto >= orcamento.limit_value,
         })
     return itens

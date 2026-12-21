@@ -1117,11 +1117,10 @@ class AIPriceItem(BaseModel):
 BudgetScope = Literal["agent", "folder", "global"]
 BudgetPeriod = Literal["day", "month"]
 BudgetUnit = Literal["tokens", "money"]
-BudgetAction = Literal["warn", "block"]
 
 
 class AIBudgetSave(BaseModel):
-    """Limite de tokens ou de dinheiro. Só o alvo do scope escolhido vale."""
+    """Limite de tokens ou de dinheiro para avisar. Só o alvo do scope escolhido vale."""
 
     scope: BudgetScope
     assistant_id: int | None = None
@@ -1130,7 +1129,6 @@ class AIBudgetSave(BaseModel):
     unit: BudgetUnit
     currency: str | None = Field(default=None, max_length=3)
     limit_value: Decimal | str
-    action: BudgetAction
 
 
 class AIBudgetItem(BaseModel):
@@ -1145,7 +1143,6 @@ class AIBudgetItem(BaseModel):
     unit: BudgetUnit
     currency: str | None
     limit_value: Decimal
-    action: BudgetAction
     spent: Decimal
     # Chamadas do período sem custo nesta moeda ou sem medida de tokens.
     uncounted_calls: int
