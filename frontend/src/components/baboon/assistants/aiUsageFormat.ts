@@ -30,7 +30,7 @@ export const AI_USAGE_ORIGIN_LABELS: Record<AIUsageOrigin, string> = {
 
 /** Partes da entrada de uma chamada, na ordem em que aparecem na tela. */
 export const AI_USAGE_INPUT_PARTS: { key: keyof AIUsageInputParts; label: string }[] = [
-    { key: "rules", get label() { return t("Regras do Lion"); } },
+    { key: "rules", get label() { return t("Regras do Lion e Proteções"); } },
     { key: "instructions", get label() { return t("Instruções"); } },
     { key: "tools", get label() { return t("Lista de ferramentas"); } },
     { key: "history", get label() { return t("Histórico da conversa"); } },

@@ -105,6 +105,14 @@ class DivisaoDaChamadaTests(unittest.TestCase):
         self.assertGreater(segunda["tool_results"], 500)
         self.assertEqual(sum(segunda.values()), 1200)
 
+    def test_falha_na_divisao_nunca_derruba_a_pergunta(self):
+        pedido = {"type": "tool_use", "id": "t1", "name": "busca", "input": {"consulta": "x"}}
+        ferramenta = [ToolSpec("busca", "Busca textos.")]
+        for alvo in ((ai_provider, "_partes_do_pedido"), (usage, "tamanho"), (usage, "repartir")):
+            with self.subTest(alvo[1]), mock.patch.object(*alvo, side_effect=TypeError("falha")):
+                partes = self._chamar([_claude(100, pedido, motivo="tool_use"), _claude(900, _OK)], tools=ferramenta)
+                self.assertEqual(partes, [None, None])
+
     def test_conserto_de_json_e_regra_do_lion_e_a_resposta_errada_e_historico(self):
         errada = {"type": "text", "text": "não é json " * 40}
         primeira, segunda = self._chamar(

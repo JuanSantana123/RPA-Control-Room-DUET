@@ -175,6 +175,26 @@ def repartir(total: int | None, caracteres: dict[str, int] | None) -> dict[str, 
     return partes
 
 
+def somar_na_parte(partes: dict[str, int] | None, parte: str, valor) -> dict[str, int] | None:
+    """`partes` com o tamanho de `valor` a mais. Falha na conta = sem divisão."""
+
+    if partes is None:
+        return None
+    try:
+        return {**partes, parte: partes[parte] + tamanho(valor)}
+    except Exception as falha:  # noqa: BLE001 - dividir o uso nunca derruba a pergunta
+        _log.warning("Uso da IA ficou sem divisão (%s).", type(falha).__name__)
+        return None
+
+
+def _repartir_sem_falhar(total: int | None, caracteres: dict[str, int] | None) -> dict[str, int] | None:
+    try:
+        return repartir(total, caracteres)
+    except Exception as falha:  # noqa: BLE001 - dividir o uso nunca derruba a pergunta
+        _log.warning("Uso da IA ficou sem divisão (%s).", type(falha).__name__)
+        return None
+
+
 _GRAVADOR: contextvars.ContextVar[Callable[[Medida], None] | None] = contextvars.ContextVar(
     "savannaz_gravador_de_uso", default=None
 )
@@ -222,7 +242,7 @@ def anotar(
     medida = Medida(
         uso=medida.uso, origem=medida.origem, modelo_pedido=(modelo_pedido or None) and str(modelo_pedido)[:80],
         modelo_usado=(modelo_usado or None) and str(modelo_usado)[:80], conserto=bool(conserto),
-        partes=repartir(medida.uso.entrada_total, partes),
+        partes=_repartir_sem_falhar(medida.uso.entrada_total, partes),
     )
     try:
         gravar(medida)

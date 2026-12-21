@@ -39,6 +39,8 @@ from baboon import provider_template as moldes
 from baboon import usage
 from core.event_logger import log_event
 
+_log = logging.getLogger(__name__)
+
 
 DEFAULT_MODEL = "claude-opus-5-5"
 
@@ -824,7 +826,11 @@ def responder(
     )
     mensagens = _mensagens_iniciais(molde, sistema, history, question)
     ferramentas = _ferramentas(molde, tools) if tools else []
-    partes = _partes_do_pedido(sistema, instructions, ferramentas, history, question, na_pergunta)
+    try:
+        partes = _partes_do_pedido(sistema, instructions, ferramentas, history, question, na_pergunta)
+    except Exception as falha:  # noqa: BLE001 - dividir o uso nunca derruba a pergunta
+        _log.warning("Uso da IA ficou sem divisão (%s).", type(falha).__name__)
+        partes = None
     todos: list[Excerpt] = []
     nomes = {t.name for t in tools}
     especs = {t.name: t for t in tools}
@@ -884,7 +890,7 @@ def responder(
                 mensagens.append(moldes.preencher(juntos, {"itens": resultados}))
             else:
                 mensagens.extend(resultados)
-            partes["tool_results"] += usage.tamanho(mensagens[antes:])
+            partes = usage.somar_na_parte(partes, "tool_results", mensagens[antes:])
             forcar_resposta = not controle.pode_chamar()
             continue
 
@@ -903,8 +909,8 @@ def responder(
                 conserto = _CONSERTO_JSON.format(motivo=motivo_json)
                 mensagens.append(moldes.preencher(molde["mensagens"]["assistente"], {"texto": texto}))
                 mensagens.append(moldes.preencher(molde["mensagens"]["usuario"], {"texto": conserto}))
-                partes["history"] += len(texto)
-                partes["rules"] += len(conserto)
+                partes = usage.somar_na_parte(partes, "history", texto)
+                partes = usage.somar_na_parte(partes, "rules", conserto)
                 continue
             return Answer(
                 text=json.dumps(dados_json, ensure_ascii=False, indent=2),

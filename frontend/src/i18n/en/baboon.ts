@@ -1585,7 +1585,7 @@ export default {
   "Vale desde": "Valid since",
   "v{n}": "v{n}",
   "Sem preço": "No price",
-  "Regras do Lion": "Lion rules",
+  "Regras do Lion e Proteções": "Lion rules and Protections",
   "Lista de ferramentas": "Tool list",
   "Histórico da conversa": "Conversation history",
   "Resultado das ferramentas": "Tool results",
