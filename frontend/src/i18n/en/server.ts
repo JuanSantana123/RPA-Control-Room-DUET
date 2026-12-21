@@ -1098,6 +1098,7 @@ const serverCatalog: Record<string, string> = {
   "{0} tem um caminho inválido.": "{0} has an invalid path.",
   "{0} precisa ser uma lista de textos.": "{0} must be a list of texts.",
   "{0} precisa ter ao menos um tipo.": "{0} must have at least one type.",
+  "{0} precisa ser verdadeiro ou falso.": "{0} must be true or false.",
   "{0} precisa ser um objeto (nome: caminho).": "{0} must be an object (name: path).",
   "{0} tem um nome inválido ou reservado: {1}.": "{0} has an invalid or reserved name: {1}.",
   "{0} precisa ser um texto de até 500 caracteres.": "{0} must be a text of up to 500 characters.",

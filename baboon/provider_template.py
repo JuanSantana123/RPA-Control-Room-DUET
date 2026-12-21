@@ -1052,11 +1052,12 @@ def _conferir_uso_da_sessao(uso) -> None:
     for campo, valor in uso.items():
         if campo in ("tipos", "se"):
             continue
+        onde = f"{lugar}.{campo}"
         if campo in ("cache_na_entrada", "raciocinio_na_saida"):
             if not isinstance(valor, bool):
-                raise MoldeInvalido(f"{lugar}.{campo} precisa ser verdadeiro ou falso.")
+                raise MoldeInvalido(f"{onde} precisa ser verdadeiro ou falso.")
             continue
-        _caminho_de_leitura(valor, f"{lugar}.{campo}")
+        _caminho_de_leitura(valor, onde)
 
 
 def momentos_da_sessao(sessao: dict) -> dict:
