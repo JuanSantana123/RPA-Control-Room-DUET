@@ -16,7 +16,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 ProviderKind = Literal["anthropic", "openai_compatible"]
@@ -1077,6 +1077,7 @@ AssistantRunStepStatus = Literal[
 
 UsageKind = Literal["conversa", "reserva", "resumo", "conserto_json", "embeddings", "teste_conexao"]
 UsageOrigin = Literal["medido", "estimado", "desconhecido"]
+UsageNoCostReason = Literal["modelo_sem_preco", "parte_sem_preco", "tokens_desconhecidos"]
 
 
 class AIPriceSave(BaseModel):
@@ -1134,6 +1135,20 @@ class AIUsageTotals(BaseModel):
     costs: list[AIUsageCost]
 
 
+class AIUsageInputParts(BaseModel):
+    """Entrada de uma chamada por parte: estimada, somando input_tokens."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rules: int
+    instructions: int
+    tools: int
+    history: int
+    tool_results: int
+    attachments: int
+    message: int
+
+
 class AIUsageCall(BaseModel):
     id: int
     kind: UsageKind
@@ -1150,6 +1165,8 @@ class AIUsageCall(BaseModel):
     reasoning_tokens: int | None
     cost: Decimal | None
     currency: str | None
+    no_cost_reason: UsageNoCostReason | None
+    input_parts: AIUsageInputParts | None
     created_at: datetime
 
 

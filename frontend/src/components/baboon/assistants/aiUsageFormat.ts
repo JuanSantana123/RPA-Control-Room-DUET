@@ -11,7 +11,7 @@
 // ============================================================
 
 import { intlLocale, t } from "../../../i18n/index.ts";
-import type { AIUsageCost, AIUsageKind, AIUsageOrigin, AIUsageTotals } from "../../../types/baboonAssistants";
+import type { AIUsageCall, AIUsageCost, AIUsageInputParts, AIUsageKind, AIUsageOrigin, AIUsageTotals } from "../../../types/baboonAssistants";
 
 export const AI_USAGE_KIND_LABELS: Record<AIUsageKind, string> = {
     get conversa() { return t("Resposta"); },
@@ -27,6 +27,17 @@ export const AI_USAGE_ORIGIN_LABELS: Record<AIUsageOrigin, string> = {
     get estimado() { return t("Estimado pelo Lion"); },
     get desconhecido() { return t("Sem medida"); },
 };
+
+/** Partes da entrada de uma chamada, na ordem em que aparecem na tela. */
+export const AI_USAGE_INPUT_PARTS: { key: keyof AIUsageInputParts; label: string }[] = [
+    { key: "rules", get label() { return t("Regras do Lion"); } },
+    { key: "instructions", get label() { return t("Instruções"); } },
+    { key: "tools", get label() { return t("Lista de ferramentas"); } },
+    { key: "history", get label() { return t("Histórico da conversa"); } },
+    { key: "tool_results", get label() { return t("Resultado das ferramentas"); } },
+    { key: "attachments", get label() { return t("Anexos"); } },
+    { key: "message", get label() { return t("Sua mensagem"); } },
+];
 
 export function formatTokens(value: number | null | undefined): string {
     if (value === null || value === undefined) return t("sem medida");
@@ -46,6 +57,16 @@ export function formatCost(amount: string, currency: string): string {
 
 export function formatCosts(costs: AIUsageCost[]): string {
     return costs.map((cost) => formatCost(cost.amount, cost.currency)).join(" + ");
+}
+
+/** Custo de uma chamada ou, sem custo, o motivo que o servidor guardou. */
+export function callCostText(call: AIUsageCall): string {
+    if (call.cost !== null && call.currency) return formatCost(call.cost, call.currency);
+    const model = call.model_used ?? call.model_requested;
+    if (call.no_cost_reason === "tokens_desconhecidos") return t("Sem custo: o provedor não informou todos os tokens");
+    if (call.no_cost_reason === "modelo_sem_preco" && model) return t("Sem preço para {model} na hora da chamada", { model });
+    if (call.no_cost_reason === "parte_sem_preco" && model) return t("Sem preço completo para {model}: falta entrada, saída ou cache", { model });
+    return t("Sem preço");
 }
 
 /** Texto do custo: soma por moeda e, se houver, quantas chamadas ficaram sem preço. */

@@ -1408,6 +1408,8 @@ class BaboonAssistantRunStep(Base):
 
 AI_USAGE_KINDS = ("conversa", "reserva", "resumo", "conserto_json", "embeddings", "teste_conexao")
 AI_USAGE_ORIGINS = ("medido", "estimado", "desconhecido")
+# Por que a chamada ficou sem custo.
+AI_USAGE_NO_COST_REASONS = ("modelo_sem_preco", "parte_sem_preco", "tokens_desconhecidos")
 
 
 class BaboonAiPrice(Base):
@@ -1468,9 +1470,14 @@ class BaboonAiUsage(Base):
     origin = Column(String(15), nullable=False)
     # Estratégia de otimização usada (fase 2). NULL = nenhuma.
     strategy = Column(String(60), nullable=True)
+    # Entrada dividida por parte (usage.PARTES_DA_ENTRADA): só números,
+    # estimados, somando input_tokens. NULL = chamada sem divisão.
+    input_parts = Column(JSONB(none_as_null=True), nullable=True)
     price_id = Column(Integer, nullable=True)
     cost = Column(Numeric(18, 8), nullable=True)
     currency = Column(String(3), nullable=True)
+    # NULL = tem custo, ou linha gravada antes desta coluna existir.
+    no_cost_reason = Column(String(20), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
 
     __table_args__ = (
@@ -1481,6 +1488,10 @@ class BaboonAiUsage(Base):
         CheckConstraint(
             "origin IN (" + ", ".join(f"'{s}'" for s in AI_USAGE_ORIGINS) + ")",
             name="ck_baboon_ai_usage_origin",
+        ),
+        CheckConstraint(
+            "no_cost_reason IN (" + ", ".join(f"'{s}'" for s in AI_USAGE_NO_COST_REASONS) + ")",
+            name="ck_baboon_ai_usage_no_cost_reason",
         ),
     )
 

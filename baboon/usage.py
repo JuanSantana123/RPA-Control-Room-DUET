@@ -122,6 +122,8 @@ class Medida:
     modelo_usado: str | None = None
     # Chamada que pediu à IA para consertar um JSON inválido.
     conserto: bool = False
+    # Tokens de entrada por parte (estimado, soma a entrada). None = sem divisão.
+    partes: dict[str, int] | None = None
 
 
 def medir(uso: Uso, *, caracteres_enviados: int, caracteres_recebidos: int) -> Medida:
@@ -134,6 +136,43 @@ def medir(uso: Uso, *, caracteres_enviados: int, caracteres_recebidos: int) -> M
     entrada = math.ceil(max(caracteres_enviados, 0) / CARACTERES_POR_TOKEN)
     saida = math.ceil(max(caracteres_recebidos, 0) / CARACTERES_POR_TOKEN)
     return Medida(uso=Uso(entrada_total=entrada, entrada_sem_cache=entrada, saida=saida), origem="estimado")
+
+
+# Para onde vai a entrada: regras do Lion, instruções do agente, lista de
+# ferramentas, conversa anterior, o que as ferramentas devolveram nesta
+# pergunta, anexos e o que a pessoa escreveu.
+PARTES_DA_ENTRADA = ("rules", "instructions", "tools", "history", "tool_results", "attachments", "message")
+
+
+def tamanho(valor) -> int:
+    """Caracteres de texto de um valor JSON, medidos do mesmo jeito em toda parte."""
+
+    if isinstance(valor, str):
+        return len(valor)
+    if isinstance(valor, dict):
+        return sum(tamanho(chave) + tamanho(item) for chave, item in valor.items())
+    if isinstance(valor, (list, tuple)):
+        return sum(tamanho(item) for item in valor)
+    return 0 if valor is None else len(str(valor))
+
+
+def repartir(total: int | None, caracteres: dict[str, int] | None) -> dict[str, int] | None:
+    """
+    Divide a entrada pelo tamanho de cada parte. Cada número é estimado,
+    mas a soma é sempre o total (as sobras vão para os maiores restos).
+    """
+
+    if total is None or not caracteres:
+        return None
+    pesos = {parte: max(caracteres.get(parte, 0), 0) for parte in PARTES_DA_ENTRADA}
+    soma = sum(pesos.values())
+    if soma == 0:
+        return None
+    partes = {parte: total * peso // soma for parte, peso in pesos.items()}
+    por_resto = sorted(pesos, key=lambda parte: total * pesos[parte] % soma, reverse=True)
+    for parte in por_resto[: total - sum(partes.values())]:
+        partes[parte] += 1
+    return partes
 
 
 _GRAVADOR: contextvars.ContextVar[Callable[[Medida], None] | None] = contextvars.ContextVar(
@@ -164,12 +203,13 @@ def _caracteres(dados) -> int:
 
 def anotar(
     uso: Uso, *, modelo_pedido: str | None, modelo_usado: str | None, conserto: bool,
-    enviado, recebido,
+    enviado, recebido, partes: dict[str, int] | None = None,
 ) -> None:
     """
     Entrega a chamada a quem está gravando. Falha ao gravar nunca
     atrapalha a resposta. Só os tamanhos do pedido e da resposta são
-    usados (na estimativa), nunca o texto.
+    usados (na estimativa), nunca o texto. `partes`: caracteres de cada
+    parte da entrada (PARTES_DA_ENTRADA), quando quem chama sabe dividir.
     """
 
     gravar = _GRAVADOR.get()
@@ -182,6 +222,7 @@ def anotar(
     medida = Medida(
         uso=medida.uso, origem=medida.origem, modelo_pedido=(modelo_pedido or None) and str(modelo_pedido)[:80],
         modelo_usado=(modelo_usado or None) and str(modelo_usado)[:80], conserto=bool(conserto),
+        partes=repartir(medida.uso.entrada_total, partes),
     )
     try:
         gravar(medida)

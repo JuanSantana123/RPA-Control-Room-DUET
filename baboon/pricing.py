@@ -36,19 +36,28 @@ def _partes(uso: usage.Uso, preco) -> list[tuple[int | None, Decimal | None]]:
     ]
 
 
-def custo(uso: usage.Uso, preco) -> Decimal | None:
-    """Soma de cada parte pelo seu preço. O raciocínio já está na saída."""
+def calcular(uso: usage.Uso, preco) -> tuple[Decimal | None, str | None]:
+    """
+    (custo, None) ou (None, motivo). Soma cada parte pelo seu preço; o
+    raciocínio já está na saída. Motivos: models.AI_USAGE_NO_COST_REASONS.
+    """
 
-    if preco is None or uso.entrada_sem_cache is None or uso.saida is None:
-        return None
+    if uso.conhecido and preco is None:
+        return None, "modelo_sem_preco"
+    if uso.entrada_sem_cache is None or uso.saida is None:
+        return None, "tokens_desconhecidos"
     total = Decimal(0)
     for tokens, valor in _partes(uso, preco):
         if not tokens:
             continue
         if valor is None:
-            return None
+            return None, "parte_sem_preco"
         total += Decimal(tokens) * Decimal(valor)
-    return (total / MILHAO).quantize(CASAS)
+    return (total / MILHAO).quantize(CASAS), None
+
+
+def custo(uso: usage.Uso, preco) -> Decimal | None:
+    return calcular(uso, preco)[0]
 
 
 def preco_vigente(db: Session, provider_id: int | None, modelo: str | None, quando: datetime | None = None):

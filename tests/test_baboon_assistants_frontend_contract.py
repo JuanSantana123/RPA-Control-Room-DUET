@@ -26,6 +26,7 @@ MODELS = [
     "AIUsageTokens",
     "AIUsageCost",
     "AIUsageTotals",
+    "AIUsageInputParts",
     "AIUsageCall",
     "AIRunUsage",
     "AIUsageGroup",

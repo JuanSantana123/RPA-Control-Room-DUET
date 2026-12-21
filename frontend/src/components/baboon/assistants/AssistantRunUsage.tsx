@@ -6,6 +6,9 @@
 // usado, de onde veio o número (medido, estimado ou sem medida)
 // e o custo. O custo só aparece para quem pode ver os Provedores
 // de IA (cost_visible vem do servidor).
+//
+// "Para onde foi a entrada" divide a entrada da chamada por parte. A
+// divisão é estimada pelo Lion; a soma é a entrada da própria chamada.
 // ============================================================
 
 import { Coins } from "lucide-react";
@@ -13,7 +16,7 @@ import { Coins } from "lucide-react";
 import { t } from "../../../i18n/index.ts";
 import type { AIRunUsage } from "../../../types/baboonAssistants";
 import AIUsageTotalsFacts from "./AIUsageTotalsFacts";
-import { AI_USAGE_KIND_LABELS, AI_USAGE_ORIGIN_LABELS, formatCost, formatTokens } from "./aiUsageFormat";
+import { AI_USAGE_INPUT_PARTS, AI_USAGE_KIND_LABELS, AI_USAGE_ORIGIN_LABELS, callCostText, formatTokens } from "./aiUsageFormat";
 
 interface Props {
     runId: number;
@@ -22,12 +25,15 @@ interface Props {
 
 export default function AssistantRunUsage({ runId, usage }: Props) {
     if (usage.calls.length === 0) return null;
+    const missingPrice = usage.cost_visible
+        && usage.calls.some((call) => call.no_cost_reason === "modelo_sem_preco" || call.no_cost_reason === "parte_sem_preco");
     return (
         <section className="assistant-run-usage" aria-label={t("Uso de tokens da execução #{id}", { id: runId })}>
             <h4 className="assistant-run-usage__title"><Coins size={14} aria-hidden="true" />{t("Uso de tokens")}</h4>
             <AIUsageTotalsFacts totals={usage.totals} showCost={usage.cost_visible} />
             <ol className="assistant-run-steps__list" aria-label={t("Chamadas à IA da execução #{id}", { id: runId })}>
                 {usage.calls.map((call) => {
+                    const parts = call.input_parts;
                     const switched = call.model_used && call.model_requested && call.model_used !== call.model_requested;
                     return (
                         <li key={call.id} className="assistant-run-step">
@@ -48,13 +54,26 @@ export default function AssistantRunUsage({ runId, usage }: Props) {
                                 {(call.cache_write_tokens ?? 0) > 0 && <div><dt>{t("Gravados no cache")}</dt><dd>{formatTokens(call.cache_write_tokens)}</dd></div>}
                                 {(call.reasoning_tokens ?? 0) > 0 && <div><dt>{t("Raciocínio")}</dt><dd>{formatTokens(call.reasoning_tokens)}</dd></div>}
                                 {usage.cost_visible && (
-                                    <div><dt>{t("Custo")}</dt><dd>{call.cost !== null && call.currency ? formatCost(call.cost, call.currency) : t("Sem preço")}</dd></div>
+                                    <div><dt>{t("Custo")}</dt><dd>{callCostText(call)}</dd></div>
                                 )}
                             </dl>
+                            {parts && (
+                                <div className="assistant-run-usage__parts">
+                                    <p>{t("Para onde foi a entrada (estimado)")}</p>
+                                    <dl className="mcp-audit-row__facts">
+                                        {AI_USAGE_INPUT_PARTS.filter((part) => parts[part.key] > 0).map((part) => (
+                                            <div key={part.key}><dt>{part.label}</dt><dd>{formatTokens(parts[part.key])}</dd></div>
+                                        ))}
+                                    </dl>
+                                </div>
+                            )}
                         </li>
                     );
                 })}
             </ol>
+            {missingPrice && (
+                <p className="assistant-run-usage__note">{t("Um preço cadastrado agora vale para as próximas chamadas; o custo destas não muda.")}</p>
+            )}
         </section>
     );
 }

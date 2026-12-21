@@ -737,6 +737,26 @@ def _resultado_em_texto(resultado: ToolOutcome, todos: list[Excerpt]) -> str:
 # ENTRADA ÚNICA
 # ============================================================
 
+def _partes_do_pedido(
+    sistema: str, instructions: str, ferramentas: list, history: list[tuple[str, str]], question: str,
+    na_pergunta: dict[str, int] | None,
+) -> dict[str, int]:
+    """Caracteres de cada parte da entrada na primeira chamada."""
+
+    instrucoes = len(instructions.strip())
+    dentro = na_pergunta or {}
+    resumo, anexos = dentro.get("history", 0), dentro.get("attachments", 0)
+    return {
+        "rules": len(sistema) - instrucoes,
+        "instructions": instrucoes,
+        "tools": usage.tamanho(ferramentas),
+        "history": sum(len(texto) for _, texto in history) + resumo,
+        "tool_results": 0,
+        "attachments": anexos,
+        "message": len(question) - resumo - anexos,
+    }
+
+
 def _sem_troca_do_provedor(molde: dict) -> dict:
     """Cópia do molde sem o que pedido.no_modo_estrito manda tirar."""
 
@@ -772,6 +792,7 @@ def responder(
     output_schema: dict | None = None,
     guardrails: str | None = None,
     estrito: bool = False,
+    na_pergunta: dict[str, int] | None = None,
 ) -> Answer:
     """
     Pede a resposta à IA, deixando-a chamar as funções das Fontes.
@@ -782,6 +803,10 @@ def responder(
 
     history: pares (role, texto) das mensagens anteriores, sem os
     trechos (só a pergunta e a resposta de cada vez).
+
+    na_pergunta: quantos caracteres de `question` não foram escritos pela
+    pessoa ("history": resumo da memória; "attachments": anexos). Só serve
+    para dividir o uso de tokens.
 
     output_format "json": a resposta precisa ser um objeto JSON (e seguir
     output_schema, se houver). Fora disso a IA recebe 1 pedido de
@@ -799,6 +824,7 @@ def responder(
     )
     mensagens = _mensagens_iniciais(molde, sistema, history, question)
     ferramentas = _ferramentas(molde, tools) if tools else []
+    partes = _partes_do_pedido(sistema, instructions, ferramentas, history, question, na_pergunta)
     todos: list[Excerpt] = []
     nomes = {t.name for t in tools}
     especs = {t.name: t for t in tools}
@@ -824,7 +850,7 @@ def responder(
         modelo_usado = moldes.ler(dados, regras["modelo"]) if regras.get("modelo") else None
         modelo_usado = str(modelo_usado or model)[:80]
         usage.anotar(usos[-1], modelo_pedido=model, modelo_usado=modelo_usado, conserto=consertos > 0,
-                     enviado=corpo, recebido=dados)
+                     enviado=corpo, recebido=dados, partes=partes)
         if estrito and (modelo_usado != str(model)[:80] or leitura is not eco):
             raise ProviderError("modelo_trocado")
 
@@ -833,6 +859,7 @@ def responder(
 
         pedidos = _pedidos(molde, leitura) if tools else []
         if pedidos and not forcar_resposta:
+            antes = len(mensagens)
             mensagens.append(moldes.preencher(molde["mensagens"]["assistente_pedindo_fonte"], {}, resposta=eco))
             resultados = []
             for pedido in pedidos:
@@ -857,6 +884,7 @@ def responder(
                 mensagens.append(moldes.preencher(juntos, {"itens": resultados}))
             else:
                 mensagens.extend(resultados)
+            partes["tool_results"] += usage.tamanho(mensagens[antes:])
             forcar_resposta = not controle.pode_chamar()
             continue
 
@@ -872,12 +900,11 @@ def responder(
                 if consertos >= MAX_CONSERTOS_JSON:
                     raise ProviderError("saida_json_invalida")
                 consertos += 1
+                conserto = _CONSERTO_JSON.format(motivo=motivo_json)
                 mensagens.append(moldes.preencher(molde["mensagens"]["assistente"], {"texto": texto}))
-                mensagens.append(
-                    moldes.preencher(
-                        molde["mensagens"]["usuario"], {"texto": _CONSERTO_JSON.format(motivo=motivo_json)}
-                    )
-                )
+                mensagens.append(moldes.preencher(molde["mensagens"]["usuario"], {"texto": conserto}))
+                partes["history"] += len(texto)
+                partes["rules"] += len(conserto)
                 continue
             return Answer(
                 text=json.dumps(dados_json, ensure_ascii=False, indent=2),

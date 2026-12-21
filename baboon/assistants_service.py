@@ -4603,6 +4603,8 @@ def _enviar_pergunta(
                     question=_pedido_de_resumo(memoria.resumo, memoria.novas), tools=[],
                     executar=_sem_ferramentas, limites=limites, transport=transporte,
                     estrito=config.strict_model,
+                    # O resumo não tem mensagem da pessoa: tudo ali é conversa anterior.
+                    na_pergunta={"history": len(_pedido_de_resumo(memoria.resumo, memoria.novas))},
                 )
             texto_do_resumo = (feito.text or "").strip()[:MAX_RESUMO_CHARS]
             if texto_do_resumo and not feito.refused:
@@ -4635,6 +4637,10 @@ def _enviar_pergunta(
         output_format=config.output_format,
         output_schema=config.output_schema,
         guardrails=config.guardrails,
+        na_pergunta={
+            "history": len(pergunta_para_ia) - len(kit.pergunta_para_ia),
+            "attachments": len(kit.pergunta_para_ia) - len(pergunta),
+        },
     )
     try:
         respondido = _responder_com_reservas(

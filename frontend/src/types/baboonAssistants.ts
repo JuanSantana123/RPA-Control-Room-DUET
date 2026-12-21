@@ -796,6 +796,18 @@ export interface AIUsageTotals {
     costs: AIUsageCost[];
 }
 
+export type AIUsageNoCostReason = "modelo_sem_preco" | "parte_sem_preco" | "tokens_desconhecidos";
+
+export interface AIUsageInputParts {
+    rules: number;
+    instructions: number;
+    tools: number;
+    history: number;
+    tool_results: number;
+    attachments: number;
+    message: number;
+}
+
 export interface AIUsageCall {
     id: number;
     kind: AIUsageKind;
@@ -812,6 +824,8 @@ export interface AIUsageCall {
     reasoning_tokens: number | null;
     cost: string | null;
     currency: string | null;
+    no_cost_reason: AIUsageNoCostReason | null;
+    input_parts: AIUsageInputParts | null;
     created_at: string;
 }
 

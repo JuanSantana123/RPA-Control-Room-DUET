@@ -37,7 +37,7 @@ def gravador(
         preco = None
         if medida.origem != "desconhecido":
             preco = pricing.preco_vigente(db, provider_id, medida.modelo_usado or medida.modelo_pedido)
-        valor = pricing.custo(uso, preco) if preco is not None else None
+        valor, motivo = pricing.calcular(uso, preco)
         _inserir(db, BaboonAiUsage(
             run_id=atual.id if atual is not None else None,
             step_id=assistant_runs.tomar_passo_ia(),
@@ -51,6 +51,7 @@ def gravador(
             origin=medida.origem,
             price_id=getattr(preco, "id", None), cost=valor,
             currency=preco.currency if valor is not None else None,
+            input_parts=medida.partes, no_cost_reason=motivo,
         ))
 
     return gravar
