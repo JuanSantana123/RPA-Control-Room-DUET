@@ -585,6 +585,19 @@ class FontesNaSessaoTests(unittest.TestCase):
         saida = [provedor.corpo(i) for i, p in enumerate(provedor.pedidos) if p.method == "POST"][-1]
         self.assertIn("inexistente", saida["events"][0]["output"])
 
+    def test_resultado_grande_vai_cortado_com_aviso(self):
+        provedor = Provedor(roteiro=[[{"type": "function_call", "call_id": "c1", "name": "s1_buscar",
+                                       "arguments": "{\"texto\": \"x\"}"}] + _texto("Pronto.")])
+        _perguntar(
+            provedor, molde=_molde_com_fontes(), tools=self.TOOLS,
+            executar=lambda nome, texto: ai_provider.ToolOutcome(text="z" * 5000),
+            limites=ai_provider.Limites(max_tool_result_chars=1000),
+        )
+        enviados = "".join(json.dumps(provedor.corpo(i)) for i, p in enumerate(provedor.pedidos) if p.method == "POST")
+        self.assertEqual(enviados.count("z" * 1000), 1)
+        self.assertNotIn("z" * 1001, enviados)
+        self.assertIn("Resultado cortado", enviados)
+
     def test_fontes_sem_molde_de_fontes(self):
         with self.assertRaises(ai_provider.ProviderError) as contexto:
             _perguntar(Provedor(), tools=self.TOOLS)

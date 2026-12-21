@@ -44,6 +44,11 @@ export function optionalNumberError(text: string, min: number, max?: number): st
 export const MEMORY_TURNS_MAX = 50;
 export const MEMORY_TURNS_DEFAULT = 5;
 
+// Otimização: caracteres de cada resultado de ferramenta. As mesmas
+// faixas do servidor (baboon/optimization.py); vazio não corta.
+export const TOOL_RESULT_MIN_CHARS = 500;
+export const TOOL_RESULT_MAX_CHARS = 1_000_000;
+
 // Perguntas prontas: botões no começo da conversa. Os mesmos limites
 // do servidor; linhas vazias e repetidas não vão.
 export const STARTER_PROMPTS_MAX = 10;

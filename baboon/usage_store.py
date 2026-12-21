@@ -24,7 +24,7 @@ def _inserir(db: Session, linha: BaboonAiUsage) -> None:
 
 def gravador(
     db: Session, *, tipo: str, assistente_id: int | None = None, release_id: int | None = None,
-    provedor=None, tentativa: int | None = None,
+    provedor=None, tentativa: int | None = None, estrategia: str | None = None,
 ) -> Callable[[usage.Medida], None]:
     """Função que grava cada chamada. `provedor` é a linha BaboonAiProvider."""
 
@@ -51,7 +51,7 @@ def gravador(
             origin=medida.origem,
             price_id=getattr(preco, "id", None), cost=valor,
             currency=preco.currency if valor is not None else None,
-            input_parts=medida.partes, no_cost_reason=motivo,
+            input_parts=medida.partes, no_cost_reason=motivo, strategy=estrategia,
         ))
 
     return gravar

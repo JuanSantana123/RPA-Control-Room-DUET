@@ -729,7 +729,9 @@ class _Turno:
         if not self.controle.pode_chamar():
             return f"ERRO: {_AVISO_LIMITE}"
         self.controle.chamadas += 1
-        return _resultado_em_texto(self.executar(nome, argumento), self.todos)
+        return _resultado_em_texto(
+            self.executar(nome, argumento), self.todos, self.limites.max_tool_result_chars,
+        )
 
     def responder_fonte(self, ident: str, nome: str, conteudo: str):
         """Manda o resultado da função. Sem eventos próprios, continua

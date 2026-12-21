@@ -35,6 +35,7 @@ from urllib.parse import quote, quote_plus, urlsplit
 
 import httpx2
 
+from baboon import optimization
 from baboon import provider_template as moldes
 from baboon import usage
 from core.event_logger import log_event
@@ -169,6 +170,8 @@ class Limites:
     call_timeout_seconds: int = REQUEST_TIMEOUT_SECONDS
     answer_deadline_seconds: int = ANSWER_DEADLINE_SECONDS
     max_response_bytes: int = MAX_RESPONSE_BYTES
+    # Caracteres de cada resultado de ferramenta que vão para a IA. None = tudo.
+    max_tool_result_chars: int | None = None
 
     @property
     def tool_phase_seconds(self) -> float:
@@ -271,18 +274,20 @@ def _dicionario_da_ferramenta(entrada) -> dict | str:
     return entrada
 
 
-def chamar_ferramenta(executar, spec: "ToolSpec | None", nome: str, entrada, todos: list) -> str:
+def chamar_ferramenta(executar, spec: "ToolSpec | None", nome: str, entrada, todos: list,
+                      limite: int | None = None) -> str:
     """Roda a ferramenta com os argumentos certos para o tipo dela.
 
     Fonte (sem esquema) recebe o texto; ferramenta com esquema recebe o
     dicionário. Argumentos ruins voltam como erro sem executar nada.
+    `limite`: caracteres do resultado que vão para a IA (None = todos).
     """
     if spec is not None and spec.input_schema is not None:
         argumento = _dicionario_da_ferramenta(entrada)
         if isinstance(argumento, str):
             return argumento
-        return _resultado_em_texto(executar(nome, argumento), todos)
-    return _resultado_em_texto(executar(nome, _texto_da_ferramenta(entrada)), todos)
+        return _resultado_em_texto(executar(nome, argumento), todos, limite)
+    return _resultado_em_texto(executar(nome, _texto_da_ferramenta(entrada)), todos, limite)
 
 
 def _texto_da_ferramenta(entrada) -> str:
@@ -723,16 +728,22 @@ def _mensagens_iniciais(molde: dict, sistema: str, history: list[tuple[str, str]
     return mensagens
 
 
-def _resultado_em_texto(resultado: ToolOutcome, todos: list[Excerpt]) -> str:
+def _resultado_em_texto(resultado: ToolOutcome, todos: list[Excerpt], limite: int | None = None) -> str:
     if resultado.error:
-        return f"ERRO: {resultado.error}"
-    partes = []
-    for trecho in resultado.excerpts:
-        todos.append(trecho)
-        partes.append(f"[{len(todos)}] {trecho.arquivo}:\n{trecho.texto or '(vazio)'}")
+        return optimization.cortar_resultado(f"ERRO: {resultado.error}", limite)[0]
+    partes, inicios, posicao = [], [], 0
+    for numero, trecho in enumerate(resultado.excerpts, start=len(todos) + 1):
+        cabecalho = f"[{numero}] {trecho.arquivo}:\n"
+        parte = f"{cabecalho}{trecho.texto or '(vazio)'}"
+        inicios.append(posicao + len(cabecalho))
+        partes.append(parte)
+        posicao += len(parte) + 2
     if resultado.text:
         partes.append(resultado.text)
-    return "\n\n".join(partes) or "A função não encontrou nada."
+    texto, guardados = optimization.cortar_resultado("\n\n".join(partes) or "A função não encontrou nada.", limite)
+    # Trecho que ficou inteiro depois do corte não foi lido: não é fonte.
+    todos.extend(trecho for trecho, inicio in zip(resultado.excerpts, inicios) if inicio < guardados)
+    return texto
 
 
 # ============================================================
@@ -877,7 +888,9 @@ def responder(
                 else:
                     controle.chamadas += 1
                     argumentos = moldes.ler(pedido, regras["pedido_argumentos"])
-                    conteudo = chamar_ferramenta(executar, especs.get(nome), nome, argumentos, todos)
+                    conteudo = chamar_ferramenta(
+                        executar, especs.get(nome), nome, argumentos, todos, limites.max_tool_result_chars,
+                    )
                 identificador = moldes.ler(pedido, regras["pedido_id"]) if regras.get("pedido_id") else None
                 resultados.append(
                     moldes.preencher(

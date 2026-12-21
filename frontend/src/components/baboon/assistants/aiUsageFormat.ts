@@ -22,6 +22,22 @@ export const AI_USAGE_KIND_LABELS: Record<AIUsageKind, string> = {
     get teste_conexao() { return t("Teste de conexão"); },
 };
 
+const AI_USAGE_STRATEGY_LABELS: Record<string, string> = {
+    get resultado() { return t("Resultado de ferramenta até"); },
+};
+
+// "resultado=20000" vira "Resultado de ferramenta até 20.000 caracteres".
+export function strategyText(strategy: string): string {
+    return strategy.split(";").map((item) => {
+        const [key = "", value] = item.split("=");
+        const size = Number(value);
+        const label = AI_USAGE_STRATEGY_LABELS[key];
+        return label && Number.isFinite(size)
+            ? `${label} ${t("{size} caracteres", { size: size.toLocaleString(intlLocale()) })}`
+            : item;
+    }).join("; ");
+}
+
 export const AI_USAGE_ORIGIN_LABELS: Record<AIUsageOrigin, string> = {
     get medido() { return t("Medido pelo provedor"); },
     get estimado() { return t("Estimado pelo Lion"); },

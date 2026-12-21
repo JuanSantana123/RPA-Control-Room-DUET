@@ -33,7 +33,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
@@ -46,7 +46,7 @@ from auth.permissions import usuario_tem_permissao
 from baboon import (
     ai_access, ai_provider, ai_remote, assistant_runs, document_provider, document_template, embedding_provider,
     embedding_template, knowledge_extract, pdf_reading, provider_session, provider_template, provider_values,
-    release_devices, source_errors, source_remote, sources, usage, usage_store,
+    optimization, release_devices, source_errors, source_remote, sources, usage, usage_store,
 )
 # "filtros": o nome content_filter é o campo do agente e o argumento de salvar_assistente.
 from baboon import content_filter as filtros
@@ -549,7 +549,10 @@ def _limites_efetivos(db: Session, assistente: BaboonAssistant) -> ai_provider.L
     return _limites(db, assistente.max_tool_calls, assistente.answer_deadline_seconds)
 
 
-def _limites(db: Session, max_tool_calls: int | None, answer_deadline_seconds: int | None) -> ai_provider.Limites:
+def _limites(
+    db: Session, max_tool_calls: int | None, answer_deadline_seconds: int | None,
+    tool_result_max_chars: int | None = None,
+) -> ai_provider.Limites:
     """Exceções (do rascunho ou da versão publicada) limitadas pelos tetos de hoje."""
 
     dados = _valores_configurados(db)
@@ -561,6 +564,7 @@ def _limites(db: Session, max_tool_calls: int | None, answer_deadline_seconds: i
         call_timeout_seconds=min(dados["call_timeout_seconds"], prazo),
         answer_deadline_seconds=prazo,
         max_response_bytes=resposta_mb * 1024 * 1024,
+        max_tool_result_chars=tool_result_max_chars,
     )
 
 
@@ -2608,6 +2612,7 @@ def serializar_assistente_admin(db: Session, assistente: BaboonAssistant) -> dic
         "memory_turns": assistente.memory_turns,
         "fallback_model": assistente.fallback_model,
         "strict_model": bool(assistente.strict_model),
+        "tool_result_max_chars": assistente.tool_result_max_chars,
         "fallback_providers": _reservas_gravadas(assistente),
         "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
         "chat_files_base_id": assistente.chat_files_base_id,
@@ -2751,6 +2756,10 @@ def _modo_de_memoria(valor) -> str:
     if valor not in MODOS_DE_MEMORIA:
         raise AssistantServiceError(422, "Memória da conversa: escolha nenhuma, últimos turnos ou resumo.")
     return valor
+
+
+def _tamanho_opcional(valor, nome: str, faixa: tuple[int, int]) -> int | None:
+    return None if valor is None else _inteiro(valor, nome, faixa)
 
 
 def _turnos_de_memoria(valor) -> int | None:
@@ -2943,6 +2952,7 @@ def salvar_assistente(
     fallback_model=_MANTER,
     fallback_providers=_MANTER,
     strict_model=_MANTER,
+    tool_result_max_chars=_MANTER,
     chat_files_mode=_MANTER,
     chat_files_base_id=_MANTER,
 ) -> BaboonAssistant:
@@ -3068,6 +3078,10 @@ def salvar_assistente(
     if strict_model is not _MANTER and strict_model is not None and not isinstance(strict_model, bool):
         raise AssistantServiceError(422, "Fixo estrito precisa ser verdadeiro ou falso.")
     estrito = ja_estrito if strict_model is _MANTER or strict_model is None else strict_model
+    limite_antes = _atual("tool_result_max_chars")
+    limite_resultado = limite_antes if tool_result_max_chars is _MANTER else _tamanho_opcional(
+        tool_result_max_chars, "Tamanho do resultado de ferramenta", optimization.FAIXA_DO_RESULTADO,
+    )
     provedores_reserva = _provedores_reserva(
         db, _atual("fallback_providers") if fallback_providers is _MANTER else fallback_providers, provedor_escolhido,
     )
@@ -3114,6 +3128,7 @@ def salvar_assistente(
     assistente.fallback_model = reserva
     assistente.fallback_providers = provedores_reserva
     assistente.strict_model = estrito
+    assistente.tool_result_max_chars = limite_resultado
     assistente.chat_files_mode = modo_arquivos
     assistente.chat_files_base_id = base_arquivos
     assistente.updated_at = agora
@@ -3155,6 +3170,12 @@ def salvar_assistente(
             db, event="assistant.strict_model", outcome="changed",
             message="Fixo estrito do agente alterado.", actor=actor, assistant_id=assistente.id,
             detail=f"{nome}; fixo estrito {'ligado' if estrito else 'desligado'} (rascunho)",
+        )
+    if limite_resultado != limite_antes:
+        registrar_auditoria(
+            db, event="assistant.optimization", outcome="changed",
+            message="Otimização de tokens do agente alterada.", actor=actor, assistant_id=assistente.id,
+            detail=f"{nome}; resultado de ferramenta={limite_resultado or 'sem limite'} (rascunho)",
         )
     if pode_agir != ja_age:
         registrar_auditoria(
@@ -3507,6 +3528,7 @@ def duplicar_assistente(db: Session, actor: User, assistant_id: int) -> BaboonAs
         ai_device_ids=_maquinas_de_ia_atuais(db, _maquinas_ligadas(db, original.id)),
         model=original.model, creativity=original.creativity,
         fallback_model=original.fallback_model, strict_model=bool(original.strict_model),
+        tool_result_max_chars=original.tool_result_max_chars,
         fallback_providers=_reservas_para_a_copia(db, original) if provider_id else [],
         output_format=original.output_format, output_schema=original.output_schema,
         # Só as bases que quem duplica lê.
@@ -4270,11 +4292,8 @@ def _limites_da_reserva(limites, transporte):
     if restante < MIN_SEGUNDOS_DA_RESERVA:
         return None
     segundos = int(restante)
-    return ai_provider.Limites(
-        max_tool_calls=limites.max_tool_calls,
-        call_timeout_seconds=min(limites.call_timeout_seconds, segundos),
-        answer_deadline_seconds=segundos,
-        max_response_bytes=limites.max_response_bytes,
+    return replace(
+        limites, call_timeout_seconds=min(limites.call_timeout_seconds, segundos), answer_deadline_seconds=segundos,
     )
 
 
@@ -4309,6 +4328,7 @@ def _gravando_uso(db: Session, assistente: BaboonAssistant, config: "_Config", l
     release = getattr(config, "release", None)
     return usage.gravando(usage_store.gravador(
         db, tipo=tipo, assistente_id=assistente.id, release_id=getattr(release, "id", None), provedor=linha,
+        estrategia=optimization.estrategia(config),
     ))
 
 
@@ -4587,7 +4607,9 @@ def _enviar_pergunta(
     if aviso_aprovacao:
         avisos.append(aviso_aprovacao)
     memoria = _memoria_da_conversa(db, conversa, config, limite_anexos)
-    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    limites = _limites(
+        db, config.max_tool_calls, config.answer_deadline_seconds, config.tool_result_max_chars,
+    )
     # A chamada à IA sai da máquina de IA (Cheetah), não do Lion.
     transporte = ai_remote.criar_transporte(db, limites, config.ai_devices)
     soltar_banco(db)
@@ -5156,7 +5178,9 @@ def _concluir_rodada(
     """Depois de uma volta do provedor: nega sozinho sem "Pode agir", espera a pessoa ou salva a resposta."""
 
     chave = provedor.api_key
-    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    limites = _limites(
+        db, config.max_tool_calls, config.answer_deadline_seconds, config.tool_result_max_chars,
+    )
     imagens: list[str] = []
 
     def juntar_imagens(volta) -> None:
@@ -5296,7 +5320,9 @@ def _perguntar_na_sessao(
         # Versão, rascunho ou provedor mudou: começa uma sessão nova.
         if conversa.provider_state.get(_VINCULO) == vinculo:
             estado = _estado_do_provedor(conversa.provider_state)
-    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    limites = _limites(
+        db, config.max_tool_calls, config.answer_deadline_seconds, config.tool_result_max_chars,
+    )
     gravar = _gravando_uso(db, assistente, config, provedor.linha, "conversa")
     soltar_banco(db)
     try:
@@ -5420,7 +5446,9 @@ def _decidir_acao(
         config, prontas, [], _conhecimento_da_config(db, usuario, config),
         mcp=_mcp().kit_do_agente(db, usuario, config),
     )
-    limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    limites = _limites(
+        db, config.max_tool_calls, config.answer_deadline_seconds, config.tool_result_max_chars,
+    )
     registrar_auditoria(
         db, event="chat.action", outcome="approved" if approve else "denied",
         message="Ação aprovada por quem conversa." if approve else "Ação negada por quem conversa.",
@@ -5878,6 +5906,7 @@ def _snapshot_do_rascunho(db: Session, assistente: BaboonAssistant) -> dict:
             "memory_turns": assistente.memory_turns,
             "fallback_model": assistente.fallback_model,
             "strict_model": bool(assistente.strict_model),
+            "tool_result_max_chars": assistente.tool_result_max_chars,
             "fallback_providers": reservas,
             "chat_files_mode": assistente.chat_files_mode or ARQUIVOS_NO_PEDIDO,
             "chat_files_base_id": assistente.chat_files_base_id,
@@ -5911,6 +5940,7 @@ _PADROES_DA_COPIA = {
     "memory_turns": None,
     "fallback_model": None,
     "strict_model": False,
+    "tool_result_max_chars": None,
     "fallback_providers": [],
     "chat_files_mode": "request",
     "chat_files_base_id": None,
@@ -5952,6 +5982,8 @@ class _Config:
     fallback_providers: list[dict] = field(default_factory=list)
     # Fixo estrito: só o modelo escolhido, sem reservas (nem as do provedor).
     strict_model: bool = False
+    # Caracteres de cada resultado de ferramenta (None = sem corte).
+    tool_result_max_chars: int | None = None
     chat_files_mode: str = "request"
     chat_files_base_id: int | None = None
 
@@ -5984,6 +6016,7 @@ def _config_de(snapshot: dict, release: BaboonAssistantRelease | None) -> _Confi
             i for i in snapshot.get("fallback_providers") or [] if isinstance(i, dict)
         ],
         strict_model=estrito,
+        tool_result_max_chars=snapshot.get("tool_result_max_chars"),
         chat_files_mode=snapshot.get("chat_files_mode") if snapshot.get("chat_files_mode") in MODOS_DOS_ARQUIVOS else "request",
         chat_files_base_id=snapshot.get("chat_files_base_id"),
     )

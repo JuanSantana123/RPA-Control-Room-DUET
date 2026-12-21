@@ -43,6 +43,7 @@ export const ASSISTANT_AUDIT_EVENT_LABELS: Record<string, string> = {
     get "assistant.update"() { return t("Agente alterado"); },
     get "assistant.can_act"() { return t("\"Pode agir\" alterado"); },
     get "assistant.strict_model"() { return t("\"Fixo estrito\" alterado"); },
+    get "assistant.optimization"() { return t("Otimização de tokens alterada"); },
     get "ai_price.create"() { return t("Preço de modelo criado"); },
     get "assistant.publish"() { return t("Publicação de agente"); },
     get "assistant.unpublish"() { return t("Agente despublicado"); },

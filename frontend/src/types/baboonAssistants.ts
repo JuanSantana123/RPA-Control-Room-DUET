@@ -239,6 +239,8 @@ export interface AssistantSave {
     fallback_model?: string | null;
     // Fixo estrito: só o modelo escolhido, sem reservas. Ausente mantém.
     strict_model?: boolean | null;
+    // Caracteres de cada resultado de ferramenta. null não corta; ausente mantém.
+    tool_result_max_chars?: number | null;
     // Na ordem de uso. Ausente mantém; [] tira todos.
     fallback_providers?: FallbackProvider[];
     chat_files_mode?: ChatFilesMode | null;
@@ -340,6 +342,7 @@ export interface AssistantAdminItem {
     memory_turns: number | null;
     fallback_model: string | null;
     strict_model: boolean;
+    tool_result_max_chars: number | null;
     fallback_providers: FallbackProvider[];
     chat_files_mode: ChatFilesMode;
     chat_files_base_id: number | null;
@@ -826,6 +829,8 @@ export interface AIUsageCall {
     currency: string | null;
     no_cost_reason: AIUsageNoCostReason | null;
     input_parts: AIUsageInputParts | null;
+    // Otimizações ligadas, como "resultado=20000". null: nenhuma.
+    strategy: string | null;
     created_at: string;
 }
 

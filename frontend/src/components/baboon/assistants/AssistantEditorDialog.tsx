@@ -70,6 +70,8 @@ import {
     MEMORY_TURNS_MAX,
     STARTER_PROMPT_MAX_CHARS,
     STARTER_PROMPTS_MAX,
+    TOOL_RESULT_MAX_CHARS,
+    TOOL_RESULT_MIN_CHARS,
     formatOutputSchema,
     guardrailsPayload,
     optionalNumber,
@@ -184,6 +186,7 @@ export default function AssistantEditorDialog({
     const [fallbackChoice, setFallbackChoice] = useState(() => initialModelChoice(current?.fallback_model ?? "", initialProvider));
     const [fallbackProviders, setFallbackProviders] = useState<FallbackProvider[]>(current?.fallback_providers ?? []);
     const [strictModel, setStrictModel] = useState(Boolean(current?.strict_model));
+    const [toolResultMax, setToolResultMax] = useState(current?.tool_result_max_chars != null ? String(current.tool_result_max_chars) : "");
     const [icon, setIcon] = useState(current?.icon ?? "");
     const initialOwnerId = current ? current.owner_user_id : null;
     const [ownerId, setOwnerId] = useState<number | null>(initialOwnerId);
@@ -247,6 +250,7 @@ export default function AssistantEditorDialog({
     const fallbackListError = fallbackProvidersError(effectiveFallbackProviders, providers, providerId);
     const promptsError = starterPromptsError(starterPrompts);
     const memoryTurnsError = memoryMode === "none" ? "" : optionalNumberError(memoryTurns, 1, MEMORY_TURNS_MAX);
+    const toolResultMaxError = responderSource ? "" : optionalNumberError(toolResultMax, TOOL_RESULT_MIN_CHARS, TOOL_RESULT_MAX_CHARS);
     const basesById = new Map(knowledgeBases.map((base) => [base.id, base]));
     // Ligadas que você não lê (ou que foram apagadas): aparecem para desmarcar.
     const hiddenKnowledgeIds = knowledgeIds.filter((id) => !basesById.has(id));
@@ -266,7 +270,7 @@ export default function AssistantEditorDialog({
 
     const blocked = Boolean(nameError) || Boolean(maxToolCallsError) || Boolean(deadlineError) || !actingConfirmed
         || (!responderSource && (Boolean(creativityParsed.error) || Boolean(schemaParsed.error) || jsonBlocked
-            || Boolean(modelOtherError) || (!strictModel && (Boolean(fallbackOtherError) || Boolean(fallbackListError))) || Boolean(memoryTurnsError)))
+            || Boolean(modelOtherError) || (!strictModel && (Boolean(fallbackOtherError) || Boolean(fallbackListError))) || Boolean(memoryTurnsError) || Boolean(toolResultMaxError)))
         || (guardrailsEditable && Boolean(guardrailsError))
         || (canManage && Boolean(contentFilterDraftError(filter, true)))
         || Boolean(promptsError) || Boolean(chatFilesError) || (!responderSource && mcpMissing);
@@ -313,6 +317,7 @@ export default function AssistantEditorDialog({
             memory_turns: memoryMode === "none" ? null : optionalNumber(memoryTurns),
             fallback_model: responderSource ? null : effectiveFallback,
             strict_model: strictModel,
+            tool_result_max_chars: responderSource ? null : optionalNumber(toolResultMax),
             fallback_providers: effectiveFallbackProviders.map((item) => ({ ...item, model: item.model?.trim() || null })),
             knowledge_base_ids: knowledgeIds,
             chat_files_mode: chatFilesMode,
@@ -952,6 +957,16 @@ export default function AssistantEditorDialog({
                                 value={deadline}
                                 error={deadlineError}
                                 onChange={(event) => setDeadline(event.target.value)}
+                            />
+                            <TextField
+                                id="assistant-editor-tool-result-max"
+                                label={t("Tamanho de cada resultado de ferramenta, em caracteres (opcional)")}
+                                description={t("De {min} a {max}. O que passar é cortado, e a IA é avisada do corte. Vazio: não corta.", { min: TOOL_RESULT_MIN_CHARS, max: TOOL_RESULT_MAX_CHARS })}
+                                inputMode="numeric"
+                                maxLength={7}
+                                value={toolResultMax}
+                                error={toolResultMaxError}
+                                onChange={(event) => setToolResultMax(event.target.value)}
                             />
                         </div>
                     )}

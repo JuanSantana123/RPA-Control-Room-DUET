@@ -72,6 +72,7 @@ def _chamada(linha: BaboonAiUsage, *, com_custo: bool) -> dict:
         "currency": linha.currency if com_custo else None,
         "no_cost_reason": linha.no_cost_reason if com_custo else None,
         "input_parts": linha.input_parts,
+        "strategy": linha.strategy,
         "created_at": linha.created_at,
     }
 

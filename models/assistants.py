@@ -554,6 +554,10 @@ class BaboonAssistant(Base):
     # e recusa resposta de outro modelo ("modelo trocado").
     strict_model = Column(Boolean, nullable=False, default=False, server_default="false")
 
+    # Otimização: caracteres de cada resultado de ferramenta que vão
+    # para a IA. NULL = sem corte.
+    tool_result_max_chars = Column(Integer, nullable=True)
+
     # Criatividade (0 a 2) enviada só se o molde do provedor tiver
     # {{criatividade}}. NULL = o padrão do provedor.
     creativity = Column(Float, nullable=True)
@@ -1468,7 +1472,7 @@ class BaboonAiUsage(Base):
     output_tokens = Column(Integer, nullable=True)
     reasoning_tokens = Column(Integer, nullable=True)
     origin = Column(String(15), nullable=False)
-    # Estratégia de otimização usada (fase 2). NULL = nenhuma.
+    # Otimizações ligadas no agente (baboon/optimization.py). NULL = nenhuma.
     strategy = Column(String(60), nullable=True)
     # Entrada dividida por parte (usage.PARTES_DA_ENTRADA): só números,
     # estimados, somando input_tokens. NULL = chamada sem divisão.

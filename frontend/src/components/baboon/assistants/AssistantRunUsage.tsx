@@ -16,7 +16,7 @@ import { Coins } from "lucide-react";
 import { t } from "../../../i18n/index.ts";
 import type { AIRunUsage } from "../../../types/baboonAssistants";
 import AIUsageTotalsFacts from "./AIUsageTotalsFacts";
-import { AI_USAGE_INPUT_PARTS, AI_USAGE_KIND_LABELS, AI_USAGE_ORIGIN_LABELS, callCostText, formatTokens } from "./aiUsageFormat";
+import { AI_USAGE_INPUT_PARTS, AI_USAGE_KIND_LABELS, AI_USAGE_ORIGIN_LABELS, callCostText, formatTokens, strategyText } from "./aiUsageFormat";
 
 interface Props {
     runId: number;
@@ -53,6 +53,7 @@ export default function AssistantRunUsage({ runId, usage }: Props) {
                                 {(call.cache_read_tokens ?? 0) > 0 && <div><dt>{t("Lidos do cache")}</dt><dd>{formatTokens(call.cache_read_tokens)}</dd></div>}
                                 {(call.cache_write_tokens ?? 0) > 0 && <div><dt>{t("Gravados no cache")}</dt><dd>{formatTokens(call.cache_write_tokens)}</dd></div>}
                                 {(call.reasoning_tokens ?? 0) > 0 && <div><dt>{t("Raciocínio")}</dt><dd>{formatTokens(call.reasoning_tokens)}</dd></div>}
+                                {call.strategy && <div><dt>{t("Otimização ligada")}</dt><dd>{strategyText(call.strategy)}</dd></div>}
                                 {usage.cost_visible && (
                                     <div><dt>{t("Custo")}</dt><dd>{callCostText(call)}</dd></div>
                                 )}
