@@ -156,6 +156,10 @@ class OrcamentoApiTests(uso_api.UsoApiTests):
         self.assertEqual(com_email.status_code, 200, com_email.text)
         self.assertEqual({k: com_email.json()["email"][k] for k in email}, email)
         self.assertIsNone(com_email.json()["email"]["status"])
+        # Quem só consulta vê o orçamento, mas não os endereços nem o texto.
+        leitor = self._user("so-ve", self._role("SoVe", [("AIConnections", "view")]))
+        [visto] = self._como(leitor).get(URL).json()
+        self.assertEqual(visto["email"], {"enabled": True, "to": [], "subject": "", "body": "", "status": None})
         comum = self._user("sem-ia", self._role("SemIA", []))
         self.assertEqual(self._como(comum).get(URL).status_code, 403)
         self.assertEqual(self._como(comum).post(URL, json=corpo).status_code, 403)
