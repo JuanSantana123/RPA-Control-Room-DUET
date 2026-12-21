@@ -548,6 +548,8 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
     const [editing, setEditing] = useState<ProviderItem | "new" | null>(null);
     const [testingId, setTestingId] = useState<number | null>(null);
     const [actionError, setActionError] = useState("");
+    // Fica na tela até fechar: o provedor pode responder com outro nome de modelo.
+    const [tested, setTested] = useState<{ item: ProviderItem; requested: string; used: string } | null>(null);
     const [tab, setTab] = useState<"all" | ProviderPurpose>("all");
     const [query, setQuery] = useState("");
     const presets = useMcpResource(baboonAssistantsApi.providerTemplates, {
@@ -574,8 +576,16 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
     const test = async (item: ProviderItem) => {
         setTestingId(item.id);
         setActionError("");
+        setTested(null);
         try {
             const result = await baboonAssistantsApi.testProvider(item.id, item.purpose);
+            if (result.model_used) {
+                setTested({
+                    item,
+                    requested: result.model_requested ?? result.model_used,
+                    used: result.model_used,
+                });
+            }
             notify({ title: t("Conexão funcionando"), message: result.message, tone: "success" });
         } catch (err) {
             setActionError(getApiErrorMessage(err, t("Não foi possível testar a conexão.")));
@@ -598,6 +608,7 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
         try {
             await baboonAssistantsApi.deleteProvider(item.id);
             providers.replace((current) => (current ?? []).filter((entry) => entry.id !== item.id));
+            setTested((current) => (current?.item.id === item.id ? null : current));
             notify({ title: t("Provedor excluído"), message: item.name, tone: "success" });
         } catch (err) {
             setActionError(getApiErrorMessage(err, t("Não foi possível excluir o provedor.")));
@@ -642,6 +653,14 @@ export default function AssistantProvidersPanel({ canManage, showModelOptions = 
                 />
             )}
             {actionError && <FeedbackBanner tone="error" title={t("Ação não concluída")} message={actionError} onDismiss={() => setActionError("")} />}
+            {tested && (
+                <FeedbackBanner
+                    tone="success"
+                    title={t("{name}: conexão funcionando", { name: tested.item.name })}
+                    message={t("Modelo pedido: {requested}. Modelo usado: {used}.", { requested: tested.requested, used: tested.used })}
+                    onDismiss={() => setTested(null)}
+                />
+            )}
             <AgentCatalogBar
                 tabsLabel={t("Uso do provedor")}
                 tabs={tabs}

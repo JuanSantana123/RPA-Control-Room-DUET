@@ -112,6 +112,14 @@ class ActionResult(BaseModel):
     message: str
 
 
+class ProviderTestResult(ActionResult):
+    """Teste de conexão. Sem medida da chamada, os dois campos ficam vazios."""
+
+    model_requested: str | None = None
+    # O nome que o provedor devolveu: é por ele que o preço é procurado.
+    model_used: str | None = None
+
+
 # ------------------------------------------------------------
 # Fontes
 # ------------------------------------------------------------

@@ -18,9 +18,10 @@ from fastapi.testclient import TestClient
 import test_baboon_assistant_runs_api as runs_api
 from api import baboon_assistants as api
 from baboon import assistants_service as service
+from baboon import usage
 from baboon import provider_template as moldes
 from models import BaboonAiUsage
-from schemas.baboon_assistants import AIPriceItem, AIUsageCall, AIUsageSummary
+from schemas.baboon_assistants import AIPriceItem, AIUsageCall, AIUsageSummary, ProviderTestResult
 
 PREFIXO = runs_api.PREFIXO
 
@@ -56,6 +57,28 @@ class UsoApiTests(unittest.TestCase):
         self.db.add(linha)
         self.db.commit()
         return linha
+
+    # ---------------- teste de conexão ----------------
+
+    def _testar_conexao(self, modelo_usado):
+        def falso(_molde, _chave, modelo, _url, **_extras):
+            if modelo_usado:
+                usage.anotar(usage.Uso(entrada_total=2, entrada_sem_cache=2, saida=1), modelo_pedido=modelo,
+                             modelo_usado=modelo_usado, conserto=False, enviado={}, recebido={})
+
+        with mock.patch.object(service.ai_provider, "testar_conexao", falso), \
+                mock.patch.object(service.ai_remote, "criar_transporte", return_value=None):
+            resposta = self._como(self.admin).post(f"{PREFIXO}/admin/providers/{self.provedor.id}/test")
+        self.assertEqual(resposta.status_code, 200)
+        corpo = resposta.json()
+        self.assertEqual(set(corpo), set(ProviderTestResult.model_fields))
+        return corpo["model_requested"], corpo["model_used"]
+
+    def test_teste_de_conexao_diz_o_modelo_pedido_e_o_usado(self):
+        self.assertEqual(self._testar_conexao("modelo-a-0317"), ("modelo-a", "modelo-a-0317"))
+
+    def test_teste_de_conexao_sem_medida_nao_inventa_modelo(self):
+        self.assertEqual(self._testar_conexao(None), (None, None))
 
     # ---------------- preços ----------------
 

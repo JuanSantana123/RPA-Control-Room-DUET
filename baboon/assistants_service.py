@@ -1660,25 +1660,24 @@ def _assistentes_sem_pode_agir_com(db: Session, provider_id: int) -> list[str]:
     return sorted(nomes)
 
 
-def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
-    """Uma volta real pelo molde. Embeddings devolve {"dimensions": n} e
-    documentos devolve {"pages": n}."""
+def testar_provedor(db: Session, actor: User, provider_id: int) -> dict:
+    """Uma volta real pelo molde. Embeddings devolve "dimensions" e
+    documentos devolve "pages". Se a chamada foi medida, devolve também
+    o modelo pedido e o usado."""
 
     provedor = _obter_provedor(db, provider_id)
     usado = _provedor_com_chave(db, provedor)
-    resultado = None
+    resultado: dict = {}
     if (provedor.purpose or USO_CONVERSA) == USO_EMBEDDINGS:
         # Gera o vetor de um texto curto, pela máquina de IA.
         def testar(template, api_key, model, base_url, **extras):
-            nonlocal resultado
-            resultado = {"dimensions": embedding_provider.testar_conexao(template, api_key, model, base_url, **extras)}
+            resultado["dimensions"] = embedding_provider.testar_conexao(template, api_key, model, base_url, **extras)
 
         extras = {"transport": ai_remote.criar_transporte(db)}
     elif provedor.purpose == USO_DOCUMENTOS:
         # Lê um PDF pequeno, saindo do lugar escolhido em Configurações.
         def testar(template, api_key, model, base_url, **extras):
-            nonlocal resultado
-            resultado = {"pages": document_provider.testar_conexao(template, api_key, model, base_url, **extras)}
+            resultado["pages"] = document_provider.testar_conexao(template, api_key, model, base_url, **extras)
 
         extras = {"transport": pdf_reading.transporte(db)}
     # Molde de sessão: o teste nega todo pedido de agir e fecha a sessão.
@@ -1691,7 +1690,13 @@ def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
         testar = ai_provider.testar_conexao
         extras = {"transport": ai_remote.criar_transporte(db)}
     # O teste também gasta: cada chamada vira uma linha "teste_conexao".
-    gravar = usage_store.gravador(db, tipo="teste_conexao", provedor=provedor)
+    gravar_uso = usage_store.gravador(db, tipo="teste_conexao", provedor=provedor)
+    medidas: list[usage.Medida] = []
+
+    def gravar(medida: usage.Medida) -> None:
+        medidas.append(medida)
+        gravar_uso(medida)
+
     soltar_banco(db)
     try:
         with usage.gravando(gravar):
@@ -1703,9 +1708,11 @@ def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
         )
         db.commit()
         raise AssistantServiceError(502, mensagem_do_provedor(erro, para_quem_configura=True)) from erro
+    if medidas:
+        resultado.update(model_requested=medidas[-1].modelo_pedido, model_used=medidas[-1].modelo_usado)
     registrar_auditoria(
         db, event="provider.test", outcome="allowed", message="Teste de provedor concluído.",
-        actor=actor, detail=provedor.name + (f": {resultado['dimensions']} dimensões" if resultado and "dimensions" in resultado else ""),
+        actor=actor, detail=provedor.name + (f": {resultado['dimensions']} dimensões" if "dimensions" in resultado else ""),
     )
     db.commit()
     return resultado

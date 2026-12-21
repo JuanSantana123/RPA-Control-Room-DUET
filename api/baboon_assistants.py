@@ -84,6 +84,7 @@ from schemas.baboon_assistants import (
     ProviderItem,
     ProviderModelOption,
     ProviderSave,
+    ProviderTestResult,
     ProviderTemplatePreset,
     RoleOption,
     UserOption,
@@ -1978,7 +1979,7 @@ def excluir_provedor(
 
 @router.post(
     "/admin/providers/{provider_id}/test",
-    response_model=ActionResult,
+    response_model=ProviderTestResult,
     summary="Testar conexão com o provedor de IA",
 )
 @_fora_da_fila_comum
@@ -1991,13 +1992,15 @@ def testar_provedor(
         resultado = service.testar_provedor(db, usuario, provider_id)
     except service.AssistantServiceError as erro:
         raise _erro(erro) from erro
-    if resultado and resultado.get("dimensions"):
-        return ActionResult(
-            message=f"Conexão com o provedor confirmada. Cada vetor tem {resultado['dimensions']} dimensões."
-        )
-    if resultado and resultado.get("pages"):
-        return ActionResult(message="Conexão com o provedor confirmada. O PDF de teste foi lido.")
-    return ActionResult(message="Conexão com o provedor confirmada.")
+    mensagem = "Conexão com o provedor confirmada."
+    if resultado.get("dimensions"):
+        mensagem = f"Conexão com o provedor confirmada. Cada vetor tem {resultado['dimensions']} dimensões."
+    elif resultado.get("pages"):
+        mensagem = "Conexão com o provedor confirmada. O PDF de teste foi lido."
+    return ProviderTestResult(
+        message=mensagem, model_requested=resultado.get("model_requested"),
+        model_used=resultado.get("model_used"),
+    )
 
 
 @router.post(

@@ -51,6 +51,7 @@ import type {
     PdfReaderPackageTest,
     ProviderPurpose,
     ProviderSave,
+    ProviderTestResult,
     ProviderTemplatePreset,
     RoleOption,
     UserOption,
@@ -493,7 +494,7 @@ export const baboonAssistantsApi = {
 
     // O provedor de documentos pode responder só depois da espera do molde.
     testProvider: async (providerId: number, purpose: ProviderPurpose) =>
-        (await api.post<ActionResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, {
+        (await api.post<ProviderTestResult>(`${BASE}/admin/providers/${providerId}/test`, undefined, {
             timeout: purpose === "documentos" ? PDF_READING_TIMEOUT_MS : 60_000,
         })).data,
 

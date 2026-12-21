@@ -864,6 +864,8 @@ export default {
   "Não foi possível carregar as credenciais do Cofre.": "Could not load the Vault credentials.",
   "Não foi possível carregar as variáveis globais.": "Could not load the global variables.",
   "Conexão funcionando": "Connection working",
+  "{name}: conexão funcionando": "{name}: connection working",
+  "Modelo pedido: {requested}. Modelo usado: {used}.": "Requested model: {requested}. Model used: {used}.",
   "Não foi possível testar a conexão.": "Could not test the connection.",
   "Excluir provedor?": "Delete provider?",
   "A chave salva será apagada. Agentes que usam este provedor ficam sem IA e deixam de responder até você escolher outro.": "The saved key will be deleted. Agents that use this provider are left without AI and stop answering until you choose another one.",

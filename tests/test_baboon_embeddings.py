@@ -483,7 +483,9 @@ class TestarProvedorDeEmbeddingsTests(kb._Base):
         conversa.assert_not_called()
         self.assertEqual(len(pedidos), 1)
         self.assertEqual(pedidos[0]["corpo"]["model"], "emb-falso-1")
-        self.assertEqual(resultado, {"dimensions": 5})
+        self.assertEqual(resultado, {
+            "dimensions": 5, "model_requested": "emb-falso-1", "model_used": "emb-falso-1",
+        })
 
     def test_testar_com_falha_mostra_mensagem_do_molde(self):
         with mock.patch.object(

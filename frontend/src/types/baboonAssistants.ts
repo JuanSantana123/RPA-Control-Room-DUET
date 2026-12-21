@@ -99,6 +99,12 @@ export interface ActionResult {
     message: string;
 }
 
+// Vazio quando a chamada de teste não foi medida.
+export interface ProviderTestResult extends ActionResult {
+    model_requested: string | null;
+    model_used: string | null;
+}
+
 export interface SourceSave {
     name: string;
     description: string | null;
