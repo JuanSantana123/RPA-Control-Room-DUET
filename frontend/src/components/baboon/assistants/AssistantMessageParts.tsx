@@ -17,6 +17,7 @@ import { Button, IconButton } from "../../ui/Button";
 import { buttonClassName } from "../../ui/buttonClasses";
 import { formatAssistantDate } from "./assistantFormat";
 import { t } from "../../../i18n/index.ts";
+import { serverText } from "../../../i18n/server.ts";
 
 const SAFE_IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 // Página de site citada: só abre endereço http ou https.
@@ -96,7 +97,7 @@ export function MessageBubble({
             {message.notices.length > 0 && (
                 <ul className="assistant-message__notices" aria-label={t("Avisos")}>
                     {message.notices.map((notice, index) => (
-                        <li key={`${message.id}-notice-${index}`}>{notice}</li>
+                        <li key={`${message.id}-notice-${index}`}>{serverText(notice)}</li>
                     ))}
                 </ul>
             )}

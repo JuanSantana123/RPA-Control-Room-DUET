@@ -54,9 +54,6 @@ MOLDE_CLAUDE: dict = {
             "max_tokens": 4000,
             "output_config": {"effort": "medium"},
             "fallbacks": "default",
-            # Cache do provedor: o começo repetido da conversa custa menos na
-            # leitura e 25% a mais na escrita. O Amazon Bedrock recusa este campo.
-            "cache_control": {"type": "ephemeral"},
         },
         # Modo fixo estrito: sem as reservas que o próprio provedor faz.
         "no_modo_estrito": {"tirar_do_corpo": ["fallbacks"], "tirar_dos_cabecalhos": ["anthropic-beta"]},

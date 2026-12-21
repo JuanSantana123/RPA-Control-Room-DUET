@@ -192,15 +192,15 @@ class ClaudeTemplateTests(unittest.TestCase):
         self.assertNotIn("anthropic-beta", cabecalhos)
         self.assertNotIn("fallbacks", corpo)
 
-    def test_pedido_de_cache_vem_do_molde_e_sai_se_a_pessoa_apagar(self):
+    def test_pedido_de_cache_so_vai_se_a_pessoa_colocar_no_molde(self):
         _, pedidos = _responder(CLAUDE, [(200, _claude([{"type": "text", "text": "ok"}]))], [])
-        self.assertEqual(pedidos[0][2]["cache_control"], {"type": "ephemeral"})
-
-        sem_cache = copy.deepcopy(CLAUDE)
-        del sem_cache["pedido"]["corpo"]["cache_control"]
-        moldes.validar_molde(sem_cache)
-        _, pedidos = _responder(sem_cache, [(200, _claude([{"type": "text", "text": "ok"}]))], [])
         self.assertNotIn("cache_control", pedidos[0][2])
+
+        com_cache = copy.deepcopy(CLAUDE)
+        com_cache["pedido"]["corpo"]["cache_control"] = {"type": "ephemeral"}
+        moldes.validar_molde(com_cache)
+        _, pedidos = _responder(com_cache, [(200, _claude([{"type": "text", "text": "ok"}]))], [])
+        self.assertEqual(pedidos[0][2]["cache_control"], {"type": "ephemeral"})
 
 
 # ------------------------------------------------------------ OpenAI

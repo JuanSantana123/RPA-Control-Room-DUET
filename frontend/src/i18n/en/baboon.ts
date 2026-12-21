@@ -400,7 +400,7 @@ export default {
   "A IA vê as últimas perguntas e respostas da conversa.": "The AI sees the latest questions and answers of the conversation.",
   "Resumo": "Summary",
   "A IA vê as últimas mensagens e um resumo do que veio antes. Fazer o resumo gasta uma chamada à IA.": "The AI sees the latest messages and a summary of what came before. Making the summary costs one AI call.",
-  "Mensagens lembradas (opcional)": "Messages remembered (optional)",
+  "Perguntas e respostas lembradas (opcional)": "Questions and answers remembered (optional)",
   "Pares de pergunta e resposta, de 1 a {MEMORY_TURNS_MAX}. Vazio: {MEMORY_TURNS_DEFAULT}.": "Question and answer pairs, from 1 to {MEMORY_TURNS_MAX}. Empty: {MEMORY_TURNS_DEFAULT}.",
   "Bases de documentos que o Lion busca e fontes (código Python) que o agente consulta.": "Document collections that Lion searches and sources (Python code) that the agent consults.",
   "Bases de conhecimento": "Knowledge collections",

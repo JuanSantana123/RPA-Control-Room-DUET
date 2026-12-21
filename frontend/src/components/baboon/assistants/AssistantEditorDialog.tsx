@@ -752,7 +752,7 @@ export default function AssistantEditorDialog({
                     {memoryMode !== "none" && (
                         <TextField
                             id="assistant-editor-memory-turns"
-                            label={t("Mensagens lembradas (opcional)")}
+                            label={t("Perguntas e respostas lembradas (opcional)")}
                             description={t("Pares de pergunta e resposta, de 1 a {MEMORY_TURNS_MAX}. Vazio: {MEMORY_TURNS_DEFAULT}.", { MEMORY_TURNS_MAX, MEMORY_TURNS_DEFAULT })}
                             inputMode="numeric"
                             maxLength={2}

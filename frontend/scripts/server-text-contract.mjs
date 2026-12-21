@@ -1,5 +1,6 @@
 // Mensagem do servidor em português vira inglês na tela quando o Lion está em inglês.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setLocale } from "../src/i18n/index.ts";
 import serverCatalog from "../src/i18n/en/server.ts";
 import { recordedText, serverText, translateServerMessages } from "../src/i18n/server.ts";
@@ -51,6 +52,11 @@ assert.equal(translateServerMessages({ detail: invalid }).detail[0].msg, "Value 
 for (const value of [null, "texto", [{ message: say }], 3]) assert.deepEqual(translateServerMessages(value), value);
 const blob = new Blob(["x"]);
 assert.equal(translateServerMessages(blob), blob);
+
+// Avisos da conversa vêm dentro de cada mensagem: quem traduz é a tela
+const messageParts = readFileSync(new URL("../src/components/baboon/assistants/AssistantMessageParts.tsx", import.meta.url), "utf8");
+assert.match(messageParts, /message\.notices\.map\([\s\S]{0,120}\{serverText\(notice\)\}/, "aviso da conversa sem tradução");
+assert.equal(serverText("O orçamento de IA deste agente chegou ao limite."), "This agent's AI budget has reached its limit.");
 
 // Toda mensagem do catálogo vira o próprio inglês, mesmo com padrões parecidos
 const wrong = [];

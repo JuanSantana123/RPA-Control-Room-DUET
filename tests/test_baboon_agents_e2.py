@@ -154,8 +154,7 @@ class RegressaoTests(_Base):
         self.assertEqual(
             claude,
             {"model": "m", "system": "s", "messages": mensagens, "max_tokens": 4000,
-             "output_config": {"effort": "medium"}, "fallbacks": "default",
-             "cache_control": {"type": "ephemeral"}},
+             "output_config": {"effort": "medium"}, "fallbacks": "default"},
         )
         openai = ai_provider._corpo(
             moldes.MOLDE_OPENAI, model="m", sistema="s", mensagens=mensagens, ferramentas=[], forcar=False,

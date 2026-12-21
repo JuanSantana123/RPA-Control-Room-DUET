@@ -221,14 +221,12 @@ class MoldesExistentesTests(unittest.TestCase):
                 molde["pedido"].pop("saida_json")
                 # pedido.no_modo_estrito (modo fixo estrito) é opcional e nova.
                 molde["pedido"].pop("no_modo_estrito")
-                # Pedido de cache da Anthropic: novo e apagável no molde.
-                self.assertEqual(molde["pedido"]["corpo"].pop("cache_control"), {"type": "ephemeral"})
             texto = json.dumps(molde, sort_keys=True, ensure_ascii=False)
             self.assertEqual(hashlib.sha256(texto.encode()).hexdigest(), hash_esperado, nome)
         completo = json.dumps(moldes.molde_pronto("claude"), sort_keys=True, ensure_ascii=False)
         self.assertEqual(
             hashlib.sha256(completo.encode()).hexdigest(),
-            "4310f9df11e4bacde1be054a285e93107ca5d3c4b05f3edc3f918d042cc146a7",  # com resposta.uso, pedido.no_modo_estrito e cache_control
+            "178562a1d43720e50780c648e807a52fd452aac0dc199756388f2df1fc58750b",  # com resposta.uso e pedido.no_modo_estrito
         )
 
     def test_preencher_antigo_nao_espalha_listas(self):
