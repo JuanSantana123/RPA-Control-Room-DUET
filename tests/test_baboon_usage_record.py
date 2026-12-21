@@ -96,6 +96,44 @@ class UsoGravadoTests(unittest.TestCase):
         self.assertEqual([linha.kind for linha in self._linhas()], ["conserto_json", "reserva"])
         self.assertIsNone(self._linhas()[0].run_id)
 
+    def test_linha_fica_ligada_a_etapa_da_ia_que_atendeu(self):
+        original = service.ai_provider.responder
+        etapas = []
+
+        def responder(**kwargs):
+            etapas.append(runs.abrir_passo(self.db, "ia", "pergunta"))
+            usage.anotar(
+                usage.Uso(entrada_total=1, entrada_sem_cache=1, saida=1), modelo_pedido=kwargs["model"],
+                modelo_usado=kwargs["model"], conserto=False, enviado={}, recebido={},
+            )
+            # Chamada sem etapa nova (provedor direto): não herda a anterior.
+            usage.anotar(
+                usage.Uso(entrada_total=1, entrada_sem_cache=1, saida=1), modelo_pedido=kwargs["model"],
+                modelo_usado=kwargs["model"], conserto=False, enviado={}, recebido={},
+            )
+            return original(**kwargs)
+
+        with mock.patch.object(service.ai_provider, "responder", responder):
+            self._perguntar(self.ana)
+        linhas = self._linhas()
+        self.assertIsNotNone(etapas[0])
+        self.assertEqual([linha.step_id for linha in linhas], [etapas[0], None])
+
+    def test_etapa_que_nao_e_da_ia_nao_vira_etapa_do_uso(self):
+        original = service.ai_provider.responder
+
+        def responder(**kwargs):
+            runs.abrir_passo(self.db, "conhecimento", "busca")
+            usage.anotar(
+                usage.Uso(entrada_total=1, entrada_sem_cache=1, saida=1), modelo_pedido=kwargs["model"],
+                modelo_usado=kwargs["model"], conserto=False, enviado={}, recebido={},
+            )
+            return original(**kwargs)
+
+        with mock.patch.object(service.ai_provider, "responder", responder):
+            self._perguntar(self.ana)
+        self.assertEqual([linha.step_id for linha in self._linhas()], [None])
+
 
 if __name__ == "__main__":
     unittest.main()

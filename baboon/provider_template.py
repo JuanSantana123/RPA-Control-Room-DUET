@@ -883,6 +883,7 @@ _CHAVES_SESSAO = {
     "momento": {"conforme", "casos", "outros"},
     "eventos": {
         "tipo", "id", "texto", "texto_completo", "imagem", "aprovacao", "fonte", "fim", "erro", "erro_mensagem", "guardar",
+        "uso",
     },
     "eventos.fim": {"tipos", "se"},
     "eventos.erro": {"tipos", "se"},
@@ -891,6 +892,12 @@ _CHAVES_SESSAO = {
     "eventos.imagem": {"tipos", "se", "caminho"},
     "eventos.aprovacao": {"tipos", "se", "buscar", "lista", "id", "descricao", "imagem", "guardar"},
     "eventos.fonte": {"tipos", "se", "id", "nome", "argumentos"},
+    # Tokens de um evento (os mesmos campos de resposta.uso) e, se o
+    # provedor disser, o modelo que respondeu.
+    "eventos.uso": {
+        "tipos", "se", "entrada", "saida", "cache_lido", "cache_gravado", "raciocinio",
+        "cache_na_entrada", "raciocinio_na_saida", "modelo",
+    },
 }
 
 
@@ -1007,6 +1014,8 @@ def _conferir_eventos(eventos) -> set[str]:
         "texto": ("caminho",), "texto_completo": ("caminho",), "imagem": ("caminho",),
         "aprovacao": ("id",), "fonte": ("id", "nome", "argumentos"),
     }
+    if "uso" in eventos:
+        _conferir_uso_da_sessao(eventos["uso"])
     for grupo, obrigatorios in campos.items():
         if grupo not in eventos:
             continue
@@ -1031,6 +1040,23 @@ def _conferir_eventos(eventos) -> set[str]:
             if campo not in valor:
                 raise MoldeInvalido(f"Falta o campo {lugar}.{campo} no molde.")
     return _guardar(eventos["guardar"], "sessao.eventos.guardar") if "guardar" in eventos else set()
+
+
+def _conferir_uso_da_sessao(uso) -> None:
+    lugar = "sessao.eventos.uso"
+    if not isinstance(uso, dict):
+        raise MoldeInvalido(f"{lugar} precisa ser um objeto.")
+    _chaves_sessao(uso, "eventos.uso", lugar)
+    _lista_de_textos(uso.get("tipos"), f"{lugar}.tipos", obrigatoria=True)
+    _conferir_se(uso.get("se", {}), f"{lugar}.se")
+    for campo, valor in uso.items():
+        if campo in ("tipos", "se"):
+            continue
+        if campo in ("cache_na_entrada", "raciocinio_na_saida"):
+            if not isinstance(valor, bool):
+                raise MoldeInvalido(f"{lugar}.{campo} precisa ser verdadeiro ou falso.")
+            continue
+        _caminho_de_leitura(valor, f"{lugar}.{campo}")
 
 
 def momentos_da_sessao(sessao: dict) -> dict:

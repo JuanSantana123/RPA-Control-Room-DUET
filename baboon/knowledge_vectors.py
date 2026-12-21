@@ -26,7 +26,7 @@ from datetime import timedelta
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from baboon import ai_remote, embedding_provider, vector_stores
+from baboon import ai_remote, embedding_provider, usage, usage_store, vector_stores
 from baboon.ai_provider import ProviderError
 from baboon.assistants_service import _provedor_com_chave, _utcnow, mensagem_do_provedor
 from baboon.knowledge_service import nome_da_colecao
@@ -169,10 +169,18 @@ def _ainda_vale(db: Session, document_id: int, base_id: int, geracao: int, *, tr
     return documento, base
 
 
-def _gerar(usado, modelo: str, textos: list[str], transporte) -> list[list[float]]:
-    return embedding_provider.gerar_vetores(
-        usado.template, usado.api_key, modelo, usado.base_url, textos, tipo="documento", transport=transporte,
-    )
+def _gravador_de_vetores(db: Session, provedor):
+    """Cada lote de vetores vira uma linha de uso do tipo "embeddings".
+    Montado antes de soltar o banco: lê o id e o nome do provedor agora."""
+
+    return usage_store.gravador(db, tipo="embeddings", provedor=provedor)
+
+
+def _gerar(db: Session, provedor, usado, modelo: str, textos: list[str], transporte, gravar=None) -> list[list[float]]:
+    with usage.gravando(gravar or _gravador_de_vetores(db, provedor)):
+        return embedding_provider.gerar_vetores(
+            usado.template, usado.api_key, modelo, usado.base_url, textos, tipo="documento", transport=transporte,
+        )
 
 
 def _voltar(db: Session, document_id: int, *, falhou: bool, detalhe: str, contar: bool = True) -> None:
@@ -229,8 +237,9 @@ def vetorizar_documento(db: Session, document_id: int, base_id: int, geracao: in
     try:
         usado = _provedor_com_chave(db, provedor)
         transporte = ai_remote.criar_transporte(db)
+        gravar = _gravador_de_vetores(db, provedor)
         soltar_banco(db)
-        vetores = _gerar(usado, modelo, [texto for _, texto in trechos], transporte) if trechos else []
+        vetores = _gerar(db, provedor, usado, modelo, [texto for _, texto in trechos], transporte, gravar) if trechos else []
         tamanhos = {len(v) for v in vetores}
         if len(tamanhos) > 1:
             raise vector_stores.VectorStoreError("dimensoes", "Os vetores vieram com dimensões diferentes.")
@@ -389,10 +398,13 @@ def ids_por_significado(db: Session, base_ids: list[int], texto: str) -> Signifi
                                int(base.top_k or 5), vector_stores.abrir(db, store)))
             usado = _provedor_com_chave(db, provedor)
             transporte = ai_remote.criar_transporte(db)
+            gravar = _gravador_de_vetores(db, provedor)
             soltar_banco(db)
-            (vetor,) = embedding_provider.gerar_vetores(
-                usado.template, usado.api_key, modelo, usado.base_url, [texto], tipo="pergunta", transport=transporte,
-            )
+            with usage.gravando(gravar):
+                (vetor,) = embedding_provider.gerar_vetores(
+                    usado.template, usado.api_key, modelo, usado.base_url, [texto], tipo="pergunta",
+                    transport=transporte,
+                )
             for base_id, colecao, top_k, banco in planos:
                 resultado.ids[base_id] = list(banco.buscar(colecao, vetor, top_k))
         except Exception as erro:  # noqa: BLE001 - a busca por palavra continua

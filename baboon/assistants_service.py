@@ -1690,9 +1690,12 @@ def testar_provedor(db: Session, actor: User, provider_id: int) -> dict | None:
         # A chamada sai da máquina de IA, como numa pergunta.
         testar = ai_provider.testar_conexao
         extras = {"transport": ai_remote.criar_transporte(db)}
+    # O teste também gasta: cada chamada vira uma linha "teste_conexao".
+    gravar = usage_store.gravador(db, tipo="teste_conexao", provedor=provedor)
     soltar_banco(db)
     try:
-        testar(usado.template, usado.api_key, usado.model, usado.base_url, **extras)
+        with usage.gravando(gravar):
+            testar(usado.template, usado.api_key, usado.model, usado.base_url, **extras)
     except ai_provider.ProviderError as erro:
         registrar_auditoria(
             db, event="provider.test", outcome="error", message="Teste de provedor falhou.",
@@ -5167,12 +5170,15 @@ def _concluir_rodada(
         )
         negada = True
         # Grava a negação agora: ela vale mesmo se o provedor cair em seguida.
+        gravar = _gravando_uso(db, assistente, config, provedor.linha, "conversa")
         soltar_banco(db)
-        rodada = provider_session.decidir(
-            template=provedor.template, api_key=chave, model=provedor.model, base_url=provedor.base_url,
-            estado=rodada.estado, aprovacao=rodada.aprovacao.para_guardar(), aprovar=False,
-            tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar, limites=limites,
-        )
+        with gravar:
+            rodada = provider_session.decidir(
+                template=provedor.template, api_key=chave, model=provedor.model, base_url=provedor.base_url,
+                estado=rodada.estado, aprovacao=rodada.aprovacao.para_guardar(), aprovar=False,
+                tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar, limites=limites,
+                estrito=config.strict_model,
+            )
         juntar_imagens(rodada)
 
     for imagem in kit.imagens:
@@ -5278,14 +5284,17 @@ def _perguntar_na_sessao(
         if conversa.provider_state.get(_VINCULO) == vinculo:
             estado = _estado_do_provedor(conversa.provider_state)
     limites = _limites(db, config.max_tool_calls, config.answer_deadline_seconds)
+    gravar = _gravando_uso(db, assistente, config, provedor.linha, "conversa")
     soltar_banco(db)
     try:
-        rodada = provider_session.perguntar(
-            template=provedor.template, api_key=provedor.api_key, model=provedor.model,
-            base_url=provedor.base_url, instructions=config.instructions, question=kit.pergunta_para_ia or pergunta,
-            tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar, estado=estado,
-            limites=limites, guardrails=config.guardrails,
-        )
+        with gravar:
+            rodada = provider_session.perguntar(
+                template=provedor.template, api_key=provedor.api_key, model=provedor.model,
+                base_url=provedor.base_url, instructions=config.instructions,
+                question=kit.pergunta_para_ia or pergunta, tools=kit.specs, executar=kit.executar,
+                precisa_aprovar=kit.precisa_aprovar, estado=estado, limites=limites, guardrails=config.guardrails,
+                estrito=config.strict_model,
+            )
         return _concluir_rodada(
             db, usuario, assistente, conversa, config, provedor, kit, pergunta, rodada, vinculo, fontes_texto, draft
         )
@@ -5405,14 +5414,16 @@ def _decidir_acao(
         actor=usuario, assistant_id=assistente.id,
         detail=f"tipo={pendente.get('tipo')}; nome={pendente.get('nome') or '-'}",
     )
+    gravar = _gravando_uso(db, assistente, config, provedor.linha, "conversa")
     soltar_banco(db)
     try:
-        rodada = provider_session.decidir(
-            template=provedor.template, api_key=provedor.api_key, model=provedor.model,
-            base_url=provedor.base_url, estado=_estado_do_provedor(estado), aprovacao=pendente, aprovar=approve,
-            tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar,
-            limites=limites,
-        )
+        with gravar:
+            rodada = provider_session.decidir(
+                template=provedor.template, api_key=provedor.api_key, model=provedor.model,
+                base_url=provedor.base_url, estado=_estado_do_provedor(estado), aprovacao=pendente,
+                aprovar=approve, tools=kit.specs, executar=kit.executar, precisa_aprovar=kit.precisa_aprovar,
+                limites=limites, estrito=config.strict_model,
+            )
         return _concluir_rodada(
             db, usuario, assistente, conversa, config, provedor, kit, texto_da_pessoa, rodada, vinculo,
             fontes_texto, bool(conversa.is_draft), negada=not approve,

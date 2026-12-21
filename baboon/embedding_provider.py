@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 
-from baboon import ai_provider
+from baboon import ai_provider, usage
 from baboon import embedding_template as molde_vetor
 from baboon.ai_provider import ProviderError
 from baboon.ai_remote import MAX_PEDIDO_BYTES
@@ -70,6 +70,9 @@ def gerar_vetores(
         inicio += quantos
         corpo = molde_vetor.montar_corpo(template, modelo=model, textos=parte, tipo=tipo, dimensoes=dimensoes)
         dados = ai_provider._enviar(template, base_url, api_key, corpo, timeout, transport, [], max_bytes)
+        # Só a entrada conta: os vetores da resposta não são tokens gerados.
+        usage.anotar(usage.ler_uso(template["resposta"].get("uso"), dados), modelo_pedido=model,
+                     modelo_usado=model, conserto=False, enviado=corpo, recebido="")
         try:
             vetores = molde_vetor.ler_vetores(template, dados, esperados=len(parte))
         except ValueError as erro:

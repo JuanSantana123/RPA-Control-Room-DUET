@@ -153,6 +153,9 @@ def gravando(gravar: Callable[[Medida], None]):
 
 
 def _caracteres(dados) -> int:
+    # Nada enviado ou recebido não vira um token estimado.
+    if dados is None or dados == "":
+        return 0
     try:
         return len(json.dumps(dados, ensure_ascii=False, default=str))
     except (TypeError, ValueError):

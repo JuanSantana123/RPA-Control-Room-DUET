@@ -55,6 +55,8 @@ class _Acompanhamento:
     na_fila: bool = False
     posicao: int = 0
     nome_da_acao: str | None = None
+    # Última etapa "ia" aberta e ainda não ligada a uma linha de uso.
+    passo_ia: int | None = None
     evento: threading.Event = field(default_factory=threading.Event)
 
 
@@ -361,7 +363,7 @@ def abrir_passo(
         posicao = 1
     try:
         with _sessao(db) as sessao:
-            return _inserir_etapa(sessao, BaboonAssistantRunStep(
+            passo_id = _inserir_etapa(sessao, BaboonAssistantRunStep(
                 run_id=run_id, position=posicao, kind=tipo,
                 name=(str(nome)[:200] if nome else None),
                 agent_id=agent_id, device_name=(device_name or None) and device_name[:200],
@@ -370,6 +372,23 @@ def abrir_passo(
     except Exception as falha:
         _registrar_falha("abrir_passo", falha)
         return None
+    if tipo == "ia" and acompanhamento is not None:
+        acompanhamento.passo_ia = passo_id
+    return passo_id
+
+
+def tomar_passo_ia() -> int | None:
+    """
+    A etapa "ia" que atendeu a chamada que acabou de voltar. Cada etapa
+    vale para uma linha de uso só: uma chamada sem etapa nova (provedor
+    direto) fica sem etapa em vez de herdar a anterior.
+    """
+
+    acompanhamento = _ATUAL.get()
+    if acompanhamento is None:
+        return None
+    passo_id, acompanhamento.passo_ia = acompanhamento.passo_ia, None
+    return passo_id
 
 
 def fechar_passo(db: Session | None, passo_id: int | None, status: str, codigo: str | None = None) -> None:

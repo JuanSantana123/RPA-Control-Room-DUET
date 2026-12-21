@@ -34,6 +34,7 @@ from urllib.parse import quote, quote_plus, urlsplit
 import httpx2
 
 from baboon import provider_template as moldes
+from baboon import usage
 from baboon.ai_provider import (
     Excerpt,
     Limites,
@@ -318,6 +319,7 @@ class _Turno:
         transport,
         limites: Limites,
         extras_secretos=(),
+        estrito: bool = False,
     ) -> None:
         self.molde = molde
         self.sessao = molde["sessao"]
@@ -326,6 +328,8 @@ class _Turno:
         self.chave = chave
         self.base_url = base_url
         self.model = model
+        # Fixo estrito: um evento de uso com outro modelo encerra a vez.
+        self.estrito = bool(estrito)
         self.tools = tools
         self.nomes = {t.name for t in tools}
         self.especs = {t.name: t for t in tools}
@@ -591,6 +595,8 @@ class _Turno:
         if tipo and len(self.tipos) < 50:
             self.tipos[tipo[:80]] = None
 
+        if _bate(regras.get("uso"), tipo, evento):
+            self._uso(regras["uso"], evento)
         if _bate(regras.get("erro"), tipo, evento):
             mensagem = self._mensagem_do_provedor(evento)
             self._registrar("Provedor de IA mandou um evento de erro", mensagem)
@@ -616,6 +622,19 @@ class _Turno:
         if _bate(regras["fim"], tipo, evento):
             return _FIM
         return None
+
+    def _uso(self, regra: dict, evento: dict) -> None:
+        """Tokens do evento ao gravador de uso (só números). Sem tokens
+        no evento, nada é estimado: o texto da sessão não passa por aqui."""
+
+        lido = usage.ler_uso(regra, evento)
+        modelo_usado = moldes.ler(evento, regra["modelo"]) if regra.get("modelo") else None
+        modelo_usado = str(modelo_usado or self.model)[:80]
+        if lido.conhecido:
+            usage.anotar(lido, modelo_pedido=self.model, modelo_usado=modelo_usado, conserto=False,
+                         enviado=None, recebido=None)
+        if self.estrito and modelo_usado != str(self.model)[:80]:
+            raise ProviderError("modelo_trocado")
 
     def _ja_visto(self, ident) -> bool:
         if isinstance(ident, bool) or not isinstance(ident, (str, int)) or ident == "":
@@ -828,6 +847,7 @@ def perguntar(
     transport=None,
     limites: Limites | None = None,
     guardrails: str | None = None,
+    estrito: bool = False,
 ) -> Rodada:
     """
     Manda a pergunta na sessão (abre uma, se ainda não houver) e lê os
@@ -844,7 +864,7 @@ def perguntar(
     turno = _Turno(
         molde=molde, chave=api_key, base_url=base_url, model=model, tools=tools, executar=executar,
         precisa_aprovar=precisa_aprovar, estado=estado, transport=transport, limites=limites,
-        extras_secretos=[question],
+        extras_secretos=[question], estrito=estrito,
     )
     variaveis = {
         "modelo": model,
@@ -899,6 +919,7 @@ def decidir(
     precisa_aprovar: Callable[[str], bool] | None = None,
     transport=None,
     limites: Limites | None = None,
+    estrito: bool = False,
 ) -> Rodada:
     """Responde a um pedido de aprovação e lê os eventos seguintes.
     Aqui o texto pode vir vazio (por exemplo depois de negar)."""
@@ -909,7 +930,7 @@ def decidir(
     limites = limites or Limites()
     turno = _Turno(
         molde=template, chave=api_key, base_url=base_url, model=model, tools=tools, executar=executar,
-        precisa_aprovar=precisa_aprovar, estado=estado, transport=transport, limites=limites,
+        precisa_aprovar=precisa_aprovar, estado=estado, transport=transport, limites=limites, estrito=estrito,
     )
     try:
         with _cliente(transport) as cliente:

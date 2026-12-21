@@ -40,6 +40,7 @@ def gravador(
         valor = pricing.custo(uso, preco) if preco is not None else None
         _inserir(db, BaboonAiUsage(
             run_id=atual.id if atual is not None else None,
+            step_id=assistant_runs.tomar_passo_ia(),
             assistant_id=assistente_id, release_id=release_id,
             provider_id=provider_id, provider_name=provider_name,
             model_requested=medida.modelo_pedido, model_used=medida.modelo_usado,

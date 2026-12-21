@@ -13,7 +13,8 @@ qualquer outro entra por um molde.
         "corpo": {"model": "{{modelo}}", "input": "{{textos}}"},
         "item": {...}                 # opcional: um objeto por texto
       },
-      "resposta": {"vetores": "data[*].embedding", "erro_mensagem": "error.message"},
+      "resposta": {"vetores": "data[*].embedding", "uso": {"entrada": "usage.prompt_tokens"},
+                   "erro_mensagem": "error.message"},
       "lote_maximo": 100,             # textos por pedido
       "tipos": {"documento": "...", "pergunta": "..."},   # opcional
       "modelos": {...}                # opcional, como no molde de conversa
@@ -42,7 +43,7 @@ MAX_DIMENSOES = 16000
 _CHAVES = {
     "": {"pedido", "resposta", "lote_maximo", "tipos", "modelos"},
     "pedido": {"metodo", "caminho", "cabecalhos", "corpo", "item"},
-    "resposta": {"vetores", "erro_mensagem"},
+    "resposta": {"vetores", "erro_mensagem", "uso"},
     "tipos": {"documento", "pergunta"},
 }
 
@@ -116,6 +117,8 @@ def validar_molde(molde, *, chave_no_endereco: bool = False) -> dict:
                 pt.analisar_caminho(resposta[campo])
             except ValueError:
                 raise MoldeInvalido(f"resposta.{campo} tem um caminho inválido.") from None
+    # Tokens de cada lote, nos mesmos campos do molde de conversa.
+    pt._conferir_uso(resposta.get("uso"))
 
     lote = molde.get("lote_maximo")
     if isinstance(lote, bool) or not isinstance(lote, int) or not 1 <= lote <= LOTE_MAXIMO:

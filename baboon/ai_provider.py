@@ -955,6 +955,9 @@ def testar_conexao(template: dict, api_key: str | None, model: str, base_url: st
     ferramentas = _ferramentas(molde, [ToolSpec("eco", "Devolve o texto.")]) if com_ferramentas else []
     corpo = _corpo(molde, model=model, sistema=sistema, mensagens=mensagens, ferramentas=ferramentas, forcar=False)
     dados = _enviar(molde, base_url, api_key, corpo, 60, transport, [])
+    modelo_usado = moldes.ler(dados, regras["modelo"]) if regras.get("modelo") else None
+    usage.anotar(usage.ler_uso(regras.get("uso"), dados), modelo_pedido=model,
+                 modelo_usado=str(modelo_usado or model)[:80], conserto=False, enviado=corpo, recebido=dados)
     leitura, _ = _visoes(molde, dados)
 
     if not com_ferramentas:
